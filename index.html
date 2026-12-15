@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-TTv8uJVgK4xXnIHs0RDeZywgflqYYDPNuo2CkY4xHvs='; style-src 'sha256-zdP7bC5hUoKWUqOwlVavQtrQQlYSO0r9UOfX3DgvLMU='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/MXDQIW6enZE0z879AR39ZqliKYXLwpBho3B2jbOLBg='; style-src 'sha256-n97yxUAYQ/crhWuR2EEFi6OTq2YHE6wTOJY/C6F5/bc='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -262,6 +262,23 @@ input[type=color]{width:40px;height:30px;border:1px solid var(--line);border-rad
 details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 .print-only{display:none}
 
+/* ============================ MÊS A MÊS / CORREÇÕES ============================ */
+.mstrip{display:flex;flex-direction:column;gap:12px}
+.my-h{font-weight:750;font-size:14px;margin-bottom:6px}.my-h small{color:var(--muted);font-weight:500}
+.my-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.mchip{position:relative;border:1px solid var(--line);border-radius:10px;padding:6px 2px;background:var(--panel2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.mchip b{font-size:12px;text-transform:capitalize}.mchip span{font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;max-width:100%}
+.mchip.pos{border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:var(--green-s)}.mchip.pos span{color:var(--green)}
+.mchip.neg{border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:var(--red-s)}.mchip.neg span{color:var(--red)}
+.mchip.on{outline:3px solid var(--brand);outline-offset:1px}
+.mchip .mk{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.month-big{font-size:22px;text-align:center;flex:1}
+.d-block{display:block}.mono{font-family:var(--mono);font-size:11px}
+.patch-list{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
+.patch-row{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.patch-row.err{border-color:var(--red);background:var(--red-s)}.pr-h{display:flex;gap:8px;align-items:center}.pr-h .badge{margin:0}
+@media (max-width:860px){.my-row{grid-template-columns:repeat(6,minmax(0,1fr))}.month-big{font-size:18px}}
+
 /* ============================ MODAL / TOAST ============================ */
 .overlay{position:fixed;inset:0;z-index:50;background:rgba(10,14,30,.45);display:grid;place-items:center;padding:16px;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
@@ -332,7 +349,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.0.1';
+MF.APP_VERSION = '1.1.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1258,6 +1275,7 @@ MF.ui = (() => {
     undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', plus: 'M12 5v14M5 12h14', search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 21h16', upload: 'M12 21V9m0 0l-4 4m4-4l4 4M4 3h16',
     refresh: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5', x: 'M6 6l12 12M18 6L6 18', menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
     info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', cloud: 'M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z', pie: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
   };
   const icon = (name, size = 20) => s('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: P[name] || P.info }));
@@ -1517,10 +1535,10 @@ MF.app = (() => {
   const NAV = [
     ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
     ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
-    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
+    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
     ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
   ];
-  const MOBILE_TABS = ['painel', 'liquidez', '__add', 'dividas', '__more'];
+  const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
 
   /* ----------------------------- ESTADO ------------------------------ */
   const st = () => S.state;
@@ -2595,6 +2613,7 @@ MF.app = (() => {
     const s = S(); const miss = E.missing(s);
     if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
     else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
+    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Mandou documentos ou correções para o Claude? Cole aqui o bloco que ele te devolver.'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), 'sm primary', 'check')));
     const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
     const ps = E.latestPayslip(s);
     if (ps) { const g = U.sum(ps.items.filter(i => i.type === 'R'), i => i.value), d = U.sum(ps.items.filter(i => i.type === 'D'), i => i.value); add('Renda', `Contracheque ${U.ymLabel(ps.comp)} — bruto / descontos / líquido`, `${U.brl(g)} / ${U.brl(d)} / ${U.brl(g - d)}`, ps.prov, ps.items.filter(i => i.behavior === 'emprestimo').map(i => i.desc).join('; ')); }
@@ -2634,7 +2653,7 @@ MF.app = (() => {
       'Para elevar o nível: backend com autenticação forte + 2FA (TOTP/passkey), criptografia ponta a ponta mantida (o servidor guarda só o cofre cifrado), passkeys/WebAuthn para desbloqueio, e logs de acesso. Veja o guia que acompanha o app.'])], { icon: 'lock' }));
     const last = s.meta.lastBackupAt;
     root.appendChild(card('Backup', [h('p', null, last ? `Último backup: ${new Date(last).toLocaleString('pt-BR')}.` : 'Nenhum backup feito ainda.'),
-      h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload')),
+      h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), '', 'check')),
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     const sy = st.sync;
@@ -2686,6 +2705,215 @@ MF.app = (() => {
       void s;
     } catch (e) { UI.alertBox('Erro na sincronização', e.message); }
   }
+})();
+
+/* =====================================================================
+ * CORREÇÕES — aplica um "pacote de correções" (texto JSON gerado pelo
+ * Claude) aos dados: mostra antes → depois, aplica com desfazer e auditoria.
+ * Formato: {"format":"mfin-patch","v":1,"title":"...","ops":[
+ *   {"op":"set","path":"debts[id=sant].rateMonthlyPct","value":1.89,"note":"..."},
+ *   {"op":"merge","path":"debts[id=sant]","value":{...}},
+ *   {"op":"push","path":"medEntries","value":{...}},
+ *   {"op":"remove","path":"cardItems[id=ci-gws]"} ]}
+ * Por segurança, não altera configurações de segurança/sincronização nem o histórico.
+ * ===================================================================== */
+MF.patch = (() => {
+  const U = MF.util;
+  const FORBIDDEN = ['settings', 'meta', 'audit', 'schemaVersion'];
+  function parsePath(p) {
+    if (typeof p !== 'string' || !p) throw new Error('Caminho vazio');
+    const parts = []; let cur = '', depth = 0;               // divide por "." fora de [ ]
+    for (const ch of p) { if (ch === '[') depth++; if (ch === ']') depth--; if (ch === '.' && depth === 0) { parts.push(cur); cur = ''; } else cur += ch; }
+    parts.push(cur);
+    return parts.map(seg => {
+      const m = seg.match(/^([A-Za-z_]\w*)(?:\[(\w+)=([^\]]*)\])?$/);
+      if (!m) throw new Error('Caminho inválido: ' + p);
+      return { key: m[1], selK: m[2], selV: m[3] };
+    });
+  }
+  /** Retorna {container, key} (objeto) ou {arr, index} (item de lista selecionado). */
+  function locate(state, path) {
+    const segs = parsePath(path);
+    if (FORBIDDEN.includes(segs[0].key)) throw new Error(`"${segs[0].key}" é protegido e não pode ser alterado por correção.`);
+    if (!(segs[0].key in MF.schema.defaults())) throw new Error('Área desconhecida: ' + segs[0].key);
+    let obj = state;
+    for (let i = 0; i < segs.length; i++) {
+      const sg = segs[i], last = i === segs.length - 1;
+      if (obj === null || typeof obj !== 'object') throw new Error('Caminho não encontrado: ' + path);
+      if (sg.selK) {
+        const arr = obj[sg.key]; if (!Array.isArray(arr)) throw new Error(`"${sg.key}" não é lista (${path})`);
+        const idx = arr.findIndex(x => x && String(x[sg.selK]) === sg.selV);
+        if (idx < 0) throw new Error(`Item não encontrado: ${sg.key}[${sg.selK}=${sg.selV}]`);
+        if (last) return { arr, index: idx };
+        obj = arr[idx];
+      } else {
+        if (last) return { container: obj, key: sg.key };
+        if (obj[sg.key] === undefined) obj[sg.key] = {};
+        obj = obj[sg.key];
+      }
+    }
+  }
+  const get = L => L.arr ? L.arr[L.index] : L.container[L.key];
+  function applyOne(state, o) {
+    const L = locate(state, o.path);
+    if (o.op === 'set') { if (L.arr) L.arr[L.index] = U.clone(o.value); else L.container[L.key] = U.clone(o.value); }
+    else if (o.op === 'merge') { const t = get(L); if (!t || typeof t !== 'object' || Array.isArray(t)) throw new Error('merge exige um objeto: ' + o.path); Object.assign(t, U.clone(o.value)); }
+    else if (o.op === 'push') { const t = get(L); if (!Array.isArray(t)) throw new Error('push exige uma lista: ' + o.path); const v = U.clone(o.value); if (v && typeof v === 'object' && !Array.isArray(v) && !v.id && o.path !== 'medFiscal') v.id = U.uid(); t.push(v); }
+    else if (o.op === 'remove') { if (!L.arr) throw new Error('remove exige um item selecionado: ' + o.path); L.arr.splice(L.index, 1); }
+    else throw new Error('Operação desconhecida: ' + o.op);
+  }
+  const short = v => { if (v === undefined) return '(vazio)'; if (v === null) return '— (vazio)'; if (typeof v === 'number') return U.numMax(v, 6); if (typeof v === 'string') return v.length > 90 ? v.slice(0, 90) + '…' : v; const s = JSON.stringify(v); return s.length > 120 ? s.slice(0, 120) + '…' : s; };
+  function parse(text) {
+    let j; try { j = JSON.parse(String(text).trim().replace(/^```(?:json)?|```$/g, '')); } catch (e) { throw new Error('O texto colado não é um pacote válido (JSON). Copie o bloco inteiro.'); }
+    if (j.format !== 'mfin-patch' || !Array.isArray(j.ops)) throw new Error('Este texto não é um pacote de correções do Meu Financeiro.');
+    if (j.ops.length > 2000) throw new Error('Pacote grande demais.');
+    return j;
+  }
+  /** Simula num clone e descreve cada operação (antes → depois). Erros não aplicam nada. */
+  function preview(state, pkg) {
+    const sim = U.clone(state); const rows = [];
+    pkg.ops.forEach((o, i) => {
+      let before;
+      try { const L = locate(sim, o.path); before = get(L); } catch (e) { before = undefined; if (o.op !== 'push') { rows.push({ i, o, err: e.message }); return; } }
+      try { applyOne(sim, o); rows.push({ i, o, before: o.op === 'push' ? null : before, after: o.op === 'remove' ? '(removido)' : o.op === 'merge' ? o.value : o.value }); }
+      catch (e) { rows.push({ i, o, err: e.message }); }
+    });
+    return { rows, ok: rows.every(r => !r.err), result: sim };
+  }
+  function apply(state, pkg) { for (const o of pkg.ops) applyOne(state, o); }
+  return { parse, preview, apply, short, locate };
+})();
+
+/* ------------------------------- UI ------------------------------------ */
+MF.patchUI = (() => {
+  const U = MF.util, UI = MF.ui, { h } = UI;
+  async function open(prefill) {
+    const ta = h('textarea', { class: 'inp', rows: 8, placeholder: 'Cole aqui o bloco de correções que o Claude te enviou (começa com {"format":"mfin-patch"…)', spellcheck: 'false', autocapitalize: 'off' });
+    if (prefill) ta.value = prefill;
+    const fileBtn = UI.btn('Ou escolher arquivo .json', async () => { const f = await UI.pickFile('.json,application/json,text/plain'); if (f) ta.value = await f.text(); }, 'sm ghost', 'upload');
+    const text = await UI.modal('Aplicar correções do Claude', h('div', null, h('p', { class: 'muted' }, 'Nada é aplicado sem você ver antes. Depois de aplicar, dá para desfazer (botão ↶).'), ta, fileBtn), [{ label: 'Cancelar', value: null }, { label: 'Ver mudanças', cls: 'primary', get: () => ta.value }], { wide: true });
+    if (!text) return;
+    let pkg; try { pkg = MF.patch.parse(text); } catch (e) { return UI.alertBox('Não deu para ler', e.message); }
+    const pv = MF.patch.preview(MF.session.state, pkg);
+    const list = h('div', { class: 'patch-list' }, pv.rows.map(r => h('div', { class: 'patch-row' + (r.err ? ' err' : '') },
+      h('div', { class: 'pr-h' }, UI.badge({ set: 'alterar', merge: 'alterar', push: 'adicionar', remove: 'remover' }[r.o.op] || r.o.op, r.o.op === 'remove' ? 'b-bad' : r.o.op === 'push' ? 'b-doc' : 'b-inf'), h('b', null, r.o.note || r.o.path)),
+      r.err ? h('small', { class: 'neg' }, 'Erro: ' + r.err) : h('small', { class: 'muted' }, r.o.op === 'push' ? 'novo: ' + MF.patch.short(r.after) : r.o.op === 'remove' ? 'remove: ' + MF.patch.short(r.before) : `${MF.patch.short(r.before)}  →  ${MF.patch.short(r.after)}`),
+      h('small', { class: 'mono muted' }, r.o.path))));
+    const ok = await UI.modal(pkg.title || 'Correções', h('div', null, pv.ok ? h('p', null, `${pv.rows.length} mudança(s). Confira e aplique.`) : UI.note('Há itens com erro — nada será aplicado. Mande print desta tela ao Claude.', 'warn'), list),
+      pv.ok ? [{ label: 'Cancelar', value: false }, { label: `Aplicar ${pv.rows.length} mudança(s)`, cls: 'primary', value: true }] : [{ label: 'Fechar', value: false }], { wide: true });
+    if (!ok) return;
+    MF.app.mutate(`Correções aplicadas: ${pkg.title || pv.rows.length + ' itens'}`, s => MF.patch.apply(s, pkg));
+    UI.toast(`${pv.rows.length} correção(ões) aplicada(s). Se errou algo, toque em desfazer (↶).`, 'ok', 6000);
+  }
+  return { open };
+})();
+
+/* =====================================================================
+ * MÊS A MÊS — uma "aba" por mês, do próximo mês até o fim do último
+ * parcelamento (ou além), com cada entrada, cada parcela e quanto sobra.
+ * ===================================================================== */
+(() => {
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, icon, btn, card, kpi, money, table, note, formula } = UI;
+  const S = () => MF.session.state, M = (d, f, o) => MF.app.mutate(d, f, o);
+  const ui = MF.uiState;
+  const SCN = [['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']];
+
+  /** Último mês com parcela de dívida/cartão (sem consórcios, que vão até 2041). */
+  function lastInstallmentYM(s, withCons) {
+    let last = U.ymNow();
+    for (const d of s.debts) if (d.active !== false) { const e = E.debtEndYM(d); if (e && e > last) last = e; }
+    for (const it of s.cardItems) if (!it.recurring) { const e = E.itemLastYM(it); if (e > last) last = e; }
+    if (withCons) for (const c of s.consortia) { const e = E.consEndYM(c); if (e && e > last) last = e; }
+    return last;
+  }
+
+  MF.views.mes = root => {
+    const s = S(), A = s.assumptions;
+    ui.mesHorizon = ui.mesHorizon || 'dividas';
+    ui.mesScenario = ui.mesScenario || A.medScenario || 'real';
+    const endYM = ui.mesHorizon === 'aposentadoria' ? (s.profile.retireYM || U.addM(U.ymNow(), 240)) : U.addM(lastInstallmentYM(s, ui.mesHorizon === 'consorcios'), 1);
+    const L = E.liquidity(s, U.today(), 40);
+    const P = E.projection(s, { scenario: ui.mesScenario, startCash: L.endOfMonth, endYM });
+    const months = P.months;
+    if (!ui.mesSel || !months.find(m => m.ym === ui.mesSel)) ui.mesSel = months[0] && months[0].ym;
+    const idx = months.findIndex(m => m.ym === ui.mesSel);
+    const pm = months[idx];
+
+    // ---- controles: premissas rápidas
+    const fld = (k, label, type = 'pct') => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], v => M('Premissa: ' + label, st => { st.assumptions[k] = v; })));
+    root.appendChild(card('Premissas desta visão', h('div', { class: 'form-inline' },
+      h('label', { class: 'fld' }, h('span', null, 'Cenário da medicina'), UI.input('select', ui.mesScenario, v => { ui.mesScenario = v; MF.app.render(); }, { options: SCN })),
+      fld('salaryGrowthPct', 'Reajuste salarial (% ao ano)'), fld('medGrowthPct', 'Crescimento medicina (% ao ano)'),
+      fld('investReturnPct', 'Rendimento dos investimentos (% ao ano)'), fld('inflationPct', 'Inflação (% ao ano)'),
+      h('label', { class: 'fld' }, h('span', null, 'Mostrar até'), UI.input('select', ui.mesHorizon, v => { ui.mesHorizon = v; MF.app.render(); }, { options: [['dividas', 'Fim do último parcelamento'], ['consorcios', 'Fim dos consórcios'], ['aposentadoria', 'Aposentadoria']] }))), { icon: 'settings' }));
+
+    // ---- linha do tempo: um botão por mês, agrupado por ano
+    const years = {}; months.forEach(m => (years[m.ym.slice(0, 4)] = years[m.ym.slice(0, 4)] || []).push(m));
+    const strip = h('div', { class: 'mstrip' }, Object.entries(years).map(([y, ms]) => h('div', { class: 'my' },
+      h('div', { class: 'my-h' }, y, h('small', null, ' · sobra no ano ', U.brlShort(U.sum(ms, m => m.result)))),
+      h('div', { class: 'my-row' }, ms.map(m => h('button', { type: 'button', class: 'mchip' + (m.ym === ui.mesSel ? ' on' : '') + (m.result >= 0 ? ' pos' : ' neg'), title: `${U.ymLabel(m.ym)}: saldo ${U.brl(m.result)}`, on: { click: () => { ui.mesSel = m.ym; MF.app.render(); } } },
+        h('b', null, U.MESES[+m.ym.slice(5) - 1]), h('span', null, U.brlShort(m.result).replace('R$ ', '')), E.milestones(s).some(x => x.freeFrom === m.ym && x.amount >= 1000) ? h('i', { class: 'mk', title: 'Dívida terminou no mês anterior — parcela liberada' }) : null))))));
+    root.appendChild(card(`Linha do tempo · ${U.ymLabel(months[0].ym)} a ${U.ymLabel(months[months.length - 1].ym)} (${months.length} meses)`, [strip,
+      h('small', { class: 'muted' }, 'Verde = sobra dinheiro no mês; vermelho = falta. O pontinho indica mês em que uma parcela grande foi liberada.')], { icon: 'calendar' }));
+    if (!pm) return;
+
+    // ---- detalhe do mês selecionado
+    const m = E.monthCalc(s, pm.ym, ui.mesScenario, P.startYM);
+    const prev = months[idx - 1];
+    const ending = E.milestones(s).filter(x => x.ym === pm.ym);
+    const freed = E.milestones(s).filter(x => x.freeFrom === pm.ym);
+    root.appendChild(h('div', { class: 'row-between' },
+      btn('◀ ' + (prev ? U.ymLabel(prev.ym) : ''), () => { if (prev) { ui.mesSel = prev.ym; MF.app.render(); } }, 'sm ghost'),
+      h('h2', { class: 'month-big' }, (t => t[0].toUpperCase() + t.slice(1))(U.ymLong(pm.ym))),
+      btn((months[idx + 1] ? U.ymLabel(months[idx + 1].ym) : '') + ' ▶', () => { if (months[idx + 1]) { ui.mesSel = months[idx + 1].ym; MF.app.render(); } }, 'sm ghost')));
+    if (ending.length || freed.length) root.appendChild(h('div', { class: 'banner info' }, icon('check', 18), h('span', null,
+      ending.length ? 'Última parcela neste mês: ' + ending.map(x => `${x.label.replace(/^Fim( parcelamento)?: /, '')} (${U.brl(x.amount)})`).join('; ') + '. ' : '',
+      freed.length ? 'Liberado a partir deste mês: ' + freed.map(x => `${x.label.replace(/^Fim( parcelamento)?: /, '')} +${U.brl(x.amount)}/mês`).join('; ') + '.' : '')));
+    const d = (v, p) => prev && U.isNum(p) ? ` (${v - p >= 0 ? '+' : '−'}${U.brl(Math.abs(v - p))} vs mês anterior)` : '';
+    root.appendChild(h('div', { class: 'kpis' },
+      kpi('Entradas', money(pm.inflow), { tone: 'green', sub: d(pm.inflow, prev && prev.inflow) }),
+      kpi('Saídas', money(pm.outflow), { tone: 'red', sub: d(pm.outflow, prev && prev.outflow) }),
+      kpi('Sobra do mês', money(pm.result), { tone: pm.result >= 0 ? 'green' : 'red', sub: pm.result < 0 ? `faturamento médico de equilíbrio: ${U.brl(pm.medNeededGross)}` : `${U.pct(pm.inflow ? pm.result / pm.inflow : 0)} das entradas` }),
+      kpi(pm.withdraw > 0 ? 'Resgate necessário' : 'Vai para investimentos', money(pm.withdraw > 0 ? pm.withdraw : pm.invested), { tone: pm.withdraw > 0 ? 'red' : 'blue', sub: pm.withdraw > 0 ? 'tirado dos investimentos' : `caixa mantido em ${U.brl(pm.cash)} (reserva)` }),
+      kpi('Investimentos acumulados', money(pm.invest), { tone: 'blue', sub: U.isNum(A.investReturnPct) ? `rendendo ${A.investReturnPct}% a.a.` : 'sem rendimento (defina a premissa)' }),
+      kpi('Dívidas restantes', money(pm.liab), { tone: 'amber', sub: 'saldo estimado no fim do mês' }),
+      kpi('Patrimônio líquido', money(pm.net), { tone: pm.net >= 0 ? 'green' : 'red', sub: U.isNum(A.inflationPct) ? `${U.brl(pm.netReal)} em valores de hoje` : '' })));
+
+    // Entradas
+    const inRows = [
+      { n: 'Salário Justiça Federal — bruto', v: m.sal.gross, sub: `reajuste acumulado ${U.pct(m.sal.g - 1)}` },
+      { n: '(−) Descontos sem consignados (IR, PSS, Funpresp, Pró-Social…)', v: -(m.sal.deductions - m.sal.loans) },
+      { n: '(−) Consignados BB descontados em folha', v: -m.sal.loans, sub: m.sal.released ? `já liberado: +${U.brl(m.sal.released)}` : '' },
+      { n: '= Salário líquido', v: m.sal.net, total: true },
+      { n: `Medicina — faturamento (${m.med.source})`, v: m.med.gross },
+      { n: '(−) Impostos da medicina', v: -m.med.tax },
+      { n: '= Medicina líquida', v: m.med.net, total: true },
+      ...(m.extras ? [{ n: 'Receitas extraordinárias', v: m.extras }] : []),
+      { n: 'TOTAL DE ENTRADAS', v: m.inflow, total: true },
+    ];
+    // Saídas: cada item
+    const outRows = [];
+    m.exp.items.forEach(x => outRows.push({ g: 'Despesas fixas', n: x.e.name, v: x.net, sub: x.partner ? `total ${U.brl(x.gross)} − parte ${s.profile.partnerName || 'parceiro'} ${U.brl(x.partner)}` : '' }));
+    m.debts.items.forEach(x => { const left = E.debtRemainingFrom(x.d, pm.ym); outRows.push({ g: 'Dívidas', n: x.d.name, v: x.amount, sub: `faltam ${left} parcela(s), incluindo esta · última em ${U.ymLabel(E.debtEndYM(x.d))}${x.d.endEstimated ? ' (estimada)' : ''}` }); });
+    m.cons.items.forEach(x => outRows.push({ g: 'Consórcios', n: x.c.name, v: x.amount, sub: `faltam ${U.diffM(pm.ym, E.consEndYM(x.c)) + 1} parcelas · até ${U.ymLabel(E.consEndYM(x.c))}` }));
+    m.cards.by.filter(c => c.amount).forEach(c => outRows.push({ g: 'Cartões', n: c.card.name, v: c.amount, sub: c.source === 'fatura' ? 'fatura registrada' : c.items.map(it => `${it.desc}${it.recurring ? '' : ' ' + E.itemNumberAt(it, pm.ym) + '/' + it.total}`).join(' · ') }));
+    if (m.variable) outRows.push({ g: 'Variáveis', n: 'Gastos do dia a dia (orçamento)', v: m.variable, sub: 'compras novas no cartão/Pix' });
+    const payroll = s.debts.filter(x => x.payroll && E.debtActive(x, pm.ym));
+    root.appendChild(h('div', { class: 'grid2' },
+      card('Entradas', table({ rows: inRows, search: false, compact: true, rowClass: r => r.total ? 'total' : '', columns: [{ key: 'n', label: 'Item', fmt: r => h('span', null, r.n, r.sub ? h('small', { class: 'muted' }, ' · ' + r.sub) : null) }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'income' }),
+      card('Saídas', [table({ rows: outRows, search: false, compact: true, columns: [{ key: 'g', label: 'Grupo' }, { key: 'n', label: 'Item', fmt: r => h('span', null, r.n, r.sub ? h('small', { class: 'muted d-block' }, r.sub) : null) }, { key: 'v', label: 'Valor', type: 'money', sum: true }] }),
+        payroll.length ? h('small', { class: 'muted' }, 'Descontados em folha (já fora do salário líquido): ' + payroll.map(x => `${x.name} ${U.brl(x.payment)} — faltam ${E.debtRemainingFrom(x, pm.ym)}, até ${U.ymLabel(E.debtEndYM(x))}`).join(' · ')) : null], { icon: 'expense' })));
+
+    // visão geral do horizonte
+    const ms = E.milestones(s).filter(x => x.amount >= 2000 && x.freeFrom <= endYM).map(x => ({ at: x.freeFrom, label: '' }));
+    root.appendChild(card('Quanto sobra por mês e quanto acumula', [
+      UI.barChart({ labels: months.map(x => x.ym), xFmt: U.ymLabel, series: [{ name: 'Sobra do mês', color: '#2563eb', values: months.map(x => x.result) }] }),
+      UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#7c3aed', values: months.map(x => x.net), dash: '5 4' }] }),
+      formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Liquidez.`,
+        `Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
+        `Sobra positiva: mantém ${U.brl(A.emergencyTarget || 0)} de reserva em caixa e investe o resto. Sobra negativa: usa o caixa e depois resgata investimentos.`,
+        'Despesas fixas reajustam pela inflação/premissas a cada janeiro; parcelas de dívidas são fixas e somem na data final. Simulação, não garantia.'])], { icon: 'chart' }));
+  };
 })();
 
 MF.app.boot();
