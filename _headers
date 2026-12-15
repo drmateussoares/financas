@@ -1,0 +1,12 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-ZROHl5TktDAHz45gEVdkKbC0NuwhFG86zMx4SPu9D+I='; style-src 'sha256-ClEqjCHLu10iNo3oE1EbACi0rrga1RX4XrUggQ42yLc='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
