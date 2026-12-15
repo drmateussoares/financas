@@ -72,7 +72,7 @@ const pick = async (p, label, file) => { const [fc] = await Promise.all([p.waitF
   const snaps = await p.evaluate(async () => (await MF.session.listSnapshots()).length); ok('histórico: cópias criadas antes das importações', snaps >= 4, String(snaps));
   const restored = await p.evaluate(async () => { const list = await MF.session.listSnapshots(); const old = list.find(x => /^Antes de importar fatura-ficticia/.test(x.reason)); const st = await MF.session.openSnapshot(old); return st.transactions.filter(t => t.importId).length; });
   ok('histórico: cópia antiga abre (sem as importações posteriores)', restored === 0, String(restored));
-  await p.click('.side .nav-i[data-r="config"]'); await p.waitForSelector('text=Versões anteriores dos dados'); ok('Configurações: lista de versões anteriores', (await p.locator('button:has-text("Restaurar")').count()) >= 1);
+  await p.click('.side .nav-i[data-r="config"]'); await p.waitForSelector('text=Versões anteriores dos dados'); ok('Configurações: lista de versões anteriores', await p.waitForSelector('button:has-text("Restaurar")', { timeout: 10000 }).then(() => true, () => false));
   // Dívidas: estratégia de liberação de caixa
   ok('payoffPlan "fluxo" roda', await p.evaluate(() => { const r = MF.engine.payoffPlan(MF.session.state.debts, 500, 'fluxo'); return r.method === 'fluxo' && r.debts.length >= 0; }));
   ok('sem erros de JavaScript/CSP', errs.length === 0, errs.join(' | ').slice(0, 300));
