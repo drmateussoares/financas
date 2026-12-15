@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-br98O1Z/E7b0QAn50pQjRUVndtU/mgajkhZ+gW7zpFo='; style-src 'sha256-qN1FM+fCAyi0i2Sqe8kuuhAwpdObHsjGC27DlDmhWpw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-A0baAMFbOmWCaxmq+QY6aF2nU7bSjwpoASwVqiMmVPU='; style-src 'sha256-qN1FM+fCAyi0i2Sqe8kuuhAwpdObHsjGC27DlDmhWpw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -352,8 +352,8 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '780c91ef6b9e';
-MF.APP_VERSION = '1.2.0';
+MF.BUILD = '832c647e6f07';
+MF.APP_VERSION = '1.3.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1315,7 +1315,7 @@ MF.ui = (() => {
       const box = h('div', { class: 'modal ' + (opts.wide ? 'wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
         h('header', null, h('h2', null, title), opts.locked ? null : iconBtn('x', 'Fechar', () => close(null))),
         h('div', { class: 'modal-b' }, body),
-        actions.length ? h('footer', null, actions.map(a => btn(a.label, async () => { if (a.validate && !(await a.validate())) return; close(a.value !== undefined ? a.value : (a.get ? a.get() : true)); }, a.cls || ''))) : null);
+        actions.length ? h('footer', null, actions.map(a => btn(a.label, async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { if (a.validate && !(await a.validate())) return; close(a.value !== undefined ? a.value : (a.get ? a.get() : true)); } finally { b.disabled = false; } }, a.cls || ''))) : null);
       const ov = h('div', { class: 'overlay', on: { mousedown: e => { if (e.target === ov && !opts.locked) close(null); } } }, box);
       document.body.appendChild(ov); document.addEventListener('keydown', onKey);
       setTimeout(() => { const f = box.querySelector('input,select,textarea,button.primary'); if (f) f.focus(); }, 30);
@@ -1375,7 +1375,9 @@ MF.ui = (() => {
       const el = input(f.type || 'text', vals[f.key], v => { vals[f.key] = v; }, { options: typeof f.options === 'function' ? f.options() : f.options, allowEmpty: f.allowEmpty, placeholder: f.placeholder, label: f.label });
       return h('label', { class: 'fld' + (f.full ? ' full' : '') + (f.type === 'bool' ? ' chk' : '') }, h('span', null, f.label, f.required ? ' *' : ''), el, f.help ? h('small', null, f.help) : null);
     }));
-    return modal(title, h('form', { on: { submit: e => e.preventDefault() } }, body), [{ label: 'Cancelar', value: null }, {
+    // Enter em qualquer campo envia o formulário (clica no botão principal); evita envio duplicado
+    const formEl = h('form', { on: { submit: e => { e.preventDefault(); const b = e.target.closest('.modal') && e.target.closest('.modal').querySelector('footer .primary'); if (b && !b.disabled) b.click(); } } }, body, h('button', { type: 'submit', hidden: true, tabindex: '-1', 'aria-hidden': 'true' }));
+    return modal(title, formEl, [{ label: 'Cancelar', value: null }, {
       label: opts.submit || 'Salvar', cls: 'primary', get: () => vals,
       validate: () => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); for (const f of fields) if (f.required && (vals[f.key] === null || vals[f.key] === undefined || vals[f.key] === '')) { toast(`Preencha: ${f.label}`, 'err'); return false; } return true; },
     }], { wide: opts.wide });
@@ -1712,7 +1714,7 @@ MF.app = (() => {
     const fail = e => { err.className = 'auth-err'; err.textContent = e.message || String(e); };
     const choice = (ic, title, text, fn) => h('button', { type: 'button', class: 'choice', on: { click: () => fn().catch(fail) } }, icon(ic, 24), h('div', null, h('b', null, title), h('small', null, text)));
     authShell(h('div', { class: 'auth-form' }, h('h2', null, 'De onde vêm seus dados?'),
-      choice('upload', 'Carregar a base inicial', 'Arquivo dados-iniciais-mateus.json (gerado a partir dos seus documentos). Você revisa antes de confirmar.', async () => {
+      choice('upload', 'Carregar a base inicial', 'Arquivo .json de base inicial (gerado a partir dos seus documentos). Você revisa antes de confirmar.', async () => {
         const f = await UI.pickFile('.json,application/json'); if (!f) return;
         const j = JSON.parse(await f.text()); if (j.format !== 'mfin-seed') throw new Error('Este arquivo não é a base inicial.');
         busy('Criando cofre criptografado…'); const state = MF.schema.migrate({ ...MF.schema.defaults(), ...j.state, meta: { ...MF.schema.defaults().meta, ...j.state.meta } });
@@ -1885,6 +1887,8 @@ MF.app = (() => {
 
   /* ------------------------------ BOOT ------------------------------- */
   async function boot() {
+    // Anti-clickjacking: GitHub Pages não permite o cabeçalho frame-ancestors/X-Frame-Options; recusa rodar dentro de outro site.
+    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, o Meu Financeiro não pode ser aberto dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
     applyTheme();
     if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     if (!globalThis.crypto || !crypto.subtle) { authShell(UI.note('Este navegador não oferece criptografia (Web Crypto). Abra o app por https:// (ex.: Netlify/GitHub Pages) ou em um navegador atualizado.', 'warn')); return; }
@@ -2108,7 +2112,7 @@ MF.app = (() => {
     root.appendChild(card('Faturamento, recebimento e lucro efetivo — 12 meses', [
       UI.barChart({ labels: months, xFmt: U.ymLabel, series: [{ name: 'Faturado (notas)', color: '#93c5fd', values: rowsM.map(r => r.fiscal || 0) }, { name: 'Recebido', color: '#16a34a', values: rowsM.map(r => r.recv) }, { name: 'Lucro efetivo', color: '#2563eb', values: rowsM.map(r => r.recv ? r.lucro : 0) }] }),
       table({ rows: rowsM, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'fiscal', label: 'Faturado (fiscal)', type: 'money' }, { key: 'recv', label: 'Recebido', type: 'money' }, { key: 'tax', label: 'Impostos', type: 'money' }, { key: 'prof', label: 'Despesas profissionais', type: 'money' }, { key: 'lucro', label: 'Lucro efetivo', type: 'money' }, { key: 'ma3', label: 'Média móvel 3m', type: 'money' }] }),
-      formula(null, ['Faturado = notas fiscais emitidas (histórico informado). Não é somado à média financeira e não equivale ao que entrou na conta.', 'Recebido = lançamentos com situação "Recebido". Impostos = recebido × alíquota (do lançamento ou da premissa).', 'Despesas profissionais = despesas fixas marcadas como "Profissional" (Zélia, custos PJ) + parcelas de dívidas profissionais (equipamentos).', 'Lucro efetivo = recebido − impostos − despesas profissionais. Médias móveis de 3, 6 e 12 meses consideram apenas meses com recebimento.'])], { icon: 'chart' }));
+      formula(null, ['Faturado = notas fiscais emitidas (histórico informado). Não é somado à média financeira e não equivale ao que entrou na conta.', 'Recebido = lançamentos com situação "Recebido". Impostos = recebido × alíquota (do lançamento ou da premissa).', 'Despesas profissionais = despesas fixas marcadas como "Profissional" (ex.: secretária, custos PJ) + parcelas de dívidas profissionais (equipamentos).', 'Lucro efetivo = recebido − impostos − despesas profissionais. Médias móveis de 3, 6 e 12 meses consideram apenas meses com recebimento.'])], { icon: 'chart' }));
     root.appendChild(card('Histórico fiscal (notas emitidas)', table({ rows: s.medFiscal, search: false, onEdit: (r, k, v) => M('Histórico fiscal', st => { const x = st.medFiscal.find(q => q.ym === r.ym); if (x) x[k] = v; }), onDelete: r => M('Mês fiscal excluído', st => { st.medFiscal = st.medFiscal.filter(q => q.ym !== r.ym); }), columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'gross', label: 'Valor bruto das notas', type: 'money', editable: true, sum: true }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) }] }),
       { actions: btn('Mês', async () => { const v = await UI.form('Mês fiscal', [{ key: 'ym', label: 'Mês', type: 'ym', required: true }, { key: 'gross', label: 'Valor bruto', type: 'money', required: true }]); if (v) M('Mês fiscal adicionado', st => { st.medFiscal.push({ ...v, prov: 'inf' }); st.medFiscal.sort((a, b) => a.ym < b.ym ? -1 : 1); }); }, 'sm ghost', 'plus') }));
   }
@@ -2259,7 +2263,7 @@ MF.app = (() => {
     root.appendChild(card('Histórico de transferências (acertos)', table({ rows: [...s.shared.transfers].sort((a, b) => a.date < b.date ? 1 : -1), onDelete: async r => { if (await UI.confirmBox('Excluir acerto?', { danger: true })) M('Acerto excluído', st => { st.shared.transfers = st.shared.transfers.filter(q => q.id !== r.id); }); },
       onEdit: (r, k, v) => M('Acerto', st => { const x = st.shared.transfers.find(q => q.id === r.id); if (x) x[k] = v; }),
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${P} → eu`], ['out', `Eu → ${P}`]], editable: true }, { key: 'value', label: 'Valor', type: 'money', editable: true }, { key: 'note', label: 'Obs.', editable: true }] }), { icon: 'refresh' }));
-    root.appendChild(formula('Regras para não duplicar', [`As partes fixas de ${P} reduzem o custo das despesas (aluguel, Antônia). Elas NÃO entram como renda — por isso o painel mostra o custo líquido.`, 'Uma compra compartilhada paga no seu cartão entra no cartão pelo valor total; a parte do(a) parceiro(a) volta pelo acerto do dia ' + (s.assumptions.partnerSettlementDay || 22) + ' e é registrada como transferência (reembolso), nunca como receita profissional.', 'Saldo pendente = (partes fixas + parte dele(a) nas compras que você pagou) − (sua parte nas compras que ele(a) pagou) − transferências recebidas + transferências enviadas.']));
+    root.appendChild(formula('Regras para não duplicar', [`As partes fixas de ${P} reduzem o custo das despesas (ex.: aluguel, funcionária doméstica). Elas NÃO entram como renda — por isso o painel mostra o custo líquido.`, 'Uma compra compartilhada paga no seu cartão entra no cartão pelo valor total; a parte do(a) parceiro(a) volta pelo acerto do dia ' + (s.assumptions.partnerSettlementDay || 22) + ' e é registrada como transferência (reembolso), nunca como receita profissional.', 'Saldo pendente = (partes fixas + parte dele(a) nas compras que você pagou) − (sua parte nas compras que ele(a) pagou) − transferências recebidas + transferências enviadas.']));
   };
 
   /* ============================= LIQUIDEZ ============================ */

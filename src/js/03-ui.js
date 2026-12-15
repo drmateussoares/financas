@@ -1,0 +1,292 @@
+/* =====================================================================
+ * UI — construção de DOM segura (sempre textContent, nunca innerHTML),
+ * ícones, modais, formulários, tabela editável e gráficos SVG próprios.
+ * ===================================================================== */
+MF.ui = (() => {
+  const U = MF.util, SVGNS = 'http://www.w3.org/2000/svg';
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
+      else if (k === 'style') Object.assign(el.style, v);
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k in el && k !== 'list' && k !== 'form' && typeof v !== 'string') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    append(el, kids); return el;
+  }
+  function append(el, kids) {
+    for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; el.appendChild(c instanceof Node ? c : document.createTextNode(String(c))); }
+    return el;
+  }
+  function s(tag, attrs, ...kids) {
+    const el = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) { if (k === 'text') el.textContent = v; else if (k === 'on') for (const [e, f] of Object.entries(v)) el.addEventListener(e, f); else el.setAttribute(k, v); }
+    for (const c of kids.flat()) if (c) el.appendChild(c); return el;
+  }
+  const clear = el => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+
+  /* ------------------------------ ÍCONES ------------------------------ */
+  const P = {
+    home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', income: 'M12 3v14m0 0l-5-5m5 5l5-5M4 21h16', expense: 'M12 21V7m0 0l-5 5m5-5l5 5M4 3h16',
+    users: 'M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 19v-1a4 4 0 00-3-3.9M16 3.1a3.5 3.5 0 010 6.8',
+    calendar: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2', bank: 'M3 9l9-6 9 6M5 9v9M9 9v9M15 9v9M19 9v9M3 21h18',
+    card: 'M2 6h20v12H2zM2 10h20M6 15h4', trend: 'M3 17l6-6 4 4 8-8M15 7h6v6', bitcoin: 'M9 4v16M13 4v2M13 18v2M7 6h7.5a3 3 0 010 6H7M7 12h8.5a3 3 0 010 6H7',
+    chart: 'M3 3v18h18M7 15l4-5 3 3 5-7', target: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z',
+    building: 'M4 21V5l8-3 8 3v16M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+    check: 'M9 11l3 3 8-8M20 12v7H4V5h11', settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+    lock: 'M5 11h14v10H5zM8 11V7a4 4 0 118 0v4', sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+    undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', plus: 'M12 5v14M5 12h14', search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 21h16', upload: 'M12 21V9m0 0l-4 4m4-4l4 4M4 3h16',
+    refresh: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5', x: 'M6 6l12 12M18 6L6 18', menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+    info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', cloud: 'M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z', pie: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+  };
+  const icon = (name, size = 20) => s('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: P[name] || P.info }));
+
+  /* ----------------------------- BÁSICOS ----------------------------- */
+  const money = (v, cls = '') => h('span', { class: 'money ' + cls + (U.isNum(v) && v < 0 ? ' neg' : '') }, U.brl(v));
+  const PROV = { doc: ['Documento', 'b-doc', 'Extraído de documento anexado (contracheque/extrato).'], inf: ['Informado', 'b-inf', 'Informado por você na base consolidada.'], est: ['Estimado', 'b-est', 'Estimativa ou valor derivado — confira.'], unk: ['Desconhecido', 'b-unk', 'Dado ausente.'] };
+  const prov = p => p && PROV[p] ? h('span', { class: 'badge ' + PROV[p][1], title: PROV[p][2] }, PROV[p][0]) : null;
+  const badge = (text, kind = '') => h('span', { class: 'badge ' + kind }, text);
+  const btn = (label, onClick, cls = '', ic) => h('button', { type: 'button', class: 'btn ' + cls, on: { click: onClick } }, ic ? icon(ic, 18) : null, label ? h('span', null, label) : null);
+  const iconBtn = (ic, title, onClick, cls = '') => h('button', { type: 'button', class: 'icon-btn ' + cls, title, 'aria-label': title, on: { click: onClick } }, icon(ic, 18));
+  const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || '') },
+    title ? h('header', { class: 'card-h' }, h('h3', null, opts.icon ? icon(opts.icon, 18) : null, title), opts.actions ? h('div', { class: 'card-actions' }, opts.actions) : null) : null,
+    h('div', { class: 'card-b' }, body));
+  const kpi = (label, value, opts = {}) => h('div', { class: 'kpi ' + (opts.tone || '') }, h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null);
+  const progress = (frac, tone = '') => h('div', { class: 'progress ' + tone }, h('div', { style: { width: (U.clamp(frac || 0, 0, 1) * 100).toFixed(1) + '%' } }));
+  const note = (text, kind = 'info') => h('div', { class: 'note note-' + kind }, icon(kind === 'warn' ? 'alert' : 'info', 18), h('div', null, text));
+  /** Bloco "Como calculamos" — transparência das fórmulas */
+  const formula = (title, lines) => h('details', { class: 'formula' }, h('summary', null, icon('info', 16), title || 'Como calculamos'), h('div', null, lines.map(l => h('p', null, l))));
+  const tabs = (items, current, onPick) => h('div', { class: 'tabs', role: 'tablist' }, items.map(([k, label]) => h('button', { type: 'button', role: 'tab', class: 'tab' + (k === current ? ' on' : ''), 'aria-selected': k === current ? 'true' : 'false', on: { click: () => onPick(k) } }, label)));
+
+  /* ---------------------------- TOAST/MODAL --------------------------- */
+  function toast(text, kind = 'ok', ms = 3200) {
+    const host = document.getElementById('toasts'); if (!host) return;
+    const t = h('div', { class: 'toast t-' + kind, role: 'status' }, text); host.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+  }
+  function modal(title, body, actions = [], opts = {}) {
+    return new Promise(resolve => {
+      const prev = document.activeElement;
+      const close = v => { ov.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); resolve(v); };
+      const onKey = e => { if (e.key === 'Escape' && !opts.locked) close(null); };
+      const box = h('div', { class: 'modal ' + (opts.wide ? 'wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', null, h('h2', null, title), opts.locked ? null : iconBtn('x', 'Fechar', () => close(null))),
+        h('div', { class: 'modal-b' }, body),
+        actions.length ? h('footer', null, actions.map(a => btn(a.label, async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { if (a.validate && !(await a.validate())) return; close(a.value !== undefined ? a.value : (a.get ? a.get() : true)); } finally { b.disabled = false; } }, a.cls || ''))) : null);
+      const ov = h('div', { class: 'overlay', on: { mousedown: e => { if (e.target === ov && !opts.locked) close(null); } } }, box);
+      document.body.appendChild(ov); document.addEventListener('keydown', onKey);
+      setTimeout(() => { const f = box.querySelector('input,select,textarea,button.primary'); if (f) f.focus(); }, 30);
+    });
+  }
+  /** Grade de escolhas grandes (bom para o dedo no iPhone). Resolve com a chave escolhida ou null. */
+  function choose(title, items) {
+    return new Promise(resolve => {
+      const done = v => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+      const onKey = e => { if (e.key === 'Escape') done(null); };
+      const ov = h('div', { class: 'overlay', on: { mousedown: e => { if (e.target === ov) done(null); } } },
+        h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', null, h('h2', null, title), iconBtn('x', 'Fechar', () => done(null))),
+          h('div', { class: 'modal-b' }, h('div', { class: 'quick-grid' }, items.map(([k, l, ic]) => h('button', { type: 'button', class: 'choice sm', on: { click: () => done(k) } }, icon(ic, 22), h('b', null, l)))))));
+      document.body.appendChild(ov); document.addEventListener('keydown', onKey);
+      setTimeout(() => { const b = ov.querySelector('.choice'); if (b) b.focus(); }, 30);
+    });
+  }
+  const confirmBox = (text, opts = {}) => modal(opts.title || 'Confirmar', h('p', null, text), [{ label: 'Cancelar', value: false }, { label: opts.ok || 'Confirmar', value: true, cls: opts.danger ? 'danger' : 'primary' }]);
+  const alertBox = (title, body) => modal(title, typeof body === 'string' ? h('p', null, body) : body, [{ label: 'Entendi', value: true, cls: 'primary' }]);
+  function askPassword(title, text) {
+    const inp = h('input', { type: 'password', autocomplete: 'current-password', class: 'inp' });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('.modal').querySelector('footer .primary').click(); });
+    return modal(title, h('div', null, text ? h('p', null, text) : null, h('label', { class: 'fld' }, h('span', null, 'Senha'), inp)), [{ label: 'Cancelar', value: null }, { label: 'OK', cls: 'primary', get: () => inp.value }]);
+  }
+
+  /* ----------------------------- CAMPOS ------------------------------ */
+  /** Converte valor do modelo → texto do input e de volta, por tipo. */
+  const fieldIO = {
+    money: { show: v => U.isNum(v) ? U.num(v, 2) : '', read: t => U.parseNum(t), attrs: { inputmode: 'decimal', placeholder: '0,00' } },
+    num: { show: v => U.isNum(v) ? U.numMax(v, 8) : '', read: t => U.parseNum(t), attrs: { inputmode: 'decimal' } },
+    pct: { show: v => U.isNum(v) ? U.numMax(v, 4) : '', read: t => U.parseNum(t), attrs: { inputmode: 'decimal', placeholder: '%' } },
+    int: { show: v => U.isNum(v) ? String(v) : '', read: t => { const n = U.parseNum(t); return n === null ? null : Math.round(n); }, attrs: { inputmode: 'numeric' } },
+    day: { show: v => U.isNum(v) ? String(v) : '', read: t => { const n = U.parseNum(t); return n === null ? null : U.clamp(Math.round(n), 1, 31); }, attrs: { inputmode: 'numeric', placeholder: 'dia' } },
+    text: { show: v => v ?? '', read: t => U.clean(t).trim() },
+    textarea: { show: v => v ?? '', read: t => U.clean(t, 3000).replace(/\s+$/, '') },
+    date: { show: v => v || '', read: t => t || null, type: 'date' },
+    ym: { show: v => v || '', read: t => t || null, type: 'month' },
+  };
+  function input(type, value, onChange, opts = {}) {
+    if (type === 'select') {
+      const sel = h('select', { class: 'inp', 'aria-label': opts.label || '' }, (opts.allowEmpty ? [h('option', { value: '' }, '—')] : []).concat((opts.options || []).map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l))));
+      sel.addEventListener('change', () => onChange(sel.value === '' ? null : sel.value)); return sel;
+    }
+    if (type === 'bool') { const c = h('input', { type: 'checkbox', checked: !!value, 'aria-label': opts.label || '' }); c.addEventListener('change', () => onChange(c.checked)); return c; }
+    const io = fieldIO[type] || fieldIO.text;
+    const el = type === 'textarea' ? h('textarea', { class: 'inp', rows: 3 }) : h('input', { class: 'inp', type: io.type || 'text', ...(io.attrs || {}), ...(opts.placeholder ? { placeholder: opts.placeholder } : {}), 'aria-label': opts.label || '' });
+    el.value = io.show(value); el.classList.add('t-' + type);
+    el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
+    if (opts.size) el.size = opts.size;
+    return el;
+  }
+  /** Formulário em modal. fields: [{key,label,type,options,required,help}] → Promise<valores|null> */
+  function form(title, fields, initial = {}, opts = {}) {
+    const vals = { ...initial };
+    const body = h('div', { class: 'form-grid' }, fields.map(f => {
+      if (f.type === 'section') return h('h4', { class: 'form-sec' }, f.label);
+      const el = input(f.type || 'text', vals[f.key], v => { vals[f.key] = v; }, { options: typeof f.options === 'function' ? f.options() : f.options, allowEmpty: f.allowEmpty, placeholder: f.placeholder, label: f.label });
+      return h('label', { class: 'fld' + (f.full ? ' full' : '') + (f.type === 'bool' ? ' chk' : '') }, h('span', null, f.label, f.required ? ' *' : ''), el, f.help ? h('small', null, f.help) : null);
+    }));
+    // Enter em qualquer campo envia o formulário (clica no botão principal); evita envio duplicado
+    const formEl = h('form', { on: { submit: e => { e.preventDefault(); const b = e.target.closest('.modal') && e.target.closest('.modal').querySelector('footer .primary'); if (b && !b.disabled) b.click(); } } }, body, h('button', { type: 'submit', hidden: true, tabindex: '-1', 'aria-hidden': 'true' }));
+    return modal(title, formEl, [{ label: 'Cancelar', value: null }, {
+      label: opts.submit || 'Salvar', cls: 'primary', get: () => vals,
+      validate: () => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); for (const f of fields) if (f.required && (vals[f.key] === null || vals[f.key] === undefined || vals[f.key] === '')) { toast(`Preencha: ${f.label}`, 'err'); return false; } return true; },
+    }], { wide: opts.wide });
+  }
+
+  /* ------------------------- TABELA EDITÁVEL ------------------------- */
+  /** columns: [{key,label,type,options,editable,get(row),fmt(row),align,cls,sum}] */
+  function table(o) {
+    let q = '';
+    const wrap = h('div', { class: 'tbl-wrap' });
+    const tools = o.search !== false && o.rows.length > 6 ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search' }); i.addEventListener('input', () => { q = U.norm(i.value); render(); }); return i; })()), o.filters || null) : (o.filters ? h('div', { class: 'tbl-tools' }, o.filters) : null);
+    const scroller = h('div', { class: 'tbl-scroll' });
+    function cell(row, c) {
+      const v = c.get ? c.get(row) : row[c.key];
+      const editable = typeof c.editable === 'function' ? c.editable(row) : c.editable;
+      if (editable && o.onEdit) return input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label, size: c.size });
+      if (c.fmt) { const r = c.fmt(row, v); return r instanceof Node ? r : document.createTextNode(r ?? ''); }
+      if (c.type === 'money') return money(v);
+      if (c.type === 'pct') return document.createTextNode(U.isNum(v) ? U.numMax(v, 2) + '%' : '—');
+      if (c.type === 'date') return document.createTextNode(U.fmtDate(v));
+      if (c.type === 'ym') return document.createTextNode(U.ymLabel(v));
+      if (c.type === 'select') { const op = (typeof c.options === 'function' ? c.options(row) : c.options || []).find(x => String(x[0]) === String(v)); return document.createTextNode(op ? op[1] : (v ?? '—')); }
+      if (c.type === 'bool') return document.createTextNode(v ? 'Sim' : 'Não');
+      if (c.type === 'num') return document.createTextNode(U.isNum(v) ? U.numMax(v, 8) : '—');
+      return document.createTextNode(v === null || v === undefined || v === '' ? '—' : String(v));
+    }
+    function render() {
+      const rows = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = c.get ? c.get(r) : r[c.key]; return typeof v === 'object' ? '' : v; }).join(' ')).includes(q)) : o.rows;
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') },
+        h('thead', null, h('tr', null, o.columns.map(c => h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || '') }, c.label)), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
+        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: o.rowClass ? o.rowClass(r) || '' : '' }, o.columns.map(c => h('td', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
+          o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
+          : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
+        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '' }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+      clear(scroller).appendChild(t);
+    }
+    render(); return append(wrap, [tools, scroller]);
+  }
+
+  /* ----------------------------- GRÁFICOS ---------------------------- */
+  let tipEl = null;
+  function tip(e, lines) {
+    if (!tipEl) { tipEl = h('div', { class: 'chart-tip', role: 'tooltip' }); document.body.appendChild(tipEl); }
+    clear(tipEl); lines.forEach(l => tipEl.appendChild(h('div', { class: l.cls || '' }, l.color ? h('i', { style: { background: l.color } }) : null, l.text)));
+    tipEl.style.display = 'block';
+    const x = (e.touches ? e.touches[0].clientX : e.clientX), y = (e.touches ? e.touches[0].clientY : e.clientY);
+    const w = tipEl.offsetWidth; tipEl.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x + 12)) + 'px'; tipEl.style.top = Math.max(8, y - tipEl.offsetHeight - 12) + 'px';
+  }
+  const hideTip = () => { if (tipEl) tipEl.style.display = 'none'; };
+  function niceTicks(min, max, n = 5) {
+    if (min === max) { max = min + 1; }
+    const span = max - min, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), r = step0 / mag;
+    const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step; const t = [];
+    for (let v = lo; v <= hi + step / 2; v += step) t.push(Math.abs(v) < 1e-9 ? 0 : v); return t;
+  }
+  /** Gráfico de linhas multi-série. labels: array de rótulos (ym); series:[{name,color,values,dash}] */
+  function lineChart({ labels, series, height = 260, yFmt = U.brlShort, xFmt = U.ymLabel, markers = [], zero = true, area = false }) {
+    const W = 760, H = height, L = 64, R = 12, T = 14, B = 30;
+    const all = series.flatMap(x => x.values).filter(U.isNum); if (!all.length) return h('div', { class: 'chart-empty' }, 'Sem dados para o gráfico.');
+    let mn = Math.min(...all), mx = Math.max(...all); if (zero) { mn = Math.min(0, mn); mx = Math.max(0, mx); }
+    const ticks = niceTicks(mn, mx); mn = ticks[0]; mx = ticks[ticks.length - 1];
+    const X = i => L + (labels.length < 2 ? 0 : i * (W - L - R) / (labels.length - 1)), Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn || 1));
+    const g = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': series.map(x => x.name).join(', ') });
+    ticks.forEach(t => { g.appendChild(s('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), class: t === 0 ? 'grid zero' : 'grid' })); g.appendChild(s('text', { x: L - 6, y: Y(t) + 4, class: 'ax', 'text-anchor': 'end', text: yFmt(t) })); });
+    const every = Math.max(1, Math.ceil(labels.length / 8));
+    labels.forEach((l, i) => { if (i % every === 0 || i === labels.length - 1) g.appendChild(s('text', { x: X(i), y: H - 8, class: 'ax', 'text-anchor': 'middle', text: xFmt(l) })); });
+    markers.forEach(m => { const i = labels.indexOf(m.at); if (i < 0) return; g.appendChild(s('line', { x1: X(i), x2: X(i), y1: T, y2: H - B, class: 'marker' })); g.appendChild(s('text', { x: X(i) + 4, y: T + 10, class: 'ax mk', text: m.label })); });
+    series.forEach(sr => {
+      let d = ''; sr.values.forEach((v, i) => { if (!U.isNum(v)) return; d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); });
+      if (area && d) g.appendChild(s('path', { d: d + `L${X(sr.values.length - 1)} ${Y(Math.max(mn, 0))}L${X(0)} ${Y(Math.max(mn, 0))}Z`, fill: sr.color, opacity: 0.12 }));
+      g.appendChild(s('path', { d, fill: 'none', stroke: sr.color, 'stroke-width': 2.4, 'stroke-dasharray': sr.dash || null, 'stroke-linejoin': 'round' }));
+    });
+    const cursor = s('line', { y1: T, y2: H - B, class: 'cursor', x1: -10, x2: -10 }); g.appendChild(cursor);
+    const hit = s('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' });
+    const move = e => {
+      const r = g.getBoundingClientRect(); const cx = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * W / r.width;
+      const i = U.clamp(Math.round((cx - L) / ((W - L - R) / Math.max(1, labels.length - 1))), 0, labels.length - 1);
+      cursor.setAttribute('x1', X(i)); cursor.setAttribute('x2', X(i));
+      tip(e, [{ text: xFmt(labels[i]), cls: 'tt-h' }, ...series.map(sr => ({ color: sr.color, text: `${sr.name}: ${U.brl(sr.values[i])}` }))]);
+    };
+    hit.addEventListener('mousemove', move); hit.addEventListener('touchstart', move, { passive: true }); hit.addEventListener('touchmove', move, { passive: true });
+    hit.addEventListener('mouseleave', () => { hideTip(); cursor.setAttribute('x1', -10); cursor.setAttribute('x2', -10); });
+    g.appendChild(hit);
+    return h('div', { class: 'chart-box' }, g, legend(series));
+  }
+  const legend = series => h('div', { class: 'legend' }, series.map(sr => h('span', null, h('i', { style: { background: sr.color } }), sr.name)));
+  /** Barras (agrupadas ou empilhadas), valores podem ser negativos. */
+  function barChart({ labels, series, height = 240, stacked = false, yFmt = U.brlShort, xFmt = x => x }) {
+    const W = 760, H = height, L = 64, R = 10, T = 12, B = 30;
+    const tot = labels.map((_, i) => stacked ? [U.sum(series, sr => Math.max(0, sr.values[i] || 0)), U.sum(series, sr => Math.min(0, sr.values[i] || 0))] : series.map(sr => sr.values[i] || 0)).flat();
+    if (!tot.length) return h('div', { class: 'chart-empty' }, 'Sem dados.');
+    const ticks = niceTicks(Math.min(0, ...tot), Math.max(0, ...tot)); const mn = ticks[0], mx = ticks[ticks.length - 1];
+    const Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn || 1));
+    const g = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img' });
+    ticks.forEach(t => { g.appendChild(s('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t), class: t === 0 ? 'grid zero' : 'grid' })); g.appendChild(s('text', { x: L - 6, y: Y(t) + 4, class: 'ax', 'text-anchor': 'end', text: yFmt(t) })); });
+    const bw = (W - L - R) / labels.length; const every = Math.max(1, Math.ceil(labels.length / 12));
+    labels.forEach((lab, i) => {
+      const x0 = L + i * bw; let pos = 0, neg = 0;
+      series.forEach((sr, j) => {
+        const v = sr.values[i] || 0; if (!v) return;
+        let y1, y2, x, w;
+        if (stacked) { const base = v >= 0 ? pos : neg; y1 = Y(base + v); y2 = Y(base); if (v >= 0) pos += v; else neg += v; x = x0 + bw * 0.18; w = bw * 0.64; }
+        else { const gw = bw * 0.76 / series.length; x = x0 + bw * 0.12 + j * gw; w = gw * 0.9; y1 = Y(Math.max(0, v)); y2 = Y(Math.min(0, v)); }
+        const r = s('rect', { x, y: Math.min(y1, y2), width: Math.max(1, w), height: Math.max(1, Math.abs(y2 - y1)), rx: 3, fill: sr.color });
+        r.addEventListener('mousemove', e => tip(e, [{ text: xFmt(lab), cls: 'tt-h' }, ...series.map(q => ({ color: q.color, text: `${q.name}: ${U.brl(q.values[i])}` }))]));
+        r.addEventListener('touchstart', e => tip(e, [{ text: xFmt(lab), cls: 'tt-h' }, ...series.map(q => ({ color: q.color, text: `${q.name}: ${U.brl(q.values[i])}` }))]), { passive: true });
+        r.addEventListener('mouseleave', hideTip); g.appendChild(r);
+      });
+      if (i % every === 0) g.appendChild(s('text', { x: x0 + bw / 2, y: H - 8, class: 'ax', 'text-anchor': 'middle', text: xFmt(lab) }));
+    });
+    return h('div', { class: 'chart-box' }, g, series.length > 1 ? legend(series) : null);
+  }
+  function donut(items, center, size = 200) {
+    const total = U.sum(items, i => Math.max(0, i.value)); const R = 80, r = 52, C = 100;
+    const g = s('svg', { viewBox: '0 0 200 200', class: 'donut', width: size, height: size, role: 'img' });
+    if (!total) { g.appendChild(s('circle', { cx: C, cy: C, r: (R + r) / 2, fill: 'none', class: 'grid', 'stroke-width': R - r })); }
+    let a0 = -Math.PI / 2;
+    items.filter(i => i.value > 0).forEach(it => {
+      const a1 = a0 + (it.value / total) * Math.PI * 2 - 1e-6; const big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = (rad, a) => `${C + rad * Math.cos(a)} ${C + rad * Math.sin(a)}`;
+      const path = s('path', { d: `M${p(R, a0)}A${R} ${R} 0 ${big} 1 ${p(R, a1)}L${p(r, a1)}A${r} ${r} 0 ${big} 0 ${p(r, a0)}Z`, fill: it.color, class: 'seg' });
+      const f = e => tip(e, [{ text: it.label, cls: 'tt-h' }, { text: `${U.brl(it.value)} · ${U.pct(it.value / total)}` }]);
+      path.addEventListener('mousemove', f); path.addEventListener('touchstart', f, { passive: true }); path.addEventListener('mouseleave', hideTip);
+      g.appendChild(path); a0 = a1;
+    });
+    if (center) { g.appendChild(s('text', { x: C, y: C - 2, 'text-anchor': 'middle', class: 'donut-v', text: center[0] })); g.appendChild(s('text', { x: C, y: C + 16, 'text-anchor': 'middle', class: 'donut-l', text: center[1] })); }
+    return h('div', { class: 'donut-wrap' }, g, h('ul', { class: 'donut-leg' }, items.filter(i => i.value > 0).map(i => h('li', null, h('i', { style: { background: i.color } }), h('span', null, i.label), h('b', null, U.pct(i.value / (total || 1)))))));
+  }
+  function gauge(score, label) {
+    const g = s('svg', { viewBox: '0 0 200 120', class: 'gauge', role: 'img', 'aria-label': `Saúde financeira ${score} de 100` });
+    const arc = (a0, a1, cls, col) => { const p = a => `${100 + 80 * Math.cos(a)} ${100 + 80 * Math.sin(a)}`; return s('path', { d: `M${p(a0)}A80 80 0 0 1 ${p(a1)}`, class: cls, stroke: col || null, fill: 'none', 'stroke-width': 16, 'stroke-linecap': 'round' }); };
+    g.appendChild(arc(Math.PI, 2 * Math.PI - 0.001, 'g-bg'));
+    const col = score >= 80 ? '#16a34a' : score >= 65 ? '#65a30d' : score >= 50 ? '#d97706' : score >= 35 ? '#ea580c' : '#dc2626';
+    if (score > 0) g.appendChild(arc(Math.PI, Math.PI + Math.PI * U.clamp(score, 1, 100) / 100, '', col));
+    g.appendChild(s('text', { x: 100, y: 92, 'text-anchor': 'middle', class: 'gauge-v', text: String(score) }));
+    g.appendChild(s('text', { x: 100, y: 114, 'text-anchor': 'middle', class: 'gauge-l', fill: col, text: label }));
+    return g;
+  }
+  function download(name, content, type = 'application/json') {
+    const blob = content instanceof Blob ? content : new Blob([content], { type });
+    const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function pickFile(accept) {
+    return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
+  }
+  return { h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
+})();

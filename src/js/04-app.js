@@ -1,0 +1,376 @@
+/* =====================================================================
+ * APP — telas de acesso, onboarding, navegação, salvamento automático,
+ * desfazer, bloqueio por inatividade, backup, sincronização e atalhos.
+ * ===================================================================== */
+MF.views = MF.views || {};
+MF.app = (() => {
+  const U = MF.util, UI = MF.ui, { h, icon, btn, toast } = UI, S = MF.session;
+  const root = () => document.getElementById('app');
+  let route = 'painel', undo = [], saveTimer = null, syncTimer = null, lastActive = Date.now(), hiddenAt = null, idleTimer = null, saveState = 'ok', syncState = 'off';
+
+  const NAV = [
+    ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
+    ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
+    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
+    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
+  ];
+  const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
+
+  /* ----------------------------- ESTADO ------------------------------ */
+  const st = () => S.state;
+  /** Toda alteração passa por aqui: guarda desfazer, registra auditoria, salva e redesenha. */
+  function mutate(desc, fn, opts = {}) {
+    if (!S.state) return;
+    undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift();
+    fn(S.state);
+    S.state.meta.updatedAt = new Date().toISOString();
+    if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
+    scheduleSave();
+    if (!opts.noRender) render();
+  }
+  function scheduleSave() {
+    setSaveState('saving'); clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try { await S.save(); setSaveState('ok'); scheduleSync(); }
+      catch (e) { console.error(e); setSaveState('err'); toast('Erro ao salvar: ' + e.message, 'err', 6000); }
+    }, 250);
+  }
+  async function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await S.save(); setSaveState('ok'); } }
+  function doUndo() {
+    const u = undo.pop(); if (!u) { toast('Nada para desfazer.', 'info'); return; }
+    S.state = JSON.parse(u.snap); S.state.meta.updatedAt = new Date().toISOString();
+    S.state.audit.push({ ts: S.state.meta.updatedAt, desc: 'Desfeito: ' + u.desc });
+    scheduleSave(); render(); toast('Desfeito: ' + u.desc, 'info');
+  }
+  function setSaveState(x) {
+    saveState = x; const el = document.getElementById('save-ind'); if (!el) return;
+    el.className = 'save-ind s-' + x;
+    el.textContent = x === 'saving' ? 'Salvando…' : x === 'err' ? 'Erro ao salvar' : 'Salvo ✓';
+    if (x === 'ok') el.title = 'Salvo e criptografado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  /* --------------------------- ATUALIZAÇÃO ------------------------------ */
+  let updateInfo = null, swReg = null;
+  /** Consulta version.json (sempre da rede). Retorna {build, version} se houver versão diferente da aberta. */
+  async function checkUpdate(manual) {
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const v = await r.json();
+      updateInfo = v.build && v.build !== MF.BUILD ? v : null;
+      showUpdateBtn();
+      if (manual) toast(updateInfo ? `Nova versão disponível (v${v.version}).` : `Você já está na versão mais recente (v${MF.APP_VERSION}).`, updateInfo ? 'info' : 'ok');
+      return updateInfo;
+    } catch (e) { if (manual) toast('Não foi possível verificar agora (sem internet?).', 'err'); return null; }
+  }
+  function showUpdateBtn() {
+    const el = document.getElementById('upd-btn'); if (el) el.style.display = updateInfo ? '' : 'none';
+  }
+  /** Salva tudo, atualiza o service worker e recarrega a página na versão nova. */
+  async function applyUpdate() {
+    toast('Atualizando…', 'info', 8000);
+    try { await flushSave(); } catch (e) { }
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = swReg || await navigator.serviceWorker.getRegistration();
+        if (reg) { await reg.update().catch(() => { }); }
+      }
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    } catch (e) { }
+    S.lock();
+    location.reload();
+  }
+
+  /* ----------------------------- TEMA -------------------------------- */
+  function applyTheme() {
+    const t = S.state ? S.state.settings.theme : (localStorage.getItem('mf:theme') || 'auto');
+    const dark = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try { localStorage.setItem('mf:theme', t); } catch (e) { }
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0b1020' : '#4f46e5');
+  }
+
+  /* ------------------------- BLOQUEIO -------------------------------- */
+  function touch() { lastActive = Date.now(); }
+  function startIdle() {
+    clearInterval(idleTimer);
+    idleTimer = setInterval(() => { if (S.unlocked && Date.now() - lastActive > (S.state.settings.autoLockMin || 5) * 60000) lockNow('Bloqueado por inatividade.'); }, 10000);
+  }
+  async function lockNow(msg) {
+    try { await flushSave(); } catch (e) { }
+    clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
+    document.querySelectorAll('.overlay').forEach(o => o.remove());
+    showLogin(msg);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!S.unlocked) return;
+    if (document.hidden) { hiddenAt = Date.now(); flushSave().catch(() => { }); }
+    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
+  });
+  /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
+  function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
+  setInterval(autoPull, 120000);
+  setInterval(() => { if (S.unlocked && !document.hidden) checkUpdate(false); }, 10 * 60000);
+  window.addEventListener('online', autoPull);
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, touch, { passive: true }));
+
+  /* -------------------------- TELAS DE ACESSO ------------------------ */
+  function authShell(...content) {
+    const r = UI.clear(root()); r.className = 'auth';
+    r.appendChild(h('div', { class: 'auth-card' }, h('div', { class: 'brand big' }, h('div', { class: 'logo' }, icon('trend', 26)), h('div', null, h('b', null, MF.APP_NAME), h('small', null, 'Seu sistema financeiro pessoal, criptografado'))), ...content));
+  }
+  async function showLogin(msg) {
+    applyTheme();
+    const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Usuário' });
+    const p = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': 'Senha' });
+    try { u.value = localStorage.getItem('mf:lastUser') || ''; } catch (e) { }
+    const err = h('div', { class: 'auth-err', role: 'alert' }, msg || '');
+    const go = h('button', { class: 'btn primary block', type: 'submit' }, icon('lock', 18), h('span', null, 'Entrar'));
+    const f = h('form', { class: 'auth-form' }, h('label', { class: 'fld' }, h('span', null, 'Usuário'), u), h('label', { class: 'fld' }, h('span', null, 'Senha'), p), err, go,
+      h('button', { type: 'button', class: 'linkish', on: { click: forgot } }, 'Esqueci a senha'));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); go.disabled = true; err.textContent = 'Derivando chave (PBKDF2, 600 mil iterações)…';
+      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } enter(); }
+      catch (ex) { err.textContent = ex.message; go.disabled = false; if (ex.wait) countdown(go, err, ex.wait); }
+    });
+    authShell(f);
+    const sec = await S.getSec(); if (sec.lockUntil > Date.now()) countdown(go, err, sec.lockUntil - Date.now());
+    (u.value ? p : u).focus();
+  }
+  function countdown(go, err, ms) {
+    go.disabled = true; const end = Date.now() + ms;
+    const t = setInterval(() => { const left = Math.ceil((end - Date.now()) / 1000); if (left <= 0) { clearInterval(t); go.disabled = false; err.textContent = 'Pode tentar novamente.'; } else err.textContent = `Muitas tentativas. Aguarde ${left} s.`; }, 500);
+  }
+  async function forgot() {
+    const ok = await UI.modal('Esqueci a senha', h('div', null,
+      h('p', null, 'Por segurança, não existe recuperação: seus dados são criptografados com uma chave derivada da senha e ninguém (nem este app) consegue lê-los sem ela.'),
+      h('p', null, 'Se você tem um backup criptografado (ou a sincronização) com uma senha que lembra, pode apagar os dados deste aparelho e restaurar.')),
+      [{ label: 'Voltar', value: false }, { label: 'Apagar este aparelho e recomeçar', value: true, cls: 'danger' }]);
+    if (ok && await UI.confirmBox('Isto apaga TODOS os dados deste aparelho. Continuar?', { danger: true, ok: 'Apagar tudo' })) { await S.wipe(); onboarding(); }
+  }
+
+  /* ---------------------------- ONBOARDING --------------------------- */
+  function onboarding() {
+    applyTheme();
+    const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
+    const p1 = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password' });
+    const p2 = h('input', { class: 'inp', type: 'password', autocomplete: 'new-password' });
+    const meter = h('div', { class: 'meter' }, h('i')); const mlab = h('small');
+    p1.addEventListener('input', () => { const r = MF.crypto.strength(p1.value); meter.className = 'meter m' + r.score; mlab.textContent = `Força: ${r.label}${p1.value ? ` (~${r.bits} bits)` : ''}`; });
+    const ack = h('input', { type: 'checkbox' });
+    const err = h('div', { class: 'auth-err', role: 'alert' });
+    const step1 = h('form', { class: 'auth-form' },
+      h('h2', null, 'Bem-vindo! Vamos criar seu cofre'),
+      h('p', { class: 'muted' }, 'Tudo fica criptografado neste aparelho (AES-256-GCM). A senha nunca é guardada; sem ela os dados são ilegíveis — inclusive para mim.'),
+      h('label', { class: 'fld' }, h('span', null, 'Usuário'), u),
+      h('label', { class: 'fld' }, h('span', null, 'Senha (mín. 10 caracteres — prefira uma frase)'), p1, meter, mlab),
+      h('label', { class: 'fld' }, h('span', null, 'Confirme a senha'), p2),
+      h('label', { class: 'fld chk' }, ack, h('span', null, 'Entendo que, se eu esquecer a senha, só consigo recuperar por um backup.')),
+      err, h('button', { class: 'btn primary block', type: 'submit' }, 'Continuar'));
+    step1.addEventListener('submit', e => {
+      e.preventDefault(); err.textContent = '';
+      if (!u.value.trim()) return err.textContent = 'Informe um usuário.';
+      if (p1.value.length < 10) return err.textContent = 'A senha precisa ter pelo menos 10 caracteres.';
+      if (MF.crypto.strength(p1.value).score < 2) return err.textContent = 'Senha fraca. Use uma frase com palavras e números.';
+      if (p1.value !== p2.value) return err.textContent = 'As senhas não conferem.';
+      if (!ack.checked) return err.textContent = 'Confirme que entendeu a regra de recuperação.';
+      step2(u.value.trim(), p1.value);
+    });
+    authShell(step1); u.focus();
+  }
+  function step2(user, pass) {
+    const err = h('div', { class: 'auth-err', role: 'alert' });
+    const busy = t => { err.className = 'auth-info'; err.textContent = t; };
+    const fail = e => { err.className = 'auth-err'; err.textContent = e.message || String(e); };
+    const choice = (ic, title, text, fn) => h('button', { type: 'button', class: 'choice', on: { click: () => fn().catch(fail) } }, icon(ic, 24), h('div', null, h('b', null, title), h('small', null, text)));
+    authShell(h('div', { class: 'auth-form' }, h('h2', null, 'De onde vêm seus dados?'),
+      choice('upload', 'Carregar a base inicial', 'Arquivo .json de base inicial (gerado a partir dos seus documentos). Você revisa antes de confirmar.', async () => {
+        const f = await UI.pickFile('.json,application/json'); if (!f) return;
+        const j = JSON.parse(await f.text()); if (j.format !== 'mfin-seed') throw new Error('Este arquivo não é a base inicial.');
+        busy('Criando cofre criptografado…'); const state = MF.schema.migrate({ ...MF.schema.defaults(), ...j.state, meta: { ...MF.schema.defaults().meta, ...j.state.meta } });
+        await S.create(user, pass, state); try { localStorage.setItem('mf:lastUser', user); } catch (e) { }
+        route = 'conferencia'; enter(); toast('Base carregada. Revise a conferência e confirme.', 'ok', 6000);
+      }),
+      choice('download', 'Restaurar um backup criptografado', 'Arquivo .json exportado por este app (outro aparelho ou cópia de segurança).', async () => {
+        const f = await UI.pickFile('.json,application/json'); if (!f) return; const env = JSON.parse(await f.text());
+        let pw = pass; let state;
+        try { busy('Abrindo backup…'); state = await S.openEnvelope(env, pw); } catch (e) { pw = await UI.askPassword('Senha do backup', 'O backup foi criado com outra senha. Informe-a:'); if (!pw) return; state = await S.openEnvelope(env, pw); }
+        busy('Criando cofre…'); await S.create(user, pass, state); enter(); toast('Backup restaurado.', 'ok');
+      }),
+      choice('cloud', 'Conectar à minha sincronização', 'Já usa o app em outro aparelho com sincronização (GitHub Gist)? Traga os dados de lá.', async () => {
+        const v = await UI.form('Conectar sincronização', [{ key: 'token', label: 'Token do GitHub (escopo gist)', required: true }, { key: 'gistId', label: 'ID do Gist', required: true }]); if (!v) return;
+        busy('Baixando cofre…'); const env = await MF.sync.fetchRemote(v); if (!env) throw new Error('Nenhum cofre encontrado nesse Gist.');
+        let pw = pass, state; try { state = await S.openEnvelope(env, pw); } catch (e) { pw = await UI.askPassword('Senha da nuvem', 'O cofre da nuvem usa outra senha. Informe-a:'); if (!pw) return; state = await S.openEnvelope(env, pw); }
+        state.settings.sync = { ...state.settings.sync, ...v, enabled: true, salt: env.salt, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
+        await S.create(user, pass, state); await S.initSyncKey(pw === pass ? pass : pw); enter(); toast('Sincronizado com a nuvem.', 'ok');
+      }),
+      choice('plus', 'Começar vazio', 'Cadastrar tudo do zero.', async () => { busy('Criando cofre…'); await S.create(user, pass, MF.schema.defaults()); enter(); }),
+      err));
+  }
+
+  /* ----------------------------- SHELL ------------------------------- */
+  function enter() {
+    applyTheme(); startIdle(); touch();
+    const r = UI.clear(root()); r.className = 'shell';
+    const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('trend', 20)), h('b', null, MF.APP_NAME)), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
+      h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
+    const top = h('header', { class: 'top' },
+      h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
+      h('h1', { id: 'page-title' }, ''),
+      h('div', { class: 'top-act' },
+        h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
+        h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
+        h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
+        h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
+        UI.iconBtn(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 'Tema claro/escuro', () => { mutate('Tema alterado', s => { s.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'claro' : 'escuro'; }, { noAudit: true }); applyTheme(); }, 'only-d'),
+        UI.iconBtn('lock', 'Bloquear agora (tecla B)', () => lockNow('Bloqueado.'))));
+    const main = h('main', { id: 'main', tabindex: '-1' });
+    const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Atalhos' }, MOBILE_TABS.map(k => {
+      if (k === '__add') return h('button', { type: 'button', class: 'tb-add', 'aria-label': 'Novo lançamento', on: { click: quickAdd } }, icon('plus', 26));
+      if (k === '__more') return h('button', { type: 'button', class: 'tb-i', on: { click: openDrawer } }, icon('more', 22), h('span', null, 'Mais'));
+      const n = NAV.find(x => x[0] === k); return h('button', { type: 'button', class: 'tb-i' + (k === route ? ' on' : ''), dataset: { r: k }, on: { click: () => go(k) } }, icon(n[2], 22), h('span', null, n[1].split(' ')[0]));
+    }));
+    r.append(side, h('div', { class: 'content' }, top, main), tabbar);
+    if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
+    render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
+    if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
+    checkUpdate(false);
+  }
+  function openDrawer() {
+    const d = h('div', { class: 'drawer' }, NAV.map(([k, label, ic]) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), on: { click: () => { ov.remove(); go(k); } } }, icon(ic, 20), h('span', null, label))),
+      h('button', { type: 'button', class: 'nav-i', on: { click: async () => { ov.remove(); if (await checkUpdate(true)) applyUpdate(); } } }, icon('refresh', 20), h('span', null, 'Atualizar app')),
+      h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
+    const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) ov.remove(); } } }, d); document.body.appendChild(ov);
+  }
+  function go(r) { route = r; window.scrollTo(0, 0); render(); const m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); }
+
+  /** Redesenha a tela atual preservando rolagem e foco (útil ao editar tabelas). */
+  function render() {
+    const main = document.getElementById('main'); if (!main || !S.state) return;
+    const fields = [...main.querySelectorAll('input,select,textarea,button')]; const fi = fields.indexOf(document.activeElement);
+    const y = window.scrollY;
+    document.querySelectorAll('.nav-i,.tb-i').forEach(b => b.classList.toggle('on', b.dataset.r === route));
+    const n = NAV.find(x => x[0] === route); document.getElementById('page-title').textContent = n ? n[1] : '';
+    document.title = (n ? n[1] + ' · ' : '') + MF.APP_NAME;
+    UI.clear(main); UI.hideTip();
+    try { (MF.views[route] || MF.views.painel)(main); }
+    catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
+    window.scrollTo(0, y);
+    if (fi >= 0) { const f2 = [...main.querySelectorAll('input,select,textarea,button')][fi]; if (f2 && f2.tagName !== 'BUTTON') f2.focus({ preventScroll: true }); }
+  }
+
+  /* ----------------------- LANÇAMENTO RÁPIDO ------------------------- */
+  async function quickAdd() {
+    if (!st()) return;
+    const k = await UI.choose('Novo lançamento', [
+      ['despesa', 'Despesa / gasto', 'expense'], ['medicina', 'Receita médica', 'income'], ['cartao', 'Compra no cartão', 'card'],
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh']]);
+    if (k && MF.forms[k]) MF.forms[k]();
+  }
+
+  /* ---------------------------- BACKUP ------------------------------- */
+  async function exportBackup() {
+    await flushSave();
+    const env = await S.exportBackup(); const name = `meu-financeiro-backup-${U.today()}.json`;
+    const text = JSON.stringify(env);
+    const file = typeof File !== 'undefined' ? new File([text], name, { type: 'application/json' }) : null;
+    let shared = false;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: 'Backup Meu Financeiro' }); shared = true; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    if (!shared) UI.download(name, text);
+    mutate('Backup criptografado exportado', s => { s.meta.lastBackupAt = new Date().toISOString(); });
+    toast('Backup criptografado gerado. Guarde-o no iCloud Drive/Arquivos ou em um pendrive.', 'ok', 5000);
+  }
+  async function importBackup() {
+    const f = await UI.pickFile('.json,application/json'); if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.format === 'mfin-seed') return importSeed(j);
+      const pw = await UI.askPassword('Senha do backup', 'Digite a senha usada quando este backup foi criado.'); if (!pw) return;
+      const ns = await S.openEnvelope(j, pw);
+      const ok = await UI.confirmBox(`Substituir os dados atuais (alterados em ${U.fmtDate(st().meta.updatedAt)}) pelos do backup (alterados em ${U.fmtDate(j.updatedAt)})? Faça um backup do estado atual antes, se tiver dúvida.`, { ok: 'Substituir', danger: true });
+      if (!ok) return;
+      undo.push({ desc: 'Importar backup', snap: JSON.stringify(st()) });
+      ns.settings.sync = { ...ns.settings.sync, ...st().settings.sync };
+      await S.replaceState(ns); S.state.audit.push({ ts: new Date().toISOString(), desc: 'Backup importado (' + f.name + ')' }); scheduleSave(); render(); toast('Backup restaurado.', 'ok');
+    } catch (e) { UI.alertBox('Não foi possível importar', e.message); }
+  }
+  async function importSeed(j) {
+    const ok = await UI.confirmBox('Carregar a base inicial vai SUBSTITUIR os dados atuais por ela. Continuar?', { ok: 'Carregar base', danger: true }); if (!ok) return;
+    mutate('Base inicial carregada', s => { const keep = s.settings; const ns = MF.schema.migrate({ ...MF.schema.defaults(), ...MF.util.clone(j.state) }); Object.keys(s).forEach(k => delete s[k]); Object.assign(s, ns); s.settings = keep; s.meta.seedLoaded = true; });
+  }
+
+  /* --------------------------- SINCRONIZAÇÃO ------------------------- */
+  function setSyncState(x, msg) {
+    syncState = x; const el = document.getElementById('sync-ind'); if (!el) return;
+    el.className = 'icon-btn sync-' + x; el.title = { off: 'Sincronização desativada (Configurações)', idle: 'Sincronizado', busy: 'Sincronizando…', err: 'Erro de sincronização: ' + (msg || ''), conflict: 'Conflito — toque para resolver' }[x] || '';
+  }
+  function scheduleSync() {
+    const sy = st() && st().settings.sync; if (!sy || !sy.enabled || !sy.auto) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
+  }
+  let syncing = false;
+  async function syncNow(manual) {
+    const s = st(); if (!s) return;
+    if (!s.settings.sync.enabled) { if (manual) go('config'); return; }
+    if (syncing) return; syncing = true; setSyncState('busy');
+    try {
+      await flushSave();
+      const a = await MF.sync.analyze();
+      if (a.action === 'push') { await MF.sync.push(); if (manual) toast('Enviado para a nuvem (criptografado).', 'ok'); }
+      else if (a.action === 'none') { if (manual) toast('Tudo sincronizado.', 'ok'); }
+      else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0); }
+      else if (a.action === 'conflict') {
+        const pick = await UI.modal('Conflito de sincronização', h('div', null, h('p', null, 'Houve alterações aqui e em outro aparelho desde a última sincronização.'),
+          h('p', null, `Este aparelho: alterado em ${new Date(s.meta.updatedAt).toLocaleString('pt-BR')}.`), h('p', null, `Nuvem: alterada em ${new Date(a.remote.updatedAt).toLocaleString('pt-BR')}.`),
+          h('p', { class: 'muted' }, 'Dica: exporte um backup antes de decidir.')), [{ label: 'Decidir depois', value: null }, { label: 'Usar o da nuvem', value: 'pull' }, { label: 'Manter este e enviar', value: 'push', cls: 'primary' }]);
+        if (pick === 'pull') await pullRemote(a.remote, false); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
+      }
+      setSyncState('idle');
+    } catch (e) {
+      if (e.needPassword) { const pw = await UI.askPassword('Senha da nuvem', 'A cópia da nuvem foi criada com outra senha (ex.: você trocou a senha em outro aparelho). Informe-a:'); if (pw) { syncing = false; try { const ns = await MF.sync.openRemote(await MF.sync.fetchRemote(st().settings.sync), pw); void ns; return syncNow(manual); } catch (e2) { setSyncState('err', e2.message); toast(e2.message, 'err'); } } }
+      else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
+    } finally { syncing = false; }
+  }
+  async function pullRemote(remote, ask) {
+    if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
+    const ns = await MF.sync.openRemote(remote);
+    undo.push({ desc: 'Recebido da nuvem', snap: JSON.stringify(st()) });
+    await MF.sync.adopt(ns, remote); render(); toast('Atualizado com os dados da nuvem.', 'ok');
+  }
+
+  /* ----------------------------- ATALHOS ----------------------------- */
+  document.addEventListener('keydown', e => {
+    if (!S.unlocked || document.querySelector('.overlay')) return;
+    const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) { const i = e.key === '0' ? 9 : Number(e.key) - 1; if (NAV[i]) go(NAV[i][0]); }
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
+    else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
+    else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
+    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
+  });
+
+  /* ------------------------------ BOOT ------------------------------- */
+  async function boot() {
+    // Anti-clickjacking: GitHub Pages não permite o cabeçalho frame-ancestors/X-Frame-Options; recusa rodar dentro de outro site.
+    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, o Meu Financeiro não pode ser aberto dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
+    applyTheme();
+    if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    if (!globalThis.crypto || !crypto.subtle) { authShell(UI.note('Este navegador não oferece criptografia (Web Crypto). Abra o app por https:// (ex.: Netlify/GitHub Pages) ou em um navegador atualizado.', 'warn')); return; }
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        swReg = reg;
+        reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) checkUpdate(false); }); });
+      }).catch(() => { });
+    }
+    if (await S.hasVault()) showLogin(); else onboarding();
+  }
+  window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
+
+  return { boot, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
+})();

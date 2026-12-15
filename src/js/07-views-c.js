@@ -1,0 +1,239 @@
+/* =====================================================================
+ * TELAS (3/3): Projeções, Metas, Patrimônio, Relatórios, Conferência,
+ * Configurações
+ * ===================================================================== */
+(() => {
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, icon, btn, card, kpi, money, table, note, formula, prov } = UI;
+  const S = () => MF.session.state, M = (d, f, o) => MF.app.mutate(d, f, o), V = MF.views;
+  const { editRow, delRow, partner } = MF.viewHelpers;
+  const ui = MF.uiState;
+  const SC = { cons: ['Conservador', '#dc2626'], real: ['Realista', '#2563eb'], otim: ['Otimista', '#16a34a'] };
+
+  /* ============================ PROJEÇÕES ============================ */
+  function startCash(s) { const L = E.liquidity(s, U.today(), 40); return L.endOfMonth; }
+  V.projecoes = root => {
+    const s = S(), A = s.assumptions; const sc0 = startCash(s);
+    const set = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; });
+    const fld = (k, label, type = 'pct', help) => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], set(k, label)), help ? h('small', null, help) : null);
+    root.appendChild(card('Premissas (editáveis — nada aqui é garantido)', h('div', { class: 'form-inline' },
+      fld('inflationPct', 'Inflação anual (%)', 'pct', U.isNum(A.inflationPct) ? null : 'não definida'), fld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'pct', U.isNum(A.investReturnPct) ? null : 'não definida → 0%'),
+      fld('cashReturnPct', 'Rendimento do caixa (% a.a.)'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento medicina (% a.a.)'),
+      fld('rentAdjPct', 'Reajuste aluguel/condomínio (% a.a.)', 'pct', 'vazio = inflação'), fld('profCostGrowthPct', 'Crescimento custos profissionais (%)', 'pct', 'vazio = inflação'),
+      fld('consorcioAdjPct', 'Reajuste consórcios (% a.a.)'), fld('vehicleDepreciationPct', 'Depreciação veículos (% a.a.)'), fld('emergencyTarget', 'Reserva mínima em caixa (R$)', 'money'),
+      h('label', { class: 'fld' }, h('span', null, 'Horizonte (aposentadoria)'), UI.input('ym', s.profile.retireYM, v => M('Horizonte', st => { st.profile.retireYM = v; })))), { icon: 'settings' }));
+    const runs = Object.fromEntries(Object.keys(SC).map(k => [k, E.projection(s, { scenario: k, startCash: sc0 })]));
+    const R = runs[A.medScenario] || runs.real;
+    const yrs = R.months.filter((m, i) => i % 12 === 0 || i === R.months.length - 1);
+    const ms = E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: x.freeFrom, label: '' }));
+    root.appendChild(h('div', { class: 'kpis' }, ...Object.entries(runs).map(([k, r]) => kpi(`${SC[k][0]} · ${U.brlShort(s.assumptions.medScenarios[k] ?? (k === 'real' ? s.medBaseline.monthlyGross : null))}/mês`, money(r.final ? r.final.net : null), {
+      tone: k === 'cons' ? 'red' : k === 'otim' ? 'green' : 'blue',
+      sub: `PL em ${U.ymLabel(r.endYM)} · 1º superávit ${r.firstSurplus ? U.ymLabel(r.firstSurplus) : 'não ocorre'} · resgates ${U.brlShort(r.totalWithdraw)}${r.firstShortfall ? ' · FALTA CAIXA em ' + U.ymLabel(r.firstShortfall) : ''}`,
+    }))));
+    root.appendChild(card('Patrimônio líquido projetado — três cenários de renda médica', UI.lineChart({ labels: yrs.map(m => m.ym), markers: [], series: [...Object.entries(runs).map(([k, r]) => ({ name: SC[k][0], color: SC[k][1], values: r.months.filter((m, i) => i % 12 === 0 || i === r.months.length - 1).map(m => m.net) })), { name: 'Realista (real, sem inflação)', color: '#93c5fd', dash: '6 4', values: runs.real.months.filter((m, i) => i % 12 === 0 || i === runs.real.months.length - 1).map(m => m.netReal) }] }), { icon: 'chart' }));
+    const first = R.months.slice(0, 72);
+    root.appendChild(card('Saldo mensal e faturamento médico de equilíbrio — próximos 6 anos', UI.lineChart({ labels: first.map(m => m.ym), markers: ms, series: [
+      ...Object.entries(runs).map(([k, r]) => ({ name: 'Saldo do mês · ' + SC[k][0], color: SC[k][1], values: r.months.slice(0, 72).map(m => m.result) })),
+      { name: 'Faturamento médico mínimo (bruto)', color: '#f59e0b', dash: '5 4', values: first.map(m => m.medNeededGross) }] }), { icon: 'chart', actions: formula(null, ['Linhas verticais: meses em que dívidas/parcelamentos acima de R$ 2 mil terminam (liberação começa no mês seguinte à última parcela).', 'Faturamento mínimo = (saídas − salário líquido − extras) ÷ (1 − alíquota da medicina): quanto precisa faturar para o mês fechar no zero.']) }));
+    // tabela anual + mensal
+    const years = {}; for (const m of R.months) { const y = m.ym.slice(0, 4); (years[y] = years[y] || []).push(m); }
+    const yrows = Object.entries(years).map(([y, ms2]) => ({ y, inflow: U.sum(ms2, m => m.inflow), outflow: U.sum(ms2, m => m.outflow), result: U.sum(ms2, m => m.result), withdraw: U.sum(ms2, m => m.withdraw), invested: U.sum(ms2, m => m.invested), net: ms2[ms2.length - 1].net, netReal: ms2[ms2.length - 1].netReal, cash: ms2[ms2.length - 1].cash, invest: ms2[ms2.length - 1].invest }));
+    ui.projYear = ui.projYear || Object.keys(years)[0];
+    root.appendChild(card(`Fluxo de caixa ano a ano · cenário ${SC[R.scenario][0]}`, [
+      table({ rows: yrows, search: false, compact: true, rowClass: r => r.y === ui.projYear ? 'sel' : '', columns: [{ key: 'y', label: 'Ano', fmt: r => h('button', { type: 'button', class: 'linkish', on: { click: () => { ui.projYear = r.y; MF.app.render(); } } }, r.y) }, { key: 'inflow', label: 'Entradas', type: 'money' }, { key: 'outflow', label: 'Saídas', type: 'money' }, { key: 'result', label: 'Saldo', type: 'money' }, { key: 'invested', label: 'Capacidade de investir', type: 'money' }, { key: 'withdraw', label: 'Resgates necessários', type: 'money' }, { key: 'cash', label: 'Caixa (dez)', type: 'money' }, { key: 'invest', label: 'Investimentos (dez)', type: 'money' }, { key: 'net', label: 'PL nominal', type: 'money' }, { key: 'netReal', label: 'PL real', type: 'money' }] }),
+      h('h4', null, 'Mês a mês — ' + ui.projYear),
+      table({ rows: years[ui.projYear] || [], search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'salary', label: 'Salário líq.', type: 'money' }, { key: 'medNet', label: 'Medicina líq.', type: 'money' }, { key: 'extras', label: 'Extras', type: 'money' }, { key: 'expenses', label: 'Fixas líq.', type: 'money' }, { key: 'debts', label: 'Dívidas', type: 'money' }, { key: 'consortia', label: 'Consórcios', type: 'money' }, { key: 'cards', label: 'Cartões', type: 'money' }, { key: 'variable', label: 'Variáveis', type: 'money' }, { key: 'result', label: 'Saldo', type: 'money' }, { key: 'medNeededGross', label: 'Medicina mínima', type: 'money' }, { key: 'withdraw', label: 'Resgate', type: 'money' }, { key: 'net', label: 'PL', type: 'money' }] })],
+      { icon: 'file', actions: btn('CSV completo', () => UI.download(`projecao-${R.scenario}-${U.today()}.csv`, U.csv([['Mês', 'Salário líquido', 'Consignados em folha', 'Liberado de folha', 'Medicina bruta', 'Medicina líquida', 'Extras', 'Despesas fixas líquidas', `Parte ${partner()}`, 'Dívidas', 'Consórcios', 'Cartões', 'Variáveis', 'Entradas', 'Saídas', 'Saldo', 'Medicina mínima (bruta)', 'Caixa', 'Investimentos', 'Previdência', 'Passivos', 'PL nominal', 'PL real', 'Resgate', 'Investido'], ...R.months.map(m => [U.ymLabel(m.ym), m.salary, m.loansPayroll, m.released, m.medGross, m.medNet, m.extras, m.expenses, m.partner, m.debts, m.consortia, m.cards, m.variable, m.inflow, m.outflow, m.result, m.medNeededGross, m.cash, m.invest, m.funp, m.liab, m.net, m.netReal, m.withdraw, m.invested].map(v => typeof v === 'number' ? U.num(v) : v))]), 'text/csv'), 'sm ghost', 'download') }));
+    root.appendChild(formula('Como a projeção funciona', [
+      `Começa em ${U.ymLabel(R.startYM)} com o saldo previsto para o fim deste mês no calendário de liquidez (${U.brl(sc0)}) e os investimentos atuais.`,
+      'Cada mês: salário líquido projetado (com reajuste e liberação dos consignados) + medicina do cenário após impostos + extras − despesas fixas líquidas da parte do(a) parceiro(a) − parcelas fora da folha − consórcios − compromissos dos cartões − orçamento variável.',
+      `Se sobrar: o caixa vai até a reserva mínima (${U.brl(A.emergencyTarget)}) e o excedente é investido. Se faltar: usa o caixa e depois resgata investimentos ("resgates necessários"). Se acabar tudo, aparece "falta caixa".`,
+      'Investimentos rendem a premissa (bruta, sem IR); previdência recebe contribuição + rentabilidade. Dívidas com taxa são amortizadas pela Price; sem taxa, entra a soma nominal restante como passivo. Consórcios e o consignado de terceiro não entram no passivo.',
+      'PL real = PL nominal ÷ (1 + inflação)^tempo. Sem inflação definida, real = nominal.']));
+  };
+
+  /* ============================== METAS ============================== */
+  V.metas = root => {
+    const s = S(), A = s.assumptions, B = E.balances(s); const r = E.monthlyRate(A.investReturnPct);
+    const ess = (() => { const m = E.monthCalc(s, U.addM(U.ymNow(), 1)); return m.exp.net + m.debts.total + m.cons.total; })();
+    root.appendChild(card('Reserva de emergência', [h('div', { class: 'kpis' }, kpi('Despesas essenciais/mês', money(ess), { sub: 'fixas líquidas + parcelas + consórcios' }), ...[3, 6, 9, 12].map(n => kpi(`${n} meses`, money(ess * n), { tone: B.cash >= ess * n ? 'green' : 'amber', sub: B.cash >= ess * n ? 'coberto' : `faltam ${U.brl(ess * n - B.cash)}` }))),
+      h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Meta atual de reserva (R$)'), UI.input('money', A.emergencyTarget, v => M('Meta reserva', st => { st.assumptions.emergencyTarget = v; const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = v; }))),
+        h('label', { class: 'fld' }, h('span', null, 'Meses desejados'), UI.input('select', String(A.emergencyMonths), v => M('Meses de reserva', st => { st.assumptions.emergencyMonths = Number(v); }), { options: [['3', '3 meses'], ['6', '6 meses'], ['9', '9 meses'], ['12', '12 meses']] })),
+        btn(`Usar ${A.emergencyMonths} meses (${U.brl(ess * A.emergencyMonths)}) como meta`, () => M('Meta de reserva por meses', st => { st.assumptions.emergencyTarget = U.r2(ess * A.emergencyMonths); const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = st.assumptions.emergencyTarget; }), 'sm')),
+      note('Os R$ 25.000 iniciais são uma meta de recomposição de caixa, não necessariamente a reserva definitiva. Previdência e investimentos de risco não contam como reserva.')], { icon: 'target' }));
+    const pmt = (fv, pv, n) => { if (n <= 0) return null; if (!r) return (fv - pv) / n; return (fv - pv * Math.pow(1 + r, n)) * r / (Math.pow(1 + r, n) - 1); };
+    root.appendChild(card('Metas', table({
+      rows: s.goals, onEdit: editRow('goals', 'Meta'), onDelete: delRow('goals', 'Meta'),
+      columns: [{ key: 'name', label: 'Meta', editable: true }, { key: 'target', label: 'Valor alvo', type: 'money', editable: true }, { key: 'current', label: 'Já tenho', type: 'money', editable: r => !r.linkAccounts, get: r => r.linkAccounts ? B.cash : r.current },
+      { key: 'deadline', label: 'Prazo', type: 'date', editable: true }, { key: 'prog', label: 'Progresso', fmt: r => { const c = r.linkAccounts ? B.cash : r.current || 0; return U.isNum(r.target) && r.target ? h('div', { class: 'mini-prog' }, UI.progress(c / r.target, c >= r.target ? 'green' : 'blue'), U.pct(Math.min(1, c / r.target))) : '—'; } },
+      { key: 'pmt', label: 'Aporte mensal necessário', fmt: r => { if (!U.isNum(r.target) || !r.deadline) return '—'; const n = U.diffM(U.ymNow(), U.ymOf(r.deadline)); const v = pmt(r.target, r.linkAccounts ? B.cash : r.current || 0, n); return v === null ? 'prazo vencido' : v <= 0 ? 'já atingível' : U.brl(v); } }],
+    }), { icon: 'target', actions: btn('Nova meta', async () => { const v = await UI.form('Nova meta', [{ key: 'name', label: 'Meta', required: true, full: true }, { key: 'target', label: 'Valor alvo', type: 'money' }, { key: 'current', label: 'Já tenho', type: 'money' }, { key: 'deadline', label: 'Prazo', type: 'date' }]); if (v) M('Meta criada: ' + v.name, st => st.goals.push({ id: U.uid(), kind: 'outra', ...v })); }, 'sm primary', 'plus') }));
+    root.appendChild(note(`Aporte necessário = (Alvo − Atual·(1+r)^n)·r ÷ ((1+r)^n − 1), com r mensal equivalente a ${U.isNum(A.investReturnPct) ? A.investReturnPct + '% a.a.' : '0% (defina a rentabilidade em Projeções)'}. Sem prazo ou alvo, não há cálculo.`));
+    // juros compostos
+    const cs = ui.comp = ui.comp || { pv: 0, pmt: 2000, rate: U.isNum(A.investReturnPct) ? A.investReturnPct : 10, years: 10 };
+    const out = h('div');
+    const runC = () => {
+      UI.clear(out); const rm = E.monthlyRate(cs.rate); const n = Math.round(cs.years * 12); const lab = [], tot = [], ap = []; let v = cs.pv;
+      for (let k = 0; k <= n; k++) { if (k) v = v * (1 + rm) + cs.pmt; if (k % 12 === 0 || k === n) { lab.push(U.addM(U.ymNow(), k)); tot.push(v); ap.push(cs.pv + cs.pmt * k); } }
+      out.append(h('div', { class: 'kpis' }, kpi('Valor final', money(v), { tone: 'green' }), kpi('Total aportado', money(cs.pv + cs.pmt * n)), kpi('Juros ganhos', money(v - cs.pv - cs.pmt * n), { tone: 'blue' })),
+        UI.lineChart({ labels: lab, series: [{ name: 'Saldo', color: '#16a34a', values: tot }, { name: 'Aportes', color: '#94a3b8', values: ap, dash: '5 4' }], area: true }));
+    };
+    const cf = (k, l, t = 'money') => h('label', { class: 'fld' }, h('span', null, l), UI.input(t, cs[k], x => { cs[k] = x || 0; runC(); }));
+    root.appendChild(card('Simulador de juros compostos', [h('div', { class: 'form-inline' }, cf('pv', 'Valor inicial'), cf('pmt', 'Aporte mensal'), cf('rate', 'Rentabilidade (% a.a.)', 'pct'), cf('years', 'Anos', 'num')), out, note('VF = VP·(1+i)^n + PMT·[(1+i)^n − 1]/i. Simulação sem impostos, taxas e inflação.')], { icon: 'chart' }));
+    runC();
+    // onde alocar
+    const net = U.isNum(A.investReturnPct) ? A.investReturnPct * 0.85 : null;
+    const ds = s.debts.filter(d => !d.thirdParty && E.debtActive(d, U.addM(U.ymNow(), 1)) || (!d.thirdParty && E.debtActive(d, U.ymNow()))).map(d => ({ name: d.name, cet: E.debtCET(d), pv: E.debtPV(d) })).sort((a, b) => (b.cet || -1) - (a.cet || -1));
+    const steps = [];
+    if (U.isNum(A.emergencyTarget) && B.bank < A.emergencyTarget) steps.push(`1º Completar a reserva em conta: faltam ${U.brl(A.emergencyTarget - B.bank)} no banco (a conta investimento ajuda, mas depende de liquidação).`);
+    ds.forEach(d => { if (d.cet === null) steps.push(`${d.name}: sem taxa/CET informados — não é possível comparar com segurança.`); else if (net === null) steps.push(`${d.name}: CET ${U.numMax(d.cet, 2)}% a.a. — defina a rentabilidade esperada para comparar.`); else steps.push(`${d.name}: CET ${U.numMax(d.cet, 2)}% a.a. ${d.cet > net ? `> rendimento líquido esperado ${U.numMax(net, 2)}% → amortizar tende a ser melhor (retorno "garantido" = juros evitados)` : `< rendimento líquido esperado ${U.numMax(net, 2)}% → investir tende a render mais, com risco`}.`); });
+    steps.push('Depois: aportar conforme as metas de alocação (Investimentos), priorizando classes abaixo da meta.');
+    root.appendChild(card('Onde alocar o saldo livre? (simulação)', [h('ol', { class: 'steps' }, steps.map(t => h('li', null, t))), note('Comparação usa o CET (custo total) de cada dívida e a rentabilidade esperada × 0,85 (≈ IR de 15% no longo prazo). Não é recomendação de investimento; confira com seu assessor e, para questões tributárias, com seu contador. Perfil informado: longo prazo, tolera volatilidade.', 'warn')], { icon: 'info' }));
+  };
+
+  /* =========================== PATRIMÔNIO ============================ */
+  V.patrimonio = root => {
+    const s = S(), B = E.balances(s);
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Ativos', money(B.assets), { tone: 'blue' }), kpi('Passivos', money(B.liabilities), { tone: 'red', sub: `dívidas ${U.brlShort(B.debt)} · cartões ${U.brlShort(B.cardsOpen)}` }), kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'green' : 'red' })));
+    root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
+      rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
+      columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
+      { key: 'linkedDebtId', label: 'Dívida vinculada', type: 'select', allowEmpty: true, options: () => s.debts.map(d => [d.id, d.name]), editable: true }, { key: 'eq', label: 'Valor líquido do bem', fmt: r => { const d = s.debts.find(x => x.id === r.linkedDebtId); if (!d) return U.brl(r.value); const row = B.debtRows.find(x => x.d.id === d.id); return h('span', null, U.brl(r.value - (row ? row.used : 0)), h('small', { class: 'muted' }, ` (− ${row ? row.basis : 'dívida'})`)); } }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
+    }), { icon: 'building', actions: btn('Bem', () => M('Bem adicionado', st => st.assets.push({ id: U.uid(), name: 'Novo bem', kind: 'outro', value: null, date: U.today() })), 'sm ghost', 'plus') }));
+    root.appendChild(note('Não incluímos: o terreno não adquirido, cartas de consórcio não contempladas, limite de cartão disponível e os equipamentos da clínica (valor e titularidade não confirmados — cadastre aqui quando souber).'));
+    const rowsA = [['Contas (banco)', B.bank], ['Conta investimento', B.broker], ['Investimentos', B.invest], ['Criptomoedas', B.crypto], ['Previdência (Funpresp)', B.funpresp], ['Bens', B.physical]];
+    const rowsL = [...B.debtRows.map(r => [`${r.d.name} (${r.basis})`, r.used]), ['Cartões — limite utilizado', B.cardsOpen]];
+    root.appendChild(h('div', { class: 'grid2' }, card('Ativos', table({ rows: rowsA.map(([n, v]) => ({ n, v })), search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money', sum: true }] }), { icon: 'trend' }),
+      card('Passivos', table({ rows: rowsL.map(([n, v]) => ({ n, v })), search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money', sum: true }] }), { icon: 'bank' })));
+    const hist = [...s.nwHistory].sort((a, b) => a.ym < b.ym ? -1 : 1);
+    root.appendChild(card('Evolução mensal do patrimônio líquido', [hist.length > 1 ? UI.lineChart({ labels: hist.map(x => x.ym), series: [{ name: 'Patrimônio líquido', color: '#2563eb', values: hist.map(x => x.net) }, { name: 'Ativos', color: '#16a34a', values: hist.map(x => x.assets), dash: '4 4' }, { name: 'Passivos', color: '#dc2626', values: hist.map(x => x.liabilities), dash: '4 4' }] }) : note('A evolução aparece a partir do 2º mês: o app registra automaticamente uma "fotografia" por mês ao abrir.'),
+      table({ rows: hist.slice().reverse(), search: false, compact: true, onDelete: r => M('Fotografia excluída', st => { st.nwHistory = st.nwHistory.filter(x => x.ym !== r.ym); }), columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'assets', label: 'Ativos', type: 'money' }, { key: 'liabilities', label: 'Passivos', type: 'money' }, { key: 'net', label: 'PL', type: 'money' }] })],
+      { icon: 'chart', actions: btn('Atualizar fotografia do mês', () => M('Fotografia do patrimônio', st => snapshot(st, true)), 'sm', 'refresh') }));
+  };
+  function snapshot(st, force) {
+    const ym = U.ymNow(); const ex = st.nwHistory.find(x => x.ym === ym); if (ex && !force) return false;
+    const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
+    if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
+  }
+  MF.hooks = { onEnter() { const s = S(); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true }); } };
+
+  /* =========================== RELATÓRIOS ============================ */
+  V.relatorios = root => {
+    const s = S(); ui.repYM = ui.repYM || U.ymNow(); const ym = ui.repYM; const y = ym.slice(0, 4);
+    const m = E.monthCalc(s, ym); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym);
+    root.appendChild(h('div', { class: 'row-between no-print' }, h('div', { class: 'btns' }, btn('◀', () => { ui.repYM = U.addM(ym, -1); MF.app.render(); }, 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', () => { ui.repYM = U.addM(ym, 1); MF.app.render(); }, 'sm ghost')),
+      h('div', { class: 'btns' }, btn('Imprimir / salvar PDF', () => window.print(), 'sm primary', 'print'), btn('CSV do mês', () => UI.download(`resumo-${ym}.csv`, U.csv([['Item', 'Valor'], ['Salário líquido', U.num(m.sal.net)], ['Medicina líquida', U.num(m.med.net)], ['Extras', U.num(m.extras)], ['Entradas', U.num(m.inflow)], ['Despesas fixas líquidas', U.num(m.exp.net)], ['Dívidas', U.num(m.debts.total)], ['Consórcios', U.num(m.cons.total)], ['Cartões', U.num(m.cards.total)], ['Variáveis (orçamento)', U.num(m.variable)], ['Saídas', U.num(m.outflow)], ['Saldo', U.num(m.result)], [], ['Lançamentos realizados'], ...tx.map(t => [`${U.fmtDate(t.date)} ${t.desc}`, U.num(t.dir === 'saida' ? -t.amount : t.amount)])]), 'text/csv'), 'sm ghost', 'download'))));
+    root.appendChild(h('div', { class: 'print-only print-h' }, h('h2', null, `${MF.APP_NAME} — Relatório de ${U.ymLong(ym)}`), h('small', null, `Gerado em ${new Date().toLocaleString('pt-BR')}`)));
+    root.appendChild(card('Resumo mensal (previsto pelo modelo)', table({ rows: [['Salário líquido (Justiça Federal)', m.sal.net], [`Medicina líquida (${m.med.source})`, m.med.net], ['Receitas extraordinárias', m.extras], ['= Entradas', m.inflow], ['Despesas fixas (líquidas da parte do parceiro)', -m.exp.net], ['Parcelas de dívidas (fora da folha)', -m.debts.total], ['Consórcios', -m.cons.total], ['Cartões (faturas/parcelas)', -m.cards.total], ['Gastos variáveis (orçamento)', -m.variable], ['= Saldo do mês', m.result], ['Faturamento médico de equilíbrio (bruto)', m.medNeededGross]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'file' }));
+    const spent = E.spentByCategory(s, ym);
+    root.appendChild(card('Realizado por categoria (lançamentos)', Object.keys(spent).length ? UI.donut(Object.entries(spent).map(([k, v]) => ({ label: MF.viewHelpers.catName(k), value: v, color: MF.viewHelpers.catColor(k) })), [U.brlShort(U.sum(Object.values(spent))), 'lançado']) : note('Nenhum lançamento realizado neste mês.'), { icon: 'pie' }));
+    const months = []; for (let k = 1; k <= 12; k++) months.push(`${y}-${U.pad(k)}`);
+    const P = months.map(x => ({ ym: x, ...E.monthCalc(s, x) }));
+    root.appendChild(card(`Resumo anual ${y}`, [UI.barChart({ labels: months, xFmt: U.ymLabel, series: [{ name: 'Entradas', color: '#16a34a', values: P.map(x => x.inflow) }, { name: 'Saídas', color: '#dc2626', values: P.map(x => x.outflow) }] }),
+      table({ rows: P, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'inflow', label: 'Entradas', type: 'money', sum: true }, { key: 'outflow', label: 'Saídas', type: 'money', sum: true }, { key: 'result', label: 'Saldo', type: 'money', sum: true }, { key: 'lanc', label: 'Lançado (realizado)', type: 'money', get: r => U.sum(s.transactions.filter(t => !t.planned && t.dir === 'saida' && U.ymOf(t.date) === r.ym), t => t.amount), sum: true }] }),
+      note('Meses passados usam o modelo (contracheque, cenários, compromissos) e os lançamentos que você registrou. Para o realizado completo, mantenha as receitas médicas e os gastos lançados.')], { icon: 'chart' }));
+    root.appendChild(card('Histórico de alterações (auditoria)', table({ rows: [...s.audit].reverse().slice(0, 1000), placeholder: 'Buscar no histórico…', compact: true, columns: [{ key: 'ts', label: 'Quando', fmt: r => new Date(r.ts).toLocaleString('pt-BR') }, { key: 'desc', label: 'O que mudou' }] }),
+      { icon: 'file', cls: 'no-print', actions: btn('CSV', () => UI.download('auditoria.csv', U.csv([['Quando', 'Alteração'], ...s.audit.map(a => [new Date(a.ts).toLocaleString('pt-BR'), a.desc])]), 'text/csv'), 'sm ghost', 'download') }));
+  };
+
+  /* =========================== CONFERÊNCIA =========================== */
+  V.conferencia = root => {
+    const s = S(); const miss = E.missing(s);
+    if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
+    else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
+    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Mandou documentos ou correções para o Claude? Cole aqui o bloco que ele te devolver.'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), 'sm primary', 'check')));
+    const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
+    const ps = E.latestPayslip(s);
+    if (ps) { const g = U.sum(ps.items.filter(i => i.type === 'R'), i => i.value), d = U.sum(ps.items.filter(i => i.type === 'D'), i => i.value); add('Renda', `Contracheque ${U.ymLabel(ps.comp)} — bruto / descontos / líquido`, `${U.brl(g)} / ${U.brl(d)} / ${U.brl(g - d)}`, ps.prov, ps.items.filter(i => i.behavior === 'emprestimo').map(i => i.desc).join('; ')); }
+    add('Renda', 'Medicina — base de referência (bruta)', U.brl(s.medBaseline.monthlyGross), s.medBaseline.prov, `impostos ${s.assumptions.medTaxPct}% · cenários ${['cons', 'real', 'otim'].map(k => U.brl(s.assumptions.medScenarios[k])).join(' / ')}`);
+    if (s.medFiscal.length) add('Renda', `Medicina — notas fiscais ${U.ymLabel(s.medFiscal[0].ym)} a ${U.ymLabel(s.medFiscal[s.medFiscal.length - 1].ym)}`, `${U.brl(U.sum(s.medFiscal, x => x.gross))} (média ${U.brl(U.sum(s.medFiscal, x => x.gross) / s.medFiscal.length)})`, 'inf', 'faturamento ≠ recebido; não somado à média financeira');
+    s.extraIncomes.forEach(x => add('Renda', x.desc, U.brl(x.value), x.prov, `${U.fmtDate(x.date)} · ${x.status}`));
+    if (s.funpresp.startYM) add('Renda', 'Funpresp — contribuição própria + patrocinador', `${U.brl(s.funpresp.ownContribution)} + ${U.brl(s.funpresp.sponsorContribution)}`, 'inf', `saldo: ${U.isNum(s.funpresp.balance) ? U.brl(s.funpresp.balance) : '?'} · benefício especial: ${U.isNum(s.funpresp.specialBenefit) ? U.brl(s.funpresp.specialBenefit) : '?'}`);
+    s.expenses.forEach(e => add('Despesas', e.name, U.brl(e.amount), e.prov, `${e.dueDay ? 'dia ' + e.dueDay : 'sem dia'}${e.partnerShare ? ' · parte ' + partner() + ' ' + U.brl(e.partnerShare) : ''}${e.months && e.months.length ? ' · só em ' + e.months.map(x => U.MESES[x - 1]).join(',') : ''}`));
+    s.debts.forEach(d => add('Dívidas', d.name, `${U.brl(d.payment)} × ${d.remaining ?? '?'} (até ${U.ymLabel(E.debtEndYM(d))})`, d.prov, `taxa ${U.isNum(d.rateMonthlyPct) ? U.numMax(d.rateMonthlyPct, 2) + '% a.m.' : '?'} · CET ${U.isNum(d.cetAnnualPct) ? U.numMax(d.cetAnnualPct, 2) + '% a.a.' : '?'} · saldo ${U.isNum(d.balance) ? U.brl(d.balance) + ' em ' + U.fmtDate(d.balanceDate) : '?'}${d.payroll ? ' · em folha' : ''}`));
+    s.consortia.forEach(c => add('Dívidas', c.name, `${U.brl(c.payment)} × ${c.remaining} (crédito ${U.brl(c.credit)})`, c.prov, `pagas ${c.paid}/${c.total} · taxa adm. ${U.isNum(c.adminFeePct) ? c.adminFeePct + '%' : '?'} · reajuste ${c.adjIndex || '?'}`));
+    s.cards.forEach(c => add('Cartões', c.name, `limite ${U.brl(c.limit)} · usado ${U.brl(c.used)}`, c.prov, `fecha ${c.closingDay || '?'} · vence ${c.dueDay || '?'}`));
+    s.accounts.forEach(a => add('Contas', a.name, U.brl(a.balance), a.prov, a.note || ''));
+    add('Investimentos', `${s.investments.length} posições`, U.brl(U.sum(s.investments, E.invValue)), 'inf', Object.entries(s.investments.reduce((o, i) => (o[i.cls] = (o[i.cls] || 0) + E.invValue(i), o), {})).map(([k, v]) => `${E.CLASSES[k]} ${U.brlShort(v)}`).join(' · '));
+    s.crypto.forEach(c => add('Cripto', c.name || c.symbol, `${U.numMax(c.qty, 8)} ${c.symbol}`, c.prov, `US$ ${U.isNum(c.priceUSD) ? U.num(c.priceUSD) : '?'} (${c.source}) · R$ ${U.isNum(c.priceBRL) ? U.num(c.priceBRL) : '?'} · preço médio ${U.isNum(c.avgPriceBRL) ? U.brl(c.avgPriceBRL) : '?'}`));
+    s.assets.forEach(a => add('Patrimônio', a.name, U.brl(a.value), a.prov));
+    root.appendChild(card('Dados carregados (marcados com origem)', table({ rows: R, placeholder: 'Buscar…', compact: true, columns: [{ key: 'grp', label: 'Área' }, { key: 'item', label: 'Item' }, { key: 'val', label: 'Valor' }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || prov('unk') }, { key: 'obs', label: 'Detalhes ("?" = ausente)' }] }), { icon: 'check' }));
+    root.appendChild(card(`Pendências e divergências (${miss.length})`, h('ul', { class: 'pend' }, miss.map(x => h('li', null, UI.badge(x.area), h('span', null, x.text), x.nav ? btn('Abrir', () => MF.app.go(x.nav), 'sm ghost') : null))), { icon: 'alert' }));
+    root.appendChild(note('Legenda: Documento = lido dos PDFs anexados (contracheque e extratos BB). Informado = base consolidada que você forneceu. Estimado = derivado ou previsão a confirmar. Nenhum valor ausente foi inventado: campos com "?" estão vazios e editáveis.'));
+    if ((s.notes || []).length) root.appendChild(card('Lembretes da base', table({ rows: s.notes.map((n, i) => ({ ...n, i })), search: false, compact: true, onEdit: (r, k, v) => M('Lembrete', st => { st.notes[r.i][k] = v; }), columns: [{ key: 'area', label: 'Área' }, { key: 'text', label: 'Lembrete' }, { key: 'open', label: 'Em aberto', type: 'bool', editable: true }] }), { icon: 'info' }));
+  };
+
+  /* ========================== CONFIGURAÇÕES ========================== */
+  V.config = root => {
+    const s = S(), st = s.settings; const vi = MF.session.vaultInfo || {};
+    const setS = (k, l) => v => M('Configuração: ' + l, x => { x.settings[k] = v; }, { noAudit: false });
+    root.appendChild(card('Segurança', [h('div', { class: 'form-inline' },
+      h('label', { class: 'fld' }, h('span', null, 'Bloquear após inatividade (min)'), UI.input('int', st.autoLockMin, setS('autoLockMin', 'bloqueio automático'))),
+      h('label', { class: 'fld' }, h('span', null, 'Bloquear ao sair do app após (min; 0 = imediato)'), UI.input('int', st.lockOnHideMin, setS('lockOnHideMin', 'bloqueio ao sair')))),
+    h('div', { class: 'btns' }, btn('Bloquear agora', () => MF.app.lockNow('Bloqueado.'), '', 'lock'), btn('Trocar senha', changePass, '', 'edit'), btn('Apagar todos os dados deste aparelho', wipeAll, 'danger ghost', 'trash')),
+    h('p', { class: 'muted' }, `Cofre: ${vi.cipher || 'AES-256-GCM'} · chave ${vi.kdf || 'PBKDF2-SHA256'} com ${U.numMax(vi.iter || MF.crypto.ITER, 0)} iterações e salt aleatório · IV novo a cada gravação · armazenamento: ${MF.idb.usingLocalStorage ? 'localStorage' : 'IndexedDB'}.`),
+    formula('Limitações reais desta abordagem (leia)', [
+      'Protege bem contra: alguém que copie os arquivos do navegador/aparelho, backup roubado, Gist lido pelo GitHub — sem a senha, só há texto cifrado.',
+      'NÃO protege contra: vírus/extensões maliciosas no navegador, alguém com o aparelho DESBLOQUEADO e o app aberto, keylogger capturando a senha, ou um site falso imitando este. Senha fraca pode ser quebrada por força bruta offline (por isso 600 mil iterações e mínimo de 10 caracteres).',
+      'O limite de tentativas fica no próprio aparelho: dificulta tentativas manuais, mas quem copiar o arquivo cifrado pode tentar offline — a força da senha é a verdadeira defesa.',
+      'Se você esquecer a senha, não há recuperação. Mantenha backups e anote a senha em local seguro (ex.: gerenciador de senhas).',
+      'Hospedado na internet, o site em si é público (só o código, sem dados). Use HTTPS (Netlify/GitHub Pages já fornecem). Os cabeçalhos de segurança do arquivo _headers reforçam a proteção no Netlify.',
+      'Para elevar o nível: backend com autenticação forte + 2FA (TOTP/passkey), criptografia ponta a ponta mantida (o servidor guarda só o cofre cifrado), passkeys/WebAuthn para desbloqueio, e logs de acesso. Veja o guia que acompanha o app.'])], { icon: 'lock' }));
+    const last = s.meta.lastBackupAt;
+    root.appendChild(card('Backup', [h('p', null, last ? `Último backup: ${new Date(last).toLocaleString('pt-BR')}.` : 'Nenhum backup feito ainda.'),
+      h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), '', 'check')),
+      h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
+      note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
+    const sy = st.sync;
+    root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
+      h('p', null, sy.enabled ? `Ativa. Gist: ${sy.gistId || '(será criado no 1º envio)'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
+      h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
+      formula('Como funciona e é seguro?', ['O app envia ao GitHub (Gist secreto da SUA conta) apenas o cofre já criptografado com AES-256-GCM. O GitHub não tem a chave; ninguém lê seus dados sem a senha.', 'Passo a passo: 1) Crie uma conta em github.com. 2) Em Settings → Developer settings → Personal access tokens → Fine-grained (ou Classic), crie um token só com permissão "Gists" (leitura e escrita). 3) Cole aqui. 4) No outro aparelho, no primeiro acesso, escolha "Conectar à minha sincronização" e informe o mesmo token e o ID do Gist mostrado aqui.', 'Use a MESMA senha nos dois aparelhos. Conflitos (alterações nos dois ao mesmo tempo, sem sincronizar) são detectados e você escolhe qual manter.', 'O token fica guardado dentro do cofre criptografado. Metadado visível no Gist: data da última alteração.'])], { icon: 'cloud' }));
+    root.appendChild(card('Versão do app', [h('p', null, `Você está na versão ${MF.APP_VERSION} (build ${MF.BUILD || '—'}).`),
+      h('div', { class: 'btns' }, btn('Verificar e atualizar agora', async () => { if (await MF.app.checkUpdate(true)) { if (await UI.confirmBox('Há uma versão nova. Atualizar agora? Seus dados ficam salvos; o app vai pedir sua senha de novo.', { ok: 'Atualizar' })) MF.app.applyUpdate(); } }, 'primary', 'refresh'),
+        btn('Recarregar mesmo assim', async () => { if (await UI.confirmBox('Recarregar o app agora? Ele vai pedir sua senha de novo.', { ok: 'Recarregar' })) MF.app.applyUpdate(); }, 'ghost', 'refresh')),
+      h('small', { class: 'muted' }, 'O app também verifica sozinho ao abrir, ao voltar para ele e a cada 10 minutos. Quando houver versão nova, aparece o botão "Atualizar app" no topo.')], { icon: 'refresh' }));
+    root.appendChild(card('Aparência e perfil', h('div', { class: 'form-inline' },
+      h('label', { class: 'fld' }, h('span', null, 'Tema'), UI.input('select', st.theme, v => { M('Tema', x => { x.settings.theme = v; }, { noAudit: true }); MF.app.applyTheme(); }, { options: [['auto', 'Automático (sistema)'], ['claro', 'Claro'], ['escuro', 'Escuro']] })),
+      h('label', { class: 'fld' }, h('span', null, 'Nome'), UI.input('text', s.profile.name, v => M('Perfil: nome', x => { x.profile.name = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Nascimento'), UI.input('date', s.profile.birthDate, v => M('Perfil: nascimento', x => { x.profile.birthDate = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Aposentadoria (mês)'), UI.input('ym', s.profile.retireYM, v => M('Perfil: aposentadoria', x => { x.profile.retireYM = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Nome do(a) parceiro(a)'), UI.input('text', s.profile.partnerName, v => M('Perfil: parceiro', x => { x.profile.partnerName = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
+    root.appendChild(card('Usar no iPhone como app', h('ol', { class: 'steps' }, ['Abra o endereço do site no Safari do iPhone (ex.: https://seu-site.netlify.app).', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone "Finanças". Ele roda em tela cheia e funciona offline.', 'Importante: o app da Tela de Início tem armazenamento separado do Safari. Faça o primeiro acesso (criar conta / conectar sincronização) já pelo ícone.', 'Ative a sincronização acima para ver no iPhone o que lançou no computador e vice-versa.'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
+  };
+  async function changePass() {
+    const a = h('input', { type: 'password', class: 'inp', autocomplete: 'current-password' }), b = h('input', { type: 'password', class: 'inp', autocomplete: 'new-password' }), c = h('input', { type: 'password', class: 'inp', autocomplete: 'new-password' });
+    const ok = await UI.modal('Trocar senha', h('div', null, h('label', { class: 'fld' }, h('span', null, 'Senha atual'), a), h('label', { class: 'fld' }, h('span', null, 'Nova senha (mín. 10)'), b), h('label', { class: 'fld' }, h('span', null, 'Confirme'), c),
+      note('Tudo é recriptografado com a nova senha. Backups antigos continuam com a senha antiga. Com sincronização, use a nova senha também no outro aparelho.')), [{ label: 'Cancelar', value: false }, { label: 'Trocar', cls: 'primary', value: true, validate: () => { if (b.value !== c.value) { UI.toast('As senhas novas não conferem.', 'err'); return false; } if (MF.crypto.strength(b.value).score < 2) { UI.toast('Nova senha fraca.', 'err'); return false; } return true; } }]);
+    if (!ok) return;
+    try { await MF.app.flushSave(); await MF.session.changePassword(a.value, b.value); M('Senha alterada (dados recriptografados)', () => { }); UI.toast('Senha alterada e dados recriptografados.'); if (S().settings.sync.enabled) MF.app.syncNow(false); }
+    catch (e) { UI.alertBox('Não foi possível trocar', e.message); }
+  }
+  async function wipeAll() {
+    if (!(await UI.confirmBox('Apagar TODOS os dados deste aparelho? Sem backup, não há volta.', { danger: true, ok: 'Continuar' }))) return;
+    const t = await UI.form('Confirmação final', [{ key: 'w', label: 'Digite APAGAR para confirmar', required: true }]); if (!t || t.w !== 'APAGAR') return;
+    await MF.session.wipe(); location.reload();
+  }
+  async function enableSync() {
+    const v = await UI.form('Ativar sincronização (GitHub Gist)', [{ key: 'token', label: 'Token do GitHub (permissão Gists)', required: true, full: true }, { key: 'gistId', label: 'ID do Gist existente (deixe vazio para criar)', full: true }]); if (!v) return;
+    const pw = await UI.askPassword('Confirme sua senha', 'A chave de sincronização é derivada da sua senha.'); if (!pw) return;
+    try {
+      await MF.app.flushSave(); await MF.session.verifyPassword(pw);
+      const s = S(); const salt = MF.crypto.b64(MF.crypto.rand(16));
+      if (v.gistId) {
+        const remote = await MF.sync.fetchRemote(v);
+        if (remote) {
+          const use = await UI.confirmBox(`Já existe um cofre nesse Gist (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados DESTE aparelho por ele?`, { ok: 'Usar o da nuvem' });
+          if (use) { const ns = await MF.session.openEnvelope(remote, pw); MF.session.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(remote.salt), remote.iter || MF.crypto.ITER); ns.settings.sync = { ...ns.settings.sync, token: v.token, gistId: v.gistId }; await MF.sync.adopt(ns, remote); MF.app.setSyncState('idle'); MF.app.render(); return UI.toast('Sincronizado com a nuvem.'); }
+        }
+      }
+      M('Sincronização ativada', x => { x.settings.sync = { ...x.settings.sync, enabled: true, token: v.token, gistId: v.gistId || '', salt, auto: true, lastSyncAt: null, lastRemoteUpdatedAt: null }; });
+      MF.session.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
+      await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render(); UI.toast('Sincronização ativada. Anote o ID do Gist para o outro aparelho: ' + S().settings.sync.gistId, 'ok', 9000);
+      void s;
+    } catch (e) { UI.alertBox('Erro na sincronização', e.message); }
+  }
+})();

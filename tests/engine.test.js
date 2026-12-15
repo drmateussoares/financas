@@ -1,0 +1,92 @@
+// Testes do motor financeiro com DADOS FICTÍCIOS. Valores esperados calculados à mão (fórmulas independentes).
+// Uso: node tests/engine.test.js
+const RealDate = Date;
+global.Date = class extends RealDate { constructor(...a) { if (!a.length) super('2026-12-15T12:00:00-03:00'); else super(...a); } static now() { return new RealDate('2026-12-15T12:00:00-03:00').getTime(); } };
+const path = require('path'), fs = require('fs');
+global.MF = {}; const vm = require('vm');
+for (const f of ['01-core.js', '02-engine.js']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../src/js', f), 'utf8'), { filename: f });
+const U = MF.util, E = MF.engine;
+const fresh = () => MF.schema.migrate(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sintetico.json'), 'utf8')).state);
+let fails = 0, n = 0;
+const eq = (name, got, exp, tol = 0.01) => { n++; const ok = Math.abs(got - exp) <= tol; if (!ok) fails++; console.log((ok ? '✔ ' : '✘ ') + name + (ok ? '' : ` — obtido ${got}, esperado ${exp}`)); };
+const ok = (name, c, extra = '') => { n++; if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + name + (c ? '' : ' — ' + extra)); };
+let s = fresh();
+
+console.log('— Utilidades');
+eq('parseNum "1.234,56"', U.parseNum('1.234,56'), 1234.56); eq('parseNum "R$ -1.000"', U.parseNum('R$ -1.000'), -1000); eq('parseNum "12,5%"', U.parseNum('12,5%'), 12.5);
+ok('parseNum vazio → null', U.parseNum('') === null); ok('addM dez+1 = jan', U.addM('2026-12', 1) === '2027-01'); eq('diffM', U.diffM('2026-12', '2028-02'), 14);
+eq('arredondamento r2(1.005)', U.r2(1.005), 1.01, 0);
+
+console.log('— Salário (consignado em folha não volta ao fluxo)');
+eq('líquido dez/2026 = 11000 − 4100', E.salaryFor(s, '2026-12').net, 6900);
+eq('consignado ativo até nov/2027', E.salaryFor(s, '2027-11').loans, 1000);
+eq('liberado em dez/2027', E.salaryFor(s, '2027-12').released, 1000); eq('líquido dez/2027 = 7900', E.salaryFor(s, '2027-12').net, 7900);
+s.assumptions.salaryGrowthPct = 10;
+const j = E.salaryFor(s, '2027-01'); // cresce: 10000×1,1 = 11000; IR = 2000 + 27,5% × 1000 = 2275
+eq('reajuste 10%: bruto = 11000 + 1000', j.gross, 12000); eq('IR marginal 27,5% sobre +1000', j.ir, 2275); eq('líquido = 12000 − 2275 − 1100 − 1000', j.net, 7625);
+s = fresh();
+
+console.log('— Mês consolidado (fev/2027)');
+const m = E.monthCalc(s, '2027-02');
+eq('entradas = 6900 + 20000×0,9', m.inflow, 24900);
+eq('despesas = (5000 − 2000) + 300 (parte do parceiro reduz custo, não é renda)', m.exp.net, 3300);
+eq('dívidas fora da folha = 2000 + 500 (consignado NÃO entra)', m.debts.total, 2500);
+eq('consórcio', m.cons.total, 500); eq('cartão fev = só a parcela 3/4', m.cards.total, 300);
+eq('saídas', m.outflow, 6600); eq('resultado', m.result, 18300);
+eq('faturamento médico de equilíbrio = (6600 − 6900)/(0,9) → 0', m.medNeededGross, 0);
+const mj = E.monthCalc(s, '2027-01');
+eq('cartão jan = fatura registrada (1200), sem somar a parcela de novo', mj.cards.total, 1200);
+eq('extras só em mar/2027', E.monthCalc(s, '2027-03').extras, 1500);
+eq('transferências do parceiro não viram renda', mj.inflow, 24900);
+eq('parcelamento encerra na competência certa (mai/2027 = 0)', E.cardMonth(s, s.cards[0], '2027-05').amount, 0);
+eq('parcela nº em mar/2027 = 4', E.itemNumberAt(s.cardItems[0], '2027-03'), 4);
+eq('terceiro encerra após 6 parcelas (jul/2027 = 0)', E.monthCalc(s, '2027-07').debts.third, 0);
+eq('consórcio termina em', U.diffM('2027-01', E.consEndYM(s.consortia[0])), 99);
+
+console.log('— Dívidas: Price, SAC, amortização');
+const i = 0.015, N = 24, pv = 2000 * (1 - Math.pow(1 + i, -N)) / i; // valor presente à mão
+eq('VP do financiamento (24 × 2000 a 1,5%)', E.debtPV(s.debts[1], '2027-01'), pv, 0.02);
+eq('soma nominal', E.debtNominal(s.debts[1], '2027-01'), 48000);
+const P = E.price(10000, 0.01, 12); eq('Price PMT (10000, 1%, 12) = 888,49', P.pmt, 888.49); eq('juros totais Price = 12 × PMT − 10000', P.totalJuros, 12 * P.pmt - 10000, 0.01);
+eq('saldo final Price = 0', P.rows[11].saldo, 0);
+const Sa = E.sac(12000, 0.01, 12); eq('SAC 1ª = 1000 + 120', Sa.rows[0].parcela, 1120); eq('SAC última = 1000 + 10', Sa.rows[11].parcela, 1010); eq('SAC juros = 0,01 × 1000 × (12+…+1) = 780', Sa.totalJuros, 780);
+const pp = E.prepay(10000, 0.01, 12, P.pmt, 3000);
+ok('amortizar reduzindo prazo economiza mais que reduzindo parcela', pp.prazo.economia > pp.parcela.economia);
+eq('nova parcela (reduzir parcela) = 7000 × PMT/10000', pp.parcela.novaParcela, 7000 * 0.01 / (1 - Math.pow(1.01, -12)));
+ok('quitação total detectada', E.prepay(1000, 0.01, 12, 88.85, 5000).quitacao === true);
+const av = E.payoffPlan(s.debts.filter(d => !d.thirdParty), 500, 'avalanche'), sb = E.payoffPlan(s.debts.filter(d => !d.thirdParty), 500, 'snowball'), base = E.payoffPlan(s.debts.filter(d => !d.thirdParty), 0, 'avalanche');
+ok('extra mensal reduz juros', av.totalJuros < base.totalJuros); ok('avalanche ≤ bola de neve', av.totalJuros <= sb.totalJuros + 0.01);
+const z = { ...s.debts[1], rateMonthlyPct: 0, rateAnnualPct: 0 }; eq('taxa 0%: VP = soma nominal', E.debtPV(z, '2027-01'), 48000);
+
+console.log('— Patrimônio (limite de cartão e consórcio não são ativos)');
+const B = E.balances(s);
+eq('ativos = 10000 + 5000 + 20000 + 1200 + 50000', B.assets, 86200);
+ok('limite disponível do cartão não entra nos ativos', B.assets === 86200);
+ok('crédito do consórcio não entra', !B.debtRows.some(r => r.d.id === 'cs1'));
+ok('compromisso de terceiro fora do passivo', !B.debtRows.some(r => r.d.id === 'terc'));
+eq('passivo cartões = limite usado', B.cardsOpen, 3000);
+eq('rentabilidade da ação: custo = 100 × 10', E.invCost(s.investments[1]), 1000);
+
+console.log('— Projeção, inflação e juros compostos');
+s.assumptions.investReturnPct = 12; s.assumptions.inflationPct = 10;
+const pr = E.projection(s, { startCash: 10000, startYM: '2027-01', endYM: '2028-12' });
+const r = Math.pow(1.12, 1 / 12) - 1; eq('taxa mensal equivalente de 12% a.a.', E.monthlyRate(12), r, 1e-12);
+const last = pr.months[pr.months.length - 1];
+eq('PL real = nominal ÷ 1,1^(meses/12)', last.netReal, last.net / Math.pow(1.1, 24 / 12), 0.5);
+ok('caixa nunca abaixo de zero sem falta registrada', pr.months.every(x => x.cash >= -0.01) || pr.firstShortfall);
+ok('sobra investida quando acima da reserva', pr.months.some(x => x.invested > 0));
+eq('aporte VF: 1000/mês por 12 meses a 1% = 1000 × ((1,01^12 − 1)/0,01)', (() => { let v = 0; for (let k = 0; k < 12; k++) v = v * 1.01 + 1000; return v; })(), 1000 * (Math.pow(1.01, 12) - 1) / 0.01, 1e-6);
+
+console.log('— Impostos e IR');
+eq('IR tabela mensal: base 10.000 → 27,5% − 908,73', E.irMonthly(s, 10000), 10000 * 0.275 - 908.73);
+eq('IR base isenta', E.irMonthly(s, 2000), 0);
+
+console.log('— Correções (pacote) e esquema');
+global.MF.ui = { h: () => null }; vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../src/js/08-patch.js'), 'utf8').replace(/MF\.patchUI = [\s\S]*$/, ''), { filename: '08-patch.js' });
+const pkg = { format: 'mfin-patch', v: 1, ops: [{ op: 'set', path: 'debts[id=fin1].rateMonthlyPct', value: 2 }, { op: 'push', path: 'medEntries', value: { date: '2027-01-05', gross: 1000, status: 'recebido' } }] };
+const pv2 = MF.patch.preview(s, pkg); ok('pacote válido', pv2.ok); MF.patch.apply(s, pkg); eq('pacote aplicado', s.debts[1].rateMonthlyPct, 2);
+ok('pacote não altera configurações de segurança', !MF.patch.preview(s, { format: 'mfin-patch', ops: [{ op: 'set', path: 'settings.sync.token', value: 'x' }] }).ok);
+ok('migrate preenche campos novos sem apagar', MF.schema.migrate({ schemaVersion: 1, expenses: [{ id: 'k' }] }).expenses[0].id === 'k');
+let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) { threw = true; } ok('recusa dados de versão futura', threw);
+
+console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);

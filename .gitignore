@@ -1,0 +1,13 @@
+# NUNCA versionar dados financeiros
+dados-iniciais*.json
+*backup*.json
+correcoes*.json
+*.mfin
+*.pdf
+*.xlsx
+*.ofx
+# gerados localmente
+tests/out/
+node_modules/
+__pycache__/
+*.zip

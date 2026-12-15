@@ -1,0 +1,18 @@
+# Instruções permanentes para agentes (Claude, ChatGPT e outros)
+
+Leia este arquivo inteiro antes de qualquer alteração.
+
+## Regras invioláveis
+1. **Nunca publique dados reais** (valores, nomes, CPF, contas, documentos, tokens) em código, testes, docs, commits, issues ou PRs. Use apenas `tests/fixtures/sintetico.json` ou valores fictícios redondos.
+2. **Edite só `src/`, `tools/`, `tests/` e `*.md`.** Os arquivos da raiz (`index.html`, `sw.js`, `version.json`, ícones, `_headers`) são **gerados** por `python3 tools/build.py`. Editar `index.html` à mão quebra o hash da CSP e o app para de abrir.
+3. **Nunca reduza a segurança do cofre** (AES-256-GCM, PBKDF2-SHA256 ≥ 600.000 iterações, IV aleatório por gravação, chave não exportável) nem afrouxe a CSP. Sem `innerHTML`/`eval` com dados.
+4. **Preserve os dados dos usuários.** Mudança de formato → incremente `MF.schema.VERSION` e escreva a migração em `MF.schema.MIGRATIONS` (ver `DATA_SCHEMA.md`). Nunca apague campos existentes.
+5. **Não invente números financeiros.** Dado ausente fica `null` e aparece como pendência.
+6. **Trabalhe em branch** (`claude/<tema>` ou `chatgpt/<tema>`). `main` = produção (GitHub Pages publica a `main`). Merge em `main` só com aprovação explícita do dono.
+7. **Antes de propor merge**: `python3 tools/build.py`, `node tests/engine.test.js`, testes de navegador; registre no `CHANGELOG.md`; atualize docs se a arquitetura mudar; atualize `ROADMAP.md`.
+8. **Não sobrescreva trabalho de outro agente.** Antes de começar: `git fetch`, veja branches abertas e o `CHANGELOG.md`. Um agente por área por vez; o outro revisa.
+9. Sem reescrita de histórico, force-push, mudança de hospedagem, serviços pagos ou alteração de configurações do repositório sem autorização explícita.
+10. Arquivos da base inicial (`dados-iniciais*.json`), backups e pacotes de correção **nunca** entram no repositório (bloqueados no `.gitignore`).
+
+## Fluxo de correções de dados
+Correções de dados do usuário **não** passam pelo repositório: o agente gera um "pacote de correções" (`{"format":"mfin-patch",...}`), entregue fora do GitHub; o usuário cola em *Conferência → Aplicar correções do Claude*, vê antes → depois e confirma. Caminhos permitidos e protegidos: ver `DATA_SCHEMA.md`.

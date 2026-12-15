@@ -1,0 +1,35 @@
+name: CI
+on:
+  push: { branches: ['**'] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build e integridade (arquivos publicados = build do código-fonte)
+        run: |
+          pip install pillow
+          cp index.html /tmp/index.publicado.html
+          python3 tools/build.py
+          if ! cmp -s index.html /tmp/index.publicado.html; then echo "::error::index.html publicado difere do build de src/. Rode python3 tools/build.py e versione o resultado."; exit 1; fi
+      - name: Varredura de dados sensíveis
+        run: |
+          ! git grep -n -I -E 'github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{30,}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}' -- . ':!.github' || (echo "::error::Possível token ou CPF no repositório" && exit 1)
+      - name: Sem APIs perigosas de DOM
+        run: "! grep -n -E '\\.innerHTML\\s*=|insertAdjacentHTML|document\\.write\\(|eval\\(|new Function\\(' src/js/*.js"
+      - name: Testes do motor financeiro
+        run: node tests/engine.test.js
+      - name: Testes de navegador
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+          (python3 -m http.server 8765 &) ; sleep 1
+          node tests/e2e.test.js
+          node tests/e2e-extra.test.js

@@ -1,0 +1,265 @@
+{
+ "format": "mfin-seed",
+ "v": 1,
+ "description": "Dados fictícios para testes",
+ "state": {
+  "schemaVersion": 1,
+  "meta": {
+   "seedLoaded": true
+  },
+  "profile": {
+   "name": "Pessoa Exemplo",
+   "birthDate": "1990-01-01",
+   "retireYM": "2055-01",
+   "partnerName": "Parceiro Exemplo",
+   "city": "Cidade Exemplo"
+  },
+  "assumptions": {
+   "salaryGrowthPct": 0,
+   "salaryGrowthStartYM": "2027-01",
+   "irMarginalPct": 27.5,
+   "medGrowthPct": 0,
+   "medTaxPct": 10,
+   "medScenario": "real",
+   "medScenarios": {
+    "cons": 10000,
+    "real": 20000,
+    "otim": 30000
+   },
+   "inflationPct": null,
+   "investReturnPct": null,
+   "variableBudget": null,
+   "includeVariableBudget": false,
+   "emergencyTarget": 5000,
+   "partnerSettlementDay": 20
+  },
+  "payslips": [
+   {
+    "id": "ps1",
+    "comp": "2026-12",
+    "payDay": 20,
+    "items": [
+     {
+      "desc": "Vencimento",
+      "type": "R",
+      "value": 10000,
+      "behavior": "cresce"
+     },
+     {
+      "desc": "Auxílio",
+      "type": "R",
+      "value": 1000,
+      "behavior": "fixo",
+      "taxable": false
+     },
+     {
+      "desc": "Imposto de renda",
+      "type": "D",
+      "value": 2000,
+      "behavior": "ir"
+     },
+     {
+      "desc": "Previdência",
+      "type": "D",
+      "value": 1100,
+      "behavior": "fixo"
+     },
+     {
+      "desc": "Consignado 1",
+      "type": "D",
+      "value": 1000,
+      "behavior": "emprestimo",
+      "debtId": "cons1"
+     }
+    ]
+   }
+  ],
+  "medBaseline": {
+   "monthlyGross": 20000
+  },
+  "medFiscal": [
+   {
+    "ym": "2026-10",
+    "gross": 21000
+   },
+   {
+    "ym": "2026-11",
+    "gross": 19000
+   }
+  ],
+  "expenses": [
+   {
+    "id": "e-aluguel",
+    "name": "Aluguel",
+    "category": "moradia",
+    "amount": 5000,
+    "dueDay": 5,
+    "scope": "compartilhado",
+    "partnerShare": 2000,
+    "growth": "aluguel"
+   },
+   {
+    "id": "e-energia",
+    "name": "Energia elétrica",
+    "category": "contas",
+    "amount": 300,
+    "dueDay": 15,
+    "scope": "pessoal",
+    "partnerShare": 0,
+    "growth": "inflacao"
+   }
+  ],
+  "debts": [
+   {
+    "id": "cons1",
+    "name": "Consignado Exemplo",
+    "kind": "consignado",
+    "payroll": true,
+    "payment": 1000,
+    "dueDay": 20,
+    "nextDue": "2026-12-20",
+    "remaining": 12,
+    "rateMonthlyPct": 1.0,
+    "cetAnnualPct": 13.0
+   },
+   {
+    "id": "fin1",
+    "name": "Financiamento Exemplo",
+    "kind": "financiamento",
+    "payroll": false,
+    "payment": 2000,
+    "dueDay": 10,
+    "nextDue": "2027-01-10",
+    "remaining": 24,
+    "rateMonthlyPct": 1.5,
+    "cetAnnualPct": 20.0,
+    "balance": 40000,
+    "balanceDate": "2026-12-15"
+   },
+   {
+    "id": "terc",
+    "name": "Compromisso de terceiro",
+    "kind": "terceiro",
+    "thirdParty": true,
+    "payment": 500,
+    "dueDay": 5,
+    "nextDue": "2027-01-05",
+    "remaining": 6
+   }
+  ],
+  "consortia": [
+   {
+    "id": "cs1",
+    "name": "Consórcio Exemplo",
+    "credit": 100000,
+    "payment": 500,
+    "total": 120,
+    "paid": 20,
+    "remaining": 100,
+    "dueDay": 10,
+    "nextDue": "2027-01-10"
+   }
+  ],
+  "cards": [
+   {
+    "id": "c1",
+    "name": "Cartão Exemplo",
+    "limit": 10000,
+    "used": 3000,
+    "closingDay": 3,
+    "dueDay": 10
+   }
+  ],
+  "cardInvoices": [
+   {
+    "id": "i1",
+    "cardId": "c1",
+    "ym": "2027-01",
+    "amount": 1200,
+    "status": "aberta",
+    "dueDate": "2027-01-10"
+   }
+  ],
+  "cardItems": [
+   {
+    "id": "ci1",
+    "cardId": "c1",
+    "desc": "Compra parcelada",
+    "amount": 300,
+    "n": 2,
+    "total": 4,
+    "ym": "2027-01"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "a1",
+    "name": "Banco",
+    "kind": "conta",
+    "balance": 10000
+   },
+   {
+    "id": "a2",
+    "name": "Corretora",
+    "kind": "corretora",
+    "balance": 5000
+   }
+  ],
+  "investments": [
+   {
+    "id": "inv1",
+    "name": "Renda fixa",
+    "cls": "rf_pos",
+    "value": 20000,
+    "invested": 18000
+   },
+   {
+    "id": "inv2",
+    "ticker": "AAAA3",
+    "name": "Ação",
+    "cls": "rv_br",
+    "qty": 100,
+    "avgPrice": 10,
+    "price": 12,
+    "value": 1200
+   }
+  ],
+  "assets": [
+   {
+    "id": "car",
+    "name": "Carro",
+    "kind": "veiculo",
+    "value": 50000
+   }
+  ],
+  "shared": {
+   "entries": [
+    {
+     "id": "s1",
+     "date": "2027-01-03",
+     "desc": "Mercado",
+     "total": 600,
+     "payer": "eu",
+     "pctMe": 50
+    }
+   ],
+   "transfers": [
+    {
+     "id": "t1",
+     "date": "2027-01-20",
+     "dir": "in",
+     "value": 2300
+    }
+   ]
+  },
+  "extraIncomes": [
+   {
+    "id": "x1",
+    "date": "2027-03-20",
+    "desc": "Extra",
+    "value": 1500,
+    "status": "previsto"
+   }
+  ]
+ }
+}
