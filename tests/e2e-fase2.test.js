@@ -60,7 +60,7 @@ const pick = async (p, label, file) => { const [fc] = await Promise.all([p.waitF
   const nf = await p.evaluate(() => { const s = MF.session.state; return { nov: s.medFiscal.find(x => x.ym === '2026-11'), out: s.medFiscal.find(x => x.ym === '2026-10'), entries: s.medEntries.filter(e => e.importId).length, json: JSON.stringify(s) }; });
   ok('notas: nov = 1.200 (anulada excluída), out = 1.000', nf.nov && nf.nov.gross === 1200 && nf.nov.annulled === 300 && nf.out.gross === 1000, JSON.stringify([nf.nov, nf.out]));
   ok('notas: 3 receitas lançadas como recebidas', nf.entries === 3);
-  ok('notas: nomes e CPF de pacientes NÃO guardados', !/PACIENTE FICTICIO|000\.000\.000-00/.test(nf.json));
+  ok('notas: nomes e CPF de pacientes NÃO guardados', !/PACIENTE FICTICIO|DOC-FICTICIO/.test(nf.json));
   // OFX
   await pick(p, 'button:has-text("Importar arquivo")', 'extrato-ficticio.ofx'); await p.waitForSelector('text=Importar extrato bancário');
   await p.click('.modal button:has-text("Importar")'); await p.waitForTimeout(300);

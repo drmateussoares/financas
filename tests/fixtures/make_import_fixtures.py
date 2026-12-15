@@ -15,10 +15,10 @@ wb.save(os.path.join(D, 'fatura-ficticia.xlsx'))
 # Livro de NFS-e (colunas de tomador são fictícias e NÃO devem ser importadas)
 wb = Workbook(); ws = wb.active; ws.title = 'Notas'
 ws.append(['Relatório de notas — exemplo']); ws.append(['Dt. Emissão', 'Nº Doc.', 'Natureza da Operação', 'Tomador', 'CPF/CNPJ Tomador', 'Valor Doc.'])
-ws.append(['05/11/2026', '101', 'Tributação no município', 'PACIENTE FICTICIO UM', '000.000.000-00', 500])
-ws.append(['06/11/2026', '102', 'Tributação no município', 'PACIENTE FICTICIO DOIS', '000.000.000-00', 700])
-ws.append(['07/11/2026', '103', 'Anulada', 'PACIENTE FICTICIO TRES', '000.000.000-00', 300])
-ws.append([dt.datetime(2026, 10, 9), '100', 'Tributação no município', 'PACIENTE FICTICIO QUATRO', '000.000.000-00', 1000])
+ws.append(['05/11/2026', '101', 'Tributação no município', 'PACIENTE FICTICIO UM', 'DOC-FICTICIO', 500])
+ws.append(['06/11/2026', '102', 'Tributação no município', 'PACIENTE FICTICIO DOIS', 'DOC-FICTICIO', 700])
+ws.append(['07/11/2026', '103', 'Anulada', 'PACIENTE FICTICIO TRES', 'DOC-FICTICIO', 300])
+ws.append([dt.datetime(2026, 10, 9), '100', 'Tributação no município', 'PACIENTE FICTICIO QUATRO', 'DOC-FICTICIO', 1000])
 wb.save(os.path.join(D, 'notas-ficticias.xlsx'))
 open(os.path.join(D, 'extrato-ficticio.ofx'), 'w').write("""OFXHEADER:100
 <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
