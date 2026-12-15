@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/MXDQIW6enZE0z879AR39ZqliKYXLwpBho3B2jbOLBg='; style-src 'sha256-n97yxUAYQ/crhWuR2EEFi6OTq2YHE6wTOJY/C6F5/bc='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-br98O1Z/E7b0QAn50pQjRUVndtU/mgajkhZ+gW7zpFo='; style-src 'sha256-qN1FM+fCAyi0i2Sqe8kuuhAwpdObHsjGC27DlDmhWpw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -79,6 +79,7 @@ h1,h2,h3,h4{margin:0;line-height:1.2}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(12px + var(--safe-t)) 24px 12px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .top h1{font-size:21px;letter-spacing:-.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top-act{display:flex;align-items:center;gap:6px}
+.btn.upd{background:var(--amber-s);color:var(--amber);border-color:transparent;animation:pulse 2s infinite}
 .save-ind{font-size:12.5px;color:var(--muted);padding:4px 10px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
 .save-ind.s-ok{color:var(--green)}.save-ind.s-saving{color:var(--amber)}.save-ind.s-err{color:var(--red);background:var(--red-s)}
 .icon-btn.sync-off{opacity:.45}.icon-btn.sync-idle{color:var(--green)}.icon-btn.sync-busy{color:var(--amber);animation:pulse 1s infinite}.icon-btn.sync-err,.icon-btn.sync-conflict{color:var(--red)}
@@ -272,6 +273,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 .mchip.neg{border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:var(--red-s)}.mchip.neg span{color:var(--red)}
 .mchip.on{outline:3px solid var(--brand);outline-offset:1px}
 .mchip .mk{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.month-pick{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.month-pick select.inp{width:auto;min-width:210px;font-weight:600}
 .month-big{font-size:22px;text-align:center;flex:1}
 .d-block{display:block}.mono{font-family:var(--mono);font-size:11px}
 .patch-list{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
@@ -307,6 +309,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .save-ind{font-size:11px;padding:3px 8px}
   #toasts{bottom:calc(86px + var(--safe-b))}
   .top .icon-btn{width:34px;height:34px}
+  .btn.upd span{display:none}.btn.upd{padding:6px 8px}
   main{padding:14px 12px calc(96px + var(--safe-b));gap:14px}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:30;left:0;right:0;bottom:0;padding:6px 6px calc(6px + var(--safe-b));background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
   .tb-i{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--muted);padding:4px 0;cursor:pointer}
@@ -349,7 +352,8 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.1.0';
+MF.BUILD = '780c91ef6b9e';
+MF.APP_VERSION = '1.2.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1573,6 +1577,38 @@ MF.app = (() => {
     if (x === 'ok') el.title = 'Salvo e criptografado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
 
+  /* --------------------------- ATUALIZAÇÃO ------------------------------ */
+  let updateInfo = null, swReg = null;
+  /** Consulta version.json (sempre da rede). Retorna {build, version} se houver versão diferente da aberta. */
+  async function checkUpdate(manual) {
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const v = await r.json();
+      updateInfo = v.build && v.build !== MF.BUILD ? v : null;
+      showUpdateBtn();
+      if (manual) toast(updateInfo ? `Nova versão disponível (v${v.version}).` : `Você já está na versão mais recente (v${MF.APP_VERSION}).`, updateInfo ? 'info' : 'ok');
+      return updateInfo;
+    } catch (e) { if (manual) toast('Não foi possível verificar agora (sem internet?).', 'err'); return null; }
+  }
+  function showUpdateBtn() {
+    const el = document.getElementById('upd-btn'); if (el) el.style.display = updateInfo ? '' : 'none';
+  }
+  /** Salva tudo, atualiza o service worker e recarrega a página na versão nova. */
+  async function applyUpdate() {
+    toast('Atualizando…', 'info', 8000);
+    try { await flushSave(); } catch (e) { }
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = swReg || await navigator.serviceWorker.getRegistration();
+        if (reg) { await reg.update().catch(() => { }); }
+      }
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    } catch (e) { }
+    S.lock();
+    location.reload();
+  }
+
   /* ----------------------------- TEMA -------------------------------- */
   function applyTheme() {
     const t = S.state ? S.state.settings.theme : (localStorage.getItem('mf:theme') || 'auto');
@@ -1597,11 +1633,12 @@ MF.app = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!S.unlocked) return;
     if (document.hidden) { hiddenAt = Date.now(); flushSave().catch(() => { }); }
-    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); else autoPull(); hiddenAt = null; }
+    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
   });
   /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
   function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
   setInterval(autoPull, 120000);
+  setInterval(() => { if (S.unlocked && !document.hidden) checkUpdate(false); }, 10 * 60000);
   window.addEventListener('online', autoPull);
   ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, touch, { passive: true }));
 
@@ -1710,6 +1747,7 @@ MF.app = (() => {
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
       h('h1', { id: 'page-title' }, ''),
       h('div', { class: 'top-act' },
+        h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
@@ -1726,9 +1764,12 @@ MF.app = (() => {
     if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
+    checkUpdate(false);
   }
   function openDrawer() {
-    const d = h('div', { class: 'drawer' }, NAV.map(([k, label, ic]) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), on: { click: () => { ov.remove(); go(k); } } }, icon(ic, 20), h('span', null, label))));
+    const d = h('div', { class: 'drawer' }, NAV.map(([k, label, ic]) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), on: { click: () => { ov.remove(); go(k); } } }, icon(ic, 20), h('span', null, label))),
+      h('button', { type: 'button', class: 'nav-i', on: { click: async () => { ov.remove(); if (await checkUpdate(true)) applyUpdate(); } } }, icon('refresh', 20), h('span', null, 'Atualizar app')),
+      h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) ov.remove(); } } }, d); document.body.appendChild(ov);
   }
   function go(r) { route = r; window.scrollTo(0, 0); render(); const m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); }
@@ -1849,14 +1890,15 @@ MF.app = (() => {
     if (!globalThis.crypto || !crypto.subtle) { authShell(UI.note('Este navegador não oferece criptografia (Web Crypto). Abra o app por https:// (ex.: Netlify/GitHub Pages) ou em um navegador atualizado.', 'warn')); return; }
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       navigator.serviceWorker.register('sw.js').then(reg => {
-        reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Nova versão do app disponível — feche e abra o app para atualizar.', 'info', 8000); }); });
+        swReg = reg;
+        reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) checkUpdate(false); }); });
       }).catch(() => { });
     }
     if (await S.hasVault()) showLogin(); else onboarding();
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { boot, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { boot, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();
 
 /* =====================================================================
@@ -1948,7 +1990,15 @@ MF.app = (() => {
     const days = s.meta.lastBackupAt ? (Date.now() - new Date(s.meta.lastBackupAt)) / 864e5 : Infinity;
     if (days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
     const miss = E.missing(s);
-    root.appendChild(h('div', { class: 'row-between' }, UI.tabs([[0, 'Este mês · ' + U.ymLabel(U.ymNow())], [1, 'Próximo · ' + U.ymLabel(U.addM(U.ymNow(), 1))], [2, U.ymLabel(U.addM(U.ymNow(), 2))]], ui.dashMonth, k => { ui.dashMonth = k; MF.app.render(); }),
+    // seletor de mês: do mês atual até o mês seguinte ao último parcelamento
+    let lastYM = U.ymNow(); for (const d of s.debts) { const e = E.debtEndYM(d); if (d.active !== false && e && e > lastYM) lastYM = e; }
+    for (const it of s.cardItems) if (!it.recurring) { const e = E.itemLastYM(it); if (e > lastYM) lastYM = e; }
+    const maxOff = U.diffM(U.ymNow(), U.addM(lastYM, 1)); ui.dashMonth = Math.min(ui.dashMonth, maxOff);
+    const setOff = k => { ui.dashMonth = U.clamp(k, 0, maxOff); MF.app.render(); };
+    const opts = []; for (let k = 0; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
+    const picker = h('div', { class: 'month-pick' }, btn('◀', () => setOff(ui.dashMonth - 1), 'sm ghost'), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), btn('▶', () => setOff(ui.dashMonth + 1), 'sm ghost'),
+      ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
+    root.appendChild(h('div', { class: 'row-between' }, picker,
       miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null));
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
@@ -2661,6 +2711,10 @@ MF.app = (() => {
       h('p', null, sy.enabled ? `Ativa. Gist: ${sy.gistId || '(será criado no 1º envio)'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
       formula('Como funciona e é seguro?', ['O app envia ao GitHub (Gist secreto da SUA conta) apenas o cofre já criptografado com AES-256-GCM. O GitHub não tem a chave; ninguém lê seus dados sem a senha.', 'Passo a passo: 1) Crie uma conta em github.com. 2) Em Settings → Developer settings → Personal access tokens → Fine-grained (ou Classic), crie um token só com permissão "Gists" (leitura e escrita). 3) Cole aqui. 4) No outro aparelho, no primeiro acesso, escolha "Conectar à minha sincronização" e informe o mesmo token e o ID do Gist mostrado aqui.', 'Use a MESMA senha nos dois aparelhos. Conflitos (alterações nos dois ao mesmo tempo, sem sincronizar) são detectados e você escolhe qual manter.', 'O token fica guardado dentro do cofre criptografado. Metadado visível no Gist: data da última alteração.'])], { icon: 'cloud' }));
+    root.appendChild(card('Versão do app', [h('p', null, `Você está na versão ${MF.APP_VERSION} (build ${MF.BUILD || '—'}).`),
+      h('div', { class: 'btns' }, btn('Verificar e atualizar agora', async () => { if (await MF.app.checkUpdate(true)) { if (await UI.confirmBox('Há uma versão nova. Atualizar agora? Seus dados ficam salvos; o app vai pedir sua senha de novo.', { ok: 'Atualizar' })) MF.app.applyUpdate(); } }, 'primary', 'refresh'),
+        btn('Recarregar mesmo assim', async () => { if (await UI.confirmBox('Recarregar o app agora? Ele vai pedir sua senha de novo.', { ok: 'Recarregar' })) MF.app.applyUpdate(); }, 'ghost', 'refresh')),
+      h('small', { class: 'muted' }, 'O app também verifica sozinho ao abrir, ao voltar para ele e a cada 10 minutos. Quando houver versão nova, aparece o botão "Atualizar app" no topo.')], { icon: 'refresh' }));
     root.appendChild(card('Aparência e perfil', h('div', { class: 'form-inline' },
       h('label', { class: 'fld' }, h('span', null, 'Tema'), UI.input('select', st.theme, v => { M('Tema', x => { x.settings.theme = v; }, { noAudit: true }); MF.app.applyTheme(); }, { options: [['auto', 'Automático (sistema)'], ['claro', 'Claro'], ['escuro', 'Escuro']] })),
       h('label', { class: 'fld' }, h('span', null, 'Nome'), UI.input('text', s.profile.name, v => M('Perfil: nome', x => { x.profile.name = v; }))),
