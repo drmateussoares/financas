@@ -14,3 +14,6 @@ Variáveis: `PORT` (padrão 8765), `CHROME_PATH`, `PLAYWRIGHT_PATH`. Servir a ra
 - **Automatizado (Chromium)**: tudo acima.
 - **Simulação de iPhone**: viewport/UA do iPhone 13 no Chromium — **não** substitui Safari real.
 - **Dispositivo real**: validado manualmente pelo dono (instalação PWA, sincronização entre iPhone e notebook em 15/12/2026). WebKit automatizado: pendente (ver ROADMAP).
+
+## Fase 2
+`node tests/e2e-fase2.test.js` — manter conectado, histórico de versões, ocultar valores, Liberdade Financeira, liquidez, importadores (arquivos fictícios gerados por `tests/fixtures/make_import_fixtures.py`) e desfazer.

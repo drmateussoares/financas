@@ -261,6 +261,11 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 .patch-row.err{border-color:var(--red);background:var(--red-s)}.pr-h{display:flex;gap:8px;align-items:center}.pr-h .badge{margin:0}
 @media (max-width:860px){.my-row{grid-template-columns:repeat(6,minmax(0,1fr))}.month-big{font-size:18px}}
 
+/* ocultar valores (modo privacidade) */
+.hide-values .money,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
+.hide-values .tbl td .inp.t-money{filter:blur(6px)}
+.tbl tr.neg-row td{background:var(--red-s)}
+
 /* ============================ MODAL / TOAST ============================ */
 .overlay{position:fixed;inset:0;z-index:50;background:rgba(10,14,30,.45);display:grid;place-items:center;padding:16px;animation:fade .15s}
 @keyframes fade{from{opacity:0}}

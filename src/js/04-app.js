@@ -11,7 +11,7 @@ MF.app = (() => {
   const NAV = [
     ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
     ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
-    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
+    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
     ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
   ];
   const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
@@ -31,10 +31,11 @@ MF.app = (() => {
   function scheduleSave() {
     setSaveState('saving'); clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-      try { await S.save(); setSaveState('ok'); scheduleSync(); }
+      try { await S.save(); setSaveState('ok'); scheduleSync(); dailySnapshot(); }
       catch (e) { console.error(e); setSaveState('err'); toast('Erro ao salvar: ' + e.message, 'err', 6000); }
     }, 250);
   }
+  async function dailySnapshot() { try { const h = await S.listSnapshots(); if (!h.length || U.ymOf(h[0].at) !== U.ymNow() || h[0].at.slice(0, 10) !== new Date().toISOString().slice(0, 10)) await S.snapshot('Cópia diária automática'); } catch (e) { } }
   async function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await S.save(); setSaveState('ok'); } }
   function doUndo() {
     const u = undo.pop(); if (!u) { toast('Nada para desfazer.', 'info'); return; }
@@ -69,7 +70,8 @@ MF.app = (() => {
   /** Salva tudo, atualiza o service worker e recarrega a página na versão nova. */
   async function applyUpdate() {
     toast('Atualizando…', 'info', 8000);
-    try { await flushSave(); } catch (e) { }
+    try { await flushSave(); await S.snapshot('Antes de atualizar o app'); } catch (e) { }
+    try { await S.remember(S.state.settings.rememberHours); } catch (e) { }
     try {
       if ('serviceWorker' in navigator) {
         const reg = swReg || await navigator.serviceWorker.getRegistration();
@@ -78,8 +80,12 @@ MF.app = (() => {
       if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
     } catch (e) { }
     S.lock();
-    location.reload();
+    location.reload();  // com 'Manter conectado', volta sem pedir senha
   }
+
+  /* ------------------------- OCULTAR VALORES ------------------------- */
+  function applyHide() { let on = false; try { on = localStorage.getItem('mf:hide') === '1'; } catch (e) { } document.documentElement.classList.toggle('hide-values', on); }
+  function toggleHide() { const on = !document.documentElement.classList.contains('hide-values'); try { localStorage.setItem('mf:hide', on ? '1' : '0'); } catch (e) { } applyHide(); toast(on ? 'Valores ocultos (toque no olho para mostrar).' : 'Valores visíveis.', 'info'); }
 
   /* ----------------------------- TEMA -------------------------------- */
   function applyTheme() {
@@ -91,13 +97,17 @@ MF.app = (() => {
   }
 
   /* ------------------------- BLOQUEIO -------------------------------- */
+  let rememberExp = null;  // enquanto válido, não bloqueia sozinho ("Manter conectado")
+  const remembered = () => rememberExp && rememberExp > Date.now();
   function touch() { lastActive = Date.now(); }
   function startIdle() {
     clearInterval(idleTimer);
-    idleTimer = setInterval(() => { if (S.unlocked && Date.now() - lastActive > (S.state.settings.autoLockMin || 5) * 60000) lockNow('Bloqueado por inatividade.'); }, 10000);
+    idleTimer = setInterval(() => { const m = S.state && S.state.settings.autoLockMin; if (S.unlocked && !remembered() && m > 0 && Date.now() - lastActive > m * 60000) lockNow('Bloqueado por inatividade.', true); }, 10000);
   }
-  async function lockNow(msg) {
+  /** auto = bloqueio automático (mantém o 'lembrar' para reabrir sem senha só se ainda válido? não: auto também exige senha). */
+  async function lockNow(msg, auto) {
     try { await flushSave(); } catch (e) { }
+    if (!auto) { await S.forget(); rememberExp = null; }
     clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     showLogin(msg);
@@ -105,14 +115,14 @@ MF.app = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!S.unlocked) return;
     if (document.hidden) { hiddenAt = Date.now(); flushSave().catch(() => { }); }
-    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
+    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (!remembered() && U.isNum(m) && m > 0 && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.', true); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
   });
   /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
   function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
   setInterval(autoPull, 120000);
   setInterval(() => { if (S.unlocked && !document.hidden) checkUpdate(false); }, 10 * 60000);
   window.addEventListener('online', autoPull);
-  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, touch, { passive: true }));
+  ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, touch, { passive: true }));
 
   /* -------------------------- TELAS DE ACESSO ------------------------ */
   function authShell(...content) {
@@ -130,7 +140,7 @@ MF.app = (() => {
       h('button', { type: 'button', class: 'linkish', on: { click: forgot } }, 'Esqueci a senha'));
     f.addEventListener('submit', async e => {
       e.preventDefault(); go.disabled = true; err.textContent = 'Derivando chave (PBKDF2, 600 mil iterações)…';
-      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } enter(); }
+      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } await S.remember(S.state.settings.rememberHours); enter(); }
       catch (ex) { err.textContent = ex.message; go.disabled = false; if (ex.wait) countdown(go, err, ex.wait); }
     });
     authShell(f);
@@ -210,7 +220,8 @@ MF.app = (() => {
 
   /* ----------------------------- SHELL ------------------------------- */
   function enter() {
-    applyTheme(); startIdle(); touch();
+    applyTheme(); applyHide(); startIdle(); touch();
+    S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
     const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('trend', 20)), h('b', null, MF.APP_NAME)), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
@@ -222,6 +233,7 @@ MF.app = (() => {
         h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
         h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
         UI.iconBtn(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 'Tema claro/escuro', () => { mutate('Tema alterado', s => { s.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'claro' : 'escuro'; }, { noAudit: true }); applyTheme(); }, 'only-d'),
@@ -266,7 +278,8 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', 'Receita médica', 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+    if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();
   }
 
@@ -293,7 +306,7 @@ MF.app = (() => {
       const ns = await S.openEnvelope(j, pw);
       const ok = await UI.confirmBox(`Substituir os dados atuais (alterados em ${U.fmtDate(st().meta.updatedAt)}) pelos do backup (alterados em ${U.fmtDate(j.updatedAt)})? Faça um backup do estado atual antes, se tiver dúvida.`, { ok: 'Substituir', danger: true });
       if (!ok) return;
-      undo.push({ desc: 'Importar backup', snap: JSON.stringify(st()) });
+      await S.snapshot('Antes de importar backup'); undo.push({ desc: 'Importar backup', snap: JSON.stringify(st()) });
       ns.settings.sync = { ...ns.settings.sync, ...st().settings.sync };
       await S.replaceState(ns); S.state.audit.push({ ts: new Date().toISOString(), desc: 'Backup importado (' + f.name + ')' }); scheduleSave(); render(); toast('Backup restaurado.', 'ok');
     } catch (e) { UI.alertBox('Não foi possível importar', e.message); }
@@ -338,6 +351,7 @@ MF.app = (() => {
   async function pullRemote(remote, ask) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
     const ns = await MF.sync.openRemote(remote);
+    await S.snapshot('Antes de receber dados da nuvem');
     undo.push({ desc: 'Recebido da nuvem', snap: JSON.stringify(st()) });
     await MF.sync.adopt(ns, remote); render(); toast('Atualizado com os dados da nuvem.', 'ok');
   }
@@ -368,9 +382,9 @@ MF.app = (() => {
         reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) checkUpdate(false); }); });
       }).catch(() => { });
     }
-    if (await S.hasVault()) showLogin(); else onboarding();
+    if (await S.hasVault()) { if (await S.tryResume()) enter(); else showLogin(); } else onboarding();
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { boot, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

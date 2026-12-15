@@ -44,9 +44,11 @@ async function setup(ctx) {
     fs.writeFileSync(vf, JSON.stringify({ build: 'outra', version: '9.9.9' })); await p.evaluate(() => MF.app.checkUpdate(false)); await p.waitForTimeout(300);
     ok('versão nova: botão "Atualizar app" aparece', await p.locator('#upd-btn').isVisible());
   } finally { fs.writeFileSync(vf, orig); }
-  await Promise.all([p.waitForNavigation(), p.click('#upd-btn')]); await p.waitForSelector('button:has-text("Entrar")');
-  await p.locator('.auth-form input').nth(0).fill('teste'); await p.locator('.auth-form input').nth(1).press('End'); await p.locator('.auth-form input').nth(1).fill(PASS); await p.locator('.auth-form input').nth(1).press('Enter');
-  await p.waitForSelector('#page-title'); ok('após atualizar: Enter no login entra e dados preservados', await p.evaluate(() => MF.session.state.extraIncomes.some(x => x.desc === 'Teste Enter')));
+  await Promise.all([p.waitForNavigation(), p.click('#upd-btn')]); await p.waitForSelector('#page-title');
+  ok('após atualizar: continua conectado e dados preservados', await p.evaluate(() => MF.session.state.extraIncomes.some(x => x.desc === 'Teste Enter')));
+  await p.click('button[title^="Bloquear agora"]'); await p.waitForSelector('button:has-text("Entrar")');
+  await p.locator('.auth-form input').nth(0).fill('teste'); await p.locator('.auth-form input').nth(1).fill(PASS); await p.locator('.auth-form input').nth(1).press('Enter');
+  await p.waitForSelector('#page-title'); ok('Enter no login entra', true);
   // Anti-clickjacking
   const fr = await (await b.newContext()).newPage(); await fr.setContent(`<iframe src="${URL}" width="600" height="400"></iframe>`); await fr.waitForTimeout(1500);
   const txt = await fr.frames()[1].evaluate(() => document.body.innerText); ok('não roda dentro de iframe (anti-clickjacking)', txt.includes('não pode ser aberto dentro de outro site'), txt.slice(0, 80));

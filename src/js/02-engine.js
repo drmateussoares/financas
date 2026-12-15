@@ -75,7 +75,7 @@ MF.engine = (() => {
   function payoffPlan(debts, extra, method, startYM = U.ymNow()) {
     let ds = debts.map(d => ({ id: d.id, name: d.name, i: debtRate(d), bal: debtPV(d, startYM), pmt: d.payment, paidOffYM: null, juros: 0 }))
       .filter(d => d.i !== null && U.isNum(d.bal) && d.bal > 0);
-    const order = method === 'avalanche' ? (a, b) => b.i - a.i : (a, b) => a.bal - b.bal;
+    const order = method === 'avalanche' ? (a, b) => b.i - a.i : method === 'fluxo' ? (a, b) => b.pmt / b.bal - a.pmt / a.bal : (a, b) => a.bal - b.bal;
     let ym = startYM, totalJuros = 0, guard = 0;
     while (ds.some(d => d.bal > 0.005) && guard++ < 600) {
       let pool = extra;

@@ -1,6 +1,15 @@
 # Changelog
 
-## Não publicado — v1.3.0 (branch `claude/fase1-seguranca`)
+## Não publicado — v1.4.0 (branch `claude/fase2-controle`)
+- **Sessão**: "Manter conectado neste aparelho" (padrão 12 h; chave AES como CryptoKey **não exportável** no IndexedDB, nunca a senha). Bloqueio por inatividade e ao sair: padrão 30 min, configuráveis (inclui "Nunca"). "Bloquear agora" desconecta. Atualizar o app não pede senha.
+- **Histórico de versões do cofre**: até 20 cópias cifradas no aparelho (diária + antes de importar, aplicar correções, receber da nuvem, atualizar); restauração em Configurações.
+- **Importação no aparelho**: fatura Itaú (XLSX), livro de NFS-e (XLSX, sem nomes/CPF de pacientes, anuladas excluídas), extrato OFX; categorias sugeridas, duplicados detectados, parcelas futuras criadas, conferência antes de gravar, desfazer por importação.
+- **Liberdade Financeira** (nova aba): compromissos por mês e ano, liberação acumulada, % da renda comprometida, superávit estrutural, investir 25/50/75/100% do liberado, impacto de nova dívida ou quitação.
+- **Liquidez**: 30/60/90/365 dias, resumo semanal/mensal, "posso gastar a mais sem comprometer", "falta para não ficar negativo", confirmados × estimados.
+- **Dívidas**: estratégia "maior liberação de caixa primeiro". **Medicina**: ticket médio. **Privacidade**: botão para ocultar valores.
+- **Testes**: `tests/e2e-fase2.test.js` (29 verificações) e 3 testes novos do motor; arquivos de importação fictícios em `tests/fixtures/`.
+
+## v1.3.0 — 15/12/2026
 - **Privacidade**: removido `LEIA-ME.md` (continha valores financeiros reais usados como exemplo de teste); textos do app sem nomes de pessoas; `_redirects` removido (sem efeito no GitHub Pages).
 - **Segurança**: proteção anti-clickjacking em JavaScript (GitHub Pages não permite `frame-ancestors`/`X-Frame-Options`); botões de modal contra clique duplo; Enter envia formulários.
 - **Repositório**: código-fonte (`src/`), build (`tools/build.py`), testes com dados fictícios (`tests/`), documentação para colaboração entre agentes, `.gitignore` bloqueando arquivos de dados.

@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-A0baAMFbOmWCaxmq+QY6aF2nU7bSjwpoASwVqiMmVPU='; style-src 'sha256-qN1FM+fCAyi0i2Sqe8kuuhAwpdObHsjGC27DlDmhWpw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-g82o2h9MFIGhh5riFYJ3auUh5SwmcmaH2I9Thd4t7Vs='; style-src 'sha256-HXsm4Bfyx6sCR1taLKscsYA2MGbr34tNLrVfx5aDQ5M='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer

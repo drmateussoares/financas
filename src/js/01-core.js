@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.3.0';
+MF.APP_VERSION = '1.4.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -180,7 +180,7 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 5, lockOnHideMin: 1, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',
@@ -211,7 +211,7 @@ MF.schema = (() => {
       funpresp: { startYM: null, ownContribution: null, sponsorContribution: null, pct: null, balance: null, balanceDate: null, specialBenefit: null, note: '' },
       assets: [], nwHistory: [],
       shared: { entries: [], transfers: [] },
-      goals: [], paidMarks: {}, notes: [], audit: [],
+      goals: [], paidMarks: {}, notes: [], audit: [], imports: [],
     };
   }
   /** Migrações: cada função leva o estado da versão N para N+1. Nunca apaga dados do usuário. */
@@ -229,6 +229,7 @@ MF.schema = (() => {
     for (const k of ['meta', 'settings', 'assumptions', 'profile', 'funpresp', 'fx', 'shared', 'allocTargets', 'medBaseline'])
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
+    if (!s.meta.sessionDefaultsV2) { if (s.settings.autoLockMin === 5) s.settings.autoLockMin = 30; if (s.settings.lockOnHideMin === 1) s.settings.lockOnHideMin = 30; s.meta.sessionDefaultsV2 = true; }
     return s;
   }
   return { VERSION, defaults, migrate };
@@ -259,6 +260,7 @@ MF.session = (() => {
     await MF.idb.put(SEC, { fails: 0, lockUntil: 0 });
     MF.idb.persist();
     await initSyncKey(password);
+    await remember(state.settings.rememberHours || 0);
     return state;
   }
 
@@ -317,9 +319,44 @@ MF.session = (() => {
     if (state.settings.sync.enabled) { state.settings.sync.salt = C.b64(C.rand(16)); state.settings.sync.lastRemoteUpdatedAt = null; }
     await save();
     await initSyncKey(newPass);
+    if (await MF.idb.get(REM)) await remember(state.settings.rememberHours || 12);
   }
 
   async function wipe() { lock(); await MF.idb.clearAll(); }
+
+  /* --- "Manter conectado neste aparelho": guarda a CryptoKey NÃO EXPORTÁVEL no IndexedDB por N horas.
+         A senha nunca é guardada; a chave não pode ser lida por JavaScript, só usada neste navegador. --- */
+  const REM = 'remember';
+  async function remember(hours) {
+    if (!key || !hours) { await MF.idb.del(REM); return; }
+    await MF.idb.put(REM, { key, syncKey, userHash: vault.userHash, salt: vault.salt, exp: Date.now() + hours * 3600e3 });
+  }
+  async function forget() { await MF.idb.del(REM); }
+  async function rememberedUntil() { const r = await MF.idb.get(REM); return r && r.exp > Date.now() ? r.exp : null; }
+  async function tryResume() {
+    try {
+      const r = await MF.idb.get(REM); if (!r || !(r.exp > Date.now()) || !r.key) { if (r) await forget(); return null; }
+      const v = await MF.idb.get(VAULT); if (!v || v.userHash !== r.userHash || v.salt !== r.salt) { await forget(); return null; }
+      const s = await C.decryptJSON(r.key, v.box, aadVault(v.userHash));
+      key = r.key; syncKey = r.syncKey || null; vault = v; state = MF.schema.migrate(s);
+      return state;
+    } catch (e) { await forget(); return null; }
+  }
+
+  /* --- Histórico de versões do cofre: cópias JÁ CIFRADAS antes de operações críticas (máx. 20). --- */
+  const HIST = 'history';
+  async function snapshot(reason) {
+    if (!vault || !vault.box) return;
+    const h = (await MF.idb.get(HIST)) || [];
+    h.unshift({ at: new Date().toISOString(), reason: String(reason || '').slice(0, 120), salt: vault.salt, iter: vault.iter, userHash: vault.userHash, box: vault.box, updatedAt: state && state.meta.updatedAt });
+    await MF.idb.put(HIST, h.slice(0, 20));
+  }
+  async function listSnapshots() { return (await MF.idb.get(HIST)) || []; }
+  async function openSnapshot(snap, password) {
+    const k = (snap.salt === vault.salt && !password) ? key : await C.deriveKey(password, C.unb64(snap.salt), snap.iter);
+    try { return MF.schema.migrate(await C.decryptJSON(k, snap.box, aadVault(snap.userHash))); }
+    catch (e) { const er = new Error('Senha da versão antiga necessária ou incorreta.'); er.needPassword = true; throw er; }
+  }
   async function verifyPassword(pw) {
     const k = await C.deriveKey(pw, C.unb64(vault.salt), vault.iter);
     await C.decryptJSON(k, vault.box, aadVault(vault.userHash)).catch(() => { throw new Error('Senha incorreta.'); });
@@ -341,7 +378,7 @@ MF.session = (() => {
   async function replaceState(newState) { state = MF.schema.migrate(newState); await save(); }
 
   return {
-    hasVault, create, unlock, save, lock, changePassword, wipe, verifyPassword, exportBackup, openEnvelope, replaceState, initSyncKey, makeEnvelope, getSec, delayFor,
+    hasVault, create, unlock, save, lock, changePassword, wipe, verifyPassword, remember, forget, rememberedUntil, tryResume, snapshot, listSnapshots, openSnapshot, exportBackup, openEnvelope, replaceState, initSyncKey, makeEnvelope, getSec, delayFor,
     get state() { return state; }, set state(s) { state = s; },
     get unlocked() { return !!key; }, get syncKey() { return syncKey; }, set syncKey(k) { syncKey = k; },
     get vaultInfo() { return vault ? { iter: vault.iter, kdf: vault.kdf, cipher: vault.cipher, updatedAt: vault.updatedAt } : null; },

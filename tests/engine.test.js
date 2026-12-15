@@ -89,4 +89,13 @@ ok('pacote não altera configurações de segurança', !MF.patch.preview(s, { fo
 ok('migrate preenche campos novos sem apagar', MF.schema.migrate({ schemaVersion: 1, expenses: [{ id: 'k' }] }).expenses[0].id === 'k');
 let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) { threw = true; } ok('recusa dados de versão futura', threw);
 
+// ---- Fase 2: estratégia de liberação de caixa (ordem calculada à mão) ----
+{ const A = { id: 'A', name: 'A', rateMonthlyPct: 1, payment: 100, nextDue: '2027-01-10', remaining: 20 }, B = { id: 'B', name: 'B', rateMonthlyPct: 3, payment: 100, nextDue: '2027-01-10', remaining: 60 };
+  // parcela/saldo: A ≈ 100/1804 = 5,5% ; B ≈ 100/2766 = 3,6% → "fluxo" quita A primeiro; avalanche (maior taxa) ataca B primeiro.
+  const fx = E.payoffPlan([A, B], 300, 'fluxo', '2027-01'), av = E.payoffPlan([A, B], 300, 'avalanche', '2027-01');
+  const end = (r, id) => r.debts.find(d => d.id === id).paidOffYM;
+  ok('fluxo: quita primeiro a de maior parcela÷saldo', end(fx, 'A') < end(fx, 'B'), JSON.stringify(fx.debts));
+  ok('fluxo libera a 1ª parcela antes da avalanche', end(fx, 'A') < end(av, 'A') || end(fx, 'A') <= end(av, 'B'), JSON.stringify([fx.debts, av.debts]));
+  ok('avalanche paga menos juros que fluxo', av.totalJuros <= fx.totalJuros + 0.01); }
+
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);

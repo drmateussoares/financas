@@ -11,7 +11,7 @@
   const catColor = id => (S().categories.find(c => c.id === id) || {}).color || '#94a3b8';
   const SCOPE = [['pessoal', 'Pessoal'], ['profissional', 'Profissional'], ['compartilhado', 'Compartilhado']];
   const GROWTH = [['inflacao', 'Inflação'], ['aluguel', 'Reajuste aluguel'], ['profissional', 'Custos profissionais'], ['nenhum', 'Sem reajuste']];
-  const ui = MF.uiState = MF.uiState || { dashMonth: 0, rendasTab: 'holerite', despTab: 'fixas', txMonth: null, liqDays: 62, psSel: null, calMonth: null };
+  const ui = MF.uiState = MF.uiState || { dashMonth: 0, rendasTab: 'holerite', despTab: 'fixas', txMonth: null, liqDays: 60, psSel: null, calMonth: null };
   const partner = () => S().profile.partnerName || 'Parceiro(a)';
   const editRow = (arr, desc) => (row, key, val) => M(desc + ': ' + key, s => { const r = s[arr].find(x => x.id === row.id); if (r) r[key] = val; });
   const delRow = (arr, desc) => async row => { if (await UI.confirmBox(`Excluir "${row.name || row.desc || row.ticker || 'item'}"?`, { danger: true, ok: 'Excluir' })) M(desc + ' excluído', s => { s[arr] = s[arr].filter(x => x.id !== row.id); }); };
@@ -182,7 +182,9 @@
       kpi('Base de referência (antes dos impostos)', money(s.medBaseline.monthlyGross), { tone: 'green', sub: 'média financeira — não a fiscal' }),
       kpi('Média fiscal (notas emitidas)', money(s.medFiscal.length ? U.sum(s.medFiscal, x => x.gross) / s.medFiscal.length : null), { tone: 'blue', sub: `${s.medFiscal.length} meses · faturamento ≠ recebido` }),
       kpi('Média móvel 3m (recebido)', money(E.movingAvg(recv, cur, 3)), { sub: '6m ' + U.brl(E.movingAvg(recv, cur, 6)) + ' · 12m ' + U.brl(E.movingAvg(recv, cur, 12)) }),
-      kpi('Recebido em ' + U.ymLabel(cur), money(recv[cur] || 0), { tone: 'green', sub: 'previsto + recebido: ' + U.brl(all[cur] || 0) })));
+      kpi('Recebido em ' + U.ymLabel(cur), money(recv[cur] || 0), { tone: 'green', sub: 'previsto + recebido: ' + U.brl(all[cur] || 0) }),
+      (() => { const fx = s.medFiscal.filter(x => x.count); const g = U.sum(fx, x => x.gross), n = U.sum(fx, x => x.count); const rec = s.medEntries.filter(e => e.status === 'recebido'); const tk = n ? g / n : rec.length ? U.sum(rec, e => e.gross) / rec.length : null;
+        return kpi('Ticket médio', money(tk), { sub: n ? `${n} notas válidas em ${fx.length} meses` : rec.length ? `${rec.length} recebimentos` : 'importe o relatório de notas' }); })()));
     const scen = h('div', { class: 'form-inline' },
       ...[['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']].map(([k, l]) => h('label', { class: 'fld' }, h('span', null, `${l} (bruto/mês)`), UI.input('money', A.medScenarios[k], v => M('Cenário medicina ' + l, st => { st.assumptions.medScenarios[k] = v; if (k === 'real') st.medBaseline.monthlyGross = v; })), h('small', null, 'após impostos: ' + U.brl(U.isNum(A.medScenarios[k]) ? A.medScenarios[k] * (1 - A.medTaxPct / 100) : null)))),
       h('label', { class: 'fld' }, h('span', null, 'Cenário usado no app'), UI.input('select', A.medScenario, v => M('Cenário ativo', st => { st.assumptions.medScenario = v; }), { options: [['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']] })),
@@ -293,7 +295,7 @@
       { key: 'method', label: 'Pagamento', type: 'select', editable: true, options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']] },
       { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'planned', label: 'Planejado', type: 'bool', editable: true }],
       empty: 'Sem lançamentos neste mês.',
-    }), { icon: 'expense', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('CSV', () => UI.download(`lancamentos-${ui.txMonth}.csv`, U.csv([['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), t.desc, catName(t.category), t.dir, U.num(t.amount), t.method, t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
+    }), { icon: 'expense', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ui.txMonth}.csv`, U.csv([['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), t.desc, catName(t.category), t.dir, U.num(t.amount), t.method, t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
     root.appendChild(note('Para compras no cartão use "Compra no cartão" (gera as parcelas futuras). Não lance o pagamento da fatura como despesa — a fatura já é a soma das compras. Transferências entre contas próprias não são despesa nem receita.'));
   }
   function orc(root) {
@@ -363,7 +365,9 @@
   V.liquidez = root => {
     const s = S(); const L = E.liquidity(s, U.today(), ui.liqDays);
     const minDay = L.days.reduce((a, d) => d.end < a.end ? d : a, L.days[0]);
-    root.appendChild(h('div', { class: 'row-between' }, UI.tabs([[31, '31 dias'], [62, '62 dias'], [93, '93 dias']], ui.liqDays, k => { ui.liqDays = k; MF.app.render(); }),
+    ui.liqMode = ui.liqMode || 'dia';
+    root.appendChild(h('div', { class: 'row-between' }, h('div', { class: 'btns' }, UI.tabs([[30, '30 dias'], [60, '60 dias'], [90, '90 dias'], [365, '365 dias']], ui.liqDays, k => { ui.liqDays = k; if (k > 90 && ui.liqMode === 'dia') ui.liqMode = 'mes'; MF.app.render(); }),
+      UI.tabs([['dia', 'Dia a dia'], ['semana', 'Semanal'], ['mes', 'Mensal']], ui.liqMode, k => { ui.liqMode = k; MF.app.render(); })),
       h('label', { class: 'fld inline' }, h('span', null, 'Medicina entra'), UI.input('select', s.assumptions.medDistribution, v => M('Distribuição medicina', st => { st.assumptions.medDistribution = v; }), { options: [['uteis', 'distribuída nos dias úteis'], ['fim', 'no fim do mês']] }))));
     if (L.firstNegTotal) root.appendChild(h('div', { class: 'banner bad' }, icon('alert', 18), h('span', null, `Saldo total fica negativo em ${U.fmtDate(L.firstNegTotal)}. Será preciso resgatar investimentos ou reduzir saídas.`)));
     else if (L.firstNegBank) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, `Saldo bancário fica negativo em ${U.fmtDate(L.firstNegBank)} (menor: ${U.brl(L.minBank)}). Transfira da conta investimento antes dessa data para evitar cheque especial.`)));
@@ -371,6 +375,18 @@
       kpi('Menor saldo projetado', money(minDay.end), { tone: minDay.end < 0 ? 'red' : 'amber', sub: 'em ' + U.fmtDate(minDay.date) }),
       kpi(`Precisa ter até 10/${L.need10.ym.slice(5)}`, money(L.need10.net), { tone: 'amber', sub: `saídas ${U.brl(L.need10.out)} − entradas ${U.brl(L.need10.in)} (dias 1–10)` }),
       kpi('Saldo no fim do mês', money(L.endOfMonth), { tone: L.endOfMonth >= 0 ? 'green' : 'red', sub: 'base da projeção de longo prazo' })));
+    const reserve = U.isNum(s.assumptions.emergencyTarget) ? s.assumptions.emergencyTarget : 0;
+    const safe = Math.max(0, L.minTotal - reserve), need = Math.max(0, -L.minTotal);
+    const est = L.events.filter(e => e.estimate), conf = L.events.filter(e => !e.estimate);
+    root.appendChild(h('div', { class: 'kpis' },
+      kpi('Posso gastar a mais, sem comprometer', money(safe), { tone: safe > 0 ? 'green' : 'red', sub: `até ${U.fmtDate(L.days[L.days.length - 1].date)}, mantendo ${U.brl(reserve)} de reserva no pior dia (${U.fmtDate(minDay.date)})` }),
+      kpi('Falta para não ficar negativo', money(need), { tone: need > 0 ? 'red' : 'green', sub: need > 0 ? `até ${U.fmtDate(L.firstNegTotal)} — resgate, antecipe recebimentos ou adie gastos` : 'nenhum déficit no período' }),
+      kpi('Entradas confirmadas × estimadas', h('span', null, money(U.sum(conf.filter(e => e.amount > 0), e => e.amount)), h('small', null, ' + ' + U.brl(U.sum(est.filter(e => e.amount > 0), e => e.amount)) + ' estim.')), { tone: 'blue', sub: 'estimadas = medicina sem lançamento e gastos variáveis' })));
+    if (ui.liqMode !== 'dia') {
+      const groups = {}; for (const d of L.days) { const k = ui.liqMode === 'mes' ? U.ymOf(d.date) : (() => { const dt = new Date(d.date + 'T12:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return U.isoDate(dt); })();
+        const g = groups[k] || (groups[k] = { k, inflow: 0, outflow: 0, start: d.start, end: d.end, min: d.end, minDate: d.date }); g.inflow += d.inflow; g.outflow += d.outflow; g.end = d.end; if (d.end < g.min) { g.min = d.end; g.minDate = d.date; } }
+      root.appendChild(card(ui.liqMode === 'mes' ? 'Resumo mensal' : 'Resumo semanal (semanas começando na segunda)', table({ rows: Object.values(groups), search: false, compact: true, rowClass: r => r.min < 0 ? 'neg-row' : '', columns: [{ key: 'k', label: ui.liqMode === 'mes' ? 'Mês' : 'Semana de', fmt: r => ui.liqMode === 'mes' ? U.ymLabel(r.k) : U.fmtDate(r.k) }, { key: 'start', label: 'Saldo inicial', type: 'money' }, { key: 'inflow', label: 'Entradas', type: 'money' }, { key: 'outflow', label: 'Saídas', type: 'money' }, { key: 'end', label: 'Saldo final', type: 'money' }, { key: 'min', label: 'Menor saldo', type: 'money' }, { key: 'minDate', label: 'Em', type: 'date' }] }), { icon: 'calendar' }));
+    }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'),
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
@@ -382,7 +398,7 @@
         h('label', { class: 'paid', title: 'Marcar como pago/recebido (sai da projeção)' }, UI.input('bool', false, v => { if (v) M(`Marcado como ${e.amount > 0 ? 'recebido' : 'pago'}: ${e.label}`, st => { st.paidMarks[e.key] = U.today(); }); })),
         h('span', null, e.label, e.nodate ? h('small', { class: 'muted' }, ' (data não informada)') : null, e.estimate ? UI.badge('estimado', 'b-est') : null), money(e.amount)))),
       (() => { const sp = d.events.filter(e => e.spread); return sp.length ? h('small', { class: 'muted' }, 'Estimativas diárias: ' + sp.map(e => `${e.label.split(' (')[0]} ${U.brl(e.amount)}`).join(' · ')) : null; })())));
-    root.appendChild(card('Dia a dia', list, { icon: 'calendar', actions: Object.keys(s.paidMarks).length ? btn('Limpar marcações antigas', () => M('Marcações limpas', st => { for (const k of Object.keys(st.paidMarks)) if (st.paidMarks[k] < U.addDays(U.today(), -90)) delete st.paidMarks[k]; }), 'sm ghost') : null }));
+    if (ui.liqMode === 'dia') root.appendChild(card('Dia a dia', list, { icon: 'calendar', actions: Object.keys(s.paidMarks).length ? btn('Limpar marcações antigas', () => M('Marcações limpas', st => { for (const k of Object.keys(st.paidMarks)) if (st.paidMarks[k] < U.addDays(U.today(), -90)) delete st.paidMarks[k]; }), 'sm ghost') : null }));
     root.appendChild(formula(null, ['Saldo inicial = soma dos saldos das contas (banco) + conta investimento (corretora). Investimentos não entram: precisam ser resgatados.', 'Entradas: salário líquido no dia de pagamento, extras previstos, acerto fixo do(a) parceiro(a) no dia ' + (s.assumptions.partnerSettlementDay || 22) + ', medicina (lançamentos previstos; sem lançamentos, a estimativa mensal do cenário dividida pelos dias úteis ou no fim do mês).', 'Saídas: despesas fixas no vencimento (valor cheio — a parte do(a) parceiro(a) volta no acerto), parcelas de dívidas e consórcios fora da folha, faturas dos cartões no vencimento e o orçamento variável dividido pelos dias do mês.', 'Consignados em folha não aparecem: já vêm descontados do salário. Itens marcados como pagos saem da projeção.', '"Precisa ter até dia 10" = saídas dos dias 1 a 10 do próximo mês − entradas no mesmo período.']));
   };
 })();

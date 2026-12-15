@@ -93,6 +93,7 @@ MF.patchUI = (() => {
     const ok = await UI.modal(pkg.title || 'Correções', h('div', null, pv.ok ? h('p', null, `${pv.rows.length} mudança(s). Confira e aplique.`) : UI.note('Há itens com erro — nada será aplicado. Mande print desta tela ao Claude.', 'warn'), list),
       pv.ok ? [{ label: 'Cancelar', value: false }, { label: `Aplicar ${pv.rows.length} mudança(s)`, cls: 'primary', value: true }] : [{ label: 'Fechar', value: false }], { wide: true });
     if (!ok) return;
+    await MF.session.snapshot('Antes de aplicar correções: ' + (pkg.title || ''));
     MF.app.mutate(`Correções aplicadas: ${pkg.title || pv.rows.length + ' itens'}`, s => MF.patch.apply(s, pkg));
     UI.toast(`${pv.rows.length} correção(ões) aplicada(s). Se errou algo, toque em desfazer (↶).`, 'ok', 6000);
   }

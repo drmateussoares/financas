@@ -11,3 +11,6 @@ tests/out/
 node_modules/
 __pycache__/
 *.zip
+!tests/fixtures/fatura-ficticia.xlsx
+!tests/fixtures/notas-ficticias.xlsx
+!tests/fixtures/extrato-ficticio.ofx

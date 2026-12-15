@@ -25,3 +25,10 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
+
+## Campos adicionados na v1.4.0 (sem mudança de versão do esquema — só acréscimos opcionais)
+- `imports[]`: `{id, at, kind, file, summary, prevInvoice?, prevFiscal?, cardId?, ym?}` — registro de cada importação, usado para desfazer.
+- `importId` e `extId` em `transactions`, `cardItems`, `medEntries`, `cardInvoices`: ligam o registro à importação e evitam duplicidade.
+- `medFiscal[].count` e `medFiscal[].annulled`: nº de notas válidas e valor anulado do mês.
+- `settings.rememberHours`, `settings.lockOnHideMin`, `meta.sessionDefaultsV2`.
+- IndexedDB (fora do cofre): `remember` (CryptoKey não exportável + validade) e `history` (até 20 cópias cifradas).
