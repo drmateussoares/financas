@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ZROHl5TktDAHz45gEVdkKbC0NuwhFG86zMx4SPu9D+I='; style-src 'sha256-ClEqjCHLu10iNo3oE1EbACi0rrga1RX4XrUggQ42yLc='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-TTv8uJVgK4xXnIHs0RDeZywgflqYYDPNuo2CkY4xHvs='; style-src 'sha256-zdP7bC5hUoKWUqOwlVavQtrQQlYSO0r9UOfX3DgvLMU='; img-src 'self' data: blob:; font-src 'none'; connect-src https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -81,7 +81,7 @@ h1,h2,h3,h4{margin:0;line-height:1.2}
 .top-act{display:flex;align-items:center;gap:6px}
 .save-ind{font-size:12.5px;color:var(--muted);padding:4px 10px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap}
 .save-ind.s-ok{color:var(--green)}.save-ind.s-saving{color:var(--amber)}.save-ind.s-err{color:var(--red);background:var(--red-s)}
-.sync-off{opacity:.45}.sync-idle{color:var(--green)}.sync-busy{color:var(--amber);animation:pulse 1s infinite}.sync-err,.sync-conflict{color:var(--red)}
+.icon-btn.sync-off{opacity:.45}.icon-btn.sync-idle{color:var(--green)}.icon-btn.sync-busy{color:var(--amber);animation:pulse 1s infinite}.icon-btn.sync-err,.icon-btn.sync-conflict{color:var(--red)}
 @keyframes pulse{50%{opacity:.4}}
 main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-width:1500px;width:100%;outline:none}
 .tabbar{display:none}
@@ -332,7 +332,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.0.0';
+MF.APP_VERSION = '1.0.1';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1579,8 +1579,12 @@ MF.app = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!S.unlocked) return;
     if (document.hidden) { hiddenAt = Date.now(); flushSave().catch(() => { }); }
-    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); hiddenAt = null; }
+    else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (U.isNum(m) && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.'); else autoPull(); hiddenAt = null; }
   });
+  /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
+  function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
+  setInterval(autoPull, 120000);
+  window.addEventListener('online', autoPull);
   ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => window.addEventListener(ev, touch, { passive: true }));
 
   /* -------------------------- TELAS DE ACESSO ------------------------ */
