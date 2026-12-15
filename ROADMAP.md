@@ -12,27 +12,27 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Proteção de branch na `main` (configuração do dono)
 
 ## Fase 2 — Confiabilidade
-- 🧪⏳ Histórico local de versões do cofre (20 cópias cifradas) + restauração (v1.4.0)
-- 🧪⏳ "Manter conectado neste aparelho" (chave não exportável, validade configurável); tempos de bloqueio configuráveis (v1.4.0)
-- 🧪⏳ Cópia automática antes de importação, correção, atualização e recebimento da nuvem (v1.4.0)
+- 🚀 Histórico local de versões do cofre (20 cópias cifradas) + restauração (v1.4.0)
+- 🚀 "Manter conectado neste aparelho" (chave não exportável, validade configurável); tempos de bloqueio configuráveis (v1.4.0)
+- 🚀 Cópia automática antes de importação, correção, atualização e recebimento da nuvem (v1.4.0)
 - 🗓 Revisão do cofre (contador de revisão) na sincronização; indicador de alterações pendentes
 - 🗓 Testes WebKit (Safari) automatizados
 - 🗓 Valores monetários em centavos inteiros nas somas críticas
 
 ## Fase 3 — Automação
-- 🧪⏳ Importar OFX com detecção de duplicidade (FITID) e conferência (v1.4.0) · 🗓 CSV
-- 🧪⏳ Importar XLSX da fatura Itaú e relatório de NFS-e (sem nomes de pacientes), com desfazer (v1.4.0)
-- 🗓 Importar PDF (contracheque JF, extrato BB) com pdf.js empacotado localmente
-- 🧪⏳ Previsão 30/60/90/365 dias, resumo semanal/mensal, "quanto posso gastar", confirmados × estimados (v1.4.0) · 🗓 conciliação previsto × realizado
+- 🚀 Importar OFX com detecção de duplicidade (FITID) e conferência (v1.4.0) · 🗓 CSV
+- 🚀 Importar XLSX da fatura Itaú e relatório de NFS-e (sem nomes de pacientes), com desfazer (v1.4.0)
+- 🧪⏳ Importar PDF: contracheque JF (mensal e natalina), fatura Itaú, extrato de operação BB — pdf.js local (v1.5.0)
+- 🚀 Previsão 30/60/90/365 dias, resumo semanal/mensal, "quanto posso gastar", confirmados × estimados (v1.4.0) · 🗓 conciliação previsto × realizado
 
 ## Fase 4 — Planejamento
-- 🧪⏳ Painel **Liberdade Financeira** (liberação por mês/ano, % comprometida, superávit estrutural, 25/50/75/100% investidos, impacto de nova dívida/quitação) (v1.4.0)
-- 🧪⏳ Estratégia "maior liberação de caixa" (v1.4.0) · 🗓 amortização recorrente
-- 🧪⏳ Ticket médio (v1.4.0) · 🗓 lucro, margem, sazonalidade, ponto de equilíbrio
+- 🚀 Painel **Liberdade Financeira** (liberação por mês/ano, % comprometida, superávit estrutural, 25/50/75/100% investidos, impacto de nova dívida/quitação) (v1.4.0)
+- 🚀 Estratégia "maior liberação de caixa" (v1.4.0) · 🗓 amortização recorrente
+- 🚀 Ticket médio (v1.4.0) · 🗓 lucro, margem, sazonalidade, ponto de equilíbrio
 - 🗓 Previdência e independência financeira (RPPS + Funpresp + Benefício Especial com parâmetros manuais e fontes oficiais)
 
 ## Fase 5 — Experiência premium
 - 🗓 Face ID via WebAuthn PRF (com teste em iPhone real)
-- 🧪⏳ Ocultar valores (v1.4.0) · 🗓 dashboard personalizável, pesquisa global
+- 🚀 Ocultar valores (v1.4.0) · 🗓 dashboard personalizável, pesquisa global
 - 🗓 Relatórios trimestrais/semestrais, XLSX
 - 🗓 Notificações (limitações de Web Push no iOS: requer app instalado e servidor de push)

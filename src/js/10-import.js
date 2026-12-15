@@ -124,7 +124,7 @@ MF.importer = (() => {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
         fut = ex ? { exists: true, desc: ex.desc } : { exists: false, item: { cardId, desc: it.desc, amount: it.amount, n: it.k + 1, total: it.N, ym: U.addM(ym, 1), scope: 'pessoal', category: guessCategory(it.desc), prov: 'doc' } };
       }
-      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: guessCategory(it.desc), fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
+      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: it.catHint && s.categories.some(c => c.id === it.catHint) ? it.catHint : guessCategory(it.desc), fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
     });
     return { ym, rows };
   }
@@ -162,13 +162,14 @@ MF.importer = (() => {
 
   /* ------------------------------- interface ------------------------------- */
   async function open() {
-    const f = await UI.pickFile('.xlsx,.ofx,.qfx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (!f) return;
+    const f = await UI.pickFile('.pdf,.xlsx,.ofx,.qfx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (!f) return;
     try {
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
       if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()));
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
       if (d.kind === 'itau') return reviewItau(f.name, parseItau(d));
       if (d.kind === 'nfse') return reviewNfse(f.name, parseNfse(d));
-      UI.alertBox('Formato não reconhecido', 'Consigo importar: fatura do Itaú em XLSX ("Fatura aberta"/fatura fechada exportada pelo app), relatório/livro de NFS-e (ISSQN) em XLSX e extratos bancários OFX. Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
+      UI.alertBox('Formato não reconhecido', 'Consigo importar: contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
     } catch (e) { console.error(e); UI.alertBox('Não foi possível ler o arquivo', e.message + ' — você pode mandar o arquivo ao Claude, que gera um pacote de correções.'); }
   }
   const catOpts = () => S().categories.map(c => [c.id, c.name]);
@@ -186,6 +187,7 @@ MF.importer = (() => {
           h('div', null, h('b', null, `Fatura de ${U.ymLabel(plan.ym)}`), h('small', { class: 'd-block muted' }, `vencimento ${U.fmtDate(p.due)} · total ${U.brl(p.total)}`))),
         h('div', { class: 'kpis' }, UI.kpi('Compras a registrar', String(r.filter(x => x.inc).length), { sub: U.brl(sumOf(r, x => x.inc)) }), UI.kpi('Já importadas', String(r.filter(x => x.dup).length), { sub: 'ignoradas (duplicadas)' }), UI.kpi('Parcelamentos novos', String(newFut.length), { sub: 'parcelas futuras criadas' })),
         UI.table({ rows: r, compact: true, search: r.length > 12, onEdit: (row, k, v) => { row[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: x => !x.pay }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Lançamento' }, { key: 'status', label: 'Tipo' }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: x => !x.pay }] }),
+        p.ok === true || p.ok === false ? UI.note(p.ok ? `Conferido: a soma dos lançamentos lidos (${U.brl(p.sum)}) bate com o total de lançamentos da fatura (${U.brl(p.current)}).` : `Atenção: a soma dos lançamentos lidos (${U.brl(p.sum)}) difere do total da fatura (${U.brl(p.current)}). Confira a lista antes de importar.`, p.ok ? 'info' : 'warn') : null,
         UI.note('O que acontece: a fatura do mês é registrada (é ela que entra nas projeções); cada compra vira um lançamento para comparar com o orçamento (não soma de novo nas projeções); compras parceladas novas geram as parcelas futuras automaticamente. Pagamentos de fatura são ignorados.'));
     };
     draw();
@@ -248,8 +250,10 @@ MF.importer = (() => {
       st.cardInvoices = st.cardInvoices.filter(v => !(v.importId === id && !imp.prevInvoice));
       if (imp.prevInvoice) { const i = st.cardInvoices.findIndex(v => v.cardId === imp.cardId && v.ym === imp.ym); if (i >= 0) st.cardInvoices[i] = imp.prevInvoice; }
       if (imp.prevFiscal) st.medFiscal = imp.prevFiscal;
+      if (imp.payslip) { st.payslips = st.payslips.filter(x => x.importId !== id); if (imp.payslip.prev) st.payslips.push(imp.payslip.prev); }
+      for (const dp of imp.debtsPrev || []) { const d = st.debts.find(x => x.id === dp.id); if (d) for (const [k, v] of Object.entries(dp.fields)) { if (v === undefined) delete d[k]; else d[k] = v; } }
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, reviewItau, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

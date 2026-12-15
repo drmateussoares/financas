@@ -90,7 +90,7 @@ MF.engine = (() => {
 
   /* ----------------------------- SALÁRIO ----------------------------- */
   const latestPayslip = (s, ym) => {
-    const withItems = s.payslips.filter(p => p.items && p.items.length).sort((a, b) => a.comp < b.comp ? 1 : -1);
+    const withItems = s.payslips.filter(p => p.items && p.items.length && p.kind !== 'natalina').sort((a, b) => a.comp < b.comp ? 1 : -1);
     return withItems.find(p => !ym || p.comp <= ym) || withItems[withItems.length - 1] || null;
   };
   /** Holerite projetado: rubricas que "crescem" recebem o reajuste anual; empréstimos somem quando a dívida termina;

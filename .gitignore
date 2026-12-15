@@ -14,3 +14,5 @@ __pycache__/
 !tests/fixtures/fatura-ficticia.xlsx
 !tests/fixtures/notas-ficticias.xlsx
 !tests/fixtures/extrato-ficticio.ofx
+!tests/fixtures/*-ficticio.pdf
+!tests/fixtures/*-ficticia.pdf

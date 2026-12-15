@@ -54,6 +54,11 @@ manifest = {"name": "Meu Financeiro", "short_name": "Finanças", "lang": "pt-BR"
                       {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 json.dump(manifest, open(os.path.join(OUT, 'manifest.webmanifest'), 'w'), ensure_ascii=False, indent=1)
 
+# bibliotecas de terceiros (pdf.js) — copiadas como estão, carregadas só quando necessárias
+VSRC = os.path.join(SRC, 'vendor')
+if os.path.isdir(VSRC):
+    shutil.copytree(VSRC, os.path.join(OUT, 'vendor'), dirs_exist_ok=True)
+
 sw = f"""/* Service worker — funciona offline. Não guarda dados financeiros (eles ficam só no IndexedDB, criptografados). */
 const CACHE = 'mfin-{build_id}';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png'];
@@ -65,6 +70,10 @@ self.addEventListener('fetch', e => {{
   if (/dados-iniciais|backup|version\\.json/i.test(u.pathname)) return;               // versão sempre da rede                               // nunca cachear arquivos de dados
   if (e.request.mode === 'navigate') {{                                                 // HTML: rede primeiro (atualizações), cache se offline
     e.respondWith(fetch(e.request).then(r => {{ const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', cp)); return r; }}).catch(() => caches.match('./index.html')));
+    return;
+  }}
+  if (u.pathname.includes('/vendor/')) {{                                               // bibliotecas versionadas: guarda após o 1º uso
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {{ if (res.ok) {{ const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }} return res; }})));
     return;
   }}
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));

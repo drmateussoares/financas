@@ -17,3 +17,6 @@ Variáveis: `PORT` (padrão 8765), `CHROME_PATH`, `PLAYWRIGHT_PATH`. Servir a ra
 
 ## Fase 2
 `node tests/e2e-fase2.test.js` — manter conectado, histórico de versões, ocultar valores, Liberdade Financeira, liquidez, importadores (arquivos fictícios gerados por `tests/fixtures/make_import_fixtures.py`) e desfazer.
+
+## PDF (v1.5.0)
+`node tests/pdf.test.mjs` — leitores de PDF em Node, usando a cópia local do pdf.js. `node tests/e2e-pdf.test.js` — importação no navegador. PDFs fictícios gerados por `tests/fixtures/make_pdf_fixtures.py` (reportlab), no mesmo layout dos documentos reais, com valores inventados.

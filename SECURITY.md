@@ -60,3 +60,8 @@ Recomendação: manter o Gist e adicionar histórico local de versões; migrar s
 
 ## Como reportar
 Problemas de segurança: abra issue **sem** dados reais.
+
+## Biblioteca de terceiros: pdf.js (v1.5.0)
+- Cópia fixa do build *legacy* de `pdfjs-dist` 6.2.108 (Mozilla, Apache-2.0) em `src/vendor/pdfjs-6.2.108/` — não é baixada de CDN; atualização só por commit revisado.
+- Carregada sob demanda (`import()` do mesmo domínio, permitido por `script-src 'self'`); worker do mesmo domínio. `isEvalSupported:false` e `disableFontFace:true`; a CSP continua bloqueando `eval`/`new Function` e fontes externas.
+- O PDF é lido no aparelho; nada é enviado. Só são guardados os valores financeiros — CPF, conta, endereço e número completo de contrato não são gravados.

@@ -26,6 +26,7 @@ jobs:
         run: "! grep -n -E '\\.innerHTML\\s*=|insertAdjacentHTML|document\\.write\\(|eval\\(|new Function\\(' src/js/*.js"
       - name: Testes do motor financeiro
         run: node tests/engine.test.js
+          node tests/pdf.test.mjs
       - name: Testes de navegador
         run: |
           npm i --no-save playwright@1
@@ -34,3 +35,4 @@ jobs:
           node tests/e2e.test.js
           node tests/e2e-extra.test.js
           node tests/e2e-fase2.test.js
+          node tests/e2e-pdf.test.js

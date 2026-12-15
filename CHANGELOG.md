@@ -1,6 +1,14 @@
 # Changelog
 
-## Não publicado — v1.4.0 (branch `claude/fase2-controle`)
+## Não publicado — v1.5.0 (branch `claude/fase3-pdf`)
+- **Importação de PDF no aparelho** (pdf.js 6.2.108, Apache-2.0, cópia fixa em `src/vendor/`, carregada só ao importar e guardada para uso offline):
+  - contracheque da Justiça Federal (mensal e gratificação natalina): rubricas, bruto/descontos/líquido conferidos com o rodapé, comportamento de cada rubrica copiado do mês anterior (pelo código) ou sugerido, opção de atualizar o prazo dos consignados;
+  - fatura do Itaú em PDF: compras das duas colunas, ignora pagamentos e "próximas faturas", ano deduzido da emissão, categoria do banco aproveitada, soma conferida com o total;
+  - extrato de operação do Banco do Brasil (consignados e financiamentos): taxas, CET, parcelas restantes, saldo devedor, término — mostra "no app × no extrato" e só altera os campos marcados; guarda apenas o final do nº do contrato.
+- Gratificação natalina não substitui mais o contracheque mensal usado nas projeções.
+- Testes: `tests/pdf.test.mjs` (16) e `tests/e2e-pdf.test.js` (15) com PDFs fictícios no mesmo layout.
+
+## v1.4.0 — 15/12/2026
 - **Sessão**: "Manter conectado neste aparelho" (padrão 12 h; chave AES como CryptoKey **não exportável** no IndexedDB, nunca a senha). Bloqueio por inatividade e ao sair: padrão 30 min, configuráveis (inclui "Nunca"). "Bloquear agora" desconecta. Atualizar o app não pede senha.
 - **Histórico de versões do cofre**: até 20 cópias cifradas no aparelho (diária + antes de importar, aplicar correções, receber da nuvem, atualizar); restauração em Configurações.
 - **Importação no aparelho**: fatura Itaú (XLSX), livro de NFS-e (XLSX, sem nomes/CPF de pacientes, anuladas excluídas), extrato OFX; categorias sugeridas, duplicados detectados, parcelas futuras criadas, conferência antes de gravar, desfazer por importação.
