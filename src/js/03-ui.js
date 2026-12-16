@@ -114,8 +114,9 @@ MF.ui = (() => {
     day: { show: v => U.isNum(v) ? String(v) : '', read: t => { const n = U.parseNum(t); return n === null ? null : U.clamp(Math.round(n), 1, 31); }, attrs: { inputmode: 'numeric', placeholder: 'dia' } },
     text: { show: v => v ?? '', read: t => U.clean(t).trim() },
     textarea: { show: v => v ?? '', read: t => U.clean(t, 3000).replace(/\s+$/, '') },
-    date: { show: v => v || '', read: t => t || null, type: 'date' },
-    ym: { show: v => v || '', read: t => t || null, type: 'month' },
+    // Datas: aceitam o seletor nativo (AAAA-MM-DD) e, onde o navegador mostra texto, dd/mm/aaaa.
+    date: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; return U.parseDateBR(t) || null; }, type: 'date', attrs: { placeholder: 'dd/mm/aaaa' } },
+    ym: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}$/.test(t)) return t; const m = /^(\d{1,2})[/.-](\d{4})$/.exec(t); return m && +m[1] >= 1 && +m[1] <= 12 ? `${m[2]}-${String(m[1]).padStart(2, '0')}` : null; }, type: 'month', attrs: { placeholder: 'mm/aaaa' } },
   };
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
@@ -126,7 +127,26 @@ MF.ui = (() => {
     const io = fieldIO[type] || fieldIO.text;
     const el = type === 'textarea' ? h('textarea', { class: 'inp', rows: 3 }) : h('input', { class: 'inp', type: io.type || 'text', ...(io.attrs || {}), ...(opts.placeholder ? { placeholder: opts.placeholder } : {}), 'aria-label': opts.label || '' });
     el.value = io.show(value); el.classList.add('t-' + type);
-    el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
+    if (type === 'date' || type === 'ym') {
+      // Não grava a cada tecla: o navegador considera "0002-03-31" uma data válida enquanto o ano está
+      // sendo digitado, e gravar ali redesenhava a tela e tirava o foco. Grava ao sair do campo, com Enter
+      // ou quando o seletor nativo fecha — e só se o ano for plausível (1900–2199).
+      let last = el.value;
+      const ok = v => { const y = Number(String(v).slice(0, 4)); return y >= 1900 && y <= 2199; };
+      const commit = () => {
+        if (el.value === last) return;
+        const v = io.read(el.value);
+        if (el.value !== '' && (v === null || !ok(v))) { el.value = last; el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1500); return; }
+        last = el.value = io.show(v); onChange(v);
+      };
+      // foco controlado por nós: o Chrome às vezes informa "sem foco" no meio da digitação
+      let focused = false;
+      el.addEventListener('focus', () => { focused = true; });
+      el.addEventListener('blur', () => { focused = false; commit(); });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+      el.addEventListener('change', () => { if (!focused) commit(); });
+      el.commitNow = commit;
+    } else el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
     if (opts.size) el.size = opts.size;
     return el;
   }

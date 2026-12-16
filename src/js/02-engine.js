@@ -477,8 +477,19 @@ MF.engine = (() => {
   function movingAvg(map, ym, n) { const ks = []; for (let k = 0; k < n; k++) ks.push(U.addM(ym, -k)); const v = ks.filter(k => map[k] !== undefined).map(k => map[k]); return v.length ? U.sum(v) / v.length : null; }
 
   /* ------------------------- PENDÊNCIAS ------------------------------ */
+  /** Datas com ano fora de 1900–2199 (ex.: "0002-03-31", gravadas por digitação interrompida). */
+  const NAV = { goals: 'metas', debts: 'dividas', consortia: 'dividas', cardItems: 'cartoes', cardInvoices: 'cartoes', transactions: 'despesas', extraIncomes: 'rendas', medEntries: 'rendas', expenses: 'despesas', payslips: 'rendas', investments: 'investimentos', assets: 'patrimonio' };
+  function badDates(s) {
+    const out = []; const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(v);
+    for (const [col, nav] of Object.entries(NAV)) for (const it of s[col] || []) for (const [k, v] of Object.entries(it || {})) {
+      if (!isDate(v)) continue; const y = Number(v.slice(0, 4)); if (y >= 1900 && y <= 2199) continue;
+      out.push({ col, id: it.id, key: k, value: v, where: `${it.name || it.desc || it.id || col} (${k})`, nav });
+    }
+    return out;
+  }
   function missing(s) {
     const L = []; const add = (area, text, nav) => L.push({ area, text, nav });
+    for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav);
     for (const d of s.debts) {
       if (!U.isNum(d.rateMonthlyPct) && !U.isNum(d.rateAnnualPct)) add('Dívidas', `${d.name}: taxa de juros não informada`, 'dividas');
       if (!U.isNum(d.cetAnnualPct) && !U.isNum(d.cetMonthlyPct) && !d.thirdParty) add('Dívidas', `${d.name}: CET não informado`, 'dividas');
@@ -505,5 +516,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

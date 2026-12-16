@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-EL4vPSxth4BcDnHzqoGqHfJSqsj/B5reNB0g5x3ah7c='; style-src 'sha256-HXsm4Bfyx6sCR1taLKscsYA2MGbr34tNLrVfx5aDQ5M='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pjjSeA97nqRq+bhfI5MuJMlRXZeOdPjsdRzk19+TQVM='; style-src 'sha256-402h98tgz/+VTZ3M+9w560xlzK135i8u/a8UCYoYn2g='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -340,6 +340,8 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   body{background:#fff;color:#000}.card,.kpi{box-shadow:none;break-inside:avoid}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.inp.inp-err{border-color:var(--red,#dc2626)!important;box-shadow:0 0 0 3px rgba(220,38,38,.25)}
 </style>
 </head>
 <body>
@@ -357,7 +359,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = 'ac2bb3782d8b';
+MF.BUILD = '3f9c62212ced';
 MF.APP_VERSION = '1.7.0';
 
 /* ----------------------------- UTIL -------------------------------- */
@@ -1281,8 +1283,19 @@ MF.engine = (() => {
   function movingAvg(map, ym, n) { const ks = []; for (let k = 0; k < n; k++) ks.push(U.addM(ym, -k)); const v = ks.filter(k => map[k] !== undefined).map(k => map[k]); return v.length ? U.sum(v) / v.length : null; }
 
   /* ------------------------- PENDÊNCIAS ------------------------------ */
+  /** Datas com ano fora de 1900–2199 (ex.: "0002-03-31", gravadas por digitação interrompida). */
+  const NAV = { goals: 'metas', debts: 'dividas', consortia: 'dividas', cardItems: 'cartoes', cardInvoices: 'cartoes', transactions: 'despesas', extraIncomes: 'rendas', medEntries: 'rendas', expenses: 'despesas', payslips: 'rendas', investments: 'investimentos', assets: 'patrimonio' };
+  function badDates(s) {
+    const out = []; const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(v);
+    for (const [col, nav] of Object.entries(NAV)) for (const it of s[col] || []) for (const [k, v] of Object.entries(it || {})) {
+      if (!isDate(v)) continue; const y = Number(v.slice(0, 4)); if (y >= 1900 && y <= 2199) continue;
+      out.push({ col, id: it.id, key: k, value: v, where: `${it.name || it.desc || it.id || col} (${k})`, nav });
+    }
+    return out;
+  }
   function missing(s) {
     const L = []; const add = (area, text, nav) => L.push({ area, text, nav });
+    for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav);
     for (const d of s.debts) {
       if (!U.isNum(d.rateMonthlyPct) && !U.isNum(d.rateAnnualPct)) add('Dívidas', `${d.name}: taxa de juros não informada`, 'dividas');
       if (!U.isNum(d.cetAnnualPct) && !U.isNum(d.cetMonthlyPct) && !d.thirdParty) add('Dívidas', `${d.name}: CET não informado`, 'dividas');
@@ -1309,7 +1322,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* =====================================================================
@@ -1428,8 +1441,9 @@ MF.ui = (() => {
     day: { show: v => U.isNum(v) ? String(v) : '', read: t => { const n = U.parseNum(t); return n === null ? null : U.clamp(Math.round(n), 1, 31); }, attrs: { inputmode: 'numeric', placeholder: 'dia' } },
     text: { show: v => v ?? '', read: t => U.clean(t).trim() },
     textarea: { show: v => v ?? '', read: t => U.clean(t, 3000).replace(/\s+$/, '') },
-    date: { show: v => v || '', read: t => t || null, type: 'date' },
-    ym: { show: v => v || '', read: t => t || null, type: 'month' },
+    // Datas: aceitam o seletor nativo (AAAA-MM-DD) e, onde o navegador mostra texto, dd/mm/aaaa.
+    date: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; return U.parseDateBR(t) || null; }, type: 'date', attrs: { placeholder: 'dd/mm/aaaa' } },
+    ym: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}$/.test(t)) return t; const m = /^(\d{1,2})[/.-](\d{4})$/.exec(t); return m && +m[1] >= 1 && +m[1] <= 12 ? `${m[2]}-${String(m[1]).padStart(2, '0')}` : null; }, type: 'month', attrs: { placeholder: 'mm/aaaa' } },
   };
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
@@ -1440,7 +1454,26 @@ MF.ui = (() => {
     const io = fieldIO[type] || fieldIO.text;
     const el = type === 'textarea' ? h('textarea', { class: 'inp', rows: 3 }) : h('input', { class: 'inp', type: io.type || 'text', ...(io.attrs || {}), ...(opts.placeholder ? { placeholder: opts.placeholder } : {}), 'aria-label': opts.label || '' });
     el.value = io.show(value); el.classList.add('t-' + type);
-    el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
+    if (type === 'date' || type === 'ym') {
+      // Não grava a cada tecla: o navegador considera "0002-03-31" uma data válida enquanto o ano está
+      // sendo digitado, e gravar ali redesenhava a tela e tirava o foco. Grava ao sair do campo, com Enter
+      // ou quando o seletor nativo fecha — e só se o ano for plausível (1900–2199).
+      let last = el.value;
+      const ok = v => { const y = Number(String(v).slice(0, 4)); return y >= 1900 && y <= 2199; };
+      const commit = () => {
+        if (el.value === last) return;
+        const v = io.read(el.value);
+        if (el.value !== '' && (v === null || !ok(v))) { el.value = last; el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1500); return; }
+        last = el.value = io.show(v); onChange(v);
+      };
+      // foco controlado por nós: o Chrome às vezes informa "sem foco" no meio da digitação
+      let focused = false;
+      el.addEventListener('focus', () => { focused = true; });
+      el.addEventListener('blur', () => { focused = false; commit(); });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+      el.addEventListener('change', () => { if (!focused) commit(); });
+      el.commitNow = commit;
+    } else el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
     if (opts.size) el.size = opts.size;
     return el;
   }

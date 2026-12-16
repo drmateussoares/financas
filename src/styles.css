@@ -320,3 +320,5 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   body{background:#fff;color:#000}.card,.kpi{box-shadow:none;break-inside:avoid}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.inp.inp-err{border-color:var(--red,#dc2626)!important;box-shadow:0 0 0 3px rgba(220,38,38,.25)}
