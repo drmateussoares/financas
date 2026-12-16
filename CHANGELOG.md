@@ -1,6 +1,11 @@
 # Changelog
 
-## Não publicado — v1.5.0 (branch `claude/fase3-pdf`)
+## Não publicado — v1.6.0 (branch `claude/simulador`)
+- **Simulador de decisões** (nova aba): novo empréstimo (valor recebido, parcelas, parcela → custo efetivo calculado) ou uso de investimentos/caixa; escolha das dívidas a quitar (valor de quitação editável); forma de pagar o novo (só parcela, extra fixo ou toda a sobra acima da reserva). Compara hoje × decisão (déficit do ano, menor saldo de investimentos, mês em que sai do vermelho, patrimônio em 3 datas, juros) e, quando há amortização extra, também × "mesma disciplina sem o novo empréstimo". Nada é gravado.
+- Motor: `rateFromPayment` e empréstimo simulado (`newLoan`) dentro da projeção, com amortização extra fixa ou automática.
+- Testes: 8 novos no motor (valores calculados à mão) e `tests/e2e-simulador.test.js`.
+
+## v1.5.0 — 15/12/2026
 - **Importação de PDF no aparelho** (pdf.js 6.2.108, Apache-2.0, cópia fixa em `src/vendor/`, carregada só ao importar e guardada para uso offline):
   - contracheque da Justiça Federal (mensal e gratificação natalina): rubricas, bruto/descontos/líquido conferidos com o rodapé, comportamento de cada rubrica copiado do mês anterior (pelo código) ou sugerido, opção de atualizar o prazo dos consignados;
   - fatura do Itaú em PDF: compras das duas colunas, ignora pagamentos e "próximas faturas", ano deduzido da emissão, categoria do banco aproveitada, soma conferida com o total;

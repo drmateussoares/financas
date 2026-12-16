@@ -1,0 +1,34 @@
+// Testes de navegador do Simulador de decisões (dados fictícios). Garante que nada é gravado.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const path = require('path');
+const PORT = process.env.PORT || 8765, URL = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 1300, height: 900 } })).newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push(m.text()); });
+  await p.goto(URL); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const before = await p.evaluate(() => JSON.stringify(MF.session.state.debts) + MF.session.state.meta.updatedAt);
+  await p.click('.side .nav-i[data-r="simulador"]'); await p.waitForSelector('text=De onde vem o dinheiro');
+  ok('simulador abre e pede dados', await p.locator('text=Preencha o empréstimo').isVisible());
+  const fill = async (label, v) => { const el = p.locator(`.card label.fld:has(span:text-is("${label}")) input`); await el.fill(v); await el.press('Tab'); await p.waitForTimeout(150); };
+  await fill('Valor que cai na conta', '20000'); await fill('Nº de parcelas', '24'); await fill('Valor da parcela', '1100');
+  await p.waitForSelector('text=Custo do novo empréstimo');
+  const rate = await p.locator('.kpi:has-text("Custo do novo empréstimo") .kpi-v').innerText();
+  ok('custo efetivo calculado (20.000 em 24 × 1.100 ≈ 2,35% a.m.)', /^2,3[45]% a\.m\./.test(rate), rate);
+  await p.locator('.card:has-text("O que quitar") tr:has-text("Financiamento Exemplo") input[type=checkbox]').check(); await p.waitForTimeout(200);
+  ok('comparação Hoje × Com a decisão aparece', await p.locator('th:has-text("Com a decisão")').count() === 1 && await p.locator('text=Patrimônio em').count() >= 3);
+  await p.click('.tab:has-text("Parcela + tudo o que sobrar")'); await p.waitForTimeout(200);
+  ok('com disciplina: compara com "mesma disciplina, sem o novo empréstimo"', await p.locator('th:has-text("Mesma disciplina")').count() === 1);
+  ok('leitura automática gerada', await p.locator('.card:has-text("Leitura") .note').count() >= 2);
+  await p.click('.tab:has-text("Meus investimentos/caixa")'); await p.waitForTimeout(200);
+  ok('modo investimentos: sem novo empréstimo', await p.locator('.kpi:has-text("Custo do novo empréstimo")').count() === 0 && await p.locator('th:has-text("Com a decisão")').count() === 1);
+  const after = await p.evaluate(() => JSON.stringify(MF.session.state.debts) + MF.session.state.meta.updatedAt);
+  ok('simulação não grava nada nos dados', before === after);
+  ok('sem erros de JavaScript/CSP', errs.length === 0, errs.join(' | ').slice(0, 300));
+  await b.close(); console.log(fails ? fails + ' FALHA(S)' : 'E2E SIMULADOR: OK'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('ERRO', e.message); process.exit(2); });

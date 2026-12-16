@@ -305,6 +305,12 @@ MF.engine = (() => {
   }
 
   /* --------------------------- PROJEÇÃO ------------------------------ */
+  /** Taxa mensal efetiva (custo efetivo) de um empréstimo Price: recebe pv líquido, paga n × pmt. */
+  function rateFromPayment(pv, pmt, n) {
+    if (!(pv > 0 && pmt > 0 && n > 0) || pmt * n <= pv) return pmt * n === pv ? 0 : null;
+    let lo = 0, hi = 1; for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; const v = pmt * (1 - Math.pow(1 + m, -n)) / m; if (v > pv) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
   function projection(s, opt = {}) {
     const A = s.assumptions, cur = U.ymNow();
     const startYM = opt.startYM || U.addM(cur, 1);
@@ -319,18 +325,28 @@ MF.engine = (() => {
     let physical = U.sum(s.assets.filter(a => a.kind !== 'veiculo'), a => a.value), vehicles = U.sum(s.assets.filter(a => a.kind === 'veiculo'), a => a.value);
     const fpBase = (s.funpresp.ownContribution || 0) + (s.funpresp.sponsorContribution || 0);
     const months = []; let firstSurplus = null, totalWithdraw = 0, firstShortfall = null, t = 0;
+    // empréstimo simulado (opcional): { bal, i, pmt, startYM, extra, extraFromYM, sweep }
+    const NL = opt.newLoan ? { ...opt.newLoan, interest: 0, paid: 0, extraPaid: 0, endYM: null } : null;
     for (let ym = startYM; ym <= endYM; ym = U.addM(ym, 1), t++) {
       const m = monthCalc(s, ym, scenario, startYM);
       // caixa: rende (se premissa), recebe resultado
       cash *= 1 + rc; invest *= 1 + ri;
-      cash += m.result; let withdraw = 0, invested = 0;
+      cash += m.result; let withdraw = 0, invested = 0, nlPay = 0;
+      if (NL && NL.bal > 0.005 && ym >= NL.startYM) {
+        const j = NL.bal * NL.i; NL.interest += j; NL.bal += j;
+        let pay = Math.min(NL.pmt, NL.bal);
+        if (!NL.sweep && NL.extra > 0 && ym >= (NL.extraFromYM || NL.startYM)) { const x = Math.min(NL.extra, NL.bal - pay); pay += x; NL.extraPaid += x; }
+        NL.bal -= pay; NL.paid += pay; cash -= pay; nlPay = pay;
+        if (NL.sweep && NL.bal > 0.005 && cash > reserve && ym >= (NL.extraFromYM || NL.startYM)) { const x = Math.min(cash - reserve, NL.bal); NL.bal -= x; NL.paid += x; NL.extraPaid += x; cash -= x; nlPay += x; }
+        if (NL.bal <= 0.005) { NL.bal = 0; NL.endYM = ym; }
+      }
       if (cash < 0) { const need = -cash; withdraw = Math.min(need, invest); invest -= withdraw; cash += withdraw; totalWithdraw += withdraw; if (cash < -0.01 && !firstShortfall) firstShortfall = ym; }
       else if (cash > reserve) { invested = cash - reserve; invest += invested; cash = reserve; }
       if (m.result > 0 && !firstSurplus) firstSurplus = ym;
       // previdência complementar
       if (s.funpresp.startYM && ym >= s.funpresp.startYM) funp = funp * (1 + rf) + fpBase * m.sal.g;
       // dívidas: amortiza pela Price quando taxa conhecida; senão saldo nominal restante
-      let liab = 0;
+      let liab = NL ? NL.bal : 0;
       for (const x of ds) {
         if (x.i !== null && U.isNum(x.bal)) { if (debtActive(x.d, ym)) { x.bal = Math.max(0, x.bal * (1 + x.i) - x.d.payment); if (U.diffM(ym, debtEndYM(x.d)) <= 0) x.bal = 0; } liab += x.bal; }
         else liab += debtNominal(x.d, U.addM(ym, 1)) || 0;
@@ -339,10 +355,10 @@ MF.engine = (() => {
       const assets = cash + invest + crypto + funp + physical + vehicles;
       const net = assets - liab;
       const deflator = Math.pow(1 + rinf, t + 1);
-      months.push({ ym, ...pick(m), cash, invest, funp, liab, assets, net, netReal: net / deflator, withdraw, invested, deflator });
+      months.push({ ym, ...pick(m), cash, invest, funp, liab, assets, net, netReal: net / deflator, withdraw, invested, deflator, nlPay, nlBal: NL ? NL.bal : null });
     }
     const last = months[months.length - 1];
-    return { scenario, startYM, endYM, months, firstSurplus, firstShortfall, totalWithdraw, final: last };
+    return { scenario, startYM, endYM, months, firstSurplus, firstShortfall, totalWithdraw, final: last, newLoan: NL };
   }
   const pick = m => ({ salary: m.sal.net, loansPayroll: m.sal.loans, released: m.sal.released, medGross: m.med.gross, medNet: m.med.net, medSource: m.med.source, extras: m.extras, expenses: m.exp.net, partner: m.partnerShare, debts: m.debts.total, consortia: m.cons.total, cards: m.cards.total, variable: m.variable, inflow: m.inflow, outflow: m.outflow, result: m.result, medNeededGross: m.medNeededGross });
 
@@ -470,5 +486,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

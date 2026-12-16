@@ -98,4 +98,18 @@ let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) 
   ok('fluxo libera a 1ª parcela antes da avalanche', end(fx, 'A') < end(av, 'A') || end(fx, 'A') <= end(av, 'B'), JSON.stringify([fx.debts, av.debts]));
   ok('avalanche paga menos juros que fluxo', av.totalJuros <= fx.totalJuros + 0.01); }
 
+// ---- Simulador: taxa efetiva e empréstimo simulado dentro da projeção ----
+{ const r = E.rateFromPayment(1000, 100, 12); eq('taxa efetiva: recebe 1.000, paga 12 × 100 → 2,9229% a.m.', r * 100, 2.9229, 0.001);
+  ok('taxa efetiva: soma = valor → 0%', E.rateFromPayment(1200, 100, 12) === 0);
+  const st0 = fresh(); const pA = E.projection(st0, { startCash: 0, endYM: '2027-06' });
+  const pB = E.projection(st0, { startCash: 0, endYM: '2027-06', newLoan: { bal: 1000, i: 0.01, pmt: 100, startYM: '2027-01' } });
+  eq('empréstimo simulado: saldo após 1º mês = 1.000 × 1,01 − 100 = 910', pB.months[0].nlBal, 910);
+  eq('empréstimo simulado: passivo inclui o saldo (910)', pB.months[0].liab - pA.months[0].liab, 910);
+  eq('empréstimo simulado: patrimônio no 1º mês cai 100 + 910', (pA.months[0].net - pB.months[0].net), 1010);
+  const pC = E.projection(st0, { startCash: 0, endYM: '2027-12', newLoan: { bal: 1000, i: 0.01, pmt: 100, startYM: '2027-01', extra: 400, extraFromYM: '2027-02' } });
+  // jan: 910; fev: 910×1,01=919,10 − 500 = 419,10; mar: 423,29 → quitado
+  eq('amortização extra: saldo fev = 419,10', pC.months[1].nlBal, 419.10);
+  ok('amortização extra: quitado em mar/2027', pC.newLoan.endYM === '2027-03', pC.newLoan.endYM);
+  eq('amortização extra: juros totais = 10 + 9,10 + 4,19', pC.newLoan.interest, 23.29, 0.02); }
+
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);

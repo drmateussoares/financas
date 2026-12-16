@@ -11,7 +11,7 @@ MF.app = (() => {
   const NAV = [
     ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
     ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
-    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
+    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['simulador', 'Simulador de decisões', 'target'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
     ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
   ];
   const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];

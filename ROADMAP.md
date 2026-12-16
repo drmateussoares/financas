@@ -19,10 +19,11 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Testes WebKit (Safari) automatizados
 - 🗓 Valores monetários em centavos inteiros nas somas críticas
 
-## Fase 3 — Automação
+## Fase 3
+- 🧪⏳ Simulador de decisões: empréstimo para quitar dívidas, quitar com investimentos, amortização extra, comparação com a mesma disciplina sem empréstimo (v1.6.0) — Automação
 - 🚀 Importar OFX com detecção de duplicidade (FITID) e conferência (v1.4.0) · 🗓 CSV
 - 🚀 Importar XLSX da fatura Itaú e relatório de NFS-e (sem nomes de pacientes), com desfazer (v1.4.0)
-- 🧪⏳ Importar PDF: contracheque JF (mensal e natalina), fatura Itaú, extrato de operação BB — pdf.js local (v1.5.0)
+- 🚀 Importar PDF: contracheque JF (mensal e natalina), fatura Itaú, extrato de operação BB — pdf.js local (v1.5.0)
 - 🚀 Previsão 30/60/90/365 dias, resumo semanal/mensal, "quanto posso gastar", confirmados × estimados (v1.4.0) · 🗓 conciliação previsto × realizado
 
 ## Fase 4 — Planejamento
