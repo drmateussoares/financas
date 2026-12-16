@@ -1,6 +1,12 @@
 # Changelog
 
-## Não publicado — v1.7.0 (branch `claude/simulador-2`)
+## Não publicado — v1.7.1 (branch `claude/datas`)
+- **Correção — datas**: os campos de data e de mês/ano gravavam a cada tecla; ao digitar o ano, o navegador já considerava "0002" uma data válida, o app gravava e redesenhava a tela, e o campo perdia o foco. Agora a data só é gravada ao sair do campo, com Enter ou ao fechar o seletor, e anos fora de 1900–2199 são recusados (o campo volta ao valor anterior e pisca em vermelho). Vale para todos os campos de data/mês do app (tabelas e formulários).
+- Campos de data aceitam também dd/mm/aaaa e mm/aaaa digitados (navegadores que mostram texto).
+- Conferência passa a apontar datas já gravadas com ano inválido.
+- Teste novo: `tests/e2e-datas.test.js` (digitação tecla a tecla).
+
+## v1.7.0 — 16/12/2026
 - **Simulador**: quitar com investimentos **agora ou num mês futuro** ("esperar e fazer em…"); **amortização parcial** (reduzir parcela ou prazo); premissas só da simulação (rendimento esperado dos investimentos, gastos do dia a dia); gráfico do saldo de investimentos; alertas de reserva abaixo do mínimo e de falta de dinheiro; aviso quando o rendimento não está definido (0% favorece quitar).
 - **Receitas recorrentes** (ex.: parcerias sem nota fiscal): entram como estimativa nos meses futuros; o mês corrente usa o que foi lançado.
 - **Gastos do dia a dia**: o app calcula a média real dos últimos meses a partir das faturas/extratos importados e oferece "usar como orçamento"; texto explicando o que entra.

@@ -37,7 +37,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('simulação não grava nada nos dados', before === after);
   await p.evaluate(() => { MF.forms.extra(); }); await p.waitForSelector('text=Repete todo mês'); await p.waitForTimeout(250);
   const mi = p.locator('.modal input.inp'); await mi.nth(1).fill('1500'); await mi.nth(2).fill('Parceria exemplo');
-  await p.locator('.modal label.fld:has(span:has-text("Repete todo mês")) select').selectOption('mensal'); await p.click('.modal button:has-text("Salvar")'); await p.waitForSelector('.modal', { state: 'detached', timeout: 10000 }).catch(async () => console.log('DBG', JSON.stringify([await p.locator('.modal').allInnerTexts(), await p.locator('.toast').allInnerTexts(), await p.locator('.modal footer button').evaluateAll(b => b.map(x => x.textContent + ':' + x.disabled)), await p.evaluate(() => window.__ev.slice(-14).join(' , '))]).slice(0, 1500)));
+  await p.locator('.modal label.fld:has(span:has-text("Repete todo mês")) select').selectOption('mensal'); await p.click('.modal button:has-text("Salvar")'); await p.waitForSelector('.modal', { state: 'detached', timeout: 10000 }).catch(() => {});
   ok('receita recorrente gravada e entra nos meses futuros', await p.evaluate(() => { const e = MF.session.state.extraIncomes.find(x => x.desc === 'Parceria exemplo'); return e && e.repeat === 'mensal' && MF.engine.recurringOn(e, MF.util.addM(MF.util.ymNow(), 1)) && !MF.engine.recurringOn(e, MF.util.ymNow()); }));
   ok('sem erros de JavaScript/CSP', errs.length === 0, errs.join(' | ').slice(0, 300));
   await b.close(); console.log(fails ? fails + ' FALHA(S)' : 'E2E SIMULADOR: OK'); process.exit(fails ? 1 : 0);

@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.7.0';
+MF.APP_VERSION = '1.7.1';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
