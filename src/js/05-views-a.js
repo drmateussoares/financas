@@ -70,8 +70,10 @@
     },
     async extra() {
       const v = await UI.form('Receita extra', [{ key: 'date', label: 'Data', type: 'date', required: true }, { key: 'value', label: 'Valor líquido (R$)', type: 'money', required: true },
-      { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'status', label: 'Situação', type: 'select', options: [['previsto', 'Previsto'], ['recebido', 'Recebido']] }], { date: U.today(), status: 'recebido' });
-      if (!v) return; M(`Receita extra: ${v.desc}`, s => s.extraIncomes.push({ id: U.uid(), ...v }));
+      { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'status', label: 'Situação', type: 'select', options: [['previsto', 'Previsto'], ['recebido', 'Recebido']] },
+      { key: 'repeat', label: 'Repete todo mês? (ex.: parceria)', type: 'select', options: [['', 'Não, só esta vez'], ['mensal', 'Sim — usar como estimativa mensal']] }, { key: 'untilYM', label: 'Até (opcional)', type: 'ym', help: 'Para recorrentes: o valor entra nas projeções dos meses futuros. No mês corrente, lance o que de fato recebeu.' }], { date: U.today(), status: 'recebido', repeat: '' });
+      if (!v) return; if (v.repeat !== 'mensal') { delete v.repeat; delete v.untilYM; } else v.status = 'previsto';
+      M(`Receita extra: ${v.desc}`, s => s.extraIncomes.push({ id: U.uid(), ...v }));
     },
     async transfer() {
       const v = await UI.form('Acerto / transferência', [{ key: 'date', label: 'Data', type: 'date', required: true }, { key: 'value', label: 'Valor (R$)', type: 'money', required: true },
@@ -214,7 +216,7 @@
   function extras(root) {
     const s = S();
     root.appendChild(card('Receitas extraordinárias', table({ rows: s.extraIncomes, onEdit: editRow('extraIncomes', 'Receita extra'), onDelete: delRow('extraIncomes', 'Receita extra'),
-      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true }, { key: 'value', label: 'Valor líquido', type: 'money', editable: true, sum: true }, { key: 'status', label: 'Situação', type: 'select', editable: true, options: [['previsto', 'Previsto'], ['recebido', 'Recebido'], ['cancelado', 'Cancelado']] }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) }] }),
+      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true }, { key: 'value', label: 'Valor líquido', type: 'money', editable: true, sum: true }, { key: 'repeat', label: 'Repete', type: 'select', editable: true, options: [['', 'Não'], ['mensal', 'Todo mês']] }, { key: 'untilYM', label: 'Até', type: 'ym', editable: r => r.repeat === 'mensal' }, { key: 'status', label: 'Situação', type: 'select', editable: true, options: [['previsto', 'Previsto'], ['recebido', 'Recebido'], ['cancelado', 'Cancelado']] }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) }] }),
       { icon: 'plus', actions: btn('Adicionar', MF.forms.extra, 'sm primary', 'plus') }));
     root.appendChild(note('Previsões ficam marcadas como "Previsto" até você confirmar. Vendas de investimentos, transferências entre contas próprias e acertos com o(a) parceiro(a) NÃO são receitas — não lance aqui.'));
   }
@@ -280,7 +282,10 @@
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
     root.appendChild(card('Gastos variáveis (cartão/Pix novos)', h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Orçamento mensal'), UI.input('money', s.assumptions.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }))),
       h('label', { class: 'fld chk' }, UI.input('bool', s.assumptions.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), h('span', null, 'Incluir nas projeções e na liquidez')),
-      note('Orçamento editável, não é dívida contratada. Compras já feitas no cartão entram pelos compromissos dos cartões, então não duplicamos.')), { icon: 'card' }));
+      (() => { const va = E.variableActuals(s, 3); return va.avg === null ? note('Quando você importar faturas/extratos, o app mostra aqui quanto você gastou de fato por mês (média dos últimos 3 meses).') :
+        h('div', { class: 'banner info' }, h('span', null, `Gasto real (média de ${va.n} ${va.n > 1 ? 'meses' : 'mês'}: ${va.months.filter(m => m.count).map(m => U.ymLabel(m.ym) + ' ' + U.brl(m.total)).join(' · ')}): `, h('b', null, U.brl(va.avg))),
+          btn('Usar como orçamento', () => M('Orçamento variável = média real', st => { st.assumptions.variableBudget = va.avg; }), 'sm primary', 'check')); })(),
+      note('Gastos variáveis = o que você gasta no dia a dia e não é conta fixa nem parcela: mercado, restaurantes, aplicativos, combustível, farmácia, lazer, compras à vista no cartão ou Pix. Compras parceladas já feitas entram pelos cartões, então não duplicamos.')), { icon: 'card' }));
     void m;
   }
   function lanc(root) {

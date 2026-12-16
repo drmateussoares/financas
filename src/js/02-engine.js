@@ -17,8 +17,9 @@ MF.engine = (() => {
   /* ----------------------------- DÍVIDAS ----------------------------- */
   const debtStartYM = d => d.nextDue ? U.ymOf(d.nextDue) : null;
   function debtEndYM(d) {
-    if (d.endYM) return d.endYM;
-    const s = debtStartYM(d); return (s && U.isNum(d.remaining)) ? U.addM(s, d.remaining - 1) : null;
+    const s = debtStartYM(d); const e = d.endYM || ((s && U.isNum(d.remaining)) ? U.addM(s, d.remaining - 1) : null);
+    // simEndYM: só em simulações (quitação/amortização num mês futuro)
+    return d.simEndYM && (!e || d.simEndYM < e) ? d.simEndYM : e;
   }
   function debtRemainingFrom(d, ym) {
     const s = debtStartYM(d), e = debtEndYM(d); if (!s || !e) return U.isNum(d.remaining) ? d.remaining : null;
@@ -136,7 +137,9 @@ MF.engine = (() => {
     const gross = base * Math.pow(1 + pctv(A.medGrowthPct), k);
     return { gross, tax: gross * tax, net: gross * (1 - tax), source: 'cenário ' + sc };
   }
-  const extrasFor = (s, ym) => U.sum(s.extraIncomes.filter(e => U.ymOf(e.date) === ym && e.status !== 'cancelado'), e => e.value);
+  /** Receita recorrente (ex.: parcerias sem nota): vale como previsão só para meses FUTUROS; o mês atual usa os lançamentos reais. */
+  const recurringOn = (e, ym) => e.repeat === 'mensal' && e.status !== 'cancelado' && ym > U.ymNow() && ym >= U.ymOf(e.date) && (!e.untilYM || ym <= e.untilYM);
+  const extrasFor = (s, ym) => U.sum(s.extraIncomes.filter(e => e.repeat === 'mensal' ? recurringOn(e, ym) : (U.ymOf(e.date) === ym && e.status !== 'cancelado')), e => e.value);
 
   /* ---------------------------- DESPESAS ----------------------------- */
   function growthPct(s, kind) {
@@ -272,7 +275,10 @@ MF.engine = (() => {
         add(due, `card:${c.id}:${ym}`, `Fatura ${c.name}`, -m.amount, 'cartao', { nodate: !(m.invoice && m.invoice.dueDate) && !c.dueDay });
       }
       const sal = salaryFor(s, ym); if (sal.net) add(U.dateOf(ym, sal.payDay), `sal:${ym}`, 'Salário líquido (Justiça Federal)', sal.net, 'renda');
-      for (const e of s.extraIncomes) if (U.ymOf(e.date) === ym && e.status !== 'cancelado' && e.status !== 'recebido') add(e.date, `extra:${e.id}`, e.desc + (e.status === 'previsto' ? ' (previsto)' : ''), e.value, 'renda');
+      for (const e of s.extraIncomes) {
+        if (e.repeat === 'mensal') { if (recurringOn(e, ym)) add(U.dateOf(ym, Number(e.date.slice(8, 10)) || 10), `extra:${e.id}:${ym}`, e.desc + ' (recorrente, estimado)', e.value, 'renda', { estimate: true }); continue; }
+        if (U.ymOf(e.date) === ym && e.status !== 'cancelado' && e.status !== 'recebido') add(e.date, `extra:${e.id}`, e.desc + (e.status === 'previsto' ? ' (previsto)' : ''), e.value, 'renda');
+      }
       const ents = medEntriesOf(s, ym);
       if (ents.length) { for (const e of ents) if (e.status !== 'recebido') add(e.date, `med:${e.id}`, `Medicina: ${e.source || e.type || 'receita'} (prevista)`, e.gross * (1 - (U.isNum(e.taxPct) ? e.taxPct / 100 : pctv(s.assumptions.medTaxPct))), 'renda'); }
       else {
@@ -311,6 +317,15 @@ MF.engine = (() => {
     let lo = 0, hi = 1; for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; const v = pmt * (1 - Math.pow(1 + m, -n)) / m; if (v > pv) lo = m; else hi = m; }
     return (lo + hi) / 2;
   }
+  /** Gastos variáveis reais: despesas lançadas (cartão à vista/Pix/débito), por mês, dos últimos meses completos. Parcelas e despesas fixas não entram. */
+  function variableActuals(s, months = 3) {
+    const cur = U.ymNow(); const out = [];
+    for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k);
+      const tx = s.transactions.filter(t => U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional');
+      out.push({ ym, total: U.r2(U.sum(tx, t => t.amount)), count: tx.length }); }
+    const withData = out.filter(m => m.count > 0);
+    return { months: out, avg: withData.length ? U.r2(U.sum(withData, m => m.total) / withData.length) : null, n: withData.length };
+  }
   function projection(s, opt = {}) {
     const A = s.assumptions, cur = U.ymNow();
     const startYM = opt.startYM || U.addM(cur, 1);
@@ -321,7 +336,8 @@ MF.engine = (() => {
     let invest = B.invest; const crypto = B.crypto; let funp = B.funpresp;
     const ri = monthlyRate(A.investReturnPct), rc = monthlyRate(A.cashReturnPct), rf = monthlyRate(A.funprespReturnPct), rinf = monthlyRate(A.inflationPct), rdep = monthlyRate(U.isNum(A.vehicleDepreciationPct) ? -A.vehicleDepreciationPct : 0);
     const reserve = U.isNum(A.emergencyTarget) ? A.emergencyTarget : 0;
-    const ds = s.debts.filter(d => !d.thirdParty && d.active !== false).map(d => ({ d, i: debtRate(d), bal: debtPV(d, startYM) }));
+    const noSim = d => { if (!d.simEndYM) return d; const c = { ...d }; delete c.simEndYM; return c; };
+    const ds = s.debts.filter(d => !d.thirdParty && d.active !== false).map(d => ({ d, full: noSim(d), i: debtRate(d), bal: debtPV(noSim(d), startYM) }));
     let physical = U.sum(s.assets.filter(a => a.kind !== 'veiculo'), a => a.value), vehicles = U.sum(s.assets.filter(a => a.kind === 'veiculo'), a => a.value);
     const fpBase = (s.funpresp.ownContribution || 0) + (s.funpresp.sponsorContribution || 0);
     const months = []; let firstSurplus = null, totalWithdraw = 0, firstShortfall = null, t = 0;
@@ -332,6 +348,7 @@ MF.engine = (() => {
       // caixa: rende (se premissa), recebe resultado
       cash *= 1 + rc; invest *= 1 + ri;
       cash += m.result; let withdraw = 0, invested = 0, nlPay = 0;
+      for (const ev of opt.cashEvents || []) if (ev.ym === ym) cash += ev.amount;
       if (NL && NL.bal > 0.005 && ym >= NL.startYM) {
         const j = NL.bal * NL.i; NL.interest += j; NL.bal += j;
         let pay = Math.min(NL.pmt, NL.bal);
@@ -348,8 +365,10 @@ MF.engine = (() => {
       // dívidas: amortiza pela Price quando taxa conhecida; senão saldo nominal restante
       let liab = NL ? NL.bal : 0;
       for (const x of ds) {
-        if (x.i !== null && U.isNum(x.bal)) { if (debtActive(x.d, ym)) { x.bal = Math.max(0, x.bal * (1 + x.i) - x.d.payment); if (U.diffM(ym, debtEndYM(x.d)) <= 0) x.bal = 0; } liab += x.bal; }
-        else liab += debtNominal(x.d, U.addM(ym, 1)) || 0;
+        const simDone = x.d.simEndYM && ym > x.d.simEndYM; // quitada na simulação (o valor saiu do caixa neste mês)
+        if (simDone) { x.bal = 0; continue; }
+        if (x.i !== null && U.isNum(x.bal)) { if (debtActive(x.full, ym)) { x.bal = Math.max(0, x.bal * (1 + x.i) - x.d.payment); if (U.diffM(ym, debtEndYM(x.full)) <= 0) x.bal = 0; } liab += x.bal; }
+        else liab += debtNominal(x.full, U.addM(ym, 1)) || 0;
       }
       vehicles *= 1 + rdep;
       const assets = cash + invest + crypto + funp + physical + vehicles;
@@ -486,5 +505,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

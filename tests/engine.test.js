@@ -112,4 +112,35 @@ let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) 
   ok('amortização extra: quitado em mar/2027', pC.newLoan.endYM === '2027-03', pC.newLoan.endYM);
   eq('amortização extra: juros totais = 10 + 9,10 + 4,19', pC.newLoan.interest, 23.29, 0.02); }
 
+// ---- Receita recorrente (ex.: parceria sem nota) e gasto variável real ----
+{ const st = fresh(); st.extraIncomes = [{ id: 'r1', date: '2026-11-10', value: 1500, desc: 'Parceria', repeat: 'mensal', untilYM: '2027-03', status: 'previsto' }, { id: 'o1', date: '2026-12-05', value: 700, desc: 'Avulsa', status: 'recebido' }];
+  const ex = ym => E.monthCalc ? null : null; void ex;
+  ok('recorrente: não conta no mês atual (dez/2026), só a avulsa', !E.recurringOn(st.extraIncomes[0], '2026-12'));
+  ok('recorrente: conta em jan/2027 e mar/2027', E.recurringOn(st.extraIncomes[0], '2027-01') && E.recurringOn(st.extraIncomes[0], '2027-03'));
+  ok('recorrente: para depois do "até" (abr/2027)', !E.recurringOn(st.extraIncomes[0], '2027-04'));
+  const L = E.liquidity(st, '2026-12-15', 60); const evs = L.events.filter(e => /Parceria/.test(e.label));
+  ok('recorrente na liquidez (60 dias): estimadas em 10/jan e 10/fev/2027', evs.length === 2 && evs[0].date === '2027-01-10' && evs[1].date === '2027-02-10' && evs.every(e => e.estimate === true && e.amount === 1500), JSON.stringify(evs));
+  st.transactions = [{ date: '2026-11-03', amount: 300, dir: 'saida', kind: 'despesa' }, { date: '2026-11-20', amount: 200, dir: 'saida', kind: 'despesa', note: 'parcela 2/5' }, { date: '2026-10-08', amount: 900, dir: 'saida', kind: 'despesa' }, { date: '2026-11-21', amount: 5000, dir: 'saida', kind: 'pagamento_fatura' }];
+  const va = E.variableActuals(st, 3);
+  ok('gasto real: média de out (900) e nov (300) = 600, ignora parcela e pagamento de fatura', va.avg === 600 && va.n === 2, JSON.stringify(va)); }
+// ---- Simulador: quitar no futuro e amortização parcial ----
+{ const src = fs.readFileSync(path.join(__dirname, '../src/js/14-simulador.js'), 'utf8'); vm.runInThisContext(src.slice(0, src.indexOf('\n(() => {')), { filename: '14-simulador.js' });
+  const st = fresh(); const fin = st.debts.find(d => d.id === 'fin1'); const sy = '2027-01', at = '2027-04';
+  const base = E.projection(st, { startCash: 50000, endYM: '2027-12', startYM: sy });
+  const val = 30000; const b = MF.sim.build(st, { source: 'invest', whenYM: at, quit: [{ id: 'fin1', value: val, mode: 'total' }] }, 50000, sy);
+  const p = E.projection(b.state, { startCash: b.startCash, endYM: '2027-12', startYM: sy, cashEvents: b.cashEvents });
+  const iB = base.months.findIndex(m => m.ym === at);
+  ok('quitar no futuro: meses antes da decisão iguais a hoje', base.months.slice(0, iB).every((m, k) => Math.abs(m.net - p.months[k].net) < 0.01));
+  eq('quitar no futuro: no mês, caixa+invest cai o valor e sobe a parcela que deixa de pagar', (p.months[iB].cash + p.months[iB].invest) - (base.months[iB].cash + base.months[iB].invest), -val + fin.payment, 0.02);
+  ok('quitar no futuro: passivo da dívida zera a partir do mês', p.months.slice(iB).every((m, k) => m.liab <= base.months[iB + k].liab + 0.01));
+  const full = 40000, amt = 10000;
+  const bp = MF.sim.build(st, { source: 'invest', quit: [{ id: 'fin1', value: full, mode: 'parcial', amount: amt, how: 'parcela' }] }, 0, sy);
+  const np = bp.state.debts.find(d => d.id === 'fin1-resto');
+  eq('amortizar → reduzir parcela: parcela × (40.000 − 10.000) ÷ 40.000', np.payment, U.r2(fin.payment * 0.75));
+  ok('amortizar → reduzir parcela: mesmo prazo', np.remaining === E.debtRemainingFrom(fin, sy));
+  const bz = MF.sim.build(st, { source: 'invest', quit: [{ id: 'fin1', value: full, mode: 'parcial', amount: amt, how: 'prazo' }] }, 0, sy);
+  const nz = bz.state.debts.find(d => d.id === 'fin1-resto'); const r = E.debtRate(fin);
+  ok('amortizar → reduzir prazo: mesma parcela e n = ⌈−ln(1 − i·30.000/parcela)/ln(1+i)⌉', nz.payment === fin.payment && nz.remaining === Math.ceil(-Math.log(1 - r * 30000 / fin.payment) / Math.log(1 + r)), JSON.stringify([nz.remaining]));
+  eq('amortizar: valor sai do caixa agora (10.000)', bz.startCash, -10000); }
+
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);

@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.6.0';
+MF.APP_VERSION = '1.7.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -180,7 +180,7 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',

@@ -1,6 +1,14 @@
 # Changelog
 
-## Não publicado — v1.6.0 (branch `claude/simulador`)
+## Não publicado — v1.7.0 (branch `claude/simulador-2`)
+- **Simulador**: quitar com investimentos **agora ou num mês futuro** ("esperar e fazer em…"); **amortização parcial** (reduzir parcela ou prazo); premissas só da simulação (rendimento esperado dos investimentos, gastos do dia a dia); gráfico do saldo de investimentos; alertas de reserva abaixo do mínimo e de falta de dinheiro; aviso quando o rendimento não está definido (0% favorece quitar).
+- **Receitas recorrentes** (ex.: parcerias sem nota fiscal): entram como estimativa nos meses futuros; o mês corrente usa o que foi lançado.
+- **Gastos do dia a dia**: o app calcula a média real dos últimos meses a partir das faturas/extratos importados e oferece "usar como orçamento"; texto explicando o que entra.
+- **Notas fiscais**: o app lembra a escolha "lançar como recebida" na importação.
+- Motor: `simEndYM`, `cashEvents`, `variableActuals`, `recurringOn`; correção do passivo em quitações simuladas no futuro.
+- Testes: +12 no motor (total 84), simulador e2e ampliado.
+
+## v1.6.0 — 15/12/2026
 - **Simulador de decisões** (nova aba): novo empréstimo (valor recebido, parcelas, parcela → custo efetivo calculado) ou uso de investimentos/caixa; escolha das dívidas a quitar (valor de quitação editável); forma de pagar o novo (só parcela, extra fixo ou toda a sobra acima da reserva). Compara hoje × decisão (déficit do ano, menor saldo de investimentos, mês em que sai do vermelho, patrimônio em 3 datas, juros) e, quando há amortização extra, também × "mesma disciplina sem o novo empréstimo". Nada é gravado.
 - Motor: `rateFromPayment` e empréstimo simulado (`newLoan`) dentro da projeção, com amortização extra fixa ou automática.
 - Testes: 8 novos no motor (valores calculados à mão) e `tests/e2e-simulador.test.js`.

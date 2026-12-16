@@ -20,7 +20,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Valores monetários em centavos inteiros nas somas críticas
 
 ## Fase 3
-- 🧪⏳ Simulador de decisões: empréstimo para quitar dívidas, quitar com investimentos, amortização extra, comparação com a mesma disciplina sem empréstimo (v1.6.0) — Automação
+- 🚀 Simulador de decisões: empréstimo para quitar dívidas, quitar com investimentos, amortização extra, comparação com a mesma disciplina sem empréstimo (v1.6.0) — Automação
 - 🚀 Importar OFX com detecção de duplicidade (FITID) e conferência (v1.4.0) · 🗓 CSV
 - 🚀 Importar XLSX da fatura Itaú e relatório de NFS-e (sem nomes de pacientes), com desfazer (v1.4.0)
 - 🚀 Importar PDF: contracheque JF (mensal e natalina), fatura Itaú, extrato de operação BB — pdf.js local (v1.5.0)
@@ -37,3 +37,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🚀 Ocultar valores (v1.4.0) · 🗓 dashboard personalizável, pesquisa global
 - 🗓 Relatórios trimestrais/semestrais, XLSX
 - 🗓 Notificações (limitações de Web Push no iOS: requer app instalado e servidor de push)
+
+- 🧪⏳ Simulador: quitar com investimentos agora/depois, amortização parcial, premissas da simulação (v1.7.0)
+- 🧪⏳ Receitas recorrentes sem nota; média real de gastos do dia a dia (v1.7.0)
+- 🗓 Medicina: previsto × realizado mês a mês e crescimento sugerido a partir do histórico

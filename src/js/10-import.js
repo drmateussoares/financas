@@ -208,16 +208,17 @@ MF.importer = (() => {
   }
 
   async function reviewNfse(file, p) {
-    const s = S(); const asReceived = { v: false };
+    const s = S(); const asReceived = { v: !!(s.settings && s.settings.nfAtPayment) };
     const existing = new Set(s.medEntries.map(e => e.nf).filter(Boolean));
     const body = h('div', null,
       UI.table({ rows: p.months, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'count', label: 'Notas válidas', type: 'int' }, { key: 'valid', label: 'Valor válido', type: 'money', sum: true }, { key: 'annulled', label: 'Anuladas (excluídas)', type: 'money' }, { key: 'tk', label: 'Ticket médio', type: 'money', get: r => r.count ? r.valid / r.count : null }] }),
-      h('label', { class: 'fld chk' }, UI.input('bool', false, v => { asReceived.v = v; }), h('span', null, 'Lançar cada nota como receita RECEBIDA (marque só se você emite a nota quando o paciente paga)')),
+      h('label', { class: 'fld chk' }, UI.input('bool', asReceived.v, v => { asReceived.v = v; }), h('span', null, 'Lançar cada nota como receita RECEBIDA (marque só se você emite a nota quando o paciente paga)')),
       UI.note('Nomes e CPF dos pacientes não são lidos nem guardados. Os totais mensais substituem o histórico fiscal desses meses.'));
     const ok = await UI.modal('Importar relatório de notas fiscais', body, [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let nE = 0;
     const prevFiscal = U.clone(s.medFiscal);
     MF.app.mutate(`Importação: notas fiscais (${file})`, st => {
+      st.settings.nfAtPayment = asReceived.v;
       for (const m of p.months) { const ex = st.medFiscal.find(x => x.ym === m.ym); const rec = { ym: m.ym, gross: U.r2(m.valid), count: m.count, annulled: U.r2(m.annulled), prov: 'doc', importId: id }; if (ex) Object.assign(ex, rec); else st.medFiscal.push(rec); }
       st.medFiscal.sort((a, b) => a.ym < b.ym ? -1 : 1);
       if (asReceived.v) for (const n of p.notes) if (!n.anulada && !existing.has(n.nf)) { st.medEntries.push({ id: U.uid(), date: n.date, gross: n.gross, status: 'recebido', type: 'consulta', source: 'NFS-e nº ' + n.nf, nf: n.nf, importId: id, prov: 'doc' }); nE++; }
