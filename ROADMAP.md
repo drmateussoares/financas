@@ -38,6 +38,12 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Relatórios trimestrais/semestrais, XLSX
 - 🗓 Notificações (limitações de Web Push no iOS: requer app instalado e servidor de push)
 
-- 🧪⏳ Simulador: quitar com investimentos agora/depois, amortização parcial, premissas da simulação (v1.7.0)
-- 🧪⏳ Receitas recorrentes sem nota; média real de gastos do dia a dia (v1.7.0)
+- 🚀 Simulador: quitar com investimentos agora/depois, amortização parcial, premissas da simulação (v1.7.0)
+- 🚀 Receitas recorrentes sem nota; média real de gastos do dia a dia (v1.7.0)
 - 🗓 Medicina: previsto × realizado mês a mês e crescimento sugerido a partir do histórico
+- 🧪⏳ Cotações automáticas B3 (brapi) e cripto; IPCA/CDI/Selic do Banco Central; premissas automáticas (v1.8.0)
+- 🧪⏳ Relatórios sem meses passados inventados; plano mês a mês do valor extra das dívidas (v1.8.0)
+- 🗓 Bolsas EUA/Europa (provedor global) e conversão de moedas
+- 🗓 Idiomas (i18n: pt-BR, en, es) e regras por país
+- 🗓 Nome da renda profissional configurável em todas as telas (hoje "medicina" em parte delas)
+- 🗓 Produto comercial — ver PRODUCT.md

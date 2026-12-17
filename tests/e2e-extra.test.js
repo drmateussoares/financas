@@ -6,7 +6,7 @@ const OUT = path.resolve(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true 
 let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
 const PASS = 'Senha-Teste-Longa-2030!';
 async function setup(ctx) {
-  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push(m.text()); });
+  const p = await ctx.newPage(); await p.route(/brapi\.dev|api\.bcb\.gov\.br|api\.coingecko\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' })); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push(m.text()); });
   await p.goto(URL); await p.waitForSelector('text=Vamos criar seu cofre');
   const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(SEED);
@@ -50,7 +50,7 @@ async function setup(ctx) {
   await p.locator('.auth-form input').nth(0).fill('teste'); await p.locator('.auth-form input').nth(1).fill(PASS); await p.locator('.auth-form input').nth(1).press('Enter');
   await p.waitForSelector('#page-title'); ok('Enter no login entra', true);
   // Anti-clickjacking
-  const fr = await (await b.newContext()).newPage(); await fr.setContent(`<iframe src="${URL}" width="600" height="400"></iframe>`); await fr.waitForTimeout(1500);
+  const fr = await (await b.newContext()).newPage(); await fr.route(/brapi\.dev|api\.bcb\.gov\.br|api\.coingecko\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' })); await fr.setContent(`<iframe src="${URL}" width="600" height="400"></iframe>`); await fr.waitForTimeout(1500);
   const txt = await fr.frames()[1].evaluate(() => document.body.innerText); ok('não roda dentro de iframe (anti-clickjacking)', txt.includes('não pode ser aberto dentro de outro site'), txt.slice(0, 80));
   // Celular
   const m = await setup(await b.newContext({ ...devices['iPhone 13'] })); await m.p.click('.tabbar [data-r="mes"]'); await m.p.waitForTimeout(300);

@@ -157,6 +157,8 @@ MF.ui = (() => {
     wrap.input = el; wrap.commitNow = commit;
     return wrap;
   }
+  /** Como el.append, mas ignora null/undefined/false (append escreveria "null" na tela). */
+  function put(el, ...kids) { el.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; }
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
       const sel = h('select', { class: 'inp', 'aria-label': opts.label || '' }, (opts.allowEmpty ? [h('option', { value: '' }, '—')] : []).concat((opts.options || []).map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l))));
@@ -329,5 +331,5 @@ MF.ui = (() => {
   function pickFile(accept) {
     return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
   }
-  return { h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
+  return { put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
 })();

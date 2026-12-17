@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.7.1';
+MF.APP_VERSION = '1.8.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -180,7 +180,7 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',
@@ -229,6 +229,8 @@ MF.schema = (() => {
     for (const k of ['meta', 'settings', 'assumptions', 'profile', 'funpresp', 'fx', 'shared', 'allocTargets', 'medBaseline'])
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
+    // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
+    if (!s.meta.textFixV1) { for (const col of ['debts', 'consortia', 'cardItems']) for (const d of s[col] || []) for (const k of ['notes', 'note']) if (typeof d[k] === 'string') d[k] = d[k].replace(/(\d+)\s+(parcelas\s+)?em ser\b/gi, (m, n, p) => `${n} ${p ? 'parcelas ' : ''}a vencer`); s.meta.textFixV1 = true; }
     if (!s.meta.sessionDefaultsV2) { if (s.settings.autoLockMin === 5) s.settings.autoLockMin = 30; if (s.settings.lockOnHideMin === 1) s.settings.lockOnHideMin = 30; s.meta.sessionDefaultsV2 = true; }
     return s;
   }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bKE0aWkxAoFhAXjPM1y5WYhRCGXOO3Mvqt+xIYjk/nA='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pe7zek5sly1yYpiz/BIRwpyTMvqN4AuLFGjzg29Y/Jk='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,8 +367,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '7a6e025b11f0';
-MF.APP_VERSION = '1.7.1';
+MF.BUILD = '21ef66b01adf';
+MF.APP_VERSION = '1.8.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -539,7 +539,7 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',
@@ -588,6 +588,8 @@ MF.schema = (() => {
     for (const k of ['meta', 'settings', 'assumptions', 'profile', 'funpresp', 'fx', 'shared', 'allocTargets', 'medBaseline'])
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
+    // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
+    if (!s.meta.textFixV1) { for (const col of ['debts', 'consortia', 'cardItems']) for (const d of s[col] || []) for (const k of ['notes', 'note']) if (typeof d[k] === 'string') d[k] = d[k].replace(/(\d+)\s+(parcelas\s+)?em ser\b/gi, (m, n, p) => `${n} ${p ? 'parcelas ' : ''}a vencer`); s.meta.textFixV1 = true; }
     if (!s.meta.sessionDefaultsV2) { if (s.settings.autoLockMin === 5) s.settings.autoLockMin = 30; if (s.settings.lockOnHideMin === 1) s.settings.lockOnHideMin = 30; s.meta.sessionDefaultsV2 = true; }
     return s;
   }
@@ -891,16 +893,18 @@ MF.engine = (() => {
     let ds = debts.map(d => ({ id: d.id, name: d.name, i: debtRate(d), bal: debtPV(d, startYM), pmt: d.payment, paidOffYM: null, juros: 0 }))
       .filter(d => d.i !== null && U.isNum(d.bal) && d.bal > 0);
     const order = method === 'avalanche' ? (a, b) => b.i - a.i : method === 'fluxo' ? (a, b) => b.pmt / b.bal - a.pmt / a.bal : (a, b) => a.bal - b.bal;
-    let ym = startYM, totalJuros = 0, guard = 0;
+    let ym = startYM, totalJuros = 0, guard = 0; const schedule = [];
     while (ds.some(d => d.bal > 0.005) && guard++ < 600) {
-      let pool = extra;
+      let pool = extra; const before = Object.fromEntries(ds.map(d => [d.id, d.bal]));
       for (const d of ds) if (d.bal > 0.005) { const j = d.bal * d.i; d.juros += j; totalJuros += j; d.bal += j; const p = Math.min(d.pmt, d.bal); d.bal -= p; if (d.bal <= 0.005) { d.bal = 0; d.paidOffYM = ym; pool += d.pmt - p; } }
       for (const d of ds) if (d.bal <= 0.005 && d.paidOffYM && d.paidOffYM !== ym) pool += d.pmt; // parcelas liberadas
       const targets = ds.filter(d => d.bal > 0.005).sort(order);
-      for (const t of targets) { if (pool <= 0) break; const p = Math.min(pool, t.bal); t.bal -= p; pool -= p; if (t.bal <= 0.005) { t.bal = 0; t.paidOffYM = ym; } }
+      const alloc = {};
+      for (const t of targets) { if (pool <= 0) break; const p = Math.min(pool, t.bal); t.bal -= p; pool -= p; alloc[t.id] = (alloc[t.id] || 0) + p; if (t.bal <= 0.005) { t.bal = 0; t.paidOffYM = ym; } }
+      schedule.push({ ym, extra: alloc, extraTotal: U.sum(Object.values(alloc), v => v), unused: Math.max(0, pool), paidOff: ds.filter(d => d.paidOffYM === ym && before[d.id] > 0.005).map(d => d.id), bal: Object.fromEntries(ds.map(d => [d.id, d.bal])) });
       ym = U.addM(ym, 1);
     }
-    return { method, totalJuros, months: guard, debts: ds.map(d => ({ id: d.id, name: d.name, paidOffYM: d.paidOffYM, juros: d.juros })) };
+    return { method, totalJuros, months: guard, schedule, debts: ds.map(d => ({ id: d.id, name: d.name, paidOffYM: d.paidOffYM, juros: d.juros, pmt: d.pmt })) };
   }
 
   /* ----------------------------- SALÁRIO ----------------------------- */
@@ -1305,10 +1309,10 @@ MF.engine = (() => {
     const L = []; const add = (area, text, nav) => L.push({ area, text, nav });
     for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav);
     for (const d of s.debts) {
-      if (!U.isNum(d.rateMonthlyPct) && !U.isNum(d.rateAnnualPct)) add('Dívidas', `${d.name}: taxa de juros não informada`, 'dividas');
-      if (!U.isNum(d.cetAnnualPct) && !U.isNum(d.cetMonthlyPct) && !d.thirdParty) add('Dívidas', `${d.name}: CET não informado`, 'dividas');
-      if (!U.isNum(d.balance) && !d.thirdParty) add('Dívidas', `${d.name}: saldo devedor / cotação de quitação não informados`, 'dividas');
-      else if (d.balanceDate && U.diffM(U.ymOf(d.balanceDate), U.ymNow()) >= 1) add('Dívidas', `${d.name}: saldo devedor é de ${U.fmtDate(d.balanceDate)} — atualize com o extrato mais recente`, 'dividas');
+      // Com taxa + parcelas restantes o app calcula saldo, juros e antecipações sozinho: extrato mensal não é exigido.
+      const hasRate = U.isNum(d.rateMonthlyPct) || U.isNum(d.rateAnnualPct) || U.isNum(d.cetMonthlyPct) || U.isNum(d.cetAnnualPct);
+      if (!hasRate) add('Dívidas', `${d.name}: taxa de juros não informada (um extrato ou o contrato resolve)`, 'dividas');
+      if (!hasRate && !U.isNum(d.balance) && !U.isNum(d.payoffQuote) && !d.thirdParty) add('Dívidas', `${d.name}: sem taxa nem saldo devedor — não dá para calcular quitação`, 'dividas');
       if (d.endEstimated) add('Dívidas', `${d.name}: data final estimada — confirmar`, 'dividas');
     }
     for (const c of s.cards) { if (!c.dueDay) add('Cartões', `${c.name}: dia de vencimento não informado`, 'cartoes'); if (!c.closingDay) add('Cartões', `${c.name}: dia de fechamento não informado`, 'cartoes'); const r = cardReconcile(s, c); if (r.diff !== null && Math.abs(r.diff) > 1) add('Cartões', `${c.name}: limite utilizado (${U.brl(r.used)}) difere dos compromissos registrados (${U.brl(r.combined)}) em ${U.brl(r.diff)} — conciliar fatura`, 'cartoes'); }
@@ -1492,6 +1496,8 @@ MF.ui = (() => {
     wrap.input = el; wrap.commitNow = commit;
     return wrap;
   }
+  /** Como el.append, mas ignora null/undefined/false (append escreveria "null" na tela). */
+  function put(el, ...kids) { el.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; }
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
       const sel = h('select', { class: 'inp', 'aria-label': opts.label || '' }, (opts.allowEmpty ? [h('option', { value: '' }, '—')] : []).concat((opts.options || []).map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l))));
@@ -1664,7 +1670,7 @@ MF.ui = (() => {
   function pickFile(accept) {
     return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
   }
-  return { h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
+  return { put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
 })();
 
 /* =====================================================================
@@ -1690,7 +1696,7 @@ MF.app = (() => {
   /** Toda alteração passa por aqui: guarda desfazer, registra auditoria, salva e redesenha. */
   function mutate(desc, fn, opts = {}) {
     if (!S.state) return;
-    undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift();
+    if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
     if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
@@ -1915,6 +1921,7 @@ MF.app = (() => {
     }));
     r.append(side, h('div', { class: 'content' }, top, main), tabbar);
     if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
+    if (MF.market) try { MF.market.start(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
     checkUpdate(false);
@@ -2312,7 +2319,7 @@ MF.app = (() => {
       UI.clear(res);
       const pj = st.gross * (A.pjTaxPct || 0) / 100;
       const base = Math.max(0, st.gross - st.livro - st.inss); const ir = E.irMonthly(s, base);
-      res.append(h('div', { class: 'kpis' }, kpi('PJ (alíquota efetiva)', money(pj), { tone: 'red', sub: `${U.numMax(A.pjTaxPct, 2)}% sobre o faturamento` }), kpi('Carnê-leão (pessoa física)', money(ir), { tone: 'red', sub: `base ${U.brl(base)} · efetiva ${U.pct(st.gross ? ir / st.gross : 0)}` }), kpi('Diferença', money(ir + st.inss - pj), { tone: 'amber', sub: 'carnê-leão + INSS − PJ' })));
+      UI.put(res, h('div', { class: 'kpis' }, kpi('PJ (alíquota efetiva)', money(pj), { tone: 'red', sub: `${U.numMax(A.pjTaxPct, 2)}% sobre o faturamento` }), kpi('Carnê-leão (pessoa física)', money(ir), { tone: 'red', sub: `base ${U.brl(base)} · efetiva ${U.pct(st.gross ? ir / st.gross : 0)}` }), kpi('Diferença', money(ir + st.inss - pj), { tone: 'amber', sub: 'carnê-leão + INSS − PJ' })));
     };
     const f = (k, l) => h('label', { class: 'fld' }, h('span', null, l), UI.input('money', st[k], v => { st[k] = v || 0; calc(); }));
     root.appendChild(card('Simulador de impostos sobre a renda médica', [h('div', { class: 'form-inline' }, f('gross', 'Faturamento mensal'), f('livro', 'Despesas dedutíveis (livro-caixa)'), f('inss', 'INSS autônomo (R$/mês)'),
@@ -2523,12 +2530,12 @@ MF.app = (() => {
         UI.clear(res); UI.clear(tbl);
         const pp = E.prepay(pv, i, n, d.payment, ui.extra || 0);
         const ret = S().assumptions.investReturnPct; const cet = E.debtCET(d);
-        res.append(pp.quitacao ? note(`Com ${U.brl(ui.extra)} a dívida é quitada. Juros futuros evitados ≈ ${U.brl(pp.economia)}.`, 'info') : h('div', { class: 'kpis' },
-          kpi('Reduzir PRAZO', h('span', null, money(pp.prazo.economia), h('small', null, ' de economia')), { tone: 'green', sub: `${pp.prazo.novasParcelas} parcelas (−${pp.prazo.mesesEconomizados} meses) · termina ${U.ymLabel(U.addM(U.ymOf(d.nextDue), pp.prazo.novasParcelas - 1))}` }),
+        UI.put(res, pp.quitacao ? note(`Com ${U.brl(ui.extra)} a dívida é quitada. Juros futuros evitados ≈ ${U.brl(pp.economia)}.`, 'info') : h('div', { class: 'kpis' },
+          kpi('Reduzir PRAZO', h('span', null, money(pp.prazo.economia), h('small', null, ' de economia')), { tone: 'green', sub: `${pp.prazo.novasParcelas} ${pp.prazo.novasParcelas === 1 ? 'parcela restante' : 'parcelas restantes'} (${pp.prazo.mesesEconomizados} ${pp.prazo.mesesEconomizados === 1 ? 'mês' : 'meses'} a menos) · termina ${U.ymLabel(U.addM(U.ymOf(d.nextDue), pp.prazo.novasParcelas - 1))}` }),
           kpi('Reduzir PARCELA', h('span', null, money(pp.parcela.economia), h('small', null, ' de economia')), { tone: 'blue', sub: `nova parcela ${U.brl(pp.parcela.novaParcela)} (−${U.brl(pp.parcela.reducaoMensal)}/mês) · mesmo prazo` }),
-          kpi('Custo da dívida x investimento', h('span', null, `${U.numMax(cet, 2)}% a.a.`), { tone: 'amber', sub: U.isNum(ret) ? `rendimento esperado (premissa) ${U.numMax(ret, 2)}% a.a. bruto — ${cet > ret ? 'amortizar tende a render mais (sem risco)' : 'investimento supera o CET na premissa'}` : 'defina a rentabilidade esperada em Projeções para comparar' })));
+          kpi('Amortizar "rende" (garantido)', h('span', null, `${U.numMax(cet, 2)}% a.a.`), { tone: 'amber', sub: U.isNum(ret) ? `é o juro que você deixa de pagar. Seus investimentos (premissa): ${U.numMax(ret, 2)}% a.a. bruto → ${cet > ret ? 'amortizar ganha, sem risco' : 'manter investido tende a render mais (com risco)'}` : 'é o juro (custo efetivo) que você deixa de pagar. Compare com o rendimento dos seus investimentos — defina em Projeções' })));
         const sched = ui.sys === 'sac' ? E.sac(pv, i, n) : E.price(pv, i, n);
-        tbl.append(h('p', { class: 'muted' }, `${ui.sys === 'sac' ? 'SAC' : 'Price'} a partir de ${U.brl(pv)} (${U.isNum(d.payoffQuote) ? 'cotação do banco' : 'VP estimado'}), ${U.numMax(i * 100, 4)}% a.m., ${n} parcelas. Total de juros: ${U.brl(sched.totalJuros)}.`),
+        UI.put(tbl, h('p', { class: 'muted' }, `${ui.sys === 'sac' ? 'SAC' : 'Price'} a partir de ${U.brl(pv)} (${U.isNum(d.payoffQuote) ? 'cotação do banco' : 'VP estimado'}), ${U.numMax(i * 100, 4)}% a.m., ${n} parcelas. Total de juros: ${U.brl(sched.totalJuros)}.`),
           table({ rows: sched.rows.map(r => ({ ...r, ym: U.addM(U.ymOf(d.nextDue) > cur ? U.ymOf(d.nextDue) : cur, r.k - 1) })), compact: true, search: false, columns: [{ key: 'k', label: 'Nº', type: 'int' }, { key: 'ym', label: 'Mês', type: 'ym' }, { key: 'parcela', label: 'Parcela', type: 'money', sum: true }, { key: 'juros', label: 'Juros', type: 'money', sum: true }, { key: 'amort', label: 'Amortização', type: 'money', sum: true }, { key: 'saldo', label: 'Saldo', type: 'money' }] }));
       };
       root.appendChild(card('Simulador: amortização extra e tabela de amortização', [
@@ -2547,9 +2554,19 @@ MF.app = (() => {
       const ds = s.debts.filter(x => !x.thirdParty);
       const av = E.payoffPlan(ds, ui.snowExtra || 0, 'avalanche'), sn = E.payoffPlan(ds, ui.snowExtra || 0, 'snowball'), fx = E.payoffPlan(ds, ui.snowExtra || 0, 'fluxo'), base = E.payoffPlan(ds, 0, 'avalanche');
       const excl = ds.filter(x => E.debtRate(x) === null);
-      plan.append(h('div', { class: 'kpis' }, kpi('Sem extra', money(base.totalJuros), { sub: 'juros totais' }), kpi('Avalanche (maior taxa primeiro)', money(av.totalJuros), { tone: 'green', sub: `economiza ${U.brl(base.totalJuros - av.totalJuros)}` }), kpi('Bola de neve (menor saldo primeiro)', money(sn.totalJuros), { tone: 'blue', sub: `economiza ${U.brl(base.totalJuros - sn.totalJuros)}` }), kpi('Maior liberação de caixa primeiro', money(fx.totalJuros), { tone: 'amber', sub: `economiza ${U.brl(base.totalJuros - fx.totalJuros)} · prioriza parcela ÷ saldo` })),
+      UI.put(plan, h('div', { class: 'kpis' }, kpi('Só as parcelas (sem extra)', money(base.totalJuros), { sub: 'juros totais pagando só as parcelas normais' }), kpi('Avalanche (maior taxa primeiro)', money(av.totalJuros), { tone: 'green', sub: `economiza ${U.brl(base.totalJuros - av.totalJuros)}` }), kpi('Bola de neve (menor saldo primeiro)', money(sn.totalJuros), { tone: 'blue', sub: `economiza ${U.brl(base.totalJuros - sn.totalJuros)}` }), kpi('Maior liberação de caixa primeiro', money(fx.totalJuros), { tone: 'amber', sub: `economiza ${U.brl(base.totalJuros - fx.totalJuros)} · prioriza parcela ÷ saldo` })),
         table({ rows: av.debts.map(x => ({ ...x, sn: (sn.debts.find(y => y.id === x.id) || {}).paidOffYM, fx: (fx.debts.find(y => y.id === x.id) || {}).paidOffYM, base: (base.debts.find(y => y.id === x.id) || {}).paidOffYM })), search: false, columns: [{ key: 'name', label: 'Dívida' }, { key: 'base', label: 'Quitação sem extra', type: 'ym' }, { key: 'paidOffYM', label: 'Avalanche', type: 'ym' }, { key: 'sn', label: 'Bola de neve', type: 'ym' }, { key: 'fx', label: 'Liberação de caixa', type: 'ym' }] }),
         excl.length ? note('Fora da simulação por falta de taxa de juros: ' + excl.map(x => x.name).join(', ') + '. Informe taxa/CET para incluí-las.', 'warn') : null);
+      // plano mês a mês: quanto do extra vai para cada dívida
+      if ((ui.snowExtra || 0) > 0) {
+        ui.planM = ui.planM || 'avalanche'; const P = { avalanche: av, snowball: sn, fluxo: fx }[ui.planM];
+        const cols = P.debts.filter(d => P.schedule.some(m => m.extra[d.id] > 0.005));
+        const rows = P.schedule.filter(m => m.extraTotal > 0.005).map(m => ({ ym: m.ym, total: m.extraTotal, ...Object.fromEntries(cols.map(d => [d.id, m.extra[d.id] || null])), done: m.paidOff.map(id => (P.debts.find(d => d.id === id) || {}).name).join(', ') }));
+        UI.put(plan, h('h4', { class: 'form-sec' }, 'Plano mês a mês: quanto do extra vai para cada dívida'),
+          UI.tabs([['avalanche', 'Avalanche'], ['snowball', 'Bola de neve'], ['fluxo', 'Liberação de caixa']], ui.planM, k => { ui.planM = k; runPlan(); }),
+          table({ rows, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, ...cols.map(d => ({ key: d.id, label: d.name, type: 'money' })), { key: 'total', label: 'Extra no mês', type: 'money' }, { key: 'done', label: 'Quitada neste mês' }] }),
+          note('Como usar: além das parcelas normais, peça ao banco a amortização (ou quitação) da dívida indicada, no valor da linha do mês. Quando uma dívida acaba, a parcela dela passa a engordar o extra — por isso o valor cresce. O extra precisa caber no seu mês: confira em Liquidez e no Simulador de decisões.'));
+      }
     };
     root.appendChild(card('Qual dívida pagar primeiro?', [h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Valor extra por mês para dívidas'), UI.input('money', ui.snowExtra, v => { ui.snowExtra = v || 0; runPlan(); }))), plan,
       formula(null, ['Avalanche: todo valor extra vai para a dívida com maior taxa; minimiza juros. Bola de neve: vai para a de menor saldo; quita contas mais rápido (motivação).', 'Quando uma dívida termina, a parcela dela passa a reforçar o valor extra.', 'Saldo inicial = VP estimado. Simulação — a quitação real depende das condições do banco.'])], { icon: 'target' }));
@@ -2631,6 +2648,18 @@ MF.app = (() => {
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo a aportar (opcional)'), UI.input('money', ui.newMoney, v => { ui.newMoney = v || 0; MF.app.render(); }))),
         sumTg && Math.abs(sumTg - 100) > 0.01 ? note(`As metas somam ${U.numMax(sumTg, 2)}% (deveriam somar 100%).`, 'warn') : null,
         note('Sugestão matemática para voltar à meta — não é recomendação. Prefira rebalancear com aportes (evita IR sobre vendas). Confira com seu assessor.')], { icon: 'target' })));
+    {
+      const st0 = s.settings, ms = st0.marketStatus || {}; const b3 = s.investments.filter(i => MF.market.isB3(i.ticker)); const msg = h('small', { class: 'muted' });
+      const last = ms.stocksAt ? `última atualização: ${new Date(ms.stocksAt).toLocaleString('pt-BR')}` : 'ainda não atualizado';
+      const run = async () => { msg.textContent = 'Buscando cotações na B3…'; try { const r = await MF.market.updateStocks({ manual: true }); msg.textContent = r.msg || `${r.n} de ${r.total} ativos atualizados.` + (r.missingToken ? ' Sem token, só PETR4, VALE3, MGLU3 e ITUB4 são atualizados.' : '') + (r.errs.length ? ' Problemas: ' + r.errs.slice(0, 3).join('; ') : ''); } catch (e) { msg.textContent = 'Sem conexão: ' + e.message; } };
+      root.appendChild(card('Cotações automáticas da bolsa (B3)', [
+        h('p', null, `${b3.length} ativos da B3 na carteira (ações, FIIs, BDRs, ETFs) · ${last}. Atualiza sozinho uma vez por dia ao abrir o app${st0.stocksIntraday ? ' e a cada 30 min durante o pregão' : ''}.`),
+        h('div', { class: 'form-inline' },
+          h('label', { class: 'fld' }, h('span', null, 'Token gratuito da brapi.dev'), UI.input('text', st0.brapiToken ? '••••••••' + st0.brapiToken.slice(-4) : '', v => { if (v && !/^•/.test(v)) M('Token de cotações (brapi)', st => { st.settings.brapiToken = String(v).trim(); }); else if (!v) M('Token de cotações removido', st => { st.settings.brapiToken = ''; }); }, { placeholder: 'cole aqui o token' }), h('small', null, 'Crie grátis em brapi.dev (cadastro → token). Fica guardado criptografado no seu cofre.')),
+          h('label', { class: 'fld' }, h('span', null, 'Atualização'), UI.input('select', st0.stocksIntraday ? 'intra' : st0.marketAuto === false ? 'manual' : 'dia', v => M('Frequência das cotações', st => { st.settings.marketAuto = v !== 'manual'; st.settings.stocksIntraday = v === 'intra'; }), { options: [['dia', 'Automática, 1 vez por dia'], ['intra', 'A cada 30 min no pregão (gasta mais consultas)'], ['manual', 'Só quando eu pedir']] }))),
+        h('div', { class: 'btns' }, btn('Atualizar agora', run, 'sm primary', 'refresh'), msg),
+        note('Plano gratuito da brapi: cotações com atraso de cerca de 30 minutos e limite mensal de consultas (1 consulta por ativo). Só o código do ativo é enviado — nenhum dado seu. Bolsas dos EUA e da Europa ficam para uma próxima etapa.')], { icon: 'refresh' }));
+    }
     root.appendChild(card('Carteira', table({
       rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); }),
       onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
@@ -2673,14 +2702,10 @@ MF.app = (() => {
       kpi('Dólar (USD→BRL)', s.fx.usdbrl ? 'R$ ' + U.num(s.fx.usdbrl, 4) : '—', { sub: s.fx.source ? `${s.fx.source} · ${new Date(s.fx.date).toLocaleDateString('pt-BR')}` : 'não informado' })));
     const status = h('small', { class: 'muted' });
     const refresh = async () => {
-      const ids = [...new Set(s.crypto.map(c => c.cgId).filter(Boolean))]; if (!ids.length) return UI.toast('Informe o ID CoinGecko dos ativos (ex.: bitcoin).', 'err');
+      if (!s.crypto.some(c => c.cgId)) return UI.toast('Informe o ID CoinGecko dos ativos (ex.: bitcoin).', 'err');
       status.textContent = 'Buscando cotações…';
-      try {
-        const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.map(encodeURIComponent).join(',')}&vs_currencies=brl,usd`, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' });
-        if (!r.ok) throw new Error('CoinGecko ' + r.status); const j = await r.json(); const now = new Date().toISOString();
-        M('Cotações de cripto atualizadas (CoinGecko)', st => { for (const c of st.crypto) { const q = j[c.cgId]; if (q && U.isNum(q.brl)) { c.priceBRL = q.brl; c.priceUSD = q.usd; c.priceDate = now; c.source = 'CoinGecko'; } } const any = Object.values(j).find(q => q.brl && q.usd); if (any) st.fx = { usdbrl: any.brl / any.usd, date: now, source: 'CoinGecko (implícito)' }; }, { noAudit: false });
-        UI.toast('Cotações atualizadas.');
-      } catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
+      try { await MF.market.updateCrypto({ manual: true }); UI.toast('Cotações atualizadas.'); }
+      catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
       rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'),
@@ -2690,7 +2715,7 @@ MF.app = (() => {
       { key: 'src', label: 'Fonte', fmt: r => r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
     }), h('div', { class: 'btns' }, btn('Atualizar cotações (CoinGecko)', refresh, 'sm primary', 'refresh'), status),
     h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dólar manual (USD→BRL)'), UI.input('num', s.fx.usdbrl, v => M('Câmbio manual', st => { st.fx = { usdbrl: v, date: new Date().toISOString(), source: 'manual' }; })))),
-    note('A cotação em US$ vem do último extrato da Trezor. Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. A atualização usa a API pública da CoinGecko (sem chave, só leitura; não envia seus dados). Offline, vale o último valor salvo.')],
+    note('As cotações são atualizadas sozinhas a cada ~10 minutos enquanto o app está aberto (CoinGecko, sem chave, só leitura; não envia seus dados). Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. Offline, vale o último valor salvo.')],
     { icon: 'bitcoin', actions: btn('Ativo', () => M('Cripto adicionada', st => st.crypto.push({ id: U.uid(), symbol: 'NOVO', cgId: '', qty: 0, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: '', source: 'manual' })), 'sm ghost', 'plus') }));
     root.appendChild(card('Operações (para apuração de imposto)', table({
       rows: s.cryptoOps, onEdit: editRow('cryptoOps', 'Operação cripto'), onDelete: delRow('cryptoOps', 'Operação cripto'),
@@ -2719,11 +2744,24 @@ MF.app = (() => {
   function startCash(s) { const L = E.liquidity(s, U.today(), 40); return L.endOfMonth; }
   V.projecoes = root => {
     const s = S(), A = s.assumptions; const sc0 = startCash(s);
-    const set = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; });
+    const set = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; if (k === 'rvReturnPct') MF.market.applyAuto(st); });
     const fld = (k, label, type = 'pct', help) => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], set(k, label)), help ? h('small', null, help) : null);
+    // indicadores do Brasil (Banco Central) e rendimento esperado da carteira
+    const mac = s.settings.macro || {}; const er = MF.market.expectedReturn(s); const mmsg = h('small', { class: 'muted' });
+    const autoSet = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; st.assumptions[k.replace('Pct', 'Auto')] = false; });
+    const afld = (k, label, autoKey, autoTxt) => h('label', { class: 'fld' }, h('span', null, label), UI.input('pct', A[k], autoSet(k, label)),
+      h('small', null, A[autoKey] === false ? h('span', null, 'definido por você · ', h('a', { href: '#', on: { click: e => { e.preventDefault(); M('Premissa automática: ' + label, st => { st.assumptions[autoKey] = true; MF.market.applyAuto(st); }); } } }, 'voltar ao automático')) : autoTxt));
+    root.appendChild(card('Indicadores do Brasil', [
+      h('div', { class: 'kpis' }, kpi('Inflação (IPCA 12 meses)', U.isNum(mac.ipca12) ? U.numMax(mac.ipca12, 2) + '%' : '—', { sub: mac.ipca12Date ? 'referência ' + mac.ipca12Date : 'não buscado' }),
+        kpi('CDI (ao ano)', U.isNum(mac.cdi) ? U.numMax(mac.cdi, 2) + '%' : '—', { sub: mac.cdiDate ? 'em ' + mac.cdiDate : '' }), kpi('Selic (meta)', U.isNum(mac.selic) ? U.numMax(mac.selic, 2) + '%' : '—', { sub: mac.selicDate ? 'em ' + mac.selicDate : '' }),
+        kpi('Rendimento esperado da carteira', U.isNum(er.pct) ? U.numMax(er.pct, 2) + '% a.a.' : '—', { tone: 'blue', sub: er.needRV ? 'informe abaixo o rendimento esperado da renda variável' : 'bruto · renda fixa ≈ CDI, renda variável = sua premissa' })),
+      h('div', { class: 'btns' }, btn('Atualizar agora (Banco Central)', async () => { mmsg.textContent = 'Buscando…'; try { const r = await MF.market.updateMacro({ manual: true }); mmsg.textContent = r.ok ? `${r.ok} indicadores atualizados.` : 'O Banco Central não respondeu. Tente mais tarde ou digite os valores.'; } catch (e) { mmsg.textContent = 'Sem conexão: ' + e.message; } }, 'sm', 'refresh'), mmsg),
+      note(`Atualizados automaticamente toda semana${mac.at ? ' (último: ' + new Date(mac.at).toLocaleDateString('pt-BR') + ')' : ''}. Inflação passada e CDI atual não garantem o futuro — são o ponto de partida mais razoável. Fonte: Banco Central (SGS).`)], { icon: 'chart' }));
     root.appendChild(card('Premissas (editáveis — nada aqui é garantido)', h('div', { class: 'form-inline' },
-      fld('inflationPct', 'Inflação anual (%)', 'pct', U.isNum(A.inflationPct) ? null : 'não definida'), fld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'pct', U.isNum(A.investReturnPct) ? null : 'não definida → 0%'),
-      fld('cashReturnPct', 'Rendimento do caixa (% a.a.)'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento medicina (% a.a.)'),
+      afld('inflationPct', 'Inflação anual (%)', 'inflationAuto', 'automático: IPCA dos últimos 12 meses'),
+      afld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'investReturnAuto', U.isNum(A.investReturnPct) ? 'automático: média ponderada da sua carteira' : 'não definida → 0% (informe a renda variável)'),
+      fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — premissa sua; entra na média da carteira'),
+      afld('cashReturnPct', 'Rendimento do caixa (% a.a.)', 'cashReturnAuto', 'automático: CDI'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento da renda profissional (% a.a.)', 'pct', 'consultório, autônomo, empresa'),
       fld('rentAdjPct', 'Reajuste aluguel/condomínio (% a.a.)', 'pct', 'vazio = inflação'), fld('profCostGrowthPct', 'Crescimento custos profissionais (%)', 'pct', 'vazio = inflação'),
       fld('consorcioAdjPct', 'Reajuste consórcios (% a.a.)'), fld('vehicleDepreciationPct', 'Depreciação veículos (% a.a.)'), fld('emergencyTarget', 'Reserva mínima em caixa (R$)', 'money'),
       h('label', { class: 'fld' }, h('span', null, 'Horizonte (aposentadoria)'), UI.input('ym', s.profile.retireYM, v => M('Horizonte', st => { st.profile.retireYM = v; })))), { icon: 'settings' }));
@@ -2780,7 +2818,7 @@ MF.app = (() => {
     const runC = () => {
       UI.clear(out); const rm = E.monthlyRate(cs.rate); const n = Math.round(cs.years * 12); const lab = [], tot = [], ap = []; let v = cs.pv;
       for (let k = 0; k <= n; k++) { if (k) v = v * (1 + rm) + cs.pmt; if (k % 12 === 0 || k === n) { lab.push(U.addM(U.ymNow(), k)); tot.push(v); ap.push(cs.pv + cs.pmt * k); } }
-      out.append(h('div', { class: 'kpis' }, kpi('Valor final', money(v), { tone: 'green' }), kpi('Total aportado', money(cs.pv + cs.pmt * n)), kpi('Juros ganhos', money(v - cs.pv - cs.pmt * n), { tone: 'blue' })),
+      UI.put(out, h('div', { class: 'kpis' }, kpi('Valor final', money(v), { tone: 'green' }), kpi('Total aportado', money(cs.pv + cs.pmt * n)), kpi('Juros ganhos', money(v - cs.pv - cs.pmt * n), { tone: 'blue' })),
         UI.lineChart({ labels: lab, series: [{ name: 'Saldo', color: '#16a34a', values: tot }, { name: 'Aportes', color: '#94a3b8', values: ap, dash: '5 4' }], area: true }));
     };
     const cf = (k, l, t = 'money') => h('label', { class: 'fld' }, h('span', null, l), UI.input(t, cs[k], x => { cs[k] = x || 0; runC(); }));
@@ -2823,20 +2861,36 @@ MF.app = (() => {
   MF.hooks = { onEnter() { const s = S(); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
+  /** Realizado de um mês: somente o que foi registrado (nada estimado). */
+  function realized(s, ym) {
+    const ps = s.payslips.filter(p => p.comp === ym && p.kind !== 'natalina'); const nat = s.payslips.filter(p => p.comp === ym && p.kind === 'natalina');
+    const salary = U.sum([...ps, ...nat], p => U.isNum(p.net) ? p.net : 0);
+    const pro = U.sum(s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym), e => U.isNum(e.net) ? e.net : (e.gross || 0));
+    const extras = U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && e.status === 'recebido' && U.ymOf(e.date) === ym), e => e.value);
+    const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym);
+    const otherIn = U.sum(tx.filter(t => t.dir === 'entrada' && t.kind === 'receita'), t => t.amount);
+    const outflow = U.sum(tx.filter(t => t.dir === 'saida' && t.kind === 'despesa'), t => t.amount);
+    const count = ps.length + nat.length + tx.length + s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym).length + s.extraIncomes.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym).length;
+    return { salary, pro, extras, otherIn, inflow: salary + pro + extras + otherIn, outflow, count };
+  }
   V.relatorios = root => {
     const s = S(); ui.repYM = ui.repYM || U.ymNow(); const ym = ui.repYM; const y = ym.slice(0, 4);
     const m = E.monthCalc(s, ym); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym);
     root.appendChild(h('div', { class: 'row-between no-print' }, h('div', { class: 'btns' }, btn('◀', () => { ui.repYM = U.addM(ym, -1); MF.app.render(); }, 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', () => { ui.repYM = U.addM(ym, 1); MF.app.render(); }, 'sm ghost')),
       h('div', { class: 'btns' }, btn('Imprimir / salvar PDF', () => window.print(), 'sm primary', 'print'), btn('CSV do mês', () => UI.download(`resumo-${ym}.csv`, U.csv([['Item', 'Valor'], ['Salário líquido', U.num(m.sal.net)], ['Medicina líquida', U.num(m.med.net)], ['Extras', U.num(m.extras)], ['Entradas', U.num(m.inflow)], ['Despesas fixas líquidas', U.num(m.exp.net)], ['Dívidas', U.num(m.debts.total)], ['Consórcios', U.num(m.cons.total)], ['Cartões', U.num(m.cards.total)], ['Variáveis (orçamento)', U.num(m.variable)], ['Saídas', U.num(m.outflow)], ['Saldo', U.num(m.result)], [], ['Lançamentos realizados'], ...tx.map(t => [`${U.fmtDate(t.date)} ${t.desc}`, U.num(t.dir === 'saida' ? -t.amount : t.amount)])]), 'text/csv'), 'sm ghost', 'download'))));
     root.appendChild(h('div', { class: 'print-only print-h' }, h('h2', null, `${MF.APP_NAME} — Relatório de ${U.ymLong(ym)}`), h('small', null, `Gerado em ${new Date().toLocaleString('pt-BR')}`)));
-    root.appendChild(card('Resumo mensal (previsto pelo modelo)', table({ rows: [['Salário líquido (Justiça Federal)', m.sal.net], [`Medicina líquida (${m.med.source})`, m.med.net], ['Receitas extraordinárias', m.extras], ['= Entradas', m.inflow], ['Despesas fixas (líquidas da parte do parceiro)', -m.exp.net], ['Parcelas de dívidas (fora da folha)', -m.debts.total], ['Consórcios', -m.cons.total], ['Cartões (faturas/parcelas)', -m.cards.total], ['Gastos variáveis (orçamento)', -m.variable], ['= Saldo do mês', m.result], ['Faturamento médico de equilíbrio (bruto)', m.medNeededGross]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'file' }));
+    const cur = U.ymNow(); const past = ym < cur; const R = realized(s, ym);
+    if (past) root.appendChild(card('Resumo do mês (realizado — só o que foi registrado)', R.count ? table({ rows: [['Salário (contracheque do mês)', R.salary], ['Receitas profissionais recebidas', R.pro], ['Receitas extras recebidas', R.extras], ['Outras entradas lançadas', R.otherIn], ['= Entradas registradas', R.inflow], ['Despesas lançadas', -R.outflow], ['= Saldo registrado', R.inflow - R.outflow]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] })
+      : note('Nenhum dado registrado neste mês. O app não inventa meses passados: o ponto de partida das projeções é o seu saldo atual (contas, investimentos e dívidas de hoje).'), { icon: 'file' }));
+    else root.appendChild(card(ym === cur ? 'Resumo do mês (previsto — mês em andamento)' : 'Resumo do mês (previsto)', table({ rows: [['Salário líquido (Justiça Federal)', m.sal.net], [`Medicina líquida (${m.med.source})`, m.med.net], ['Receitas extraordinárias', m.extras], ['= Entradas', m.inflow], ['Despesas fixas (líquidas da parte do parceiro)', -m.exp.net], ['Parcelas de dívidas (fora da folha)', -m.debts.total], ['Consórcios', -m.cons.total], ['Cartões (faturas/parcelas)', -m.cards.total], ['Gastos variáveis (orçamento)', -m.variable], ['= Saldo do mês', m.result], ['Faturamento médico de equilíbrio (bruto)', m.medNeededGross]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'file' }));
     const spent = E.spentByCategory(s, ym);
     root.appendChild(card('Realizado por categoria (lançamentos)', Object.keys(spent).length ? UI.donut(Object.entries(spent).map(([k, v]) => ({ label: MF.viewHelpers.catName(k), value: v, color: MF.viewHelpers.catColor(k) })), [U.brlShort(U.sum(Object.values(spent))), 'lançado']) : note('Nenhum lançamento realizado neste mês.'), { icon: 'pie' }));
     const months = []; for (let k = 1; k <= 12; k++) months.push(`${y}-${U.pad(k)}`);
-    const P = months.map(x => ({ ym: x, ...E.monthCalc(s, x) }));
-    root.appendChild(card(`Resumo anual ${y}`, [UI.barChart({ labels: months, xFmt: U.ymLabel, series: [{ name: 'Entradas', color: '#16a34a', values: P.map(x => x.inflow) }, { name: 'Saídas', color: '#dc2626', values: P.map(x => x.outflow) }] }),
-      table({ rows: P, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'inflow', label: 'Entradas', type: 'money', sum: true }, { key: 'outflow', label: 'Saídas', type: 'money', sum: true }, { key: 'result', label: 'Saldo', type: 'money', sum: true }, { key: 'lanc', label: 'Lançado (realizado)', type: 'money', get: r => U.sum(s.transactions.filter(t => !t.planned && t.dir === 'saida' && U.ymOf(t.date) === r.ym), t => t.amount), sum: true }] }),
-      note('Meses passados usam o modelo (contracheque, cenários, compromissos) e os lançamentos que você registrou. Para o realizado completo, mantenha as receitas médicas e os gastos lançados.')], { icon: 'chart' }));
+    const P = months.map(x => { if (x < cur) { const r = realized(s, x); return { ym: x, kind: r.count ? 'Realizado' : 'Sem dados', inflow: r.count ? r.inflow : null, outflow: r.count ? r.outflow : null, result: r.count ? r.inflow - r.outflow : null }; }
+      const c = E.monthCalc(s, x); return { ym: x, kind: x === cur ? 'Previsto (em andamento)' : 'Previsto', inflow: c.inflow, outflow: c.outflow, result: c.result }; });
+    root.appendChild(card(`Resumo anual ${y}`, [UI.barChart({ labels: months, xFmt: U.ymLabel, series: [{ name: 'Entradas', color: '#16a34a', values: P.map(x => x.inflow || 0) }, { name: 'Saídas', color: '#dc2626', values: P.map(x => x.outflow || 0) }] }),
+      table({ rows: P, search: false, compact: true, rowClass: r => r.kind === 'Sem dados' ? 'muted' : '', columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'kind', label: 'Tipo' }, { key: 'inflow', label: 'Entradas', type: 'money', sum: true }, { key: 'outflow', label: 'Saídas', type: 'money', sum: true }, { key: 'result', label: 'Saldo', type: 'money', sum: true }] }),
+      note('Meses passados mostram apenas o que você registrou (contracheques, receitas recebidas, lançamentos e faturas importadas) — sem estimativas. O mês atual e os futuros são previsão a partir de hoje: saldo atual, investimentos e dívidas atuais, custos e rendas cadastrados e suas premissas.')], { icon: 'chart' }));
     root.appendChild(card('Histórico de alterações (auditoria)', table({ rows: [...s.audit].reverse().slice(0, 1000), placeholder: 'Buscar no histórico…', compact: true, columns: [{ key: 'ts', label: 'Quando', fmt: r => new Date(r.ts).toLocaleString('pt-BR') }, { key: 'desc', label: 'O que mudou' }] }),
       { icon: 'file', cls: 'no-print', actions: btn('CSV', () => UI.download('auditoria.csv', U.csv([['Quando', 'Alteração'], ...s.audit.map(a => [new Date(a.ts).toLocaleString('pt-BR'), a.desc])]), 'text/csv'), 'sm ghost', 'download') }));
   };
@@ -2899,7 +2953,7 @@ MF.app = (() => {
       h('p', null, sy.enabled ? `Ativa. Gist: ${sy.gistId || '(será criado no 1º envio)'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
       formula('Como funciona e é seguro?', ['O app envia ao GitHub (Gist secreto da SUA conta) apenas o cofre já criptografado com AES-256-GCM. O GitHub não tem a chave; ninguém lê seus dados sem a senha.', 'Passo a passo: 1) Crie uma conta em github.com. 2) Em Settings → Developer settings → Personal access tokens → Fine-grained (ou Classic), crie um token só com permissão "Gists" (leitura e escrita). 3) Cole aqui. 4) No outro aparelho, no primeiro acesso, escolha "Conectar à minha sincronização" e informe o mesmo token e o ID do Gist mostrado aqui.', 'Use a MESMA senha nos dois aparelhos. Conflitos (alterações nos dois ao mesmo tempo, sem sincronizar) são detectados e você escolhe qual manter.', 'O token fica guardado dentro do cofre criptografado. Metadado visível no Gist: data da última alteração.'])], { icon: 'cloud' }));
-    const histBox = h('div'); MF.session.listSnapshots().then(list => { UI.clear(histBox).append(list.length ? table({ rows: list, search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'reason', label: 'Motivo' }],
+    const histBox = h('div'); MF.session.listSnapshots().then(list => { UI.put(UI.clear(histBox), list.length ? table({ rows: list, search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'reason', label: 'Motivo' }],
       actions: r => btn('Restaurar', async () => { try { let st2; try { st2 = await MF.session.openSnapshot(r); } catch (e) { if (!e.needPassword) throw e; const pw = await UI.askPassword('Senha daquela época', 'Esta cópia foi feita com outra senha.'); if (!pw) return; st2 = await MF.session.openSnapshot(r, pw); }
         if (!(await UI.confirmBox(`Voltar os dados para a cópia de ${new Date(r.at).toLocaleString('pt-BR')}? O estado atual também é guardado antes.`, { ok: 'Restaurar', danger: true }))) return;
         await MF.session.snapshot('Antes de restaurar uma versão'); await MF.session.replaceState(st2); MF.app.mutate('Versão restaurada de ' + new Date(r.at).toLocaleString('pt-BR'), () => { }); UI.toast('Versão restaurada.'); } catch (e) { UI.alertBox('Não foi possível restaurar', e.message); } }, 'sm ghost', 'undo') }) : note('Nenhuma cópia ainda. O app guarda uma por dia e antes de importações, correções, atualizações e recebimentos da nuvem.')); });
@@ -3348,7 +3402,7 @@ MF.importer = (() => {
     const draw = () => {
       plan = planItau(p, cardId); UI.clear(box);
       const r = plan.rows; const newFut = r.filter(x => x.fut && !x.fut.exists);
-      box.append(
+      UI.put(box, 
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Cartão'), UI.input('select', cardId, v => { cardId = v; draw(); }, { options: s.cards.map(c => [c.id, c.name]) })),
           h('div', null, h('b', null, `Fatura de ${U.ymLabel(plan.ym)}`), h('small', { class: 'd-block muted' }, `vencimento ${U.fmtDate(p.due)} · total ${U.brl(p.total)}`))),
         h('div', { class: 'kpis' }, UI.kpi('Compras a registrar', String(r.filter(x => x.inc).length), { sub: U.brl(sumOf(r, x => x.inc)) }), UI.kpi('Já importadas', String(r.filter(x => x.dup).length), { sub: 'ignoradas (duplicadas)' }), UI.kpi('Parcelamentos novos', String(newFut.length), { sub: 'parcelas futuras criadas' })),
@@ -3512,7 +3566,7 @@ MF.freedom = (() => {
       const sim = U.clone(s); sim.debts.push({ id: 'sim-nova', name: 'Nova dívida (simulação)', kind: 'emprestimo', payroll: false, payment: nd.payment || 0, dueDay: 10, nextDue: U.dateOf(U.addM(U.ymNow(), 1), 10), remaining: nd.n || 1 });
       const p2 = E.projection(sim, { scenario: sc, startCash: L.endOfMonth, endYM: F.horizon(s) }); const st2 = F.structuralSurplus(p2);
       const shift = struct && st2 ? U.diffM(struct, st2) : null;
-      box.append(h('div', { class: 'kpis' }, kpi('Nova dívida: superávit estrutural', st2 ? U.ymLabel(st2) : 'não atinge', { tone: 'red', sub: shift ? `${shift > 0 ? 'atrasa ' + shift : 'adianta ' + -shift} meses · custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` : `custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` }),
+      UI.put(box, h('div', { class: 'kpis' }, kpi('Nova dívida: superávit estrutural', st2 ? U.ymLabel(st2) : 'não atinge', { tone: 'red', sub: shift ? `${shift > 0 ? 'atrasa ' + shift : 'adianta ' + -shift} meses · custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` : `custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` }),
         (() => { const d = s.debts.find(x => x.id === am.id); if (!d) return kpi('Quitação antecipada', '—', { sub: 'escolha uma dívida' });
           const cost = U.isNum(d.payoffQuote) ? d.payoffQuote : E.debtPV(d) ?? E.debtNominal(d);
           const sim2 = U.clone(s); sim2.debts = sim2.debts.filter(x => x.id !== d.id);
@@ -3739,7 +3793,7 @@ MF.pdfImport = (() => {
     const draw = () => {
       const d = s.debts.find(x => x.id === target) || {}; UI.clear(box);
       rows = Object.keys(LABELS).filter(k => f[k] !== null && f[k] !== undefined).map(k => { const same = d[k] === f[k] || (U.isNum(d[k]) && U.isNum(f[k]) && Math.abs(d[k] - f[k]) < 0.005); return { k, label: LABELS[k][0], cur: show(d[k], LABELS[k][1]), nv: show(f[k], LABELS[k][1]), same, apply: !same }; });
-      box.append(UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
+      UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
       h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))), box,
@@ -3928,6 +3982,110 @@ MF.sim = (() => {
     root.appendChild(card('Leitura', msgs.map(([t, m]) => note(m, t)), { icon: 'info' }));
     root.appendChild(formula(null, ['Tudo roda sobre uma cópia dos dados; nada é gravado.', '"Esperar": até o mês escolhido tudo segue igual; no mês, o valor sai do caixa/investimentos e a dívida termina (ou continua menor, se for amortização).', 'Custo do novo empréstimo = taxa que iguala o valor recebido às parcelas (Price), com IOF/tarifas embutidos.', 'Quitar um consignado remove o desconto dele do contracheque.', 'Patrimônio = caixa + investimentos + previdência + bens − saldo das dívidas.', `Cenário da medicina: ${sc}. Demais premissas iguais às Projeções, exceto as alteradas no item "Premissas desta simulação".`]));
   };
+})();
+
+/* =====================================================================
+ * DADOS DE MERCADO — cotações e indicadores buscados direto do aparelho.
+ *  • Ações/FIIs/BDRs/ETFs da B3: brapi.dev (token gratuito do próprio usuário; atraso de ~30 min no plano grátis)
+ *  • Criptomoedas: CoinGecko (sem chave)
+ *  • Indicadores do Brasil: Banco Central (SGS): IPCA 12 meses, CDI e Selic
+ * Nada dos seus dados é enviado: só os códigos dos ativos (tickers) vão na consulta.
+ * Atualizações automáticas não entram no "desfazer" nem no histórico, e não redesenham
+ * a tela enquanto você digita.
+ * ===================================================================== */
+MF.market = (() => {
+  const U = MF.util, E = MF.engine;
+  const S = () => MF.session.state;
+  const TEST = new Set(['PETR4', 'VALE3', 'MGLU3', 'ITUB4']); // a brapi responde estes sem token
+  const isB3 = t => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(String(t || '').trim().toUpperCase());
+  const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
+  const save = (desc, fn, manual) => MF.app.mutate(desc, fn, manual ? {} : { noAudit: true, noUndo: true, noRender: typing() });
+  const getJSON = async (url, opt = {}) => { const r = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit', ...opt }); if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; } return r.json(); };
+  const status = { stocks: null, crypto: null, macro: null };
+
+  /* ------------------------------ B3 (brapi) ------------------------------ */
+  async function updateStocks({ manual = false } = {}) {
+    const s = S(); const token = (s.settings.brapiToken || '').trim();
+    const all = [...new Set(s.investments.filter(i => isB3(i.ticker)).map(i => i.ticker.trim().toUpperCase()))];
+    const tickers = token ? all : all.filter(t => TEST.has(t));
+    if (!all.length) return { ok: 0, skipped: 0, msg: 'Nenhum ativo da B3 com código (ticker) na carteira.' };
+    const got = {}, errs = [];
+    for (const t of tickers) { // plano gratuito: 1 ativo por consulta
+      try {
+        const j = await getJSON(`https://brapi.dev/api/quote/${encodeURIComponent(t)}${token ? '?token=' + encodeURIComponent(token) : ''}`);
+        const r = (j.results || [])[0]; if (r && U.isNum(r.regularMarketPrice)) got[t] = { price: r.regularMarketPrice, at: r.regularMarketTime || new Date().toISOString() };
+      } catch (e) { errs.push(`${t}: ${e.status === 401 || e.status === 403 ? 'token inválido ou sem permissão' : e.status === 429 ? 'limite de consultas do plano atingido' : e.message}`); if (e.status === 429) break; }
+    }
+    const n = Object.keys(got).length;
+    if (n) save(`Cotações da B3 atualizadas (${n} ativos)`, st => {
+      for (const x of st.investments) { const q = got[(x.ticker || '').trim().toUpperCase()]; if (!q) continue; x.price = U.r2(q.price * 100) / 100; x.priceDate = q.at; x.priceSource = 'brapi/B3'; if (U.isNum(x.qty)) x.value = U.r2(x.qty * x.price); }
+      st.settings.marketStatus = { ...(st.settings.marketStatus || {}), stocksAt: new Date().toISOString() };
+    }, manual);
+    status.stocks = { at: new Date(), n, total: all.length, missingToken: !token && all.length > tickers.length, errs };
+    return status.stocks;
+  }
+
+  /* ---------------------------- Cripto (CoinGecko) ---------------------------- */
+  async function updateCrypto({ manual = false } = {}) {
+    const s = S(); const ids = [...new Set(s.crypto.map(c => c.cgId).filter(Boolean))]; if (!ids.length) return { n: 0 };
+    const j = await getJSON(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.map(encodeURIComponent).join(',')}&vs_currencies=brl,usd`);
+    const now = new Date().toISOString();
+    save('Cotações de cripto atualizadas (CoinGecko)', st => {
+      for (const c of st.crypto) { const q = j[c.cgId]; if (q && U.isNum(q.brl)) { c.priceBRL = q.brl; c.priceUSD = q.usd; c.priceDate = now; c.source = 'CoinGecko'; } }
+      const any = Object.values(j).find(q => q.brl && q.usd); if (any) st.fx = { usdbrl: any.brl / any.usd, date: now, source: 'CoinGecko (implícito)' };
+      st.settings.marketStatus = { ...(st.settings.marketStatus || {}), cryptoAt: now };
+    }, manual);
+    status.crypto = { at: new Date(), n: Object.keys(j).length }; return status.crypto;
+  }
+
+  /* ------------------------- Indicadores (Banco Central) ------------------------- */
+  const SGS = { ipca12: 13522, cdi: 4389, selic: 432 };
+  async function updateMacro({ manual = false } = {}) {
+    const out = {};
+    for (const [k, code] of Object.entries(SGS)) {
+      try { const j = await getJSON(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${code}/dados/ultimos/1?formato=json`); const v = Number(String((j[0] || {}).valor).replace(',', '.')); if (Number.isFinite(v)) out[k] = { v, date: (j[0] || {}).data }; } catch (e) { out[k] = { err: e.message }; }
+    }
+    const ok = Object.values(out).filter(x => U.isNum(x.v)).length;
+    if (ok) save('Indicadores do Banco Central atualizados', st => {
+      const m = st.settings.macro = { ...(st.settings.macro || {}), at: new Date().toISOString(), source: 'Banco Central (SGS)' };
+      for (const [k, x] of Object.entries(out)) if (U.isNum(x.v)) { m[k] = x.v; m[k + 'Date'] = x.date; }
+      applyAuto(st);
+    }, manual);
+    status.macro = { at: new Date(), ok, out }; return status.macro;
+  }
+
+  /** Premissas automáticas: inflação = IPCA 12m; caixa = CDI; carteira = média ponderada por classe. */
+  function applyAuto(st) {
+    const A = st.assumptions, m = st.settings.macro || {};
+    if (A.inflationAuto !== false && U.isNum(m.ipca12)) A.inflationPct = m.ipca12;
+    if (A.cashReturnAuto !== false && U.isNum(m.cdi)) A.cashReturnPct = U.r2(m.cdi);
+    const er = expectedReturn(st); if (A.investReturnAuto !== false && U.isNum(er.pct)) A.investReturnPct = U.r2(er.pct);
+  }
+  const RF = new Set(['rf_pos', 'rf_pre', 'rf_ipca', 'previdencia']), RV = new Set(['rv_br', 'rv_global', 'fii', 'fundos']);
+  /** Rendimento bruto esperado da carteira (% a.a.): renda fixa ≈ CDI; renda variável = sua premissa. */
+  function expectedReturn(st) {
+    const m = st.settings.macro || {}, A = st.assumptions; let w = 0, acc = 0, rv = 0;
+    for (const i of st.investments) { const v = E.invValue(i); if (!(v > 0)) continue;
+      if (RF.has(i.cls)) { if (!U.isNum(m.cdi)) return { pct: null, why: 'sem CDI' }; acc += v * m.cdi; w += v; }
+      else if (RV.has(i.cls)) { rv += v; if (!U.isNum(A.rvReturnPct)) continue; acc += v * A.rvReturnPct; w += v; } }
+    const needRV = rv > 0 && !U.isNum(A.rvReturnPct);
+    return { pct: w && !needRV ? acc / w : null, needRV, rvShare: rv };
+  }
+
+  /* ------------------------------- agenda ------------------------------- */
+  let timer = null;
+  const hoursSince = iso => iso ? (Date.now() - new Date(iso).getTime()) / 36e5 : Infinity;
+  const marketHours = () => { const d = new Date(); const wd = d.getDay(), h = d.getHours() + d.getMinutes() / 60; return wd >= 1 && wd <= 5 && h >= 10 && h <= 18.2; };
+  async function tick() {
+    if (!MF.session.state || document.hidden || !navigator.onLine) return;
+    const st = S(), ms = st.settings.marketStatus || {};
+    try { if (hoursSince((st.settings.macro || {}).at) > 24 * 7) await updateMacro(); } catch (e) { console.warn('macro', e); }
+    try { const every = st.settings.stocksIntraday && marketHours() ? 0.5 : 12; if (st.settings.marketAuto !== false && hoursSince(ms.stocksAt) > every) await updateStocks(); } catch (e) { console.warn('b3', e); }
+    try { if (st.settings.marketAuto !== false && hoursSince(ms.cryptoAt) > 1 / 6) await updateCrypto(); } catch (e) { console.warn('cripto', e); }
+  }
+  let started = false;
+  function start() { clearInterval(timer); if (!started) { started = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); }); } setTimeout(tick, 4000); timer = setInterval(tick, 5 * 60e3); }
+  return { start, tick, updateStocks, updateCrypto, updateMacro, expectedReturn, applyAuto, isB3, status };
 })();
 
 MF.app.boot();

@@ -1,6 +1,21 @@
 # Changelog
 
-## Não publicado — v1.7.1 (branch `claude/datas`)
+## Não publicado — v1.8.0 (branch `claude/melhorias-dez`)
+- **Cotações automáticas da B3** (ações, FIIs, BDRs, ETFs) via brapi.dev com token gratuito do usuário (guardado no cofre, mostrado mascarado): 1×/dia ao abrir, opção a cada 30 min no pregão, ou manual. Sem token, só os ativos de teste da brapi.
+- **Criptomoedas** atualizadas sozinhas a cada ~10 min com o app aberto (CoinGecko).
+- **Indicadores do Brasil** (Banco Central/SGS): IPCA 12 meses, CDI e Selic, atualizados toda semana. Premissas automáticas: inflação = IPCA, caixa = CDI, rentabilidade dos investimentos = média ponderada da carteira (renda fixa ≈ CDI; renda variável = premissa do usuário). Digitar um valor fixa a premissa; "voltar ao automático" religa.
+- Atualizações automáticas não entram no desfazer nem no histórico e não redesenham a tela enquanto se digita.
+- **Relatórios**: meses passados mostram só o que foi registrado (contracheques, receitas recebidas, lançamentos) — nada estimado; mês atual e futuros são previsão a partir do saldo de hoje.
+- **Dívidas**: plano mês a mês de quanto do valor extra vai para cada dívida (avalanche, bola de neve, liberação de caixa); textos explicando "só as parcelas" e "amortizar rende (garantido)"; plural correto ("1 parcela restante").
+- Extrato do banco não vira pendência mensal: com taxa e parcelas restantes o app calcula saldo e quitação; pendência só se faltar a taxa.
+- "parcelas em ser" (jargão do extrato) → "parcelas a vencer" nas anotações existentes.
+- Correção: a palavra "null" aparecia na tela de dívidas (e podia aparecer em outras telas) — novo `UI.put` ignora vazios.
+- "Crescimento medicina" → "Crescimento da renda profissional" nas premissas.
+- CSP: `connect-src` inclui brapi.dev e api.bcb.gov.br.
+- Testes: `tests/e2e-mercado.test.js` (serviços externos simulados) e +3 no motor; os testes de navegador simulam os serviços externos.
+- `PRODUCT.md`: plano para transformar o app em produto comercial.
+
+## v1.7.1 — 16/12/2026
 - **Correção — datas**: os campos de data e de mês/ano nativos do navegador gravavam a cada tecla (o navegador considera "0001" um ano válido enquanto se digita), redesenhavam a tela e perdiam o foco; os números seguintes iam para os atalhos e trocavam de página. Cada navegador (Chrome, Safari, iPad) se comportava diferente.
   - Agora todo campo de data é um campo de texto com máscara **dd/mm/aaaa** (mês/ano: **mm/aaaa**): só números, as barras entram sozinhas, teclado numérico no iPhone/iPad.
   - Grava só ao sair do campo ou com Enter, e apenas datas reais com ano entre 1900 e 2199; data incompleta ou inexistente (ex.: 31/02) é recusada, o campo pisca em vermelho e volta ao valor anterior.

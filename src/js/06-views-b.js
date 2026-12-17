@@ -48,12 +48,12 @@
         UI.clear(res); UI.clear(tbl);
         const pp = E.prepay(pv, i, n, d.payment, ui.extra || 0);
         const ret = S().assumptions.investReturnPct; const cet = E.debtCET(d);
-        res.append(pp.quitacao ? note(`Com ${U.brl(ui.extra)} a dívida é quitada. Juros futuros evitados ≈ ${U.brl(pp.economia)}.`, 'info') : h('div', { class: 'kpis' },
-          kpi('Reduzir PRAZO', h('span', null, money(pp.prazo.economia), h('small', null, ' de economia')), { tone: 'green', sub: `${pp.prazo.novasParcelas} parcelas (−${pp.prazo.mesesEconomizados} meses) · termina ${U.ymLabel(U.addM(U.ymOf(d.nextDue), pp.prazo.novasParcelas - 1))}` }),
+        UI.put(res, pp.quitacao ? note(`Com ${U.brl(ui.extra)} a dívida é quitada. Juros futuros evitados ≈ ${U.brl(pp.economia)}.`, 'info') : h('div', { class: 'kpis' },
+          kpi('Reduzir PRAZO', h('span', null, money(pp.prazo.economia), h('small', null, ' de economia')), { tone: 'green', sub: `${pp.prazo.novasParcelas} ${pp.prazo.novasParcelas === 1 ? 'parcela restante' : 'parcelas restantes'} (${pp.prazo.mesesEconomizados} ${pp.prazo.mesesEconomizados === 1 ? 'mês' : 'meses'} a menos) · termina ${U.ymLabel(U.addM(U.ymOf(d.nextDue), pp.prazo.novasParcelas - 1))}` }),
           kpi('Reduzir PARCELA', h('span', null, money(pp.parcela.economia), h('small', null, ' de economia')), { tone: 'blue', sub: `nova parcela ${U.brl(pp.parcela.novaParcela)} (−${U.brl(pp.parcela.reducaoMensal)}/mês) · mesmo prazo` }),
-          kpi('Custo da dívida x investimento', h('span', null, `${U.numMax(cet, 2)}% a.a.`), { tone: 'amber', sub: U.isNum(ret) ? `rendimento esperado (premissa) ${U.numMax(ret, 2)}% a.a. bruto — ${cet > ret ? 'amortizar tende a render mais (sem risco)' : 'investimento supera o CET na premissa'}` : 'defina a rentabilidade esperada em Projeções para comparar' })));
+          kpi('Amortizar "rende" (garantido)', h('span', null, `${U.numMax(cet, 2)}% a.a.`), { tone: 'amber', sub: U.isNum(ret) ? `é o juro que você deixa de pagar. Seus investimentos (premissa): ${U.numMax(ret, 2)}% a.a. bruto → ${cet > ret ? 'amortizar ganha, sem risco' : 'manter investido tende a render mais (com risco)'}` : 'é o juro (custo efetivo) que você deixa de pagar. Compare com o rendimento dos seus investimentos — defina em Projeções' })));
         const sched = ui.sys === 'sac' ? E.sac(pv, i, n) : E.price(pv, i, n);
-        tbl.append(h('p', { class: 'muted' }, `${ui.sys === 'sac' ? 'SAC' : 'Price'} a partir de ${U.brl(pv)} (${U.isNum(d.payoffQuote) ? 'cotação do banco' : 'VP estimado'}), ${U.numMax(i * 100, 4)}% a.m., ${n} parcelas. Total de juros: ${U.brl(sched.totalJuros)}.`),
+        UI.put(tbl, h('p', { class: 'muted' }, `${ui.sys === 'sac' ? 'SAC' : 'Price'} a partir de ${U.brl(pv)} (${U.isNum(d.payoffQuote) ? 'cotação do banco' : 'VP estimado'}), ${U.numMax(i * 100, 4)}% a.m., ${n} parcelas. Total de juros: ${U.brl(sched.totalJuros)}.`),
           table({ rows: sched.rows.map(r => ({ ...r, ym: U.addM(U.ymOf(d.nextDue) > cur ? U.ymOf(d.nextDue) : cur, r.k - 1) })), compact: true, search: false, columns: [{ key: 'k', label: 'Nº', type: 'int' }, { key: 'ym', label: 'Mês', type: 'ym' }, { key: 'parcela', label: 'Parcela', type: 'money', sum: true }, { key: 'juros', label: 'Juros', type: 'money', sum: true }, { key: 'amort', label: 'Amortização', type: 'money', sum: true }, { key: 'saldo', label: 'Saldo', type: 'money' }] }));
       };
       root.appendChild(card('Simulador: amortização extra e tabela de amortização', [
@@ -72,9 +72,19 @@
       const ds = s.debts.filter(x => !x.thirdParty);
       const av = E.payoffPlan(ds, ui.snowExtra || 0, 'avalanche'), sn = E.payoffPlan(ds, ui.snowExtra || 0, 'snowball'), fx = E.payoffPlan(ds, ui.snowExtra || 0, 'fluxo'), base = E.payoffPlan(ds, 0, 'avalanche');
       const excl = ds.filter(x => E.debtRate(x) === null);
-      plan.append(h('div', { class: 'kpis' }, kpi('Sem extra', money(base.totalJuros), { sub: 'juros totais' }), kpi('Avalanche (maior taxa primeiro)', money(av.totalJuros), { tone: 'green', sub: `economiza ${U.brl(base.totalJuros - av.totalJuros)}` }), kpi('Bola de neve (menor saldo primeiro)', money(sn.totalJuros), { tone: 'blue', sub: `economiza ${U.brl(base.totalJuros - sn.totalJuros)}` }), kpi('Maior liberação de caixa primeiro', money(fx.totalJuros), { tone: 'amber', sub: `economiza ${U.brl(base.totalJuros - fx.totalJuros)} · prioriza parcela ÷ saldo` })),
+      UI.put(plan, h('div', { class: 'kpis' }, kpi('Só as parcelas (sem extra)', money(base.totalJuros), { sub: 'juros totais pagando só as parcelas normais' }), kpi('Avalanche (maior taxa primeiro)', money(av.totalJuros), { tone: 'green', sub: `economiza ${U.brl(base.totalJuros - av.totalJuros)}` }), kpi('Bola de neve (menor saldo primeiro)', money(sn.totalJuros), { tone: 'blue', sub: `economiza ${U.brl(base.totalJuros - sn.totalJuros)}` }), kpi('Maior liberação de caixa primeiro', money(fx.totalJuros), { tone: 'amber', sub: `economiza ${U.brl(base.totalJuros - fx.totalJuros)} · prioriza parcela ÷ saldo` })),
         table({ rows: av.debts.map(x => ({ ...x, sn: (sn.debts.find(y => y.id === x.id) || {}).paidOffYM, fx: (fx.debts.find(y => y.id === x.id) || {}).paidOffYM, base: (base.debts.find(y => y.id === x.id) || {}).paidOffYM })), search: false, columns: [{ key: 'name', label: 'Dívida' }, { key: 'base', label: 'Quitação sem extra', type: 'ym' }, { key: 'paidOffYM', label: 'Avalanche', type: 'ym' }, { key: 'sn', label: 'Bola de neve', type: 'ym' }, { key: 'fx', label: 'Liberação de caixa', type: 'ym' }] }),
         excl.length ? note('Fora da simulação por falta de taxa de juros: ' + excl.map(x => x.name).join(', ') + '. Informe taxa/CET para incluí-las.', 'warn') : null);
+      // plano mês a mês: quanto do extra vai para cada dívida
+      if ((ui.snowExtra || 0) > 0) {
+        ui.planM = ui.planM || 'avalanche'; const P = { avalanche: av, snowball: sn, fluxo: fx }[ui.planM];
+        const cols = P.debts.filter(d => P.schedule.some(m => m.extra[d.id] > 0.005));
+        const rows = P.schedule.filter(m => m.extraTotal > 0.005).map(m => ({ ym: m.ym, total: m.extraTotal, ...Object.fromEntries(cols.map(d => [d.id, m.extra[d.id] || null])), done: m.paidOff.map(id => (P.debts.find(d => d.id === id) || {}).name).join(', ') }));
+        UI.put(plan, h('h4', { class: 'form-sec' }, 'Plano mês a mês: quanto do extra vai para cada dívida'),
+          UI.tabs([['avalanche', 'Avalanche'], ['snowball', 'Bola de neve'], ['fluxo', 'Liberação de caixa']], ui.planM, k => { ui.planM = k; runPlan(); }),
+          table({ rows, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, ...cols.map(d => ({ key: d.id, label: d.name, type: 'money' })), { key: 'total', label: 'Extra no mês', type: 'money' }, { key: 'done', label: 'Quitada neste mês' }] }),
+          note('Como usar: além das parcelas normais, peça ao banco a amortização (ou quitação) da dívida indicada, no valor da linha do mês. Quando uma dívida acaba, a parcela dela passa a engordar o extra — por isso o valor cresce. O extra precisa caber no seu mês: confira em Liquidez e no Simulador de decisões.'));
+      }
     };
     root.appendChild(card('Qual dívida pagar primeiro?', [h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Valor extra por mês para dívidas'), UI.input('money', ui.snowExtra, v => { ui.snowExtra = v || 0; runPlan(); }))), plan,
       formula(null, ['Avalanche: todo valor extra vai para a dívida com maior taxa; minimiza juros. Bola de neve: vai para a de menor saldo; quita contas mais rápido (motivação).', 'Quando uma dívida termina, a parcela dela passa a reforçar o valor extra.', 'Saldo inicial = VP estimado. Simulação — a quitação real depende das condições do banco.'])], { icon: 'target' }));
@@ -156,6 +166,18 @@
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo a aportar (opcional)'), UI.input('money', ui.newMoney, v => { ui.newMoney = v || 0; MF.app.render(); }))),
         sumTg && Math.abs(sumTg - 100) > 0.01 ? note(`As metas somam ${U.numMax(sumTg, 2)}% (deveriam somar 100%).`, 'warn') : null,
         note('Sugestão matemática para voltar à meta — não é recomendação. Prefira rebalancear com aportes (evita IR sobre vendas). Confira com seu assessor.')], { icon: 'target' })));
+    {
+      const st0 = s.settings, ms = st0.marketStatus || {}; const b3 = s.investments.filter(i => MF.market.isB3(i.ticker)); const msg = h('small', { class: 'muted' });
+      const last = ms.stocksAt ? `última atualização: ${new Date(ms.stocksAt).toLocaleString('pt-BR')}` : 'ainda não atualizado';
+      const run = async () => { msg.textContent = 'Buscando cotações na B3…'; try { const r = await MF.market.updateStocks({ manual: true }); msg.textContent = r.msg || `${r.n} de ${r.total} ativos atualizados.` + (r.missingToken ? ' Sem token, só PETR4, VALE3, MGLU3 e ITUB4 são atualizados.' : '') + (r.errs.length ? ' Problemas: ' + r.errs.slice(0, 3).join('; ') : ''); } catch (e) { msg.textContent = 'Sem conexão: ' + e.message; } };
+      root.appendChild(card('Cotações automáticas da bolsa (B3)', [
+        h('p', null, `${b3.length} ativos da B3 na carteira (ações, FIIs, BDRs, ETFs) · ${last}. Atualiza sozinho uma vez por dia ao abrir o app${st0.stocksIntraday ? ' e a cada 30 min durante o pregão' : ''}.`),
+        h('div', { class: 'form-inline' },
+          h('label', { class: 'fld' }, h('span', null, 'Token gratuito da brapi.dev'), UI.input('text', st0.brapiToken ? '••••••••' + st0.brapiToken.slice(-4) : '', v => { if (v && !/^•/.test(v)) M('Token de cotações (brapi)', st => { st.settings.brapiToken = String(v).trim(); }); else if (!v) M('Token de cotações removido', st => { st.settings.brapiToken = ''; }); }, { placeholder: 'cole aqui o token' }), h('small', null, 'Crie grátis em brapi.dev (cadastro → token). Fica guardado criptografado no seu cofre.')),
+          h('label', { class: 'fld' }, h('span', null, 'Atualização'), UI.input('select', st0.stocksIntraday ? 'intra' : st0.marketAuto === false ? 'manual' : 'dia', v => M('Frequência das cotações', st => { st.settings.marketAuto = v !== 'manual'; st.settings.stocksIntraday = v === 'intra'; }), { options: [['dia', 'Automática, 1 vez por dia'], ['intra', 'A cada 30 min no pregão (gasta mais consultas)'], ['manual', 'Só quando eu pedir']] }))),
+        h('div', { class: 'btns' }, btn('Atualizar agora', run, 'sm primary', 'refresh'), msg),
+        note('Plano gratuito da brapi: cotações com atraso de cerca de 30 minutos e limite mensal de consultas (1 consulta por ativo). Só o código do ativo é enviado — nenhum dado seu. Bolsas dos EUA e da Europa ficam para uma próxima etapa.')], { icon: 'refresh' }));
+    }
     root.appendChild(card('Carteira', table({
       rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); }),
       onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
@@ -198,14 +220,10 @@
       kpi('Dólar (USD→BRL)', s.fx.usdbrl ? 'R$ ' + U.num(s.fx.usdbrl, 4) : '—', { sub: s.fx.source ? `${s.fx.source} · ${new Date(s.fx.date).toLocaleDateString('pt-BR')}` : 'não informado' })));
     const status = h('small', { class: 'muted' });
     const refresh = async () => {
-      const ids = [...new Set(s.crypto.map(c => c.cgId).filter(Boolean))]; if (!ids.length) return UI.toast('Informe o ID CoinGecko dos ativos (ex.: bitcoin).', 'err');
+      if (!s.crypto.some(c => c.cgId)) return UI.toast('Informe o ID CoinGecko dos ativos (ex.: bitcoin).', 'err');
       status.textContent = 'Buscando cotações…';
-      try {
-        const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids.map(encodeURIComponent).join(',')}&vs_currencies=brl,usd`, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' });
-        if (!r.ok) throw new Error('CoinGecko ' + r.status); const j = await r.json(); const now = new Date().toISOString();
-        M('Cotações de cripto atualizadas (CoinGecko)', st => { for (const c of st.crypto) { const q = j[c.cgId]; if (q && U.isNum(q.brl)) { c.priceBRL = q.brl; c.priceUSD = q.usd; c.priceDate = now; c.source = 'CoinGecko'; } } const any = Object.values(j).find(q => q.brl && q.usd); if (any) st.fx = { usdbrl: any.brl / any.usd, date: now, source: 'CoinGecko (implícito)' }; }, { noAudit: false });
-        UI.toast('Cotações atualizadas.');
-      } catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
+      try { await MF.market.updateCrypto({ manual: true }); UI.toast('Cotações atualizadas.'); }
+      catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
       rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'),
@@ -215,7 +233,7 @@
       { key: 'src', label: 'Fonte', fmt: r => r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
     }), h('div', { class: 'btns' }, btn('Atualizar cotações (CoinGecko)', refresh, 'sm primary', 'refresh'), status),
     h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dólar manual (USD→BRL)'), UI.input('num', s.fx.usdbrl, v => M('Câmbio manual', st => { st.fx = { usdbrl: v, date: new Date().toISOString(), source: 'manual' }; })))),
-    note('A cotação em US$ vem do último extrato da Trezor. Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. A atualização usa a API pública da CoinGecko (sem chave, só leitura; não envia seus dados). Offline, vale o último valor salvo.')],
+    note('As cotações são atualizadas sozinhas a cada ~10 minutos enquanto o app está aberto (CoinGecko, sem chave, só leitura; não envia seus dados). Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. Offline, vale o último valor salvo.')],
     { icon: 'bitcoin', actions: btn('Ativo', () => M('Cripto adicionada', st => st.crypto.push({ id: U.uid(), symbol: 'NOVO', cgId: '', qty: 0, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: '', source: 'manual' })), 'sm ghost', 'plus') }));
     root.appendChild(card('Operações (para apuração de imposto)', table({
       rows: s.cryptoOps, onEdit: editRow('cryptoOps', 'Operação cripto'), onDelete: delRow('cryptoOps', 'Operação cripto'),

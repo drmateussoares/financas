@@ -247,7 +247,7 @@
       UI.clear(res);
       const pj = st.gross * (A.pjTaxPct || 0) / 100;
       const base = Math.max(0, st.gross - st.livro - st.inss); const ir = E.irMonthly(s, base);
-      res.append(h('div', { class: 'kpis' }, kpi('PJ (alíquota efetiva)', money(pj), { tone: 'red', sub: `${U.numMax(A.pjTaxPct, 2)}% sobre o faturamento` }), kpi('Carnê-leão (pessoa física)', money(ir), { tone: 'red', sub: `base ${U.brl(base)} · efetiva ${U.pct(st.gross ? ir / st.gross : 0)}` }), kpi('Diferença', money(ir + st.inss - pj), { tone: 'amber', sub: 'carnê-leão + INSS − PJ' })));
+      UI.put(res, h('div', { class: 'kpis' }, kpi('PJ (alíquota efetiva)', money(pj), { tone: 'red', sub: `${U.numMax(A.pjTaxPct, 2)}% sobre o faturamento` }), kpi('Carnê-leão (pessoa física)', money(ir), { tone: 'red', sub: `base ${U.brl(base)} · efetiva ${U.pct(st.gross ? ir / st.gross : 0)}` }), kpi('Diferença', money(ir + st.inss - pj), { tone: 'amber', sub: 'carnê-leão + INSS − PJ' })));
     };
     const f = (k, l) => h('label', { class: 'fld' }, h('span', null, l), UI.input('money', st[k], v => { st[k] = v || 0; calc(); }));
     root.appendChild(card('Simulador de impostos sobre a renda médica', [h('div', { class: 'form-inline' }, f('gross', 'Faturamento mensal'), f('livro', 'Despesas dedutíveis (livro-caixa)'), f('inss', 'INSS autônomo (R$/mês)'),

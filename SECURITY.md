@@ -65,3 +65,8 @@ Problemas de segurança: abra issue **sem** dados reais.
 - Cópia fixa do build *legacy* de `pdfjs-dist` 6.2.108 (Mozilla, Apache-2.0) em `src/vendor/pdfjs-6.2.108/` — não é baixada de CDN; atualização só por commit revisado.
 - Carregada sob demanda (`import()` do mesmo domínio, permitido por `script-src 'self'`); worker do mesmo domínio. `isEvalSupported:false` e `disableFontFace:true`; a CSP continua bloqueando `eval`/`new Function` e fontes externas.
 - O PDF é lido no aparelho; nada é enviado. Só são guardados os valores financeiros — CPF, conta, endereço e número completo de contrato não são gravados.
+
+## Dados de mercado (v1.8.0)
+- Consultas diretas do aparelho a `brapi.dev` (cotações B3), `api.coingecko.com` (cripto) e `api.bcb.gov.br` (IPCA/CDI/Selic). Só códigos de ativos/séries são enviados; nenhum dado pessoal.
+- O token da brapi é do próprio usuário, fica dentro do cofre cifrado (e no backup/sincronização cifrados) e é exibido mascarado. Como app pessoal isso é aceitável; num produto comercial, o token iria para um servidor intermediário (ver PRODUCT.md).
+- Atualizações automáticas usam `mutate` com `noUndo`/`noAudit` e não redesenham a tela com um campo em foco.

@@ -96,7 +96,11 @@ let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) 
   const end = (r, id) => r.debts.find(d => d.id === id).paidOffYM;
   ok('fluxo: quita primeiro a de maior parcela÷saldo', end(fx, 'A') < end(fx, 'B'), JSON.stringify(fx.debts));
   ok('fluxo libera a 1ª parcela antes da avalanche', end(fx, 'A') < end(av, 'A') || end(fx, 'A') <= end(av, 'B'), JSON.stringify([fx.debts, av.debts]));
-  ok('avalanche paga menos juros que fluxo', av.totalJuros <= fx.totalJuros + 0.01); }
+  ok('avalanche paga menos juros que fluxo', av.totalJuros <= fx.totalJuros + 0.01);
+  ok('plano mês a mês (avalanche): 1º mês todo o extra (300) vai para B (maior taxa)', av.schedule[0].extra.B === 300 && !av.schedule[0].extra.A, JSON.stringify(av.schedule[0]));
+  ok('plano mês a mês (fluxo): 1º mês todo o extra vai para A', fx.schedule[0].extra.A === 300 && !fx.schedule[0].extra.B);
+  const q = av.schedule.find(m => m.paidOff.includes('B')); const next = av.schedule[av.schedule.indexOf(q) + 1];
+  ok('depois de quitar B, o extra do mês seguinte inclui a parcela liberada (300 + 100 = 400)', next && Math.abs(next.extraTotal - 400) < 0.01 || (next && next.paidOff.includes('A')), JSON.stringify(next)); }
 
 // ---- Simulador: taxa efetiva e empréstimo simulado dentro da projeção ----
 { const r = E.rateFromPayment(1000, 100, 12); eq('taxa efetiva: recebe 1.000, paga 12 × 100 → 2,9229% a.m.', r * 100, 2.9229, 0.001);

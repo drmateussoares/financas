@@ -77,16 +77,18 @@ MF.engine = (() => {
     let ds = debts.map(d => ({ id: d.id, name: d.name, i: debtRate(d), bal: debtPV(d, startYM), pmt: d.payment, paidOffYM: null, juros: 0 }))
       .filter(d => d.i !== null && U.isNum(d.bal) && d.bal > 0);
     const order = method === 'avalanche' ? (a, b) => b.i - a.i : method === 'fluxo' ? (a, b) => b.pmt / b.bal - a.pmt / a.bal : (a, b) => a.bal - b.bal;
-    let ym = startYM, totalJuros = 0, guard = 0;
+    let ym = startYM, totalJuros = 0, guard = 0; const schedule = [];
     while (ds.some(d => d.bal > 0.005) && guard++ < 600) {
-      let pool = extra;
+      let pool = extra; const before = Object.fromEntries(ds.map(d => [d.id, d.bal]));
       for (const d of ds) if (d.bal > 0.005) { const j = d.bal * d.i; d.juros += j; totalJuros += j; d.bal += j; const p = Math.min(d.pmt, d.bal); d.bal -= p; if (d.bal <= 0.005) { d.bal = 0; d.paidOffYM = ym; pool += d.pmt - p; } }
       for (const d of ds) if (d.bal <= 0.005 && d.paidOffYM && d.paidOffYM !== ym) pool += d.pmt; // parcelas liberadas
       const targets = ds.filter(d => d.bal > 0.005).sort(order);
-      for (const t of targets) { if (pool <= 0) break; const p = Math.min(pool, t.bal); t.bal -= p; pool -= p; if (t.bal <= 0.005) { t.bal = 0; t.paidOffYM = ym; } }
+      const alloc = {};
+      for (const t of targets) { if (pool <= 0) break; const p = Math.min(pool, t.bal); t.bal -= p; pool -= p; alloc[t.id] = (alloc[t.id] || 0) + p; if (t.bal <= 0.005) { t.bal = 0; t.paidOffYM = ym; } }
+      schedule.push({ ym, extra: alloc, extraTotal: U.sum(Object.values(alloc), v => v), unused: Math.max(0, pool), paidOff: ds.filter(d => d.paidOffYM === ym && before[d.id] > 0.005).map(d => d.id), bal: Object.fromEntries(ds.map(d => [d.id, d.bal])) });
       ym = U.addM(ym, 1);
     }
-    return { method, totalJuros, months: guard, debts: ds.map(d => ({ id: d.id, name: d.name, paidOffYM: d.paidOffYM, juros: d.juros })) };
+    return { method, totalJuros, months: guard, schedule, debts: ds.map(d => ({ id: d.id, name: d.name, paidOffYM: d.paidOffYM, juros: d.juros, pmt: d.pmt })) };
   }
 
   /* ----------------------------- SALÁRIO ----------------------------- */
@@ -491,10 +493,10 @@ MF.engine = (() => {
     const L = []; const add = (area, text, nav) => L.push({ area, text, nav });
     for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav);
     for (const d of s.debts) {
-      if (!U.isNum(d.rateMonthlyPct) && !U.isNum(d.rateAnnualPct)) add('Dívidas', `${d.name}: taxa de juros não informada`, 'dividas');
-      if (!U.isNum(d.cetAnnualPct) && !U.isNum(d.cetMonthlyPct) && !d.thirdParty) add('Dívidas', `${d.name}: CET não informado`, 'dividas');
-      if (!U.isNum(d.balance) && !d.thirdParty) add('Dívidas', `${d.name}: saldo devedor / cotação de quitação não informados`, 'dividas');
-      else if (d.balanceDate && U.diffM(U.ymOf(d.balanceDate), U.ymNow()) >= 1) add('Dívidas', `${d.name}: saldo devedor é de ${U.fmtDate(d.balanceDate)} — atualize com o extrato mais recente`, 'dividas');
+      // Com taxa + parcelas restantes o app calcula saldo, juros e antecipações sozinho: extrato mensal não é exigido.
+      const hasRate = U.isNum(d.rateMonthlyPct) || U.isNum(d.rateAnnualPct) || U.isNum(d.cetMonthlyPct) || U.isNum(d.cetAnnualPct);
+      if (!hasRate) add('Dívidas', `${d.name}: taxa de juros não informada (um extrato ou o contrato resolve)`, 'dividas');
+      if (!hasRate && !U.isNum(d.balance) && !U.isNum(d.payoffQuote) && !d.thirdParty) add('Dívidas', `${d.name}: sem taxa nem saldo devedor — não dá para calcular quitação`, 'dividas');
       if (d.endEstimated) add('Dívidas', `${d.name}: data final estimada — confirmar`, 'dividas');
     }
     for (const c of s.cards) { if (!c.dueDay) add('Cartões', `${c.name}: dia de vencimento não informado`, 'cartoes'); if (!c.closingDay) add('Cartões', `${c.name}: dia de fechamento não informado`, 'cartoes'); const r = cardReconcile(s, c); if (r.diff !== null && Math.abs(r.diff) > 1) add('Cartões', `${c.name}: limite utilizado (${U.brl(r.used)}) difere dos compromissos registrados (${U.brl(r.combined)}) em ${U.brl(r.diff)} — conciliar fatura`, 'cartoes'); }

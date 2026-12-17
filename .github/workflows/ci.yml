@@ -38,3 +38,4 @@ jobs:
           node tests/e2e-pdf.test.js
           node tests/e2e-simulador.test.js
           node tests/e2e-datas.test.js
+          node tests/e2e-mercado.test.js

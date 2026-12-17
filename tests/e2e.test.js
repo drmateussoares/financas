@@ -8,7 +8,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 950 }, acceptDownloads: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await page.route(/brapi\.dev|api\.bcb\.gov\.br|api\.coingecko\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' }));
   const errors = []; page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.goto(URL);
   await page.waitForSelector('text=Vamos criar seu cofre');
@@ -110,7 +110,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await fc2.setFiles(bp); await page.fill('.modal input[type=password]', PASS); await page.click('.modal footer button:has-text("OK")');
   await page.click('.modal footer button:has-text("Substituir")'); await page.waitForSelector('.toast:has-text("Backup restaurado")', { timeout: 20000 }); ok('restaura backup (senha antiga) para o cofre atual', true);
   // celular
-  const m = await browser.newContext({ ...devices['iPhone 13'], locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' }); const mp = await m.newPage();
+  const m = await browser.newContext({ ...devices['iPhone 13'], locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' }); const mp = await m.newPage(); await mp.route(/brapi\.dev|api\.bcb\.gov\.br|api\.coingecko\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' }));
   mp.on('pageerror', e => errors.push('mobile pageerror: ' + e.message));
   await mp.goto(URL); await mp.waitForSelector('text=Vamos criar seu cofre');
   const mi = mp.locator('.auth-form input'); await mi.nth(0).fill(USER); await mi.nth(1).fill(PASS); await mi.nth(2).fill(PASS); await mi.nth(3).check(); await mp.click('button:has-text("Continuar")');

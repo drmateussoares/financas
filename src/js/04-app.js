@@ -21,7 +21,7 @@ MF.app = (() => {
   /** Toda alteração passa por aqui: guarda desfazer, registra auditoria, salva e redesenha. */
   function mutate(desc, fn, opts = {}) {
     if (!S.state) return;
-    undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift();
+    if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
     if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
@@ -246,6 +246,7 @@ MF.app = (() => {
     }));
     r.append(side, h('div', { class: 'content' }, top, main), tabbar);
     if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
+    if (MF.market) try { MF.market.start(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
     checkUpdate(false);

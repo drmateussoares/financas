@@ -94,7 +94,7 @@ MF.pdfImport = (() => {
     const draw = () => {
       const d = s.debts.find(x => x.id === target) || {}; UI.clear(box);
       rows = Object.keys(LABELS).filter(k => f[k] !== null && f[k] !== undefined).map(k => { const same = d[k] === f[k] || (U.isNum(d[k]) && U.isNum(f[k]) && Math.abs(d[k] - f[k]) < 0.005); return { k, label: LABELS[k][0], cur: show(d[k], LABELS[k][1]), nv: show(f[k], LABELS[k][1]), same, apply: !same }; });
-      box.append(UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
+      UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
       h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))), box,

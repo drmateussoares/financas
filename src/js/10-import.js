@@ -182,7 +182,7 @@ MF.importer = (() => {
     const draw = () => {
       plan = planItau(p, cardId); UI.clear(box);
       const r = plan.rows; const newFut = r.filter(x => x.fut && !x.fut.exists);
-      box.append(
+      UI.put(box, 
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Cartão'), UI.input('select', cardId, v => { cardId = v; draw(); }, { options: s.cards.map(c => [c.id, c.name]) })),
           h('div', null, h('b', null, `Fatura de ${U.ymLabel(plan.ym)}`), h('small', { class: 'd-block muted' }, `vencimento ${U.fmtDate(p.due)} · total ${U.brl(p.total)}`))),
         h('div', { class: 'kpis' }, UI.kpi('Compras a registrar', String(r.filter(x => x.inc).length), { sub: U.brl(sumOf(r, x => x.inc)) }), UI.kpi('Já importadas', String(r.filter(x => x.dup).length), { sub: 'ignoradas (duplicadas)' }), UI.kpi('Parcelamentos novos', String(newFut.length), { sub: 'parcelas futuras criadas' })),

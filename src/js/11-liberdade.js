@@ -85,7 +85,7 @@ MF.freedom = (() => {
       const sim = U.clone(s); sim.debts.push({ id: 'sim-nova', name: 'Nova dívida (simulação)', kind: 'emprestimo', payroll: false, payment: nd.payment || 0, dueDay: 10, nextDue: U.dateOf(U.addM(U.ymNow(), 1), 10), remaining: nd.n || 1 });
       const p2 = E.projection(sim, { scenario: sc, startCash: L.endOfMonth, endYM: F.horizon(s) }); const st2 = F.structuralSurplus(p2);
       const shift = struct && st2 ? U.diffM(struct, st2) : null;
-      box.append(h('div', { class: 'kpis' }, kpi('Nova dívida: superávit estrutural', st2 ? U.ymLabel(st2) : 'não atinge', { tone: 'red', sub: shift ? `${shift > 0 ? 'atrasa ' + shift : 'adianta ' + -shift} meses · custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` : `custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` }),
+      UI.put(box, h('div', { class: 'kpis' }, kpi('Nova dívida: superávit estrutural', st2 ? U.ymLabel(st2) : 'não atinge', { tone: 'red', sub: shift ? `${shift > 0 ? 'atrasa ' + shift : 'adianta ' + -shift} meses · custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` : `custo total ${U.brl((nd.payment || 0) * (nd.n || 0))}` }),
         (() => { const d = s.debts.find(x => x.id === am.id); if (!d) return kpi('Quitação antecipada', '—', { sub: 'escolha uma dívida' });
           const cost = U.isNum(d.payoffQuote) ? d.payoffQuote : E.debtPV(d) ?? E.debtNominal(d);
           const sim2 = U.clone(s); sim2.debts = sim2.debts.filter(x => x.id !== d.id);
