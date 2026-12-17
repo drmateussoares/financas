@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-hOLMo4L83dtEaHeIjAVe1Ba+cY2TKj38Yh8oVtnWDgY='; style-src 'sha256-402h98tgz/+VTZ3M+9w560xlzK135i8u/a8UCYoYn2g='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bKE0aWkxAoFhAXjPM1y5WYhRCGXOO3Mvqt+xIYjk/nA='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -342,6 +342,14 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .inp.inp-err{border-color:var(--red,#dc2626)!important;box-shadow:0 0 0 3px rgba(220,38,38,.25)}
+
+/* campo de data com máscara + botão de calendário */
+.date-wrap{position:relative;display:inline-flex;align-items:center;gap:4px;width:100%;min-width:0}
+.date-wrap .inp{flex:1;min-width:7.5em}
+.date-btn{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--card,#fff);color:var(--muted,#64748b);cursor:pointer}
+.date-btn:hover{color:var(--accent,#4f46e5)}
+.date-native{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+td .date-wrap .inp{min-width:6.8em}
 </style>
 </head>
 <body>
@@ -359,7 +367,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '9e5a12073342';
+MF.BUILD = '7a6e025b11f0';
 MF.APP_VERSION = '1.7.1';
 
 /* ----------------------------- UTIL -------------------------------- */
@@ -1445,35 +1453,56 @@ MF.ui = (() => {
     date: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; return U.parseDateBR(t) || null; }, type: 'date', attrs: { placeholder: 'dd/mm/aaaa' } },
     ym: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}$/.test(t)) return t; const m = /^(\d{1,2})[/.-](\d{4})$/.exec(t); return m && +m[1] >= 1 && +m[1] <= 12 ? `${m[2]}-${String(m[1]).padStart(2, '0')}` : null; }, type: 'month', attrs: { placeholder: 'mm/aaaa' } },
   };
+  /**
+   * Campo de data (dd/mm/aaaa) ou mês (mm/aaaa) com máscara, igual em todos os navegadores.
+   * Motivo: os campos nativos de data se comportam diferente no Chrome, Safari e iPad e consideram
+   * "0001" um ano válido enquanto se digita. Aqui: digita-se só números, a barra entra sozinha, e o valor
+   * só é gravado ao sair do campo ou com Enter — e apenas se for uma data real com ano entre 1900 e 2199.
+   * O botão de calendário abre o seletor nativo do aparelho (útil no iPhone/iPad).
+   */
+  function dateField(type, value, onChange, opts = {}) {
+    const isYM = type === 'ym', N = isYM ? 6 : 8;
+    const toText = v => { if (!v) return ''; const [y, m, d] = String(v).split('-'); return isYM ? `${m}/${y}` : `${d}/${m}/${y}`; };
+    const mask = digits => { const d = digits.slice(0, N); if (isYM) return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
+    const parse = t => {
+      const d = String(t || '').replace(/\D/g, ''); if (!d) return { empty: true };
+      if (d.length !== N) return { bad: true };
+      const dd = isYM ? 1 : +d.slice(0, 2), mm = isYM ? +d.slice(0, 2) : +d.slice(2, 4), yy = +d.slice(isYM ? 2 : 4);
+      if (yy < 1900 || yy > 2199 || mm < 1 || mm > 12 || dd < 1 || dd > new Date(Date.UTC(yy, mm, 0)).getUTCDate()) return { bad: true };
+      const ymS = `${yy}-${String(mm).padStart(2, '0')}`; return { v: isYM ? ymS : `${ymS}-${String(dd).padStart(2, '0')}` };
+    };
+    const el = h('input', { class: 'inp t-' + type, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: isYM ? 7 : 10, placeholder: opts.placeholder || (isYM ? 'mm/aaaa' : 'dd/mm/aaaa'), 'aria-label': opts.label || (isYM ? 'mês/ano' : 'data') });
+    let last = value || null; el.value = toText(last);
+    el.addEventListener('input', () => { const pos = el.selectionStart === el.value.length; el.value = mask(el.value.replace(/\D/g, '')); if (pos) el.setSelectionRange(el.value.length, el.value.length); });
+    const flash = () => { el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1600); };
+    const commit = () => {
+      const r = parse(el.value);
+      if (r.empty) { if (last !== null) { last = null; onChange(null); } return; }
+      if (r.bad) { el.value = toText(last); flash(); return; }
+      el.value = toText(r.v); if (r.v !== last) { last = r.v; onChange(r.v); }
+    };
+    el.addEventListener('blur', commit);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+    // seletor nativo (calendário/roda do aparelho), quando o navegador oferece
+    const native = h('input', { type: isYM ? 'month' : 'date', tabindex: '-1', 'aria-hidden': 'true', class: 'date-native' });
+    const canPick = native.type === (isYM ? 'month' : 'date') && typeof native.showPicker === 'function';
+    native.addEventListener('change', () => { if (!native.value) return; const r = parse(toText(native.value)); if (r.v) { el.value = toText(r.v); if (r.v !== last) { last = r.v; onChange(r.v); } } else flash(); });
+    const pick = canPick ? h('button', { type: 'button', class: 'date-btn', title: 'Abrir calendário', 'aria-label': 'Abrir calendário', on: { click: e => { e.preventDefault(); native.value = last || ''; try { native.showPicker(); } catch (_) { native.focus(); native.click(); } } } }, icon('calendar', 16)) : null;
+    const wrap = h('span', { class: 'date-wrap' }, el, pick, canPick ? native : null);
+    wrap.input = el; wrap.commitNow = commit;
+    return wrap;
+  }
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
       const sel = h('select', { class: 'inp', 'aria-label': opts.label || '' }, (opts.allowEmpty ? [h('option', { value: '' }, '—')] : []).concat((opts.options || []).map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l))));
       sel.addEventListener('change', () => onChange(sel.value === '' ? null : sel.value)); return sel;
     }
     if (type === 'bool') { const c = h('input', { type: 'checkbox', checked: !!value, 'aria-label': opts.label || '' }); c.addEventListener('change', () => onChange(c.checked)); return c; }
+    if (type === 'date' || type === 'ym') return dateField(type, value, onChange, opts);
     const io = fieldIO[type] || fieldIO.text;
     const el = type === 'textarea' ? h('textarea', { class: 'inp', rows: 3 }) : h('input', { class: 'inp', type: io.type || 'text', ...(io.attrs || {}), ...(opts.placeholder ? { placeholder: opts.placeholder } : {}), 'aria-label': opts.label || '' });
     el.value = io.show(value); el.classList.add('t-' + type);
-    if (type === 'date' || type === 'ym') {
-      // Não grava a cada tecla: o navegador considera "0002-03-31" uma data válida enquanto o ano está
-      // sendo digitado, e gravar ali redesenhava a tela e tirava o foco. Grava ao sair do campo, com Enter
-      // ou quando o seletor nativo fecha — e só se o ano for plausível (1900–2199).
-      let last = el.value;
-      const ok = v => { const y = Number(String(v).slice(0, 4)); return y >= 1900 && y <= 2199; };
-      const commit = () => {
-        if (el.value === last) return;
-        const v = io.read(el.value);
-        if (el.value !== '' && (v === null || !ok(v))) { el.value = last; el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1500); return; }
-        last = el.value = io.show(v); onChange(v);
-      };
-      // foco controlado por nós: o Chrome às vezes informa "sem foco" no meio da digitação
-      let focused = false;
-      el.addEventListener('focus', () => { focused = true; });
-      el.addEventListener('blur', () => { focused = false; commit(); });
-      el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
-      el.addEventListener('change', () => { if (!focused) commit(); });
-      el.commitNow = commit;
-    } else el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
+    el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
     if (opts.size) el.size = opts.size;
     return el;
   }
@@ -1997,16 +2026,21 @@ MF.app = (() => {
   }
 
   /* ----------------------------- ATALHOS ----------------------------- */
+  let lastFieldBlur = 0;
+  document.addEventListener('focusout', e => { if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) lastFieldBlur = Date.now(); }, true);
   document.addEventListener('keydown', e => {
     if (!S.unlocked || document.querySelector('.overlay')) return;
     const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[0-9]$/.test(e.key)) { const i = e.key === '0' ? 9 : Number(e.key) - 1; if (NAV[i]) go(NAV[i][0]); }
+    // Trocar de aba: Alt/Option + número (sozinho, um número digitado fora de um campo mudava de página)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[0-9]$/.test(e.code || '')) { const k = Number(e.code.slice(5)); const i = k === 0 ? 9 : k - 1; if (NAV[i]) { e.preventDefault(); go(NAV[i][0]); } return; }
+    // ignora atalhos de letra logo depois de sair de um campo (evita ações por digitação "escapada")
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || Date.now() - lastFieldBlur < 1500) return;
+    if (false) { }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
     else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
-    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
+    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['Alt/Option + 1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
   });
 
   /* ------------------------------ BOOT ------------------------------- */
@@ -2883,7 +2917,7 @@ MF.app = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
     root.appendChild(card('Usar no iPhone como app', h('ol', { class: 'steps' }, ['Abra o endereço do site no Safari do iPhone (ex.: https://seu-site.netlify.app).', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone "Finanças". Ele roda em tela cheia e funciona offline.', 'Importante: o app da Tela de Início tem armazenamento separado do Safari. Faça o primeiro acesso (criar conta / conectar sincronização) já pelo ícone.', 'Ative a sincronização acima para ver no iPhone o que lançou no computador e vice-versa.'].map(t => h('li', null, t))), { icon: 'info' }));
-    root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
   };
   async function changePass() {

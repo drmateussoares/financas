@@ -322,3 +322,11 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .inp.inp-err{border-color:var(--red,#dc2626)!important;box-shadow:0 0 0 3px rgba(220,38,38,.25)}
+
+/* campo de data com máscara + botão de calendário */
+.date-wrap{position:relative;display:inline-flex;align-items:center;gap:4px;width:100%;min-width:0}
+.date-wrap .inp{flex:1;min-width:7.5em}
+.date-btn{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--card,#fff);color:var(--muted,#64748b);cursor:pointer}
+.date-btn:hover{color:var(--accent,#4f46e5)}
+.date-native{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+td .date-wrap .inp{min-width:6.8em}

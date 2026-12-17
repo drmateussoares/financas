@@ -211,7 +211,7 @@
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
     root.appendChild(card('Usar no iPhone como app', h('ol', { class: 'steps' }, ['Abra o endereço do site no Safari do iPhone (ex.: https://seu-site.netlify.app).', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone "Finanças". Ele roda em tela cheia e funciona offline.', 'Importante: o app da Tela de Início tem armazenamento separado do Safari. Faça o primeiro acesso (criar conta / conectar sincronização) já pelo ícone.', 'Ative a sincronização acima para ver no iPhone o que lançou no computador e vice-versa.'].map(t => h('li', null, t))), { icon: 'info' }));
-    root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
   };
   async function changePass() {

@@ -118,35 +118,56 @@ MF.ui = (() => {
     date: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; return U.parseDateBR(t) || null; }, type: 'date', attrs: { placeholder: 'dd/mm/aaaa' } },
     ym: { show: v => v || '', read: t => { t = String(t || '').trim(); if (!t) return null; if (/^\d{4}-\d{2}$/.test(t)) return t; const m = /^(\d{1,2})[/.-](\d{4})$/.exec(t); return m && +m[1] >= 1 && +m[1] <= 12 ? `${m[2]}-${String(m[1]).padStart(2, '0')}` : null; }, type: 'month', attrs: { placeholder: 'mm/aaaa' } },
   };
+  /**
+   * Campo de data (dd/mm/aaaa) ou mês (mm/aaaa) com máscara, igual em todos os navegadores.
+   * Motivo: os campos nativos de data se comportam diferente no Chrome, Safari e iPad e consideram
+   * "0001" um ano válido enquanto se digita. Aqui: digita-se só números, a barra entra sozinha, e o valor
+   * só é gravado ao sair do campo ou com Enter — e apenas se for uma data real com ano entre 1900 e 2199.
+   * O botão de calendário abre o seletor nativo do aparelho (útil no iPhone/iPad).
+   */
+  function dateField(type, value, onChange, opts = {}) {
+    const isYM = type === 'ym', N = isYM ? 6 : 8;
+    const toText = v => { if (!v) return ''; const [y, m, d] = String(v).split('-'); return isYM ? `${m}/${y}` : `${d}/${m}/${y}`; };
+    const mask = digits => { const d = digits.slice(0, N); if (isYM) return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; return d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
+    const parse = t => {
+      const d = String(t || '').replace(/\D/g, ''); if (!d) return { empty: true };
+      if (d.length !== N) return { bad: true };
+      const dd = isYM ? 1 : +d.slice(0, 2), mm = isYM ? +d.slice(0, 2) : +d.slice(2, 4), yy = +d.slice(isYM ? 2 : 4);
+      if (yy < 1900 || yy > 2199 || mm < 1 || mm > 12 || dd < 1 || dd > new Date(Date.UTC(yy, mm, 0)).getUTCDate()) return { bad: true };
+      const ymS = `${yy}-${String(mm).padStart(2, '0')}`; return { v: isYM ? ymS : `${ymS}-${String(dd).padStart(2, '0')}` };
+    };
+    const el = h('input', { class: 'inp t-' + type, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: isYM ? 7 : 10, placeholder: opts.placeholder || (isYM ? 'mm/aaaa' : 'dd/mm/aaaa'), 'aria-label': opts.label || (isYM ? 'mês/ano' : 'data') });
+    let last = value || null; el.value = toText(last);
+    el.addEventListener('input', () => { const pos = el.selectionStart === el.value.length; el.value = mask(el.value.replace(/\D/g, '')); if (pos) el.setSelectionRange(el.value.length, el.value.length); });
+    const flash = () => { el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1600); };
+    const commit = () => {
+      const r = parse(el.value);
+      if (r.empty) { if (last !== null) { last = null; onChange(null); } return; }
+      if (r.bad) { el.value = toText(last); flash(); return; }
+      el.value = toText(r.v); if (r.v !== last) { last = r.v; onChange(r.v); }
+    };
+    el.addEventListener('blur', commit);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+    // seletor nativo (calendário/roda do aparelho), quando o navegador oferece
+    const native = h('input', { type: isYM ? 'month' : 'date', tabindex: '-1', 'aria-hidden': 'true', class: 'date-native' });
+    const canPick = native.type === (isYM ? 'month' : 'date') && typeof native.showPicker === 'function';
+    native.addEventListener('change', () => { if (!native.value) return; const r = parse(toText(native.value)); if (r.v) { el.value = toText(r.v); if (r.v !== last) { last = r.v; onChange(r.v); } } else flash(); });
+    const pick = canPick ? h('button', { type: 'button', class: 'date-btn', title: 'Abrir calendário', 'aria-label': 'Abrir calendário', on: { click: e => { e.preventDefault(); native.value = last || ''; try { native.showPicker(); } catch (_) { native.focus(); native.click(); } } } }, icon('calendar', 16)) : null;
+    const wrap = h('span', { class: 'date-wrap' }, el, pick, canPick ? native : null);
+    wrap.input = el; wrap.commitNow = commit;
+    return wrap;
+  }
   function input(type, value, onChange, opts = {}) {
     if (type === 'select') {
       const sel = h('select', { class: 'inp', 'aria-label': opts.label || '' }, (opts.allowEmpty ? [h('option', { value: '' }, '—')] : []).concat((opts.options || []).map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l))));
       sel.addEventListener('change', () => onChange(sel.value === '' ? null : sel.value)); return sel;
     }
     if (type === 'bool') { const c = h('input', { type: 'checkbox', checked: !!value, 'aria-label': opts.label || '' }); c.addEventListener('change', () => onChange(c.checked)); return c; }
+    if (type === 'date' || type === 'ym') return dateField(type, value, onChange, opts);
     const io = fieldIO[type] || fieldIO.text;
     const el = type === 'textarea' ? h('textarea', { class: 'inp', rows: 3 }) : h('input', { class: 'inp', type: io.type || 'text', ...(io.attrs || {}), ...(opts.placeholder ? { placeholder: opts.placeholder } : {}), 'aria-label': opts.label || '' });
     el.value = io.show(value); el.classList.add('t-' + type);
-    if (type === 'date' || type === 'ym') {
-      // Não grava a cada tecla: o navegador considera "0002-03-31" uma data válida enquanto o ano está
-      // sendo digitado, e gravar ali redesenhava a tela e tirava o foco. Grava ao sair do campo, com Enter
-      // ou quando o seletor nativo fecha — e só se o ano for plausível (1900–2199).
-      let last = el.value;
-      const ok = v => { const y = Number(String(v).slice(0, 4)); return y >= 1900 && y <= 2199; };
-      const commit = () => {
-        if (el.value === last) return;
-        const v = io.read(el.value);
-        if (el.value !== '' && (v === null || !ok(v))) { el.value = last; el.classList.add('inp-err'); setTimeout(() => el.classList.remove('inp-err'), 1500); return; }
-        last = el.value = io.show(v); onChange(v);
-      };
-      // foco controlado por nós: o Chrome às vezes informa "sem foco" no meio da digitação
-      let focused = false;
-      el.addEventListener('focus', () => { focused = true; });
-      el.addEventListener('blur', () => { focused = false; commit(); });
-      el.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
-      el.addEventListener('change', () => { if (!focused) commit(); });
-      el.commitNow = commit;
-    } else el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
+    el.addEventListener('change', () => { const v = io.read(el.value); el.value = io.show(v); onChange(v); });
     if (opts.size) el.size = opts.size;
     return el;
   }

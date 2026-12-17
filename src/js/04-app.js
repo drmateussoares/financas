@@ -357,16 +357,21 @@ MF.app = (() => {
   }
 
   /* ----------------------------- ATALHOS ----------------------------- */
+  let lastFieldBlur = 0;
+  document.addEventListener('focusout', e => { if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) lastFieldBlur = Date.now(); }, true);
   document.addEventListener('keydown', e => {
     if (!S.unlocked || document.querySelector('.overlay')) return;
     const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[0-9]$/.test(e.key)) { const i = e.key === '0' ? 9 : Number(e.key) - 1; if (NAV[i]) go(NAV[i][0]); }
+    // Trocar de aba: Alt/Option + número (sozinho, um número digitado fora de um campo mudava de página)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[0-9]$/.test(e.code || '')) { const k = Number(e.code.slice(5)); const i = k === 0 ? 9 : k - 1; if (NAV[i]) { e.preventDefault(); go(NAV[i][0]); } return; }
+    // ignora atalhos de letra logo depois de sair de um campo (evita ações por digitação "escapada")
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || Date.now() - lastFieldBlur < 1500) return;
+    if (false) { }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
     else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
-    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
+    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['Alt/Option + 1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
   });
 
   /* ------------------------------ BOOT ------------------------------- */

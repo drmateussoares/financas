@@ -51,7 +51,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   ok('indicador Salvo', (await page.locator('#save-ind').innerText()).includes('Salvo'));
   // lançamento rápido
   await page.click('button:has-text("Lançar")'); await page.click('.choice:has-text("Receita médica")');
-  const mf = page.locator('.modal .form-grid input'); await mf.nth(1).fill('3500'); await mf.nth(2).fill('Clínica Teste');
+  const mf = page.locator('.modal .form-grid input.inp'); await mf.nth(1).fill('3500'); await mf.nth(2).fill('Clínica Teste');
   await page.click('.modal footer button:has-text("Salvar")'); await page.waitForTimeout(500);
   ok('receita médica lançada', (await page.locator('.toast').allInnerTexts()).join().includes('Receita médica'));
   // desfazer e refazer via lançar de novo

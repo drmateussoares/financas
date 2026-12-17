@@ -23,7 +23,7 @@ async function setup(ctx) {
   await p.click('.side .nav-i[data-r="painel"]'); const n = await p.locator('.month-pick option').count(); ok('Painel: seletor com todos os meses', n === 26, String(n));
   // Enter envia formulário
   await p.click('button:has-text("Lançar")'); await p.click('.choice:has-text("Receita extra")');
-  const f = p.locator('.modal .form-grid input'); await f.nth(1).fill('123'); await f.nth(2).fill('Teste Enter'); await f.nth(2).press('Enter'); await p.waitForTimeout(400);
+  const f = p.locator('.modal .form-grid input.inp'); await f.nth(1).fill('123'); await f.nth(2).fill('Teste Enter'); await f.nth(2).press('Enter'); await p.waitForTimeout(400);
   ok('Enter no formulário salva', await p.evaluate(() => MF.session.state.extraIncomes.some(x => x.desc === 'Teste Enter')));
   // Correções
   await p.click('.side .nav-i[data-r="conferencia"]');

@@ -1,10 +1,13 @@
 # Changelog
 
 ## Não publicado — v1.7.1 (branch `claude/datas`)
-- **Correção — datas**: os campos de data e de mês/ano gravavam a cada tecla; ao digitar o ano, o navegador já considerava "0002" uma data válida, o app gravava e redesenhava a tela, e o campo perdia o foco. Agora a data só é gravada ao sair do campo, com Enter ou ao fechar o seletor, e anos fora de 1900–2199 são recusados (o campo volta ao valor anterior e pisca em vermelho). Vale para todos os campos de data/mês do app (tabelas e formulários).
-- Campos de data aceitam também dd/mm/aaaa e mm/aaaa digitados (navegadores que mostram texto).
-- Conferência passa a apontar datas já gravadas com ano inválido.
-- Teste novo: `tests/e2e-datas.test.js` (digitação tecla a tecla).
+- **Correção — datas**: os campos de data e de mês/ano nativos do navegador gravavam a cada tecla (o navegador considera "0001" um ano válido enquanto se digita), redesenhavam a tela e perdiam o foco; os números seguintes iam para os atalhos e trocavam de página. Cada navegador (Chrome, Safari, iPad) se comportava diferente.
+  - Agora todo campo de data é um campo de texto com máscara **dd/mm/aaaa** (mês/ano: **mm/aaaa**): só números, as barras entram sozinhas, teclado numérico no iPhone/iPad.
+  - Grava só ao sair do campo ou com Enter, e apenas datas reais com ano entre 1900 e 2199; data incompleta ou inexistente (ex.: 31/02) é recusada, o campo pisca em vermelho e volta ao valor anterior.
+  - Botão de calendário ao lado abre o seletor nativo do aparelho, quando disponível.
+- **Atalhos**: trocar de aba agora é **Alt/Option + número** (número sozinho fora de um campo não troca mais de página); atalhos de letra são ignorados logo após sair de um campo.
+- Conferência aponta datas já gravadas com ano inválido.
+- Teste novo: `tests/e2e-datas.test.js` (digitação tecla a tecla, inclusive a sequência relatada, em tela de computador e de iPad).
 
 ## v1.7.0 — 16/12/2026
 - **Simulador**: quitar com investimentos **agora ou num mês futuro** ("esperar e fazer em…"); **amortização parcial** (reduzir parcela ou prazo); premissas só da simulação (rendimento esperado dos investimentos, gastos do dia a dia); gráfico do saldo de investimentos; alertas de reserva abaixo do mínimo e de falta de dinheiro; aviso quando o rendimento não está definido (0% favorece quitar).
