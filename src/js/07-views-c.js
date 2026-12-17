@@ -13,7 +13,10 @@
   function startCash(s) { const L = E.liquidity(s, U.today(), 40); return L.endOfMonth; }
   V.projecoes = root => {
     const s = S(), A = s.assumptions; const sc0 = startCash(s);
-    const set = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; if (k === 'rvReturnPct') MF.market.applyAuto(st); });
+    const set = (k, label) => v => {
+      if (k === 'rvReturnPct' && U.isNum(v) && (v < 0 || v > 100)) { UI.toast('Use um valor entre 0% e 100% ao ano.', 'err'); MF.app.render(); return; }
+      M('Premissa: ' + label, st => { st.assumptions[k] = v; if (k === 'rvReturnPct') MF.market.applyAuto(st); });
+    };
     const fld = (k, label, type = 'pct', help) => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], set(k, label)), help ? h('small', null, help) : null);
     // indicadores do Brasil (Banco Central) e rendimento esperado da carteira
     const mac = s.settings.macro || {}; const er = MF.market.expectedReturn(s); const mmsg = h('small', { class: 'muted' });
@@ -29,7 +32,7 @@
     root.appendChild(card('Premissas (editáveis — nada aqui é garantido)', h('div', { class: 'form-inline' },
       afld('inflationPct', 'Inflação anual (%)', 'inflationAuto', 'automático: IPCA dos últimos 12 meses'),
       afld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'investReturnAuto', U.isNum(A.investReturnPct) ? 'automático: média ponderada da sua carteira' : 'não definida → 0% (informe a renda variável)'),
-      fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — premissa sua; entra na média da carteira'),
+      fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — padrão 8% (mínimo esperado); ajuste de 0 a 100%'),
       afld('cashReturnPct', 'Rendimento do caixa (% a.a.)', 'cashReturnAuto', 'automático: CDI'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento da renda profissional (% a.a.)', 'pct', 'consultório, autônomo, empresa'),
       fld('rentAdjPct', 'Reajuste aluguel/condomínio (% a.a.)', 'pct', 'vazio = inflação'), fld('profCostGrowthPct', 'Crescimento custos profissionais (%)', 'pct', 'vazio = inflação'),
       fld('consorcioAdjPct', 'Reajuste consórcios (% a.a.)'), fld('vehicleDepreciationPct', 'Depreciação veículos (% a.a.)'), fld('emergencyTarget', 'Reserva mínima em caixa (R$)', 'money'),

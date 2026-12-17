@@ -81,7 +81,7 @@ MF.ui = (() => {
         actions.length ? h('footer', null, actions.map(a => btn(a.label, async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { if (a.validate && !(await a.validate())) return; close(a.value !== undefined ? a.value : (a.get ? a.get() : true)); } finally { b.disabled = false; } }, a.cls || ''))) : null);
       const ov = h('div', { class: 'overlay', on: { mousedown: e => { if (e.target === ov && !opts.locked) close(null); } } }, box);
       document.body.appendChild(ov); document.addEventListener('keydown', onKey);
-      setTimeout(() => { const f = box.querySelector('input,select,textarea,button.primary'); if (f) f.focus(); }, 30);
+      setTimeout(() => { if (box.contains(document.activeElement)) return; /* não tira o cursor de quem já começou a digitar */ const f = box.querySelector('input.inp,input:not([tabindex="-1"]),select,textarea,button.primary'); if (f) f.focus(); }, 30);
     });
   }
   /** Grade de escolhas grandes (bom para o dedo no iPhone). Resolve com a chave escolhida ou null. */

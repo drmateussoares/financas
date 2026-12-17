@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.8.0 (branch `claude/melhorias-dez`)
+## v1.8.0 — 16/12/2026
 - **Cotações automáticas da B3** (ações, FIIs, BDRs, ETFs) via brapi.dev com token gratuito do usuário (guardado no cofre, mostrado mascarado): 1×/dia ao abrir, opção a cada 30 min no pregão, ou manual. Sem token, só os ativos de teste da brapi.
 - **Criptomoedas** atualizadas sozinhas a cada ~10 min com o app aberto (CoinGecko).
 - **Indicadores do Brasil** (Banco Central/SGS): IPCA 12 meses, CDI e Selic, atualizados toda semana. Premissas automáticas: inflação = IPCA, caixa = CDI, rentabilidade dos investimentos = média ponderada da carteira (renda fixa ≈ CDI; renda variável = premissa do usuário). Digitar um valor fixa a premissa; "voltar ao automático" religa.
@@ -14,6 +14,8 @@
 - CSP: `connect-src` inclui brapi.dev e api.bcb.gov.br.
 - Testes: `tests/e2e-mercado.test.js` (serviços externos simulados) e +3 no motor; os testes de navegador simulam os serviços externos.
 - `PRODUCT.md`: plano para transformar o app em produto comercial.
+- Rendimento esperado da renda variável começa em 8% a.a. (ajustável de 0 a 100%).
+- Correção: ao abrir um formulário, o cursor não é mais puxado para o primeiro campo se você já começou a digitar em outro.
 
 ## v1.7.1 — 16/12/2026
 - **Correção — datas**: os campos de data e de mês/ano nativos do navegador gravavam a cada tecla (o navegador considera "0001" um ano válido enquanto se digita), redesenhavam a tela e perdiam o foco; os números seguintes iam para os atalhos e trocavam de página. Cada navegador (Chrome, Safari, iPad) se comportava diferente.

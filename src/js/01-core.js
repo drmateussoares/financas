@@ -230,6 +230,8 @@ MF.schema = (() => {
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
     // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
+    // rendimento esperado da renda variável: 8% a.a. como ponto de partida (ajustável de 0 a 100%)
+    if (!s.meta.rvDefaultV1) { if (!MF.util.isNum(s.assumptions.rvReturnPct)) s.assumptions.rvReturnPct = 8; s.meta.rvDefaultV1 = true; }
     if (!s.meta.textFixV1) { for (const col of ['debts', 'consortia', 'cardItems']) for (const d of s[col] || []) for (const k of ['notes', 'note']) if (typeof d[k] === 'string') d[k] = d[k].replace(/(\d+)\s+(parcelas\s+)?em ser\b/gi, (m, n, p) => `${n} ${p ? 'parcelas ' : ''}a vencer`); s.meta.textFixV1 = true; }
     if (!s.meta.sessionDefaultsV2) { if (s.settings.autoLockMin === 5) s.settings.autoLockMin = 30; if (s.settings.lockOnHideMin === 1) s.settings.lockOnHideMin = 30; s.meta.sessionDefaultsV2 = true; }
     return s;

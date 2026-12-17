@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pe7zek5sly1yYpiz/BIRwpyTMvqN4AuLFGjzg29Y/Jk='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rMY5HGnKw5Dcoexa/nrtX1/fjxdHvEJc8n0IDUig5l4='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,7 +367,7 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '21ef66b01adf';
+MF.BUILD = '8831922add22';
 MF.APP_VERSION = '1.8.0';
 
 /* ----------------------------- UTIL -------------------------------- */
@@ -589,6 +589,8 @@ MF.schema = (() => {
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
     // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
+    // rendimento esperado da renda variável: 8% a.a. como ponto de partida (ajustável de 0 a 100%)
+    if (!s.meta.rvDefaultV1) { if (!MF.util.isNum(s.assumptions.rvReturnPct)) s.assumptions.rvReturnPct = 8; s.meta.rvDefaultV1 = true; }
     if (!s.meta.textFixV1) { for (const col of ['debts', 'consortia', 'cardItems']) for (const d of s[col] || []) for (const k of ['notes', 'note']) if (typeof d[k] === 'string') d[k] = d[k].replace(/(\d+)\s+(parcelas\s+)?em ser\b/gi, (m, n, p) => `${n} ${p ? 'parcelas ' : ''}a vencer`); s.meta.textFixV1 = true; }
     if (!s.meta.sessionDefaultsV2) { if (s.settings.autoLockMin === 5) s.settings.autoLockMin = 30; if (s.settings.lockOnHideMin === 1) s.settings.lockOnHideMin = 30; s.meta.sessionDefaultsV2 = true; }
     return s;
@@ -1420,7 +1422,7 @@ MF.ui = (() => {
         actions.length ? h('footer', null, actions.map(a => btn(a.label, async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { if (a.validate && !(await a.validate())) return; close(a.value !== undefined ? a.value : (a.get ? a.get() : true)); } finally { b.disabled = false; } }, a.cls || ''))) : null);
       const ov = h('div', { class: 'overlay', on: { mousedown: e => { if (e.target === ov && !opts.locked) close(null); } } }, box);
       document.body.appendChild(ov); document.addEventListener('keydown', onKey);
-      setTimeout(() => { const f = box.querySelector('input,select,textarea,button.primary'); if (f) f.focus(); }, 30);
+      setTimeout(() => { if (box.contains(document.activeElement)) return; /* não tira o cursor de quem já começou a digitar */ const f = box.querySelector('input.inp,input:not([tabindex="-1"]),select,textarea,button.primary'); if (f) f.focus(); }, 30);
     });
   }
   /** Grade de escolhas grandes (bom para o dedo no iPhone). Resolve com a chave escolhida ou null. */
@@ -2744,7 +2746,10 @@ MF.app = (() => {
   function startCash(s) { const L = E.liquidity(s, U.today(), 40); return L.endOfMonth; }
   V.projecoes = root => {
     const s = S(), A = s.assumptions; const sc0 = startCash(s);
-    const set = (k, label) => v => M('Premissa: ' + label, st => { st.assumptions[k] = v; if (k === 'rvReturnPct') MF.market.applyAuto(st); });
+    const set = (k, label) => v => {
+      if (k === 'rvReturnPct' && U.isNum(v) && (v < 0 || v > 100)) { UI.toast('Use um valor entre 0% e 100% ao ano.', 'err'); MF.app.render(); return; }
+      M('Premissa: ' + label, st => { st.assumptions[k] = v; if (k === 'rvReturnPct') MF.market.applyAuto(st); });
+    };
     const fld = (k, label, type = 'pct', help) => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], set(k, label)), help ? h('small', null, help) : null);
     // indicadores do Brasil (Banco Central) e rendimento esperado da carteira
     const mac = s.settings.macro || {}; const er = MF.market.expectedReturn(s); const mmsg = h('small', { class: 'muted' });
@@ -2760,7 +2765,7 @@ MF.app = (() => {
     root.appendChild(card('Premissas (editáveis — nada aqui é garantido)', h('div', { class: 'form-inline' },
       afld('inflationPct', 'Inflação anual (%)', 'inflationAuto', 'automático: IPCA dos últimos 12 meses'),
       afld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'investReturnAuto', U.isNum(A.investReturnPct) ? 'automático: média ponderada da sua carteira' : 'não definida → 0% (informe a renda variável)'),
-      fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — premissa sua; entra na média da carteira'),
+      fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — padrão 8% (mínimo esperado); ajuste de 0 a 100%'),
       afld('cashReturnPct', 'Rendimento do caixa (% a.a.)', 'cashReturnAuto', 'automático: CDI'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento da renda profissional (% a.a.)', 'pct', 'consultório, autônomo, empresa'),
       fld('rentAdjPct', 'Reajuste aluguel/condomínio (% a.a.)', 'pct', 'vazio = inflação'), fld('profCostGrowthPct', 'Crescimento custos profissionais (%)', 'pct', 'vazio = inflação'),
       fld('consorcioAdjPct', 'Reajuste consórcios (% a.a.)'), fld('vehicleDepreciationPct', 'Depreciação veículos (% a.a.)'), fld('emergencyTarget', 'Reserva mínima em caixa (R$)', 'money'),
