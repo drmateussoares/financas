@@ -147,4 +147,19 @@ let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) 
   ok('amortizar → reduzir prazo: mesma parcela e n = ⌈−ln(1 − i·30.000/parcela)/ln(1+i)⌉', nz.payment === fin.payment && nz.remaining === Math.ceil(-Math.log(1 - r * 30000 / fin.payment) / Math.log(1 + r)), JSON.stringify([nz.remaining]));
   eq('amortizar: valor sai do caixa agora (10.000)', bz.startCash, -10000); }
 
+// ---- Taxa da maquininha (cartão/Pix) ----
+{ const st = fresh(); st.assumptions.medTaxPct = 8; st.assumptions.cardFees = { pix: 0, debito: 1.5, credito1: 3, credito2a6: 4.5, credito7a12: 6 }; st.medEntries = [];
+  const ym = U.ymNow(), d = U.dateOf(ym, 2);
+  st.medEntries.push({ id: 'p', date: d, gross: 1000, method: 'pix', status: 'recebido' }, { id: 'c', date: d, gross: 1000, method: 'credito', installments: 3, status: 'recebido' }, { id: 'x', date: d, gross: 1000, status: 'recebido' });
+  eq('Pix: líquido = 1.000 − 8% imposto − 0% taxa = 920', E.entryNet(st, st.medEntries[0]).net, 920);
+  eq('Crédito 3x: líquido = 1.000 − 80 − 45 = 875', E.entryNet(st, st.medEntries[1]).net, 875);
+  const avg = E.medFeeAvgPct(st);
+  eq('taxa média (6 meses) = (0×1000 + 4,5×1000) ÷ 2000 = 2,25%', avg.pct, 2.25);
+  eq('sem forma de pagamento usa a média: 1.000 − 80 − 22,50 = 897,50', E.entryNet(st, st.medEntries[2], avg).net, 897.5);
+  const m = E.medFor(st, ym); eq('mês com lançamentos: taxa total = 0 + 45 + 22,50', m.fee, 67.5); eq('mês com lançamentos: líquido = 3.000 − 240 − 67,50', m.net, 2692.5);
+  st.medEntries = []; st.assumptions.medScenarios.real = 10000; st.assumptions.medCardFeeAvgPct = 2; st.assumptions.medCardFeeAuto = false;
+  const f = E.medFor(st, U.addM(ym, 2)); eq('mês projetado: 10.000 − 8% − 2% = 9.000', f.net, 9000);
+  ok('dinheiro/convênio não pagam taxa', E.feeTablePct(st, 'dinheiro') === 0 && E.feeTablePct(st, 'convenio') === 0);
+  ok('crédito 10x usa a faixa 7 a 12x', E.feeTablePct(st, 'credito', 10) === 6); }
+
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);

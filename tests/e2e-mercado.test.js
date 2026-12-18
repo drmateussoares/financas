@@ -58,6 +58,18 @@ const PASS = 'Senha-Teste-Longa-2030!';
   await p.evaluate(() => MF.app.go('dividas')); await p.waitForSelector('text=Qual dívida pagar primeiro?');
   ok('tela de dívidas sem a palavra "null"', !(await p.locator('#main').innerText()).includes('null'));
   ok('plano mês a mês do valor extra aparece', await p.locator('text=Plano mês a mês').count() === 1);
+  // taxa da maquininha (Rendas)
+  await p.evaluate(() => { MF.uiState.rendasTab = 'medicina'; MF.app.go('rendas'); }); await p.waitForSelector('text=Taxas da maquininha');
+  const cr = p.locator('label.fld:has(span:text-is("Crédito 2 a 6x (%)")) input'); await cr.fill('4,5'); await cr.press('Tab'); await p.waitForTimeout(250);
+  ok('taxa do crédito parcelado gravada pela tela', await p.evaluate(() => MF.session.state.assumptions.cardFees.credito2a6 === 4.5));
+  await p.evaluate(() => { MF.forms.medicina(); }); await p.waitForSelector('.modal :text("Forma de pagamento")'); await p.waitForTimeout(250);
+  const mi = p.locator('.modal input.inp:not(.t-date)'); await mi.nth(0).fill('1000');
+  await p.locator('.modal label.fld:has(span:text-is("Forma de pagamento")) select').selectOption('credito');
+  await p.locator('.modal label.fld:has(span:text-is("Parcelas (se crédito)")) input').fill('3');
+  await p.click('.modal button:has-text("Salvar")'); await p.waitForSelector('.modal', { state: 'detached', timeout: 10000 }).catch(() => {});
+  const me = await p.evaluate(() => { const s = MF.session.state; const e = s.medEntries[s.medEntries.length - 1]; return { m: e.method, n: e.installments, net: MF.engine.entryNet(s, e).net, tax: s.assumptions.medTaxPct }; });
+  ok('recebimento no crédito 3x: líquido desconta imposto e taxa', me.m === 'credito' && me.n === 3 && Math.abs(me.net - 1000 * (1 - me.tax / 100 - 0.045)) < 0.01, JSON.stringify(me));
+  ok('tabela de lançamentos mostra a coluna da taxa', await p.locator('th:has-text("Taxa maquininha")').count() >= 1);
   ok('sem erros de JavaScript/CSP', errs.length === 0, errs.join(' | ').slice(0, 300));
   await b.close(); console.log(fails ? fails + ' FALHA(S)' : 'E2E MERCADO: OK'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('ERRO', e.message); process.exit(2); });
