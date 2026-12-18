@@ -32,7 +32,8 @@ MF.pdfImport = (() => {
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
-    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extrato de operação do Banco do Brasil (consignados e financiamentos). ' + NOT);
+    if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
+    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC — Documento Descritivo de Crédito). ' + NOT);
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -84,12 +85,13 @@ MF.pdfImport = (() => {
   const LABELS = { payment: ['Parcela', 'money'], nextDue: ['Próximo vencimento', 'date'], remaining: ['Parcelas restantes', 'int'], endYM: ['Última parcela', 'ym'], balance: ['Saldo devedor', 'money'], balanceDate: ['Saldo em', 'date'],
     remainingAtBalance: ['Parcelas na data do saldo', 'int'], rateMonthlyPct: ['Juros % a.m.', 'pct'], rateAnnualPct: ['Juros % a.a.', 'pct'], cetMonthlyPct: ['CET % a.m.', 'pct'], cetAnnualPct: ['CET % a.a.', 'pct'],
     contractDate: ['Data do contrato', 'date'], contractEnd: ['Vencimento final', 'date'], principal: ['Valor financiado', 'money'], released: ['Valor liberado', 'money'], totalInstallments: ['Total de parcelas', 'int'],
-    totalNominal: ['Soma de todas as parcelas', 'money'], dueDay: ['Dia do débito', 'int'], contractRef: ['Contrato (final)', 'text'] };
+    totalNominal: ['Soma de todas as parcelas', 'money'], dueDay: ['Dia do débito', 'int'], payoffQuote: ['Valor para quitar hoje (banco)', 'money'], payoffQuoteDate: ['Cotação de quitação em', 'date'], contractRef: ['Contrato (final)', 'text'] };
   const show = (v, t) => v === null || v === undefined || v === '' ? '—' : t === 'money' ? U.brl(v) : t === 'date' ? U.fmtDate(v) : t === 'ym' ? U.ymLabel(v) : t === 'pct' ? String(v).replace('.', ',') + '%' : String(v);
   async function reviewDebt(file, p) {
     const s = S(); const f = p.fields;
     const find = () => s.debts.find(d => f.contractRef && d.contractRef === f.contractRef) || s.debts.find(d => f.contractDate && d.contractDate === f.contractDate)
-      || s.debts.find(d => /bb|brasil/i.test((d.lender || '') + ' ' + d.name) && Math.abs((d.payment || 0) - (f.payment || 0)) < 0.02);
+      || s.debts.find(d => /bb|brasil/i.test((d.lender || '') + ' ' + d.name) && Math.abs((d.payment || 0) - (f.payment || 0)) < 0.02)
+      || s.debts.find(d => U.isNum(f.payment) && Math.abs((d.payment || 0) - f.payment) < 0.02);
     let target = (find() || {}).id || ''; const box = h('div'); let rows;
     const draw = () => {
       const d = s.debts.find(x => x.id === target) || {}; UI.clear(box);
@@ -97,10 +99,11 @@ MF.pdfImport = (() => {
       UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
-      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))), box,
+      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
+      p.late ? UI.note(`O extrato mostra ${p.late} parcela(s) em atraso.`, 'warn') : null, p.okEnd === false ? UI.note('Atenção: a última parcela do extrato não bate com próxima parcela + parcelas a vencer. Confira.', 'warn') : null, box,
       UI.note('Só os campos marcados são alterados. CPF, conta e número completo do contrato não são guardados.'));
     draw();
-    const ok = await UI.modal('Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
+    const ok = await UI.modal(p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     if (!target) return UI.alertBox('Escolha a dívida', 'Selecione qual dívida do app corresponde a este extrato (ou cadastre-a antes).');
     const ch = rows.filter(r => r.apply && !r.same); if (!ch.length) return UI.toast('Nada a atualizar: tudo igual ao extrato.', 'info');
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file);

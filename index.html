@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rMY5HGnKw5Dcoexa/nrtX1/fjxdHvEJc8n0IDUig5l4='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-i3qgYf1hSBaAVohdm4byZ9XITqABVoqkCqubHRpgTg8='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,8 +367,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '8831922add22';
-MF.APP_VERSION = '1.8.0';
+MF.BUILD = 'c170afb7eb08';
+MF.APP_VERSION = '1.8.1';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -3394,7 +3394,7 @@ MF.importer = (() => {
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
       if (d.kind === 'itau') return reviewItau(f.name, parseItau(d));
       if (d.kind === 'nfse') return reviewNfse(f.name, parseNfse(d));
-      UI.alertBox('Formato não reconhecido', 'Consigo importar: contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
+      UI.alertBox('Formato não reconhecido', 'Consigo importar: contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
     } catch (e) { console.error(e); UI.alertBox('Não foi possível ler o arquivo', e.message + ' — você pode mandar o arquivo ao Claude, que gera um pacote de correções.'); }
   }
   const catOpts = () => S().categories.map(c => [c.id, c.name]);
@@ -3617,6 +3617,7 @@ MF.pdfParse = (() => {
     if (/DEMONSTRATIVO DE PAGAMENTO|CONTRACHEQUE:/.test(t) && /JUSTICA FEDERAL|JFDF|PODER JUDICIARIO/.test(t) && /RUBRICA|BRUTO/.test(t)) return 'contracheque';
     if (/ITAU/.test(t) && /TOTAL DESTA FATURA/.test(t) && /LANCAMENTOS/.test(t)) return 'itau';
     if (/EXTRATO DE OPERACAO/.test(t) && /CREDITO DIRETO AO CONSUMIDOR/.test(t) && /SALDO DEVEDOR/.test(t)) return 'bb-cdc';
+    if (/DDC - DOCUMENTO DESCRITIVO DE CREDITO/.test(t) && /CRONOGRAMA DE PRESTACOES/.test(t)) return 'bb-ddc';
     return null;
   }
 
@@ -3699,7 +3700,36 @@ MF.pdfParse = (() => {
     f.remainingAtBalance = f.remaining;
     return { fields: f, status: g('situacaooperacao'), ok: U.isNum(f.balance) && U.isNum(f.remaining) };
   }
-  return { toRows, rowText, allText, detect, payslip, itau, bbCdc, num };
+  /* ------------- DDC — Documento Descritivo de Crédito (BB, consignado/CDC) -------------
+   * Página costuma vir girada: cada linha do PDF traz pares "rótulo | valor". Lemos só os campos
+   * financeiros; nome, CPF, agência, conta e número completo do contrato NÃO são guardados. */
+  const DDC = { 'descricao da modalidade': 'modality', 'n.o do contrato': 'contract', 'data do contrato': 'contractDate', 'primeiro vencimento': 'firstDue', 'ultimo vencimento': 'lastDue',
+    'data do proximo vencimento': 'nextDue', 'dia do debito': 'dueDay', 'sistema de pagamento': 'system', 'prazo': 'term', 'qtd parcelas da operacao': 'total', 'qtde. de parcelas em ser': 'remaining',
+    'qtde. de parcelas em atraso': 'late', 'valor da parcela': 'payment', 'soma das prestacoes': 'totalNominal', 'valor solicitado': 'released', 'valor financiado': 'principal', 'valor dos tributos': 'taxes',
+    'custo efetivo total-cet a.m.': 'cetM', 'custo efetivo total-cet a.a.': 'cetA', 'taxa de juros a.m': 'rateM', 'taxa de juros nominal a.a': 'rateNomA', 'taxa de juros efetiva a.a.': 'rateA',
+    'saldo liquidacao antecipada': 'payoff', 'posicao': 'position', 'situacao da operacao': 'status', 'valor total pago': 'paid', 'valor dos juros totais': 'interestPaid' };
+  const lbl = x => U.norm(String(x || '')).replace(/º/g, 'o').replace(/\s+/g, ' ').trim();
+  function bbDdc(pages) {
+    const kv = {};
+    for (const r of pages.flatMap(p => p.rows)) { const it = r.items.map(i => String(i.str).trim()).filter(Boolean);
+      for (let k = 0; k < it.length - 1; k++) { const key = DDC[lbl(it[k])]; if (key && !(key in kv) && !DDC[lbl(it[k + 1])]) kv[key] = it[k + 1]; } }
+    const pct = v => { const x = Number(String(v || '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+    const int = v => { const x = parseInt(v, 10); return Number.isFinite(x) ? x : null; };
+    const pos = brDate(kv.position), end = brDate(kv.lastDue);
+    const f = {
+      contractRef: kv.contract && /\d{4,}/.test(kv.contract) ? '…' + kv.contract.replace(/\D/g, '').slice(-4) : null,
+      modality: kv.modality || null, contractDate: brDate(kv.contractDate), rateMonthlyPct: pct(kv.rateM), rateAnnualPct: pct(kv.rateA),
+      cetMonthlyPct: pct(kv.cetM), cetAnnualPct: pct(kv.cetA), totalInstallments: int(kv.total || kv.term), dueDay: int(kv.dueDay),
+      released: num(kv.released), principal: num(kv.principal), contractEnd: end, endYM: end ? end.slice(0, 7) : null, totalNominal: num(kv.totalNominal),
+      remaining: int(kv.remaining), nextDue: brDate(kv.nextDue), payment: num(kv.payment),
+      payoffQuote: num(kv.payoff), payoffQuoteDate: pos, balance: num(kv.payoff), balanceDate: pos,
+    };
+    f.remainingAtBalance = f.remaining;
+    // conferência interna: prazo − parcelas a vencer = parcelas pagas; última parcela = próxima + (restantes − 1)
+    const okEnd = f.nextDue && f.endYM && f.remaining ? U.addM(U.ymOf(f.nextDue), f.remaining - 1) === f.endYM : null;
+    return { fields: f, status: kv.status || null, late: int(kv.late) || 0, system: kv.system || null, ok: U.isNum(f.payment) && U.isNum(f.remaining) && okEnd !== false, okEnd, kind: 'ddc' };
+  }
+  return { toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();
 
 /* =====================================================================
@@ -3736,7 +3766,8 @@ MF.pdfImport = (() => {
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
-    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extrato de operação do Banco do Brasil (consignados e financiamentos). ' + NOT);
+    if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
+    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC — Documento Descritivo de Crédito). ' + NOT);
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -3788,12 +3819,13 @@ MF.pdfImport = (() => {
   const LABELS = { payment: ['Parcela', 'money'], nextDue: ['Próximo vencimento', 'date'], remaining: ['Parcelas restantes', 'int'], endYM: ['Última parcela', 'ym'], balance: ['Saldo devedor', 'money'], balanceDate: ['Saldo em', 'date'],
     remainingAtBalance: ['Parcelas na data do saldo', 'int'], rateMonthlyPct: ['Juros % a.m.', 'pct'], rateAnnualPct: ['Juros % a.a.', 'pct'], cetMonthlyPct: ['CET % a.m.', 'pct'], cetAnnualPct: ['CET % a.a.', 'pct'],
     contractDate: ['Data do contrato', 'date'], contractEnd: ['Vencimento final', 'date'], principal: ['Valor financiado', 'money'], released: ['Valor liberado', 'money'], totalInstallments: ['Total de parcelas', 'int'],
-    totalNominal: ['Soma de todas as parcelas', 'money'], dueDay: ['Dia do débito', 'int'], contractRef: ['Contrato (final)', 'text'] };
+    totalNominal: ['Soma de todas as parcelas', 'money'], dueDay: ['Dia do débito', 'int'], payoffQuote: ['Valor para quitar hoje (banco)', 'money'], payoffQuoteDate: ['Cotação de quitação em', 'date'], contractRef: ['Contrato (final)', 'text'] };
   const show = (v, t) => v === null || v === undefined || v === '' ? '—' : t === 'money' ? U.brl(v) : t === 'date' ? U.fmtDate(v) : t === 'ym' ? U.ymLabel(v) : t === 'pct' ? String(v).replace('.', ',') + '%' : String(v);
   async function reviewDebt(file, p) {
     const s = S(); const f = p.fields;
     const find = () => s.debts.find(d => f.contractRef && d.contractRef === f.contractRef) || s.debts.find(d => f.contractDate && d.contractDate === f.contractDate)
-      || s.debts.find(d => /bb|brasil/i.test((d.lender || '') + ' ' + d.name) && Math.abs((d.payment || 0) - (f.payment || 0)) < 0.02);
+      || s.debts.find(d => /bb|brasil/i.test((d.lender || '') + ' ' + d.name) && Math.abs((d.payment || 0) - (f.payment || 0)) < 0.02)
+      || s.debts.find(d => U.isNum(f.payment) && Math.abs((d.payment || 0) - f.payment) < 0.02);
     let target = (find() || {}).id || ''; const box = h('div'); let rows;
     const draw = () => {
       const d = s.debts.find(x => x.id === target) || {}; UI.clear(box);
@@ -3801,10 +3833,11 @@ MF.pdfImport = (() => {
       UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
-      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))), box,
+      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
+      p.late ? UI.note(`O extrato mostra ${p.late} parcela(s) em atraso.`, 'warn') : null, p.okEnd === false ? UI.note('Atenção: a última parcela do extrato não bate com próxima parcela + parcelas a vencer. Confira.', 'warn') : null, box,
       UI.note('Só os campos marcados são alterados. CPF, conta e número completo do contrato não são guardados.'));
     draw();
-    const ok = await UI.modal('Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
+    const ok = await UI.modal(p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     if (!target) return UI.alertBox('Escolha a dívida', 'Selecione qual dívida do app corresponde a este extrato (ou cadastre-a antes).');
     const ch = rows.filter(r => r.apply && !r.same); if (!ch.length) return UI.toast('Nada a atualizar: tudo igual ao extrato.', 'info');
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file);

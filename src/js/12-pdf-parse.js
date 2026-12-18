@@ -27,6 +27,7 @@ MF.pdfParse = (() => {
     if (/DEMONSTRATIVO DE PAGAMENTO|CONTRACHEQUE:/.test(t) && /JUSTICA FEDERAL|JFDF|PODER JUDICIARIO/.test(t) && /RUBRICA|BRUTO/.test(t)) return 'contracheque';
     if (/ITAU/.test(t) && /TOTAL DESTA FATURA/.test(t) && /LANCAMENTOS/.test(t)) return 'itau';
     if (/EXTRATO DE OPERACAO/.test(t) && /CREDITO DIRETO AO CONSUMIDOR/.test(t) && /SALDO DEVEDOR/.test(t)) return 'bb-cdc';
+    if (/DDC - DOCUMENTO DESCRITIVO DE CREDITO/.test(t) && /CRONOGRAMA DE PRESTACOES/.test(t)) return 'bb-ddc';
     return null;
   }
 
@@ -109,5 +110,34 @@ MF.pdfParse = (() => {
     f.remainingAtBalance = f.remaining;
     return { fields: f, status: g('situacaooperacao'), ok: U.isNum(f.balance) && U.isNum(f.remaining) };
   }
-  return { toRows, rowText, allText, detect, payslip, itau, bbCdc, num };
+  /* ------------- DDC — Documento Descritivo de Crédito (BB, consignado/CDC) -------------
+   * Página costuma vir girada: cada linha do PDF traz pares "rótulo | valor". Lemos só os campos
+   * financeiros; nome, CPF, agência, conta e número completo do contrato NÃO são guardados. */
+  const DDC = { 'descricao da modalidade': 'modality', 'n.o do contrato': 'contract', 'data do contrato': 'contractDate', 'primeiro vencimento': 'firstDue', 'ultimo vencimento': 'lastDue',
+    'data do proximo vencimento': 'nextDue', 'dia do debito': 'dueDay', 'sistema de pagamento': 'system', 'prazo': 'term', 'qtd parcelas da operacao': 'total', 'qtde. de parcelas em ser': 'remaining',
+    'qtde. de parcelas em atraso': 'late', 'valor da parcela': 'payment', 'soma das prestacoes': 'totalNominal', 'valor solicitado': 'released', 'valor financiado': 'principal', 'valor dos tributos': 'taxes',
+    'custo efetivo total-cet a.m.': 'cetM', 'custo efetivo total-cet a.a.': 'cetA', 'taxa de juros a.m': 'rateM', 'taxa de juros nominal a.a': 'rateNomA', 'taxa de juros efetiva a.a.': 'rateA',
+    'saldo liquidacao antecipada': 'payoff', 'posicao': 'position', 'situacao da operacao': 'status', 'valor total pago': 'paid', 'valor dos juros totais': 'interestPaid' };
+  const lbl = x => U.norm(String(x || '')).replace(/º/g, 'o').replace(/\s+/g, ' ').trim();
+  function bbDdc(pages) {
+    const kv = {};
+    for (const r of pages.flatMap(p => p.rows)) { const it = r.items.map(i => String(i.str).trim()).filter(Boolean);
+      for (let k = 0; k < it.length - 1; k++) { const key = DDC[lbl(it[k])]; if (key && !(key in kv) && !DDC[lbl(it[k + 1])]) kv[key] = it[k + 1]; } }
+    const pct = v => { const x = Number(String(v || '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+    const int = v => { const x = parseInt(v, 10); return Number.isFinite(x) ? x : null; };
+    const pos = brDate(kv.position), end = brDate(kv.lastDue);
+    const f = {
+      contractRef: kv.contract && /\d{4,}/.test(kv.contract) ? '…' + kv.contract.replace(/\D/g, '').slice(-4) : null,
+      modality: kv.modality || null, contractDate: brDate(kv.contractDate), rateMonthlyPct: pct(kv.rateM), rateAnnualPct: pct(kv.rateA),
+      cetMonthlyPct: pct(kv.cetM), cetAnnualPct: pct(kv.cetA), totalInstallments: int(kv.total || kv.term), dueDay: int(kv.dueDay),
+      released: num(kv.released), principal: num(kv.principal), contractEnd: end, endYM: end ? end.slice(0, 7) : null, totalNominal: num(kv.totalNominal),
+      remaining: int(kv.remaining), nextDue: brDate(kv.nextDue), payment: num(kv.payment),
+      payoffQuote: num(kv.payoff), payoffQuoteDate: pos, balance: num(kv.payoff), balanceDate: pos,
+    };
+    f.remainingAtBalance = f.remaining;
+    // conferência interna: prazo − parcelas a vencer = parcelas pagas; última parcela = próxima + (restantes − 1)
+    const okEnd = f.nextDue && f.endYM && f.remaining ? U.addM(U.ymOf(f.nextDue), f.remaining - 1) === f.endYM : null;
+    return { fields: f, status: kv.status || null, late: int(kv.late) || 0, system: kv.system || null, ok: U.isNum(f.payment) && U.isNum(f.remaining) && okEnd !== false, okEnd, kind: 'ddc' };
+  }
+  return { toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();

@@ -54,4 +54,24 @@ rows = [(766, [(120, 'Credito Direto ao Consumidor')]), (754, [(144, 'Extrato de
 y = 700
 for k, v in kv: rows.append((y, [(60, k + ': ' + v)])); y -= 12
 doc('extrato-bb-ficticio.pdf', [rows])
+# DDC — Documento Descritivo de Crédito (layout BB: pares rótulo | valor na mesma linha)
+pairs = [[('Nome', 'PESSOA EXEMPLO'), ('Posição', '05/01/2027'), ('Modalidade', 'EMPRESTIMOS')],
+ [('Descrição da modalidade', 'CREDITO PESSOAL-COM CONSIGNACAO EXEMPLO'), ('N.º do contrato', '987654321')],
+ [('Data do contrato', '10/02/2024'), ('Primeiro vencimento', '20/03/2024'), ('Último vencimento', '20/02/2030')],
+ [('Data do próximo vencimento', '20/01/2027'), ('Dia do débito', '20'), ('Situação da operação', 'NORMAL')],
+ [('Sistema de pagamento', 'PRICE'), ('Prazo', '72'), ('Qtd parcelas da operação', '72')],
+ [('Qtde. de parcelas em ser', '38'), ('Qtde. de parcelas em atraso', ''), ('Valor da parcela', '1.000,00')],
+ [('Soma das prestações', '72.000,00'), ('Valor solicitado', '45.000,00'), ('Valor financiado', '46.500,00')],
+ [('Custo Efetivo Total-CET a.m.', '1,40'), ('Custo Efetivo Total-CET a.a.', '18,16')],
+ [('Taxa de juros a.m', '1,30'), ('Taxa de juros nominal a.a', '15,60'), ('Taxa de juros efetiva a.a.', '16,77')],
+ [('Saldo liquidação antecipada', '30.123,45'), ('Valor total pago', '34.000,00')]]
+rows = [(800, [(40, 'DDC - Documento Descritivo de Crédito')])]; y = 760
+for line in pairs:
+    toks = []; x = 30
+    for k, v in line:
+        toks.append((x, k)); x += 120
+        if v: toks.append((x, v)); x += 70
+    rows.append((y, toks)); y -= 14
+rows.append((y - 10, [(40, 'Cronograma de prestações (Valores em R$)')]))
+doc('ddc-ficticio.pdf', [rows])
 print('ok')

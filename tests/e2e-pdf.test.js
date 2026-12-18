@@ -42,6 +42,11 @@ const st = (p, fn) => p.evaluate(fn);
   const d = await st(p, () => { const x = MF.session.state.debts.find(q => q.id === 'cons1'); return { r: x.rateMonthlyPct, bal: x.balance, end: x.endYM, ref: x.contractRef, all: JSON.stringify(x) }; });
   ok('extrato BB: taxa, saldo e término atualizados', d.r === 1.5 && d.bal === 10900 && d.end === '2027-12', JSON.stringify(d));
   ok('extrato BB: número completo do contrato não guardado', d.ref === '…6789' && !d.all.includes('123456789'));
+  // DDC (Documento Descritivo de Crédito)
+  await imp('ddc-ficticio.pdf'); await p.waitForSelector('text=Atualizar dívida pelo extrato do banco (DDC)', { timeout: 20000 });
+  await p.locator('.modal select').first().selectOption('fin1'); await p.waitForTimeout(150); await p.click('.modal button:has-text("Atualizar")'); await p.waitForTimeout(400);
+  const dd = await st(p, () => { const x = MF.session.state.debts.find(q => q.id === 'fin1'); return { q: x.payoffQuote, r: x.remaining, n: x.nextDue, rate: x.rateMonthlyPct }; });
+  ok('DDC: dívida atualizada (quitação 30.123,45, 38 parcelas, juros 1,3% a.m.)', dd.q === 30123.45 && dd.r === 38 && dd.n === '2027-01-20' && dd.rate === 1.3, JSON.stringify(dd));
   // Desfazer
   await p.locator('.card:has-text("Importações feitas") tr:has-text("extrato-bb-ficticio.pdf") button:has-text("Desfazer")').click();
   await p.locator('.modal button:has-text("Desfazer importação")').click(); await p.waitForTimeout(300);

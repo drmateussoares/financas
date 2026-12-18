@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado — v1.8.1 (branch `claude/leitores-locais`)
+- **Novo leitor de PDF: DDC — Documento Descritivo de Crédito** (extrato de empréstimo/consignado do Banco do Brasil, inclusive com página girada): parcela, parcelas a vencer, próximo e último vencimento, dia do débito, taxa a.m./a.a., CET, valor financiado/solicitado, soma das parcelas e **valor para quitar hoje** (cotação do banco, com data). Confere internamente se próximo vencimento + parcelas a vencer bate com o último vencimento; avisa parcelas em atraso. Nome, CPF, agência, conta e número completo do contrato não são guardados.
+- Reconhece a dívida também pelo valor da parcela (ex.: consignado de terceiro pago por você).
+- Testes: +5 de PDF (DDC fictício) e +1 no navegador.
+
 ## v1.8.0 — 16/12/2026
 - **Cotações automáticas da B3** (ações, FIIs, BDRs, ETFs) via brapi.dev com token gratuito do usuário (guardado no cofre, mostrado mascarado): 1×/dia ao abrir, opção a cada 30 min no pregão, ou manual. Sem token, só os ativos de teste da brapi.
 - **Criptomoedas** atualizadas sozinhas a cada ~10 min com o app aberto (CoinGecko).
