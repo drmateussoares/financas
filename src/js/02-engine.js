@@ -124,20 +124,44 @@ MF.engine = (() => {
 
   /* ---------------------------- MEDICINA ----------------------------- */
   const medEntriesOf = (s, ym) => s.medEntries.filter(e => U.ymOf(e.date) === ym && e.status !== 'cancelado');
+  /* ---- taxa da maquininha (cartão/Pix) ----
+   * Tabela em assumptions.cardFees (% sobre o bruto): pix, debito, credito1 (à vista), credito2a6, credito7a12.
+   * Cada recebimento pode informar method (pix/dinheiro/debito/credito/transferencia/convenio), installments e feePct (sobrepõe).
+   * Sem forma de pagamento informada (ex.: importado das notas), usa a taxa média. */
+  const FEE_FREE = new Set(['dinheiro', 'transferencia', 'convenio']);
+  function feeTablePct(s, method, n) {
+    const F = (s.assumptions || {}).cardFees || {};
+    if (FEE_FREE.has(method)) return 0;
+    if (method === 'pix') return U.isNum(F.pix) ? F.pix : 0;
+    if (method === 'debito') return U.isNum(F.debito) ? F.debito : null;
+    if (method === 'credito') { const k = Number(n) || 1; const v = k <= 1 ? F.credito1 : k <= 6 ? F.credito2a6 : F.credito7a12; return U.isNum(v) ? v : null; }
+    return null;
+  }
+  /** Taxa média (% do bruto) para meses projetados e recebimentos sem forma de pagamento: média ponderada dos últimos 6 meses lançados; senão, a premissa. */
+  function medFeeAvgPct(s) {
+    const A = s.assumptions || {}; if (A.medCardFeeAuto === false && U.isNum(A.medCardFeeAvgPct)) return { pct: A.medCardFeeAvgPct, src: 'premissa' };
+    const from = U.addM(U.ymNow(), -6); let g = 0, f = 0;
+    for (const e of s.medEntries || []) { if (e.status === 'cancelado' || !e.method || U.ymOf(e.date) < from) continue; const p = U.isNum(e.feePct) ? e.feePct : feeTablePct(s, e.method, e.installments); if (p === null) continue; g += e.gross || 0; f += (e.gross || 0) * p; }
+    if (g > 0) return { pct: f / g, src: 'histórico (6 meses)' };
+    return { pct: U.isNum(A.medCardFeeAvgPct) ? A.medCardFeeAvgPct : 0, src: U.isNum(A.medCardFeeAvgPct) ? 'premissa' : 'não informada' };
+  }
+  function entryFeePct(s, e, avg) { if (U.isNum(e.feePct)) return e.feePct; if (e.method) { const t = feeTablePct(s, e.method, e.installments); if (t !== null) return t; } return (avg || medFeeAvgPct(s)).pct; }
+  function entryNet(s, e, avg) { const tax = U.isNum(e.taxPct) ? e.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct); const fee = entryFeePct(s, e, avg) / 100; return { tax: (e.gross || 0) * tax, fee: (e.gross || 0) * fee, net: (e.gross || 0) * (1 - tax - fee) }; }
   function medFor(s, ym, scenario, startYM) {
     const A = s.assumptions, tax = pctv(A.medTaxPct);
     const ents = medEntriesOf(s, ym);
+    const avg = medFeeAvgPct(s);
     if (ents.length) {
-      const gross = U.sum(ents, e => e.gross); const t = U.sum(ents, e => e.gross * (U.isNum(e.taxPct) ? e.taxPct / 100 : tax));
-      return { gross, tax: t, net: gross - t, source: 'lançado', received: U.sum(ents.filter(e => e.status === 'recebido'), e => e.gross) };
+      const gross = U.sum(ents, e => e.gross); const parts = ents.map(e => entryNet(s, e, avg)); const t = U.sum(parts, x => x.tax), fee = U.sum(parts, x => x.fee);
+      return { gross, tax: t, fee, net: gross - t - fee, source: 'lançado', received: U.sum(ents.filter(e => e.status === 'recebido'), e => e.gross) };
     }
     const sc = scenario || A.medScenario || 'real';
     let base = A.medScenarios[sc];
     if (!U.isNum(base)) base = sc === 'real' ? s.medBaseline.monthlyGross : null;
-    if (!U.isNum(base)) return { gross: 0, tax: 0, net: 0, source: 'sem dado' };
+    if (!U.isNum(base)) return { gross: 0, tax: 0, fee: 0, net: 0, source: 'sem dado' };
     const k = yearSteps(startYM || U.ymNow(), ym, null);
-    const gross = base * Math.pow(1 + pctv(A.medGrowthPct), k);
-    return { gross, tax: gross * tax, net: gross * (1 - tax), source: 'cenário ' + sc };
+    const gross = base * Math.pow(1 + pctv(A.medGrowthPct), k); const fee = gross * avg.pct / 100;
+    return { gross, tax: gross * tax, fee, net: gross * (1 - tax) - fee, source: 'cenário ' + sc };
   }
   /** Receita recorrente (ex.: parcerias sem nota): vale como previsão só para meses FUTUROS; o mês atual usa os lançamentos reais. */
   const recurringOn = (e, ym) => e.repeat === 'mensal' && e.status !== 'cancelado' && ym > U.ymNow() && ym >= U.ymOf(e.date) && (!e.untilYM || ym <= e.untilYM);
@@ -218,7 +242,7 @@ MF.engine = (() => {
     const outflow = exp.net + debts.total + cons.total + cards.total + variable;
     const result = inflow - outflow;
     const tax = pctv(A.medTaxPct);
-    const medNeededGross = Math.max(0, (outflow - sal.net - extras) / (1 - tax));
+    const medNeededGross = Math.max(0, (outflow - sal.net - extras) / (1 - tax - medFeeAvgPct(s).pct / 100));
     return { ym, sal, med, extras, exp, debts, cons, cards, variable, inflow, outflow, result, medNeededGross, partnerShare: exp.partner };
   }
 
@@ -282,7 +306,7 @@ MF.engine = (() => {
         if (U.ymOf(e.date) === ym && e.status !== 'cancelado' && e.status !== 'recebido') add(e.date, `extra:${e.id}`, e.desc + (e.status === 'previsto' ? ' (previsto)' : ''), e.value, 'renda');
       }
       const ents = medEntriesOf(s, ym);
-      if (ents.length) { for (const e of ents) if (e.status !== 'recebido') add(e.date, `med:${e.id}`, `Medicina: ${e.source || e.type || 'receita'} (prevista)`, e.gross * (1 - (U.isNum(e.taxPct) ? e.taxPct / 100 : pctv(s.assumptions.medTaxPct))), 'renda'); }
+      if (ents.length) { const avg = medFeeAvgPct(s); for (const e of ents) if (e.status !== 'recebido') add(e.date, `med:${e.id}`, `Medicina: ${e.source || e.type || 'receita'} (prevista)`, entryNet(s, e, avg).net, 'renda'); }
       else {
         const m = medFor(s, ym, null, startYM);
         if (m.net > 0) {
@@ -518,5 +542,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

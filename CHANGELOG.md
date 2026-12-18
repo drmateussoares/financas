@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado — v1.9.0 (branch `claude/taxa-maquininha`)
+- **Taxa da maquininha nos ganhos da medicina**: tabela de taxas (Pix, débito, crédito à vista, 2–6x, 7–12x) em Rendas → Medicina; cada recebimento tem forma de pagamento e parcelas (e pode sobrepor a taxa). Líquido = bruto − imposto − taxa.
+- Meses projetados e recebimentos sem forma de pagamento (ex.: importados das notas) usam a **taxa média**: calculada sozinha dos últimos 6 meses de lançamentos com forma de pagamento, ou a premissa digitada (com "voltar ao automático").
+- Lucro efetivo da medicina, liquidez diária, projeções e "faturamento de equilíbrio" passam a descontar a taxa.
+- Testes: +10 no motor (valores à mão) e +3 no navegador.
+
 ## servidor v0.1.0 — 18/12/2026
 - `server/`: servidor sem dependências (Node ≥ 18): pareamento de aparelhos por código, leitura de PDF/imagem por IA (Haiku → Sonnet se a conferência falhar), cofre cifrado com controle de conflito e histórico, CORS só para o app, limite de uso, remoção de CPF/CNPJ/cartão da resposta, nada do arquivo é gravado.
 - `server/install.sh`: instalação idempotente no Ubuntu 24.04 (Lightsail) com HTTPS automático (Caddy), serviço isolado (systemd), firewall, atualizações de segurança, comandos `mfin-chave`, `mfin-codigo`, `mfin-atualizar` e atualização diária a partir da `main` (só quando `server/` muda e os testes passam).
