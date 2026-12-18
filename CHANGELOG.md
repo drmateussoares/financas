@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — servidor v0.1.1 (branch `claude/caddy-fix`)
+## servidor v0.1.1 — 18/12/2026
 - Corrige o Caddyfile gerado pelo instalador: blocos abertos e fechados na mesma linha (`request_body { … }`, `log { … }`) eram recusados pelo Caddy 2.6 do Ubuntu, e o HTTPS não subia.
 - O instalador agora roda `caddy validate` antes de reiniciar o Caddy e mostra o erro, se houver.
 - Testes: +2 em `server/test.mjs` (formato do Caddyfile e validação antes do reinício).
