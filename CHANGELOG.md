@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.8.1 (branch `claude/leitores-locais`)
+## v1.8.1 — 17/12/2026
 - **Novo leitor de PDF: DDC — Documento Descritivo de Crédito** (extrato de empréstimo/consignado do Banco do Brasil, inclusive com página girada): parcela, parcelas a vencer, próximo e último vencimento, dia do débito, taxa a.m./a.a., CET, valor financiado/solicitado, soma das parcelas e **valor para quitar hoje** (cotação do banco, com data). Confere internamente se próximo vencimento + parcelas a vencer bate com o último vencimento; avisa parcelas em atraso. Nome, CPF, agência, conta e número completo do contrato não são guardados.
 - Reconhece a dívida também pelo valor da parcela (ex.: consignado de terceiro pago por você).
 - Testes: +5 de PDF (DDC fictício) e +1 no navegador.
