@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — servidor v0.1.2 (branch `claude/servidor-gravacao-fila`)
+## servidor v0.1.2 — 18/12/2026
 - Gravações do servidor em fila, com nome temporário único: duas gravações simultâneas (ex.: "último acesso" do aparelho) não disputam mais o mesmo arquivo. Era isso que fazia um teste falhar de vez em quando no servidor real (sobrava um `.tmp` no momento da conferência).
 - O instalador ignora o `\r` e espaços que a caixa "Paste into terminal" acrescenta ao domínio.
 - Testes: +2 (gravações concorrentes sem `.tmp`; filtro do domínio); 10 execuções seguidas sem falha.
