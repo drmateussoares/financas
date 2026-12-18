@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Instalação do servidor do Meu Financeiro num Ubuntu 24.04 (AWS Lightsail).
 # Uso (no terminal do servidor):
-#   curl -fsSL https://raw.githubusercontent.com/drmateussoares/financas/<TAG>/server/install.sh | sudo bash -s -- financas-api.drmateussoares.com
+#   curl -fsSL https://raw.githubusercontent.com/drmateussoares/financas/main/server/install.sh | sudo bash -s -- financas-api.drmateussoares.com
 # Pode ser executado de novo sem problema (idempotente).
 set -euo pipefail
 
-DOMAIN="${1:-}"; TAG="${MFIN_TAG:-}"; REPO="https://github.com/drmateussoares/financas.git"
+DOMAIN="${1:-}"; REPO="https://github.com/drmateussoares/financas.git"
 [ -n "$DOMAIN" ] || { echo "Informe o domínio. Ex.: sudo bash install.sh financas-api.drmateussoares.com"; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo."; exit 1; }
 echo "==> Instalando para $DOMAIN"
@@ -25,13 +25,10 @@ install -d -m 755 /opt/mfin
 install -d -m 700 /etc/mfin
 [ -f /etc/mfin/env ] || { printf 'ANTHROPIC_API_KEY=\nMFIN_ALLOWED_ORIGIN=https://drmateussoares.github.io\nMFIN_DATA_DIR=/var/lib/mfin\nPORT=8787\n' > /etc/mfin/env; chmod 600 /etc/mfin/env; }
 
-# código (somente versões marcadas server-v*)
-if [ ! -d /opt/mfin/repo/.git ]; then git clone --quiet "$REPO" /opt/mfin/repo; fi
-cd /opt/mfin/repo && git fetch --quiet --tags --force
-[ -n "$TAG" ] || TAG=$(git tag -l 'server-v*' --sort=-v:refname | head -1)
-[ -n "$TAG" ] || { echo "Nenhuma versão server-v* publicada ainda."; exit 1; }
-git -c advice.detachedHead=false checkout --quiet "$TAG"
-echo "==> Versão $TAG"
+# código: segue a branch main (que só muda com aprovação do dono)
+if [ ! -d /opt/mfin/repo/.git ]; then git clone --quiet --branch main "$REPO" /opt/mfin/repo; fi
+cd /opt/mfin/repo && git fetch --quiet origin main && git -c advice.detachedHead=false checkout --quiet origin/main
+echo "==> Versão $(cat server/VERSION) ($(git rev-parse --short HEAD))"
 node server/test.mjs >/tmp/mfin-test.log 2>&1 || { echo "Os testes do servidor falharam; veja /tmp/mfin-test.log"; exit 1; }
 
 # serviço com isolamento
@@ -94,13 +91,14 @@ sudo systemctl restart mfin && echo "Chave gravada e servidor reiniciado."
 EOF
 cat > /usr/local/bin/mfin-atualizar <<'EOF'
 #!/usr/bin/env bash
-# Atualiza para a versão server-v* mais nova, só se os testes passarem.
+# Atualiza quando a pasta server/ mudou na main — e só se os testes passarem.
 set -e
-cd /opt/mfin/repo && git fetch --quiet --tags --force
-NEW=$(git tag -l 'server-v*' --sort=-v:refname | head -1); CUR=$(git describe --tags --exact-match 2>/dev/null || echo none)
-[ "$NEW" != "$CUR" ] || exit 0
+cd /opt/mfin/repo && git fetch --quiet origin main
+CUR=$(git rev-parse HEAD); NEW=$(git rev-parse origin/main)
+[ "$CUR" != "$NEW" ] || exit 0
+if git diff --quiet "$CUR" "$NEW" -- server/; then git -c advice.detachedHead=false checkout --quiet "$NEW"; exit 0; fi
 git -c advice.detachedHead=false checkout --quiet "$NEW"
-if node server/test.mjs >/tmp/mfin-test.log 2>&1; then systemctl restart mfin; echo "Atualizado para $NEW"; else git checkout --quiet "$CUR"; echo "Testes falharam; mantida $CUR"; fi
+if node server/test.mjs >/tmp/mfin-test.log 2>&1; then systemctl restart mfin; echo "Atualizado para $(cat server/VERSION)"; else git -c advice.detachedHead=false checkout --quiet "$CUR"; echo "Testes falharam; mantida a versão anterior"; fi
 EOF
 chmod 755 /usr/local/bin/mfin-codigo /usr/local/bin/mfin-chave /usr/local/bin/mfin-atualizar
 

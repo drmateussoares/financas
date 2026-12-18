@@ -19,6 +19,6 @@ Correções de dados do usuário **não** passam pelo repositório: o agente ger
 
 ## Servidor (Fase B)
 - Código em `server/` (Node ≥ 18, **sem dependências externas**). Testes: `node server/test.mjs` (IA simulada).
-- O servidor instalado só roda versões marcadas `server-v*`. Criar uma tag `server-v*` = publicar no servidor: **só com aprovação do dono**.
+- O servidor instalado segue a `main` (atualiza sozinho quando `server/` muda e os testes passam). Merge na `main` = publicar no servidor: **só com aprovação do dono**. Incremente `server/VERSION` a cada mudança.
 - Nunca grave no repositório a chave da IA nem tokens de aparelho. A chave fica em `/etc/mfin/env` (600) no servidor, gravada pelo dono com `sudo mfin-chave`.
 - O servidor nunca recebe a senha do cofre: só o cofre já cifrado e, para leitura por IA, o arquivo enviado (não é gravado).

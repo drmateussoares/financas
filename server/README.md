@@ -18,7 +18,7 @@
 - A chave da IA fica em `/etc/mfin/env` (permissão 600). Ela é gravada com `sudo mfin-chave`, sem aparecer na tela.
 - O serviço roda com usuário próprio, sem privilégios e isolado (systemd).
 - Firewall com só as portas 22, 80 e 443 abertas, e atualizações de segurança automáticas do Ubuntu.
-- O servidor só instala versões marcadas `server-v*`, e só depois de os testes passarem.
+- O servidor só instala o que está na `main` (que só muda com a aprovação do dono), e só depois de os testes passarem.
 - Nenhuma dependência externa de Node.js.
 
 ## Custos
@@ -41,7 +41,7 @@
 4. **DNS:** no painel do domínio `drmateussoares.com`, crie o registro `A` para `financas-api` apontando para o IP fixo.
 5. **Instalar:** no Lightsail, clique em "Conectar usando SSH" e cole:
    ```
-   curl -fsSL https://raw.githubusercontent.com/drmateussoares/financas/server-v0.1.0/server/install.sh | sudo bash -s -- financas-api.drmateussoares.com
+   curl -fsSL https://raw.githubusercontent.com/drmateussoares/financas/main/server/install.sh | sudo bash -s -- financas-api.drmateussoares.com
    ```
 6. **Gravar a chave da IA:**
    - no Claude Console, crie a chave (Chaves → Criar chave, nome `meu-financeiro-servidor`);
@@ -51,6 +51,6 @@
 
 ## Manutenção
 
-- **Atualizar:** é automático, todo dia às 04:30, para a versão `server-v*` mais nova, e só se os testes passarem. Para forçar: `sudo mfin-atualizar`.
+- **Atualizar:** é automático, todo dia às 04:30, quando a pasta `server/` muda na `main`, e só se os testes passarem. Para forçar: `sudo mfin-atualizar`.
 - **Ver se está rodando:** `systemctl status mfin`.
 - **Trocar a chave da IA:** gere outra no Console, rode `sudo mfin-chave` e apague a antiga no Console.

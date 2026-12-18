@@ -2,7 +2,7 @@
 
 ## servidor v0.1.0 — 18/12/2026
 - `server/`: servidor sem dependências (Node ≥ 18): pareamento de aparelhos por código, leitura de PDF/imagem por IA (Haiku → Sonnet se a conferência falhar), cofre cifrado com controle de conflito e histórico, CORS só para o app, limite de uso, remoção de CPF/CNPJ/cartão da resposta, nada do arquivo é gravado.
-- `server/install.sh`: instalação idempotente no Ubuntu 24.04 (Lightsail) com HTTPS automático (Caddy), serviço isolado (systemd), firewall, atualizações de segurança, comandos `mfin-chave`, `mfin-codigo`, `mfin-atualizar` e atualização diária só de versões `server-v*` testadas.
+- `server/install.sh`: instalação idempotente no Ubuntu 24.04 (Lightsail) com HTTPS automático (Caddy), serviço isolado (systemd), firewall, atualizações de segurança, comandos `mfin-chave`, `mfin-codigo`, `mfin-atualizar` e atualização diária a partir da `main` (só quando `server/` muda e os testes passam).
 - Testes: `server/test.mjs` (24, IA simulada), no CI.
 
 ## v1.8.1 — 17/12/2026
