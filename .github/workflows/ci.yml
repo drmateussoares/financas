@@ -27,6 +27,7 @@ jobs:
       - name: Testes do motor financeiro
         run: node tests/engine.test.js
           node tests/pdf.test.mjs
+          node server/test.mjs
       - name: Testes de navegador
         run: |
           npm i --no-save playwright@1

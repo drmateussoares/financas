@@ -1,0 +1,62 @@
+// Testes do servidor (sem internet: a IA é simulada). Uso: node server/test.mjs
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp, newSetupCode } from './server.mjs';
+import { sanitize, checkResult } from './extract-schema.mjs';
+
+let n = 0, fails = 0; const ok = (name, c, x = '') => { n++; if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + name + (c ? '' : ' — ' + x)); };
+const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mfin-'));
+const ORIGIN = 'https://drmateussoares.github.io';
+const calls = []; let replies = [];
+const fakeFetch = async (url, opt) => { const body = JSON.parse(opt.body); calls.push({ url, model: body.model, key: opt.headers['x-api-key'], hasDoc: !!body.messages[0].content.find(c => c.type === 'document' || c.type === 'image') });
+  const r = replies.shift(); return { ok: r.status ? false : true, status: r.status || 200, json: async () => r.status ? { error: { type: r.type || 'x' } } : { content: [{ type: 'tool_use', name: 'dados_do_documento', input: r }], usage: { input_tokens: 1000, output_tokens: 200 } } }; };
+const logs = [];
+const app = createApp({ dataDir: dir, origin: ORIGIN, apiKey: 'sk-teste', fetch: fakeFetch, log: (...a) => logs.push(a.join(' ')) });
+const srv = http.createServer(app); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
+const req = async (p, { method = 'GET', body, token, origin = ORIGIN, headers = {} } = {}) => { const r = await fetch(base + p, { method, headers: { 'content-type': 'application/json', origin, ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, j: await r.json().catch(() => null), h: r.headers }; };
+
+ok('health responde e informa IA configurada', (await req('/health')).j.ai === true);
+ok('origem de outro site é recusada', (await req('/health', { origin: 'https://site-malicioso.example' })).status === 403);
+ok('sem pareamento: /v1/extract recusa', (await req('/v1/extract', { method: 'POST', body: {} })).status === 401);
+const code = await newSetupCode(dir);
+ok('código de pareamento no formato XXXXX-XXXXX', /^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(code), code);
+ok('código errado é recusado', (await req('/v1/pair', { method: 'POST', body: { code: 'AAAAA-AAAAA' } })).status === 401);
+const p = await req('/v1/pair', { method: 'POST', body: { code, name: 'iPhone' } });
+ok('código certo pareia e devolve token', p.status === 200 && p.j.token.length >= 40, JSON.stringify(p.j));
+const T = p.j.token;
+const devs = JSON.parse(await fs.readFile(path.join(dir, 'devices.json'), 'utf8'));
+ok('servidor guarda só o hash do token', !JSON.stringify(devs).includes(T));
+// leitura por IA
+const pdf = Buffer.from('%PDF-1.4 fictício '.repeat(20)).toString('base64');
+replies = [
+  { kind: 'fatura_cartao', confidence: 0.9, notes: '', card_invoice: { total: 300, current_charges_total: 300, items: [{ date: '2027-01-05', desc: 'MERCADO', amount: 100 }, { date: '2027-01-06', desc: 'POSTO', amount: 150 }] } }, // soma 250 ≠ 300 → refaz
+  { kind: 'fatura_cartao', confidence: 0.95, notes: 'CPF 123.456.789-09 no rodapé', card_invoice: { total: 300, current_charges_total: 300, items: [{ date: '2027-01-05', desc: 'MERCADO', amount: 100 }, { date: '2027-01-06', desc: 'POSTO', amount: 150 }, { date: '2027-01-07', desc: 'FARMACIA', amount: 50 }, { date: '2027-01-10', desc: 'PAGAMENTO', amount: -900, is_payment: true }] } },
+];
+const x = await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'application/pdf', data: pdf, name: 'fatura.pdf' } });
+ok('extração: soma não bateu no modelo rápido → refaz com o mais forte', x.status === 200 && calls.length === 2 && calls[0].model === 'claude-haiku-5-5' && calls[1].model === 'claude-sonnet-5-5' && x.j.model === 'claude-sonnet-5-5', JSON.stringify([calls, x.j && x.j.model]));
+ok('extração: conferência final OK (soma = total)', x.j.check.ok === true, JSON.stringify(x.j.check));
+ok('extração: CPF que escapou é removido', !JSON.stringify(x.j.result).includes('123.456.789-09') && x.j.result.notes.includes('[removido]'));
+ok('chave da IA vai só para a Anthropic', calls.every(c => c.key === 'sk-teste' && c.url === 'https://api.anthropic.com/v1/messages' && c.hasDoc));
+const files = await fs.readdir(dir);
+ok('o arquivo enviado NÃO é gravado no servidor', files.every(f => ['devices.json'].includes(f)), files.join(','));
+ok('log não contém conteúdo do documento', logs.every(l => !l.includes('MERCADO') && !l.includes('PDF')), logs.join(' | '));
+replies = [{ status: 500 }, { status: 500 }];
+ok('IA fora do ar → mensagem clara', (await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'application/pdf', data: pdf } })).j.error.includes('não conseguiu'));
+ok('tipo de arquivo não aceito', (await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'text/html', data: pdf } })).status === 415);
+// cofre
+ok('cofre vazio → 404', (await req('/v1/vault', { token: T })).status === 404);
+ok('recusa cofre que não é envelope cifrado', (await req('/v1/vault', { method: 'PUT', token: T, body: { qualquer: 1 } })).status === 400);
+const v1 = await req('/v1/vault', { method: 'PUT', token: T, body: { format: 'mfin-backup', box: 'AAAA' } });
+ok('grava cofre cifrado e devolve etag', v1.status === 200 && v1.j.etag);
+ok('conflito quando outro aparelho já mudou', (await req('/v1/vault', { method: 'PUT', token: T, headers: { 'if-match': 'velho' }, body: { format: 'mfin-backup', box: 'BBBB' } })).status === 409);
+const v2 = await req('/v1/vault', { method: 'PUT', token: T, headers: { 'if-match': v1.j.etag }, body: { format: 'mfin-backup', box: 'CCCC' } });
+ok('atualiza com etag correto e guarda versão anterior', v2.status === 200 && JSON.parse(await fs.readFile(path.join(dir, 'vault-history.json'), 'utf8'))[0].box === 'AAAA');
+ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
+// funções puras
+ok('sanitize remove CNPJ e cartão', !/11\.222\.333\/0001-81|4111 1111 1111 1111/.test(JSON.stringify(sanitize({ a: 'CNPJ 11.222.333/0001-81', b: 'cartão 4111 1111 1111 1111' }))));
+ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 103 } }).ok && !checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 110 } }).ok);
+ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
+srv.close(); await fs.rm(dir, { recursive: true, force: true });
+console.log(`\n${n - fails}/${n} testes do servidor passaram`); process.exit(fails ? 1 : 0);

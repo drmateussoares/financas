@@ -1,0 +1,79 @@
+// Esquema que a IA deve preencher. Mesmo formato para todos os documentos; cada tipo usa a sua parte.
+// Regra de ouro: dado ausente = null. Nada de nome, CPF, CNPJ completo, conta ou endereço.
+
+const num = { type: ['number', 'null'] }, str = { type: ['string', 'null'] }, date = { type: ['string', 'null'], description: 'AAAA-MM-DD' }, ym = { type: ['string', 'null'], description: 'AAAA-MM' };
+
+export const EXTRACT_TOOL = {
+  name: 'dados_do_documento',
+  description: 'Devolve os dados financeiros extraídos do documento, sem dados pessoais.',
+  input_schema: {
+    type: 'object', additionalProperties: false,
+    required: ['kind', 'confidence', 'notes'],
+    properties: {
+      kind: { type: 'string', enum: ['fatura_cartao', 'extrato_emprestimo', 'contracheque', 'guia_imposto', 'informe_rendimentos', 'extrato_bancario', 'nota_fiscal', 'boleto', 'outro'] },
+      issuer: { ...str, description: 'Instituição/órgão emissor (ex.: Itaú, Banco do Brasil, Receita Federal). Nunca nome de pessoa.' },
+      confidence: { type: 'number', description: '0 a 1: quão seguro você está da leitura' },
+      notes: { type: 'string', description: 'Observações curtas em português (o que não foi possível ler, ambiguidades).' },
+      card_invoice: { type: ['object', 'null'], properties: {
+        due_date: date, closing_date: date, total: num, current_charges_total: { ...num, description: 'Soma dos lançamentos do mês (sem pagamentos)' },
+        card_last4: str, minimum_payment: num, revolving_rate_monthly_pct: num,
+        items: { type: 'array', items: { type: 'object', properties: { date, desc: str, amount: num, installment_k: { type: ['integer', 'null'] }, installment_n: { type: ['integer', 'null'] }, category_hint: str, is_payment: { type: 'boolean' } } } },
+        future_installments: { type: 'array', description: 'Quadro de parcelas das próximas faturas, se houver', items: { type: 'object', properties: { ym, desc: str, amount: num } } } } },
+      loan: { type: ['object', 'null'], properties: {
+        modality: str, contract_last4: str, payment: num, remaining: { type: ['integer', 'null'] }, total_installments: { type: ['integer', 'null'] }, next_due: date, last_due: date, due_day: { type: ['integer', 'null'] },
+        rate_monthly_pct: num, rate_annual_pct: num, cet_monthly_pct: num, cet_annual_pct: num, principal: num, released: num, payoff_value: num, payoff_date: date, late_installments: { type: ['integer', 'null'] }, system: str } },
+      payslip: { type: ['object', 'null'], properties: {
+        comp: ym, kind: { type: ['string', 'null'], enum: ['mensal', 'natalina', 'ferias', 'outro', null] }, gross: num, deductions: num, net: num, pay_date: date,
+        items: { type: 'array', items: { type: 'object', properties: { code: str, desc: str, type: { type: ['string', 'null'], enum: ['R', 'D', null] }, value: num, prazo: str } } } } },
+      tax: { type: ['object', 'null'], properties: {
+        tax_type: { ...str, description: 'DARF, DAS, ISS, IPTU, IPVA, GPS/INSS, carnê-leão, etc.' }, revenue_code: str, competence: ym, due_date: date, principal: num, fine: num, interest: num, total: num, taxpayer_type: { type: ['string', 'null'], enum: ['PF', 'PJ', null] }, paid: { type: ['boolean', 'null'] }, payment_date: date } },
+      income_report: { type: ['object', 'null'], properties: {
+        year: { type: ['integer', 'null'] }, payer_type: str, taxable_income: num, withheld_tax: num, social_security: num, thirteenth_salary: num, thirteenth_tax: num, exempt_income: num, exclusive_taxation: num } },
+      bank_statement: { type: ['object', 'null'], properties: {
+        period_start: date, period_end: date, opening_balance: num, closing_balance: num,
+        transactions: { type: 'array', items: { type: 'object', properties: { date, desc: str, amount: num, dir: { type: 'string', enum: ['entrada', 'saida'] } } } } } },
+      invoice: { type: ['object', 'null'], properties: { number: str, issue_date: date, gross: num, net: num, iss: num, status: str } },
+      bill: { type: ['object', 'null'], description: 'Boleto/conta (luz, água, internet, condomínio…)', properties: { category: str, due_date: date, amount: num, reference: ym } },
+    },
+  },
+};
+
+export const PROMPT = `Você extrai dados financeiros de documentos brasileiros para um app de finanças pessoais.
+Regras:
+1. Identifique o tipo do documento (kind) e preencha SOMENTE a seção correspondente; as demais ficam null.
+2. Copie os valores exatamente como aparecem (R$ 1.234,56 → 1234.56). Datas em AAAA-MM-DD; competência em AAAA-MM.
+3. Se um valor não estiver no documento, use null. NUNCA invente, estime ou complete valores.
+4. NÃO inclua nome de pessoas, CPF, CNPJ completo, RG, endereço, agência, conta ou número completo de cartão/contrato (no máximo os 4 últimos dígitos).
+5. Em faturas: liste cada lançamento do mês em items (pagamentos com is_payment=true); "Parcela 3/10" ou "03/10" → installment_k=3, installment_n=10. Não misture o quadro de próximas faturas com os lançamentos do mês.
+6. Em extratos de empréstimo: parcelas "em ser"/"a vencer" = remaining; "saldo para liquidação/quitação" = payoff_value.
+7. Em notes, diga em português o que ficou ilegível ou duvidoso.
+Use a ferramenta dados_do_documento para responder.`;
+
+/* ---- remove qualquer dado pessoal que tenha escapado ---- */
+const PII = [/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, /\b(?:\d[ -]?){13,19}\b/g];
+export function sanitize(v) {
+  if (typeof v === 'string') { let s = v; for (const re of PII) s = s.replace(re, '[removido]'); return s.slice(0, 500); }
+  if (Array.isArray(v)) return v.slice(0, 2000).map(sanitize);
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = sanitize(x); return o; }
+  return v;
+}
+
+/** Conferências automáticas; se falharem, o servidor tenta o modelo mais forte. */
+export function checkResult(r) {
+  const issues = []; const close = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
+  if (!r || typeof r !== 'object' || !r.kind) return { ok: false, issues: ['sem tipo'] };
+  if (r.kind === 'fatura_cartao' && r.card_invoice) {
+    const it = (r.card_invoice.items || []).filter(i => !i.is_payment && typeof i.amount === 'number');
+    const s = it.reduce((a, i) => a + i.amount, 0), ref = r.card_invoice.current_charges_total ?? r.card_invoice.total;
+    if (typeof ref === 'number' && it.length && !close(s, ref, Math.max(0.05, ref * 0.002))) issues.push(`soma dos lançamentos (${s.toFixed(2)}) ≠ total (${ref})`);
+  }
+  if (r.kind === 'contracheque' && r.payslip) {
+    const p = r.payslip, its = p.items || []; const R = its.filter(i => i.type === 'R').reduce((a, i) => a + (i.value || 0), 0), D = its.filter(i => i.type === 'D').reduce((a, i) => a + (i.value || 0), 0);
+    if (typeof p.gross === 'number' && its.length && !close(R, p.gross)) issues.push('rubricas ≠ bruto');
+    if (typeof p.gross === 'number' && typeof p.deductions === 'number' && typeof p.net === 'number' && !close(p.gross - p.deductions, p.net)) issues.push('bruto − descontos ≠ líquido');
+  }
+  if (r.kind === 'guia_imposto' && r.tax) { const t = r.tax; if ([t.principal, t.total].every(x => typeof x === 'number') && !close((t.principal || 0) + (t.fine || 0) + (t.interest || 0), t.total)) issues.push('principal + multa + juros ≠ total'); }
+  if (r.kind === 'extrato_emprestimo' && r.loan) { const l = r.loan; if (l.next_due && l.last_due && l.remaining) { const [y1, m1] = l.next_due.split('-').map(Number), [y2, m2] = l.last_due.split('-').map(Number); if ((y2 - y1) * 12 + (m2 - m1) + 1 !== l.remaining) issues.push('parcelas a vencer não batem com as datas'); } }
+  if (typeof r.confidence === 'number' && r.confidence < 0.6) issues.push('baixa confiança');
+  return { ok: issues.length === 0, issues };
+}

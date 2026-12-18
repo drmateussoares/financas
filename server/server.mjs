@@ -1,0 +1,144 @@
+// Servidor do Meu Financeiro — Fase B.
+// Sem dependências externas (só Node.js ≥ 22): menos risco de cadeia de suprimentos.
+//
+// O que faz:
+//   • POST /v1/pair      — pareia um aparelho com o código de instalação e devolve um token de aparelho
+//   • POST /v1/extract   — recebe um PDF/imagem, pede à IA os dados estruturados e devolve o JSON.
+//                          O arquivo NÃO é gravado em disco; o log não guarda conteúdo.
+//   • GET/PUT /v1/vault  — guarda o cofre JÁ CRIPTOGRAFADO no aparelho (o servidor não tem a senha)
+//   • GET /health
+//
+// Configuração por variáveis de ambiente (arquivo /etc/mfin/env, permissão 600):
+//   ANTHROPIC_API_KEY, MFIN_DATA_DIR, MFIN_ALLOWED_ORIGIN, PORT, MFIN_MODEL_FAST, MFIN_MODEL_STRONG
+
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { EXTRACT_TOOL, PROMPT, sanitize, checkResult } from './extract-schema.mjs';
+
+export function createApp(cfg = {}) {
+  const C = {
+    dataDir: cfg.dataDir || process.env.MFIN_DATA_DIR || '/var/lib/mfin',
+    origin: cfg.origin || process.env.MFIN_ALLOWED_ORIGIN || 'https://drmateussoares.github.io',
+    apiKey: cfg.apiKey ?? process.env.ANTHROPIC_API_KEY ?? '',
+    fast: cfg.fast || process.env.MFIN_MODEL_FAST || 'claude-haiku-5-5',
+    strong: cfg.strong || process.env.MFIN_MODEL_STRONG || 'claude-sonnet-5-5',
+    fetch: cfg.fetch || globalThis.fetch,
+    maxBytes: cfg.maxBytes || 12 * 1024 * 1024, // corpo JSON com o arquivo em base64
+    extractPerHour: cfg.extractPerHour || 60,
+    log: cfg.log || ((...a) => console.log(new Date().toISOString(), ...a)),
+  };
+  const file = n => path.join(C.dataDir, n);
+  const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+  const readJSON = async (n, d) => { try { return JSON.parse(await fs.readFile(file(n), 'utf8')); } catch { return d; } };
+  const writeJSON = async (n, v) => { await fs.mkdir(C.dataDir, { recursive: true, mode: 0o700 }); const t = file(n) + '.' + process.pid + '.tmp'; await fs.writeFile(t, JSON.stringify(v), { mode: 0o600 }); await fs.rename(t, file(n)); };
+
+  /* ---------------- aparelhos (pareamento por código de instalação) ---------------- */
+  // devices.json: { setupHash, setupTries, devices: [{ id, name, tokenHash, createdAt, lastSeen }] }
+  async function auth(req) {
+    const m = /^Bearer\s+([A-Za-z0-9_-]{40,})$/.exec(req.headers.authorization || ''); if (!m) return null;
+    const db = await readJSON('devices.json', { devices: [] }); const h = sha(m[1]);
+    const d = (db.devices || []).find(x => crypto.timingSafeEqual(Buffer.from(x.tokenHash), Buffer.from(h)));
+    if (d) { d.lastSeen = new Date().toISOString(); writeJSON('devices.json', db).catch(() => {}); }
+    return d || null;
+  }
+  async function pair(body) {
+    const db = await readJSON('devices.json', { devices: [] });
+    if (!db.setupHash) return [403, { error: 'Pareamento desativado. Gere um novo código no servidor (mfin-codigo).' }];
+    if ((db.setupTries || 0) >= 10) return [429, { error: 'Muitas tentativas. Gere um novo código no servidor (mfin-codigo).' }];
+    const code = String(body.code || '').replace(/\s|-/g, '').toUpperCase();
+    if (!code || sha(code) !== db.setupHash) { db.setupTries = (db.setupTries || 0) + 1; await writeJSON('devices.json', db); return [401, { error: 'Código inválido.' }]; }
+    const token = crypto.randomBytes(32).toString('base64url');
+    const dev = { id: crypto.randomUUID(), name: String(body.name || 'aparelho').slice(0, 60), tokenHash: sha(token), createdAt: new Date().toISOString() };
+    db.devices = [...(db.devices || []), dev].slice(-10); db.setupTries = 0;
+    if (db.devices.length >= (db.maxDevices || 5)) delete db.setupHash; // fecha o pareamento ao atingir o limite
+    await writeJSON('devices.json', db);
+    return [200, { token, device: { id: dev.id, name: dev.name } }];
+  }
+
+  /* ---------------- limite de uso por aparelho ---------------- */
+  const hits = new Map();
+  const limited = (key, perHour) => { const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < 3600e3); if (arr.length >= perHour) return true; arr.push(now); hits.set(key, arr); return false; };
+
+  /* ---------------- IA ---------------- */
+  const MIME = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  async function callModel(model, mime, data, hint) {
+    const block = mime === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: mime, data } } : { type: 'image', source: { type: 'base64', media_type: mime, data } };
+    const r = await C.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': C.apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model, max_tokens: 8000, tools: [EXTRACT_TOOL], tool_choice: { type: 'tool', name: EXTRACT_TOOL.name },
+        messages: [{ role: 'user', content: [block, { type: 'text', text: PROMPT + (hint ? `\nDica do usuário sobre o documento: ${String(hint).slice(0, 200)}` : '') }] }] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error((j.error && j.error.type) || 'erro_ia_' + r.status); e.status = r.status; throw e; }
+    const tu = (j.content || []).find(c => c.type === 'tool_use');
+    if (!tu) throw new Error('resposta_sem_dados');
+    return { data: tu.input, usage: j.usage || {} };
+  }
+  async function extract(body) {
+    if (!C.apiKey) return [503, { error: 'Leitura por IA não configurada no servidor.' }];
+    const mime = String(body.mime || ''); const data = String(body.data || '');
+    if (!MIME.has(mime)) return [415, { error: 'Envie PDF ou imagem (JPG, PNG, WEBP).' }];
+    if (!/^[A-Za-z0-9+/=]+$/.test(data) || data.length < 100) return [400, { error: 'Arquivo inválido.' }];
+    let used = C.fast, out, usage = [];
+    try {
+      out = await callModel(C.fast, mime, data, body.hint); usage.push({ model: C.fast, ...out.usage });
+      const chk = checkResult(out.data);
+      if (!chk.ok) { used = C.strong; out = await callModel(C.strong, mime, data, body.hint); usage.push({ model: C.strong, ...out.usage }); }
+    } catch (e) {
+      if (used === C.fast) { try { used = C.strong; out = await callModel(C.strong, mime, data, body.hint); usage.push({ model: C.strong, ...out.usage }); } catch (e2) { e = e2; out = null; } }
+      if (!out) return [502, { error: e.status === 429 ? 'Limite de uso da IA atingido. Tente mais tarde.' : e.status === 400 && /credit/i.test(e.message) ? 'Sem créditos na conta da IA.' : 'A IA não conseguiu ler o documento agora.' }];
+    }
+    const result = sanitize(out.data);
+    return [200, { result, check: checkResult(result), model: used, usage }];
+  }
+
+  /* ---------------- cofre (já cifrado no aparelho) ---------------- */
+  async function getVault() { const v = await readJSON('vault.json', null); return v ? [200, v] : [404, { error: 'Nenhum cofre no servidor ainda.' }]; }
+  async function putVault(body, req) {
+    if (!body || body.format !== 'mfin-backup' || typeof body.box !== 'string') return [400, { error: 'Formato inválido (esperado envelope cifrado mfin-backup).' }];
+    const cur = await readJSON('vault.json', null); const ifm = req.headers['if-match'];
+    if (cur && ifm && ifm !== cur.etag) return [409, { error: 'Conflito: o cofre mudou em outro aparelho.', etag: cur.etag }];
+    const etag = sha(body.box).slice(0, 16); const v = { ...body, etag, storedAt: new Date().toISOString() };
+    if (cur) { const hist = await readJSON('vault-history.json', []); hist.unshift(cur); await writeJSON('vault-history.json', hist.slice(0, 30)); }
+    await writeJSON('vault.json', v); return [200, { etag }];
+  }
+
+  /* ---------------- HTTP ---------------- */
+  const cors = (res) => { res.setHeader('access-control-allow-origin', C.origin); res.setHeader('vary', 'origin'); res.setHeader('access-control-allow-headers', 'authorization, content-type, if-match'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, OPTIONS'); res.setHeader('access-control-max-age', '600'); };
+  const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }); res.end(JSON.stringify(obj)); };
+  const readBody = req => new Promise((ok, fail) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > C.maxBytes) { fail(Object.assign(new Error('grande'), { status: 413 })); req.destroy(); } else parts.push(c); }); req.on('end', () => { try { ok(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}); } catch { fail(Object.assign(new Error('json'), { status: 400 })); } }); req.on('error', fail); });
+
+  return async function handler(req, res) {
+    const t0 = Date.now(); const url = new URL(req.url, 'http://x'); let code = 500;
+    try {
+      cors(res);
+      if (req.headers.origin && req.headers.origin !== C.origin) { code = 403; return send(res, 403, { error: 'Origem não permitida.' }); }
+      if (req.method === 'OPTIONS') { code = 204; res.writeHead(204); return res.end(); }
+      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey }); }
+      if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + (req.socket.remoteAddress || ''), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
+      const dev = await auth(req); if (!dev) { code = 401; return send(res, 401, { error: 'Aparelho não pareado.' }); }
+      if (url.pathname === '/v1/extract' && req.method === 'POST') { if (limited('x:' + dev.id, C.extractPerHour)) { code = 429; return send(res, 429, { error: 'Limite de leituras por hora atingido.' }); } const [c, o] = await extract(await readBody(req)); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/vault' && req.method === 'GET') { const [c, o] = await getVault(); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/vault' && req.method === 'PUT') { const [c, o] = await putVault(await readBody(req), req); code = c; return send(res, c, o); }
+      code = 404; return send(res, 404, { error: 'Não encontrado.' });
+    } catch (e) { code = e.status || 500; return send(res, code, { error: code === 413 ? 'Arquivo grande demais (máx. ~8 MB).' : code === 400 ? 'Requisição inválida.' : 'Erro interno.' }); }
+    finally { C.log(req.method, url.pathname, code, Date.now() - t0 + 'ms'); } // sem conteúdo, sem IP completo
+  };
+}
+
+/** Gera um novo código de pareamento (executado no servidor: mfin-codigo). */
+export async function newSetupCode(dataDir = process.env.MFIN_DATA_DIR || '/var/lib/mfin') {
+  const code = Array.from(crypto.randomBytes(10), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+  const f = path.join(dataDir, 'devices.json'); let db = { devices: [] };
+  try { db = JSON.parse(await fs.readFile(f, 'utf8')); } catch {}
+  db.setupHash = crypto.createHash('sha256').update(code).digest('hex'); db.setupTries = 0;
+  await fs.mkdir(dataDir, { recursive: true, mode: 0o700 }); await fs.writeFile(f, JSON.stringify(db), { mode: 0o600 });
+  return code.match(/.{1,5}/g).join('-');
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.argv[2] === 'codigo') { newSetupCode().then(c => { console.log('\nCódigo de pareamento (válido até ser usado):\n\n   ' + c + '\n'); }); }
+  else { const port = Number(process.env.PORT || 8787); http.createServer(createApp()).listen(port, '127.0.0.1', () => console.log('Meu Financeiro (servidor) ouvindo em 127.0.0.1:' + port)); }
+}

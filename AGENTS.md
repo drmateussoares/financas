@@ -4,7 +4,7 @@ Leia este arquivo inteiro antes de qualquer alteração.
 
 ## Regras invioláveis
 1. **Nunca publique dados reais** (valores, nomes, CPF, contas, documentos, tokens) em código, testes, docs, commits, issues ou PRs. Use apenas `tests/fixtures/sintetico.json` ou valores fictícios redondos.
-2. **Edite só `src/`, `tools/`, `tests/` e `*.md`.** Os arquivos da raiz (`index.html`, `sw.js`, `version.json`, ícones, `_headers`) são **gerados** por `python3 tools/build.py`. Editar `index.html` à mão quebra o hash da CSP e o app para de abrir.
+2. **Edite só `src/`, `tools/`, `tests/`, `server/` e `*.md`.** Os arquivos da raiz (`index.html`, `sw.js`, `version.json`, ícones, `_headers`) são **gerados** por `python3 tools/build.py`. Editar `index.html` à mão quebra o hash da CSP e o app para de abrir.
 3. **Nunca reduza a segurança do cofre** (AES-256-GCM, PBKDF2-SHA256 ≥ 600.000 iterações, IV aleatório por gravação, chave não exportável) nem afrouxe a CSP. Sem `innerHTML`/`eval` com dados.
 4. **Preserve os dados dos usuários.** Mudança de formato → incremente `MF.schema.VERSION` e escreva a migração em `MF.schema.MIGRATIONS` (ver `DATA_SCHEMA.md`). Nunca apague campos existentes.
 5. **Não invente números financeiros.** Dado ausente fica `null` e aparece como pendência.
@@ -16,3 +16,9 @@ Leia este arquivo inteiro antes de qualquer alteração.
 
 ## Fluxo de correções de dados
 Correções de dados do usuário **não** passam pelo repositório: o agente gera um "pacote de correções" (`{"format":"mfin-patch",...}`), entregue fora do GitHub; o usuário cola em *Conferência → Aplicar correções do Claude*, vê antes → depois e confirma. Caminhos permitidos e protegidos: ver `DATA_SCHEMA.md`.
+
+## Servidor (Fase B)
+- Código em `server/` (Node ≥ 18, **sem dependências externas**). Testes: `node server/test.mjs` (IA simulada).
+- O servidor instalado só roda versões marcadas `server-v*`. Criar uma tag `server-v*` = publicar no servidor: **só com aprovação do dono**.
+- Nunca grave no repositório a chave da IA nem tokens de aparelho. A chave fica em `/etc/mfin/env` (600) no servidor, gravada pelo dono com `sudo mfin-chave`.
+- O servidor nunca recebe a senha do cofre: só o cofre já cifrado e, para leitura por IA, o arquivo enviado (não é gravado).

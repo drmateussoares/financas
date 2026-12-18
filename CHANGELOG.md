@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado — servidor v0.1.0 (branch `claude/fase-b-servidor`)
+- `server/`: servidor sem dependências (Node ≥ 18): pareamento de aparelhos por código, leitura de PDF/imagem por IA (Haiku → Sonnet se a conferência falhar), cofre cifrado com controle de conflito e histórico, CORS só para o app, limite de uso, remoção de CPF/CNPJ/cartão da resposta, nada do arquivo é gravado.
+- `server/install.sh`: instalação idempotente no Ubuntu 24.04 (Lightsail) com HTTPS automático (Caddy), serviço isolado (systemd), firewall, atualizações de segurança, comandos `mfin-chave`, `mfin-codigo`, `mfin-atualizar` e atualização diária só de versões `server-v*` testadas.
+- Testes: `server/test.mjs` (24, IA simulada), no CI.
+
 ## v1.8.1 — 17/12/2026
 - **Novo leitor de PDF: DDC — Documento Descritivo de Crédito** (extrato de empréstimo/consignado do Banco do Brasil, inclusive com página girada): parcela, parcelas a vencer, próximo e último vencimento, dia do débito, taxa a.m./a.a., CET, valor financiado/solicitado, soma das parcelas e **valor para quitar hoje** (cotação do banco, com data). Confere internamente se próximo vencimento + parcelas a vencer bate com o último vencimento; avisa parcelas em atraso. Nome, CPF, agência, conta e número completo do contrato não são guardados.
 - Reconhece a dívida também pelo valor da parcela (ex.: consignado de terceiro pago por você).
