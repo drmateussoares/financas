@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado — servidor v0.1.1 (branch `claude/caddy-fix`)
+- Corrige o Caddyfile gerado pelo instalador: blocos abertos e fechados na mesma linha (`request_body { … }`, `log { … }`) eram recusados pelo Caddy 2.6 do Ubuntu, e o HTTPS não subia.
+- O instalador agora roda `caddy validate` antes de reiniciar o Caddy e mostra o erro, se houver.
+- Testes: +2 em `server/test.mjs` (formato do Caddyfile e validação antes do reinício).
+
 ## v1.9.0 — 18/12/2026
 - **Taxa da maquininha nos ganhos da medicina**: tabela de taxas (Pix, débito, crédito à vista, 2–6x, 7–12x) em Rendas → Medicina; cada recebimento tem forma de pagamento e parcelas (e pode sobrepor a taxa). Líquido = bruto − imposto − taxa.
 - Meses projetados e recebimentos sem forma de pagamento (ex.: importados das notas) usam a **taxa média**: calculada sozinha dos últimos 6 meses de lançamentos com forma de pagamento, ou a premissa digitada (com "voltar ao automático").

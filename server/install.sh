@@ -60,7 +60,9 @@ EOF
 cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
   encode gzip
-  request_body { max_size 13MB }
+  request_body {
+    max_size 13MB
+  }
   reverse_proxy 127.0.0.1:8787
   header {
     Strict-Transport-Security "max-age=31536000"
@@ -68,7 +70,9 @@ $DOMAIN {
     Referrer-Policy no-referrer
     -Server
   }
-  log { output discard }
+  log {
+    output discard
+  }
 }
 EOF
 
@@ -126,6 +130,7 @@ ufw allow 22/tcp >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/de
 
 systemctl daemon-reload
 systemctl enable --now mfin mfin-update.timer
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/mfin-caddy.log 2>&1 || { echo "Configuração do Caddy inválida; veja /tmp/mfin-caddy.log"; cat /tmp/mfin-caddy.log; exit 1; }
 systemctl restart caddy
 sleep 2
 curl -fsS http://127.0.0.1:8787/health && echo

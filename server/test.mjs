@@ -60,5 +60,10 @@ ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
 { const out = JSON.stringify(sanitize({ a: 'CNPJ ' + FAKE_CNPJ, b: 'cartão ' + FAKE_CARD })); ok('sanitize remove CNPJ e cartão', !out.includes(FAKE_CNPJ) && !out.includes(FAKE_CARD)); }
 ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 103 } }).ok && !checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 110 } }).ok);
 ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
+// instalador: Caddyfile sem bloco aberto e fechado na mesma linha (o Caddy recusa: "Unexpected next token after '{' on same line")
+{ const sh = await fs.readFile(new URL('./install.sh', import.meta.url), 'utf8');
+  const cf = (sh.split('cat > /etc/caddy/Caddyfile <<EOF')[1] || '').split('\nEOF')[0];
+  ok('Caddyfile do instalador: nenhum "{" seguido de conteúdo na mesma linha', cf.length > 0 && !cf.split('\n').some(l => /\{\s*\S/.test(l)));
+  ok('instalador valida o Caddyfile antes de reiniciar o Caddy', sh.indexOf('caddy validate') > 0 && sh.indexOf('caddy validate') < sh.indexOf('systemctl restart caddy')); }
 srv.close(); await fs.rm(dir, { recursive: true, force: true });
 console.log(`\n${n - fails}/${n} testes do servidor passaram`); process.exit(fails ? 1 : 0);
