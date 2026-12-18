@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado — servidor v0.1.2 (branch `claude/servidor-gravacao-fila`)
+- Gravações do servidor em fila, com nome temporário único: duas gravações simultâneas (ex.: "último acesso" do aparelho) não disputam mais o mesmo arquivo. Era isso que fazia um teste falhar de vez em quando no servidor real (sobrava um `.tmp` no momento da conferência).
+- O instalador ignora o `\r` e espaços que a caixa "Paste into terminal" acrescenta ao domínio.
+- Testes: +2 (gravações concorrentes sem `.tmp`; filtro do domínio); 10 execuções seguidas sem falha.
+
 ## servidor v0.1.1 — 18/12/2026
 - Corrige o Caddyfile gerado pelo instalador: blocos abertos e fechados na mesma linha (`request_body { … }`, `log { … }`) eram recusados pelo Caddy 2.6 do Ubuntu, e o HTTPS não subia.
 - O instalador agora roda `caddy validate` antes de reiniciar o Caddy e mostra o erro, se houver.

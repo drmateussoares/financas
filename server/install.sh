@@ -5,7 +5,7 @@
 # Pode ser executado de novo sem problema (idempotente).
 set -euo pipefail
 
-DOMAIN="${1:-}"; REPO="https://github.com/drmateussoares/financas.git"
+DOMAIN="${1:-}"; DOMAIN="${DOMAIN//[$'\r\n\t ']/}"; REPO="https://github.com/drmateussoares/financas.git"
 [ -n "$DOMAIN" ] || { echo "Informe o domínio. Ex.: sudo bash install.sh financas-api.drmateussoares.com"; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo."; exit 1; }
 echo "==> Instalando para $DOMAIN"

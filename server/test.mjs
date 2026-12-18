@@ -41,7 +41,7 @@ ok('extração: soma não bateu no modelo rápido → refaz com o mais forte', x
 ok('extração: conferência final OK (soma = total)', x.j.check.ok === true, JSON.stringify(x.j.check));
 ok('extração: CPF que escapou é removido', !JSON.stringify(x.j.result).includes(FAKE_CPF) && x.j.result.notes.includes('[removido]'));
 ok('chave da IA vai só para a Anthropic', calls.every(c => c.key === 'sk-teste' && c.url === 'https://api.anthropic.com/v1/messages' && c.hasDoc));
-const files = await fs.readdir(dir);
+await app.flush(); const files = await fs.readdir(dir);
 ok('o arquivo enviado NÃO é gravado no servidor', files.every(f => ['devices.json'].includes(f)), files.join(','));
 ok('log não contém conteúdo do documento', logs.every(l => !l.includes('MERCADO') && !l.includes('PDF')), logs.join(' | '));
 replies = [{ status: 500 }, { status: 500 }];
@@ -60,10 +60,13 @@ ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
 { const out = JSON.stringify(sanitize({ a: 'CNPJ ' + FAKE_CNPJ, b: 'cartão ' + FAKE_CARD })); ok('sanitize remove CNPJ e cartão', !out.includes(FAKE_CNPJ) && !out.includes(FAKE_CARD)); }
 ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 103 } }).ok && !checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 110 } }).ok);
 ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
+// gravações concorrentes não deixam arquivo temporário nem perdem a última versão
+{ await Promise.all([1, 2, 3, 4, 5].map(() => req('/v1/vault', { token: T }))); await app.flush(); const left = await fs.readdir(dir); ok('gravações em fila: nenhum .tmp sobra', !left.some(f => f.endsWith('.tmp')), left.join(',')); }
 // instalador: Caddyfile sem bloco aberto e fechado na mesma linha (o Caddy recusa: "Unexpected next token after '{' on same line")
 { const sh = await fs.readFile(new URL('./install.sh', import.meta.url), 'utf8');
   const cf = (sh.split('cat > /etc/caddy/Caddyfile <<EOF')[1] || '').split('\nEOF')[0];
   ok('Caddyfile do instalador: nenhum "{" seguido de conteúdo na mesma linha', cf.length > 0 && !cf.split('\n').some(l => /\{\s*\S/.test(l)));
+  ok('instalador remove \\r/espaços do domínio colado', sh.includes("DOMAIN=\"${DOMAIN//[$'\\r\\n\\t ']/}\""));
   ok('instalador valida o Caddyfile antes de reiniciar o Caddy', sh.indexOf('caddy validate') > 0 && sh.indexOf('caddy validate') < sh.indexOf('systemctl restart caddy')); }
 srv.close(); await fs.rm(dir, { recursive: true, force: true });
 console.log(`\n${n - fails}/${n} testes do servidor passaram`); process.exit(fails ? 1 : 0);

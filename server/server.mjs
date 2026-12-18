@@ -32,7 +32,9 @@ export function createApp(cfg = {}) {
   const file = n => path.join(C.dataDir, n);
   const sha = s => crypto.createHash('sha256').update(s).digest('hex');
   const readJSON = async (n, d) => { try { return JSON.parse(await fs.readFile(file(n), 'utf8')); } catch { return d; } };
-  const writeJSON = async (n, v) => { await fs.mkdir(C.dataDir, { recursive: true, mode: 0o700 }); const t = file(n) + '.' + process.pid + '.tmp'; await fs.writeFile(t, JSON.stringify(v), { mode: 0o600 }); await fs.rename(t, file(n)); };
+  // gravação atômica (arquivo temporário + rename), em fila: duas gravações nunca disputam o mesmo arquivo
+  let writes = Promise.resolve(), seq = 0;
+  const writeJSON = (n, v) => { const data = JSON.stringify(v); const job = writes.then(async () => { await fs.mkdir(C.dataDir, { recursive: true, mode: 0o700 }); const t = file(n) + '.' + process.pid + '.' + (++seq) + '.tmp'; await fs.writeFile(t, data, { mode: 0o600 }); await fs.rename(t, file(n)); }); writes = job.catch(() => {}); return job; };
 
   /* ---------------- aparelhos (pareamento por código de instalação) ---------------- */
   // devices.json: { setupHash, setupTries, devices: [{ id, name, tokenHash, createdAt, lastSeen }] }
@@ -110,7 +112,7 @@ export function createApp(cfg = {}) {
   const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }); res.end(JSON.stringify(obj)); };
   const readBody = req => new Promise((ok, fail) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > C.maxBytes) { fail(Object.assign(new Error('grande'), { status: 413 })); req.destroy(); } else parts.push(c); }); req.on('end', () => { try { ok(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}); } catch { fail(Object.assign(new Error('json'), { status: 400 })); } }); req.on('error', fail); });
 
-  return async function handler(req, res) {
+  async function handler(req, res) {
     const t0 = Date.now(); const url = new URL(req.url, 'http://x'); let code = 500;
     try {
       cors(res);
@@ -125,7 +127,9 @@ export function createApp(cfg = {}) {
       code = 404; return send(res, 404, { error: 'Não encontrado.' });
     } catch (e) { code = e.status || 500; return send(res, code, { error: code === 413 ? 'Arquivo grande demais (máx. ~8 MB).' : code === 400 ? 'Requisição inválida.' : 'Erro interno.' }); }
     finally { C.log(req.method, url.pathname, code, Date.now() - t0 + 'ms'); } // sem conteúdo, sem IP completo
-  };
+  }
+  handler.flush = () => writes; // espera as gravações pendentes (usado nos testes)
+  return handler;
 }
 
 /** Gera um novo código de pareamento (executado no servidor: mfin-codigo). */
