@@ -204,6 +204,25 @@ const M = MF.ia.map;
   ok('contracheque: rubrica sem R/D descartada; soma confere', p.items.length === 2 && p.ok === true); }
 { const l = M.extrato_bancario({ bank_statement: { transactions: [{ date: '2026-12-01', desc: 'PIX RECEBIDO', amount: 100, dir: 'entrada' }, { date: '2026-12-02', desc: 'MERCADO', amount: 40, dir: 'saida' }, { date: '2026-12-03', desc: 'X', amount: null, dir: 'saida' }] } });
   ok('extrato: saída negativa, entrada positiva, sem valor descartado', l.length === 2 && l[0].amount === 100 && l[1].amount === -40); }
+console.log('— Conta mensal de valor variável');
+{ const e = { amount: 800, variable: true, actuals: { '2026-10': 800, '2026-11': 820, '2026-12': 840.68 } };
+  eq('mês com guia: usa o valor real', E.variableAmount(e, '2026-12').value, 840.68); ok('…marcado como real', E.variableAmount(e, '2026-12').real === true);
+  eq('mês futuro: média das 3 últimas guias', E.variableAmount(e, '2027-01').value, 820.23);
+  eq('sem guias: estimativa digitada', E.variableAmount({ amount: 500, variable: true, actuals: {} }, '2027-01').value, 500);
+  const st = fresh(); st.expenses = [{ id: 'v1', name: 'Encargos', amount: 800, variable: true, actuals: { '2026-12': 840.68 }, active: true, growth: 'inflacao' }];
+  eq('expensesFor usa o valor real e não aplica reajuste à conta variável', E.expensesFor(st, '2026-12').gross, 840.68);
+  eq('expensesFor no mês seguinte usa a média (sem reajuste)', E.expensesFor(st, '2028-01', '2026-12').gross, 840.68); }
+console.log('— Impostos da PJ pelas guias');
+{ const st = fresh(); st.assumptions.medTaxPct = 8; st.medFiscal = [{ ym: '2026-11', gross: 17900 }];
+  st.taxPayments = [{ id: 't1', ym: '2026-11', type: 'ISS', total: 358, items: [] }];
+  ok('só o ISS: mês incompleto (não troca a porcentagem)', E.pjTaxMonth(st, '2026-11').complete === false);
+  st.taxPayments.push({ id: 't2', ym: '2026-11', type: 'DARF', total: 659.55, items: [{ desc: 'PIS - FATURAMENTO', total: 116.35 }, { desc: 'COFINS', total: 537 }, { desc: 'CP', total: 6.2 }] });
+  ok('ISS + DARF (PIS/COFINS): mês completo', E.pjTaxMonth(st, '2026-11').complete === true);
+  eq('alíquota efetiva real = impostos ÷ faturamento das notas', E.pjEffectiveTax(st).pct, 5.68);
+  st.medEntries = [{ id: 'm1', date: '2026-11-10', gross: 17900, status: 'recebido', method: 'pix' }];
+  eq('medicina do mês completo usa o imposto real (não 8%)', E.medFor(st, '2026-11').tax, 1017.55);
+  st.taxMonths = { '2026-11': false }; eq('mês marcado como incompleto volta à premissa', E.medFor(st, '2026-11').tax, 1432);
+  const d = fresh(); d.taxPayments = [{ id: 'x', ym: '2026-10', type: 'DAS', total: 900, items: [] }]; ok('DAS do Simples sozinho fecha o mês', E.pjTaxMonth(d, '2026-10').complete === true); }
 console.log('— Categoria sugerida pela IA');
 { MF.session.state = fresh(); const mc = MF.ia.matchCategory;
   ok('"Supermercado" → categoria existente Supermercado', mc('Supermercado').category === 'mercado');

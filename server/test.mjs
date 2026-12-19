@@ -69,6 +69,9 @@ ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'ex
   ok('checkResult: cupom de compra confere itens − desconto = total', ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 95, discount: 5, items: [{ desc: 'A', total: 60 }, { desc: 'B', total: 40 }] } }).ok);
   ok('checkResult: cupom com soma errada é apontado', !ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 120, items: [{ desc: 'A', total: 60 }] } }).ok);
   const { EXTRACT_TOOL } = await import('./extract-schema.mjs'); const P = EXTRACT_TOOL.input_schema.properties;
+  ok('checkResult: guia com composição que soma o total', ck({ kind: 'guia_imposto', confidence: 0.9, tax: { total: 100, principal: 100, items: [{ code: '1', desc: 'PIS', total: 30 }, { code: '2', desc: 'COFINS', total: 70 }] } }).ok);
+  ok('checkResult: composição que não soma é apontada', !ck({ kind: 'guia_imposto', confidence: 0.9, tax: { total: 100, principal: 100, items: [{ code: '1', desc: 'PIS', total: 30 }] } }).ok);
+  ok('esquema: natureza da guia (faturamento × folha) e composição', !!(P.tax.properties.nature && P.tax.properties.items && P.tax.properties.period_kind.enum.includes('13_salario')));
   ok('esquema: cupom_compra, categoria sugerida e recorrência do boleto', P.kind.enum.includes('cupom_compra') && P.purchase && P.bill.properties.recurring && P.bill.properties.category_hint); }
 // gravações concorrentes não deixam arquivo temporário nem perdem a última versão
 { await Promise.all([1, 2, 3, 4, 5].map(() => req('/v1/vault', { token: T }))); await app.flush(); const left = await fs.readdir(dir); ok('gravações em fila: nenhum .tmp sobra', !left.some(f => f.endsWith('.tmp')), left.join(',')); }

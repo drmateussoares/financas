@@ -53,5 +53,6 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🚀 App ↔ servidor: Configurações → Servidor próprio (pareamento), "Ler documento com IA" (PDF e foto) com conferência por tipo, oferta automática para PDFs não reconhecidos, sincronização pelo servidor (v1.10.0 + servidor v0.1.3)
 - 🚀 Sincronização: cotações automáticas não abrem mais "conflito" (v1.10.0)
 - 🚀 Conta fixa × avulsa na leitura por IA, categoria nova na hora, nota/cupom de compra por foto (v1.11.0 + servidor v0.1.4)
+- 🧪⏳ Conta mensal de valor variável; impostos da PJ pelas guias com alíquota efetiva real (v1.12.0 + servidor v0.1.5)
 - 🗓 Primeiro acesso de um aparelho novo direto pelo servidor (hoje: pelo Gist ou backup, depois pareia)
 - 🗓 Revogar aparelho pelo app; painel de uso/custo da IA

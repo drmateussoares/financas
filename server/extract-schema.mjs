@@ -26,7 +26,10 @@ export const EXTRACT_TOOL = {
         comp: ym, kind: { type: ['string', 'null'], enum: ['mensal', 'natalina', 'ferias', 'outro', null] }, gross: num, deductions: num, net: num, pay_date: date,
         items: { type: 'array', items: { type: 'object', properties: { code: str, desc: str, type: { type: ['string', 'null'], enum: ['R', 'D', null] }, value: num, prazo: str } } } } },
       tax: { type: ['object', 'null'], properties: {
-        tax_type: { ...str, description: 'DARF, DAS, ISS, IPTU, IPVA, GPS/INSS, carnê-leão, etc.' }, revenue_code: str, competence: ym, due_date: date, principal: num, fine: num, interest: num, total: num, taxpayer_type: { type: ['string', 'null'], enum: ['PF', 'PJ', null] }, paid: { type: ['boolean', 'null'] }, payment_date: date } },
+        tax_type: { ...str, description: 'DARF, DAS, ISS, IPTU, IPVA, GPS/INSS, carnê-leão, etc.' }, revenue_code: str, competence: ym, due_date: date, principal: num, fine: num, interest: num, total: num, taxpayer_type: { type: ['string', 'null'], enum: ['PF', 'PJ', null] }, paid: { type: ['boolean', 'null'] }, payment_date: date,
+        nature: { type: ['string', 'null'], enum: ['imposto_faturamento', 'folha_pagamento', 'previdencia_pf', 'imposto_pf', 'outro', null], description: 'imposto_faturamento: ISS, PIS, COFINS, IRPJ, CSLL, DAS do Simples (sobre o faturamento de empresa); folha_pagamento: eSocial/DAE de empregado doméstico ou de empresa (INSS, FGTS); previdencia_pf: carnê/GPS de contribuinte individual; imposto_pf: carnê-leão, IRPF, IPTU, IPVA.' },
+        period_kind: { type: ['string', 'null'], enum: ['mensal', 'trimestral', 'anual', '13_salario', null] },
+        items: { type: 'array', description: 'Composição da guia (uma linha por código de receita).', items: { type: 'object', properties: { code: str, desc: str, total: num, due_date: date } } } } },
       income_report: { type: ['object', 'null'], properties: {
         year: { type: ['integer', 'null'] }, payer_type: str, taxable_income: num, withheld_tax: num, social_security: num, thirteenth_salary: num, thirteenth_tax: num, exempt_income: num, exclusive_taxation: num } },
       bank_statement: { type: ['object', 'null'], properties: {
@@ -52,7 +55,8 @@ Regras:
 6. Em extratos de empréstimo: parcelas "em ser"/"a vencer" = remaining; "saldo para liquidação/quitação" = payoff_value.
 7. NFS-e de serviço → nota_fiscal. Nota ou cupom de COMPRA de produtos/serviços em loja, mercado, farmácia, restaurante, site (NFC-e, cupom fiscal, DANFE, recibo) → cupom_compra; liste os itens (desc, qty, total) e a forma de pagamento se estiver escrita.
 8. category_hint: uma categoria curta em português que o PRÓPRIO documento deixe clara pelo tipo de estabelecimento, serviço ou itens (ex.: Supermercado, Farmácia, Eletrônicos, Restaurante, Presentes, Combustível, Contabilidade, Educação, Vestuário). Se não estiver claro, null — não chute.
-9. Em notes, diga em português o que ficou ilegível ou duvidoso.
+9. Em guias de imposto (DARF, DAE do eSocial, DAR/ISS, DAS): preencha items com cada código e valor da composição, nature conforme o tipo e period_kind ("13º salário" nas observações → 13_salario). competence = período de apuração (AAAA-MM).
+10. Em notes, diga em português o que ficou ilegível ou duvidoso.
 Use a ferramenta dados_do_documento para responder.`;
 
 /* ---- remove qualquer dado pessoal que tenha escapado ---- */
@@ -79,7 +83,7 @@ export function checkResult(r) {
     if (typeof p.gross === 'number' && typeof p.deductions === 'number' && typeof p.net === 'number' && !close(p.gross - p.deductions, p.net)) issues.push('bruto − descontos ≠ líquido');
   }
   if (r.kind === 'cupom_compra' && r.purchase) { const pu = r.purchase; const it = (pu.items || []).filter(i => typeof i.total === 'number'); if (typeof pu.total !== 'number') issues.push('cupom sem total'); else if (it.length && !close(it.reduce((a, i) => a + i.total, 0) - (pu.discount || 0), pu.total)) issues.push('soma dos itens − desconto ≠ total'); }
-  if (r.kind === 'guia_imposto' && r.tax) { const t = r.tax; if ([t.principal, t.total].every(x => typeof x === 'number') && !close((t.principal || 0) + (t.fine || 0) + (t.interest || 0), t.total)) issues.push('principal + multa + juros ≠ total'); }
+  if (r.kind === 'guia_imposto' && r.tax) { const t = r.tax; const ti = (t.items || []).filter(i => typeof i.total === 'number'); if (ti.length && typeof t.total === 'number' && !close(ti.reduce((a, i) => a + i.total, 0), t.total)) issues.push('soma da composição ≠ total da guia'); if ([t.principal, t.total].every(x => typeof x === 'number') && !close((t.principal || 0) + (t.fine || 0) + (t.interest || 0), t.total)) issues.push('principal + multa + juros ≠ total'); }
   if (r.kind === 'extrato_emprestimo' && r.loan) { const l = r.loan; if (l.next_due && l.last_due && l.remaining) { const [y1, m1] = l.next_due.split('-').map(Number), [y2, m2] = l.last_due.split('-').map(Number); if ((y2 - y1) * 12 + (m2 - m1) + 1 !== l.remaining) issues.push('parcelas a vencer não batem com as datas'); } }
   if (typeof r.confidence === 'number' && r.confidence < 0.6) issues.push('baixa confiança');
   return { ok: issues.length === 0, issues };

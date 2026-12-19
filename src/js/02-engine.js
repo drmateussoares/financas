@@ -147,13 +147,34 @@ MF.engine = (() => {
   }
   function entryFeePct(s, e, avg) { if (U.isNum(e.feePct)) return e.feePct; if (e.method) { const t = feeTablePct(s, e.method, e.installments); if (t !== null) return t; } return (avg || medFeeAvgPct(s)).pct; }
   function entryNet(s, e, avg) { const tax = U.isNum(e.taxPct) ? e.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct); const fee = entryFeePct(s, e, avg) / 100; return { tax: (e.gross || 0) * tax, fee: (e.gross || 0) * fee, net: (e.gross || 0) * (1 - tax - fee) }; }
+  /* ------------------- impostos da PJ pagos por guia (competência) -------------------
+   * Mês "completo" = tem a guia municipal (ISS) e a federal (PIS/COFINS/IRPJ/CSLL), ou um DAS do Simples,
+   * ou foi marcado por você. Só então o valor real substitui a porcentagem da premissa naquele mês. */
+  const FED = /pis|cofins|irpj|csll|darf/i;
+  function pjTaxMonth(s, ym) {
+    const list = (s.taxPayments || []).filter(t => t.ym === ym); if (!list.length) return null;
+    const total = U.r2(U.sum(list, t => t.total || 0)); const kinds = list.map(t => [t.type, ...(t.items || []).map(i => i.desc)].join(' '));
+    const auto = list.some(t => /\bdas\b|simples/i.test(t.type || '')) || (kinds.some(k => /\biss/i.test(k)) && kinds.some(k => FED.test(k)));
+    const flag = (s.taxMonths || {})[ym]; const complete = flag === true || (flag !== false && auto);
+    return { ym, total, list, complete, auto };
+  }
+  /** Alíquota efetiva real: impostos pagos ÷ faturamento (notas emitidas) nos meses completos. */
+  function pjEffectiveTax(s, months = 12) {
+    const fisc = Object.fromEntries((s.medFiscal || []).map(x => [x.ym, x.gross]));
+    const yms = [...new Set((s.taxPayments || []).map(t => t.ym))].sort();
+    const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
+    const use = rows.filter(r => r.complete && r.gross).slice(-months);
+    const g = U.sum(use, r => r.gross), t = U.sum(use, r => r.tax);
+    return { rows, months: use.length, pct: g ? U.r2(t / g * 100) : null };
+  }
   function medFor(s, ym, scenario, startYM) {
     const A = s.assumptions, tax = pctv(A.medTaxPct);
     const ents = medEntriesOf(s, ym);
     const avg = medFeeAvgPct(s);
     if (ents.length) {
-      const gross = U.sum(ents, e => e.gross); const parts = ents.map(e => entryNet(s, e, avg)); const t = U.sum(parts, x => x.tax), fee = U.sum(parts, x => x.fee);
-      return { gross, tax: t, fee, net: gross - t - fee, source: 'lançado', received: U.sum(ents.filter(e => e.status === 'recebido'), e => e.gross) };
+      const gross = U.sum(ents, e => e.gross); const parts = ents.map(e => entryNet(s, e, avg)); const fee = U.sum(parts, x => x.fee);
+      const real = pjTaxMonth(s, ym); const t = real && real.complete ? real.total : U.sum(parts, x => x.tax);
+      return { gross, tax: t, fee, net: gross - t - fee, source: 'lançado', taxSource: real && real.complete ? 'guias' : 'premissa', received: U.sum(ents.filter(e => e.status === 'recebido'), e => e.gross) };
     }
     const sc = scenario || A.medScenario || 'real';
     let base = A.medScenarios[sc];
@@ -173,13 +194,22 @@ MF.engine = (() => {
     return kind === 'aluguel' ? (U.isNum(A.rentAdjPct) ? A.rentAdjPct : A.inflationPct) : kind === 'profissional' ? (U.isNum(A.profCostGrowthPct) ? A.profCostGrowthPct : A.inflationPct) : kind === 'nenhum' ? 0 : A.inflationPct;
   }
   const expenseActive = (e, ym) => e.active !== false && (!e.startYM || ym >= e.startYM) && (!e.endYM || ym <= e.endYM) && (!e.months || !e.months.length || e.months.includes(Number(ym.slice(5))));
+  /** Conta mensal de valor variável (impostos de folha, energia…): valor real do mês, se houver;
+   *  senão, média das últimas 3 guias reais anteriores; sem guias, o valor digitado (estimativa). */
+  function variableAmount(e, ym) {
+    const act = e.actuals || {}; if (U.isNum(act[ym])) return { value: act[ym], real: true, basis: 'real' };
+    const keys = Object.keys(act).filter(k => U.isNum(act[k])).sort(); const before = keys.filter(k => k < ym); const use = (before.length ? before : keys).slice(-3);
+    if (use.length) return { value: U.r2(U.sum(use, k => act[k]) / use.length), real: false, basis: `média de ${use.length} ${use.length > 1 ? 'meses' : 'mês'}` };
+    return { value: Number(e.amount) || 0, real: false, basis: 'estimativa digitada' };
+  }
   function expensesFor(s, ym, startYM) {
     let gross = 0, partner = 0; const items = [];
     for (const e of s.expenses) {
       if (!expenseActive(e, ym)) continue;
       const f = Math.pow(1 + pctv(growthPct(s, e.growth)), yearSteps(startYM || U.ymNow(), ym, null));
-      const g = (Number(e.amount) || 0) * f, p = (Number(e.partnerShare) || 0) * f;
-      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p });
+      const va = e.variable ? variableAmount(e, ym) : null;
+      const g = va ? va.value : (Number(e.amount) || 0) * f, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
+      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(va ? { real: va.real, basis: va.basis } : {}) });
     }
     return { gross, partner, net: gross - partner, items };
   }
@@ -542,5 +572,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

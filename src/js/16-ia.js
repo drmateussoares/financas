@@ -117,11 +117,11 @@ MF.ia = (() => {
     return best && best.e;
   }
   /** Pergunta se é conta mensal (despesa fixa) ou só este boleto; evita duplicar despesa fixa existente. */
-  async function fixedOrOnce({ name, amount, dueDate, category, newCategory, scope, recurring, note }) {
+  async function fixedOrOnce({ name, amount, dueDate, category, newCategory, scope, recurring, variableHint, note }) {
     const dueDay = iso(dueDate) ? Number(dueDate.slice(8, 10)) : null; const sim = similarFixed(name, amount, dueDay);
     const body = h('div', null,
       h('p', null, recurring ? 'O documento indica uma cobrança recorrente.' : 'Como esta conta entra nas suas finanças?'),
-      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta fixa mensal: '), 'entra todo mês nas projeções e na liquidez (ex.: contador, escola, internet). Não precisa lançar o boleto de cada mês.'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta fixa mensal: '), 'entra todo mês nas projeções e na liquidez (ex.: contador, escola, internet). Se o valor muda todo mês (impostos de folha, energia), marque "O valor muda todo mês": o app guarda o valor real de cada mês e usa a média das últimas guias para os próximos.'),
         h('li', null, h('b', null, 'Só este boleto: '), 'uma despesa avulsa, nesta data.')),
       sim ? UI.note(`Já existe a despesa fixa "${sim.name}" (${U.brl(sim.amount)}${sim.dueDay ? ', dia ' + sim.dueDay : ''}). Se for a mesma conta, atualize em vez de criar outra — assim ela não conta duas vezes.`, 'warn') : null);
     const btns = [{ label: 'Cancelar', value: false }, { label: 'Só este boleto', value: 'once', cls: recurring || sim ? '' : 'primary' }];
@@ -130,13 +130,33 @@ MF.ia = (() => {
     const ch = await UI.modal('Conta fixa ou avulsa?', body, btns);
     if (!ch) return null;
     if (ch === 'upd') {
-      const v = await UI.form(`Atualizar a despesa fixa "${sim.name}"`, [{ key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }], { amount: amount ?? sim.amount, dueDay: dueDay || sim.dueDay });
+      const ym = iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow();
+      const v = await UI.form(`Atualizar a despesa fixa "${sim.name}"`, [{ key: 'amount', label: `Valor ${U.ymLabel(ym)}`, type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (guarda o real de cada mês; próximos = média das últimas 3)', type: 'bool', full: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }], { amount: amount ?? sim.amount, dueDay: dueDay || sim.dueDay, variable: sim.variable || !!variableHint });
       if (!v) return null;
-      MF.app.mutate(`Despesa fixa atualizada pelo documento: ${sim.name}`, st => { const e = st.expenses.find(x => x.id === sim.id); if (e) { e.amount = v.amount; if (v.dueDay) e.dueDay = v.dueDay; e.prov = 'doc'; } });
-      UI.toast(`"${sim.name}" atualizada: ${U.brl(v.amount)}${v.dueDay ? ', dia ' + v.dueDay : ''}.`, 'ok', 5000); return 'upd';
+      MF.app.mutate(`Despesa fixa atualizada pelo documento: ${sim.name}`, st => { const e = st.expenses.find(x => x.id === sim.id); if (!e) return; if (v.variable) { e.variable = true; e.actuals = { ...(e.actuals || {}), [ym]: v.amount }; e.growth = 'nenhum'; } else { e.variable = false; e.amount = v.amount; } if (v.dueDay) e.dueDay = v.dueDay; e.prov = 'doc'; });
+      UI.toast(v.variable ? `"${sim.name}": ${U.brl(v.amount)} registrado como valor real de ${U.ymLabel(ym)}. Os próximos meses usam a média das últimas guias.` : `"${sim.name}" atualizada: ${U.brl(v.amount)}${v.dueDay ? ', dia ' + v.dueDay : ''}.`, 'ok', 6000); return 'upd';
     }
-    if (ch === 'fixed') return (await MF.forms.despesaFixa({ name, amount, dueDay, category, ...(newCategory ? { newCategory } : {}), scope, startYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), growth: 'nenhum', prov: 'doc', note }, 'Nova despesa fixa (lida por IA)')) ? 'fixed' : null;
+    if (ch === 'fixed') return (await MF.forms.despesaFixa({ name, amount, dueDay, category, ...(newCategory ? { newCategory } : {}), scope, variable: !!variableHint, actualYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), startYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), growth: 'nenhum', prov: 'doc', note }, 'Nova despesa fixa (lida por IA)')) ? 'fixed' : null;
     return 'once';
+  }
+
+  /* --------------- imposto sobre o faturamento da PJ: imposto pago, não despesa --------------- */
+  async function pjTax(name, r, t, comp, total, items) {
+    if (!comp || total === null) return UI.alertBox('Guia incompleta', 'A IA não encontrou a competência ou o total desta guia. ' + (txt(r.notes) || ''));
+    const s = S(); const type = txt(t.tax_type) || 'Imposto';
+    const dup = (s.taxPayments || []).find(x => x.ym === comp && Math.abs(x.total - total) < 0.005);
+    if (dup) return UI.alertBox('Guia já registrada', `Esta guia (${dup.type}, ${U.brl(dup.total)}, competência ${U.ymLabel(comp)}) já está em Rendas → Medicina → Impostos da PJ.`);
+    const ch = await UI.modal('Imposto sobre o faturamento da PJ', h('div', null,
+      h('p', null, `Esta guia é imposto sobre o faturamento da sua PJ (${type}, competência ${U.ymLabel(comp)}, ${U.brl(total)}).`),
+      UI.note('Ela não entra como despesa: a receita médica já sai líquida dos impostos (premissa de ' + U.numMax(s.assumptions.medTaxPct, 2) + '%). Lançar como despesa contaria duas vezes. O app registra o valor pago, calcula a alíquota real e, quando o mês tiver a guia municipal e a federal (ou o DAS), usa o valor real no lugar da porcentagem.', 'info')),
+    [{ label: 'Cancelar', value: false }, { label: 'Lançar como despesa mesmo assim', value: 'exp' }, { label: 'Registrar imposto da PJ', value: 'tax', cls: 'primary' }]);
+    if (!ch) return;
+    if (ch === 'exp') return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc: `${type} · comp. ${U.ymLabel(comp)}`, category: 'impostos', method: 'boleto', scope: 'profissional', planned: !(t.paid === true || iso(t.payment_date)), note: 'lido por IA', prov: 'doc' });
+    MF.app.mutate(`Imposto da PJ registrado: ${type} ${U.ymLabel(comp)} ${U.brl(total)}`, st => { (st.taxPayments = st.taxPayments || []).push({ id: U.uid(), ym: comp, type, total, dueDate: iso(t.due_date), paid: t.paid === true || !!iso(t.payment_date), items, prov: 'doc' }); });
+    const m = MF.engine.pjTaxMonth(S(), comp); const row = MF.engine.pjEffectiveTax(S()).rows.find(x => x.ym === comp);
+    const kinds = m.list.map(x => [x.type, ...(x.items || []).map(i => i.desc)].join(' '));
+    const missing = m.complete ? '' : kinds.some(k => /\biss/i.test(k)) ? ' Falta a guia federal (DARF: PIS/COFINS) para fechar o mês.' : ' Falta a guia municipal (ISS) para fechar o mês.';
+    UI.toast(`Imposto de ${U.ymLabel(comp)} registrado: ${U.brl(m.total)} no mês.` + (m.complete && row && row.pct !== null ? ` Alíquota real: ${U.numMax(row.pct, 2)}% do faturamento.` : '') + missing, 'ok', 8000);
   }
 
   /* ----------------------- mapeamento para as telas do app ----------------------- */
@@ -196,13 +216,24 @@ MF.ia = (() => {
     }
     if (r.kind === 'guia_imposto') {
       const t = r.tax || {}; const total = num(t.total) ?? num(t.principal);
-      if (!(await summary(name, r, chk, model, [['Tipo', txt(t.tax_type)], ['Código da receita', txt(t.revenue_code)], ['Competência', ymOk(t.competence) ? U.ymLabel(t.competence) : null], ['Vencimento', dt(t.due_date)], ['Principal', brl(t.principal)], ['Multa', brl(t.fine)], ['Juros', brl(t.interest)], ['Total', brl(t.total)], ['Pago em', dt(t.payment_date)]], 'Continuar'))) return;
-      const desc = [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null, ymOk(t.competence) ? 'comp. ' + U.ymLabel(t.competence) : null].filter(Boolean).join(' · ');
+      const items = (t.items || []).filter(i => (txt(i.desc) || txt(i.code)) && num(i.total) !== null).map(i => ({ code: txt(i.code) || '', desc: txt(i.desc) || '', total: i.total }));
+      const kindTxt = [t.tax_type, ...items.map(i => i.desc)].join(' ');
+      const pjRevenue = t.nature === 'imposto_faturamento' || (!t.nature && t.taxpayer_type === 'PJ' && /\biss|pis|cofins|irpj|csll|\bdas\b|simples/i.test(kindTxt));
+      const is13 = t.period_kind === '13_salario', payroll = t.nature === 'folha_pagamento';
+      const comp = ymOk(t.competence) || (iso(t.due_date) ? U.addM(t.due_date.slice(0, 7), -1) : null);
+      const NAT = { imposto_faturamento: 'Imposto sobre o faturamento (PJ)', folha_pagamento: 'Encargos de empregado (INSS/FGTS)', previdencia_pf: 'Previdência (contribuinte individual)', imposto_pf: 'Imposto de pessoa física', outro: 'Outro' };
+      if (!(await summary(name, r, chk, model, [['Tipo', txt(t.tax_type)], ['Natureza', NAT[t.nature] || null], ['Competência', is13 ? '13º salário' + (comp ? ' ' + comp.slice(0, 4) : '') : comp ? U.ymLabel(comp) : null], ['Vencimento', dt(t.due_date)],
+        ['Composição', items.length ? items.map(i => `${U.clean(i.desc || i.code, 40)} ${U.brl(i.total)}`).join(' · ') : null], ['Multa + juros', num(t.fine) || num(t.interest) ? brl((t.fine || 0) + (t.interest || 0)) : null], ['Total', brl(total)], ['Pago em', dt(t.payment_date)]], 'Continuar'))) return;
+      if (pjRevenue) return pjTax(name, r, t, comp, total, items);
       const paidAlready = t.paid === true || !!iso(t.payment_date);
-      if (!paidAlready) { const how = await fixedOrOnce({ name: [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null].filter(Boolean).join(' · '), amount: total, dueDate: t.due_date, category: 'impostos', scope: t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal', recurring: /\bdas\b|simples|mensal/i.test(t.tax_type || ''), note: 'lido por IA' }); if (how !== 'once') return; }
-      const dup = s.transactions.find(x => x.category === 'impostos' && total !== null && Math.abs(x.amount - total) < 0.005 && (x.date === t.payment_date || x.date === t.due_date));
+      const base = payroll ? (is13 ? 'Encargos do 13º (empregado)' : 'Encargos de empregado (INSS/FGTS)') : [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null].filter(Boolean).join(' · ');
+      const category = payroll && s.categories.some(c => c.id === 'casa') ? 'casa' : 'impostos';
+      const scope = t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal';
+      if (!paidAlready && !is13 && t.period_kind !== 'anual') { const how = await fixedOrOnce({ name: base, amount: total, dueDate: t.due_date, category, scope, recurring: t.period_kind === 'mensal' || payroll, variableHint: true, note: 'lido por IA' }); if (how !== 'once') return; }
+      const desc = [base, is13 ? (comp ? comp.slice(0, 4) : '') : comp ? 'comp. ' + U.ymLabel(comp) : null].filter(Boolean).join(' · ');
+      const dup = s.transactions.find(x => total !== null && Math.abs(x.amount - total) < 0.005 && (x.date === t.payment_date || x.date === t.due_date));
       if (dup && !(await UI.confirmBox(`Já existe "${dup.desc}" de ${U.brl(dup.amount)} em ${U.fmtDate(dup.date)}. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
-      return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc, category: 'impostos', method: 'boleto', scope: t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal', planned: t.paid === true || iso(t.payment_date) ? false : true, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
+      return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc, category, method: 'boleto', scope, planned: !paidAlready, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
     }
     if (r.kind === 'boleto') {
       const b = r.bill || {};
@@ -210,7 +241,7 @@ MF.ia = (() => {
       if (!(await summary(name, r, chk, model, [['Conta', what], ['Vencimento', dt(b.due_date)], ['Valor', brl(b.amount)], ['Referência', ymOk(b.reference) ? U.ymLabel(b.reference) : null], ['Categoria sugerida', cat.label], ['Cobrança mensal?', b.recurring === true ? 'sim, pelo documento' : b.recurring === false ? 'não' : null]], 'Continuar'))) return;
       const base = what ? what.charAt(0).toUpperCase() + what.slice(1) : (txt(r.issuer) || 'Conta');
       const nt = [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · ');
-      const how = await fixedOrOnce({ name: base, amount: num(b.amount), dueDate: b.due_date, category: cat.category, newCategory: cat.newCategory, scope: 'pessoal', recurring: b.recurring === true, note: nt });
+      const how = await fixedOrOnce({ name: base, amount: num(b.amount), dueDate: b.due_date, category: cat.category, newCategory: cat.newCategory, scope: 'pessoal', recurring: b.recurring === true, variableHint: cat.category === 'contas', note: nt });
       if (how !== 'once') return;
       const desc = [base, ymOk(b.reference) ? U.ymLabel(b.reference) : null].filter(Boolean).join(' · ');
       return MF.forms.despesa({ date: iso(b.due_date) || U.today(), amount: num(b.amount), desc, category: cat.category, ...(cat.newCategory ? { newCategory: cat.newCategory } : {}), method: 'boleto', planned: true, note: nt, prov: 'doc' });

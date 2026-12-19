@@ -1,5 +1,12 @@
 # Changelog
 
+## Não publicado — v1.12.0 + servidor v0.1.5 (branch `claude/contas-variaveis-impostos`)
+- **Conta mensal de valor variável** (eSocial/encargos de empregado, energia, água…): marque "O valor muda todo mês". O app guarda o valor real de cada mês (`actuals`) e, para os meses seguintes, usa a média das últimas 3 guias (ou a estimativa digitada, se ainda não houver guia). Despesas → Fixas ganhou as colunas "Varia", "Real <mês>" e "Próximos meses". Lendo a guia do mês seguinte, "Atualizar" registra o valor real daquele mês sem criar outra conta.
+- **Impostos da PJ sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não viram despesa**: a receita médica já sai líquida da alíquota. A guia é registrada como imposto pago na competência; Rendas → Medicina → **Impostos da PJ (guias pagas)** mostra impostos ÷ faturamento (alíquota efetiva real) e oferece usar a média como premissa. Em mês completo (guia municipal + federal, ou DAS — ou marcado à mão), o imposto real substitui a porcentagem.
+- Guia de **13º** vai direto para lançamento avulso (a pagar).
+- Servidor v0.1.5: a IA informa a natureza da guia (faturamento × folha × PF), o período (mensal, trimestral, anual, 13º) e a composição (código, descrição, valor); conferência automática da composição.
+- Testes: +12 no motor, +3 no servidor, +14 no navegador.
+
 ## v1.11.0 + servidor v0.1.4 — 19/12/2026
 - **Conta fixa mensal ou só este boleto?** Boletos, guias de imposto ainda não pagas e notas de serviço pagas perguntam como entram nas finanças. "Conta fixa mensal" cria a despesa fixa (entra todo mês na projeção e na liquidez); se já existir uma parecida (nome, valor, vencimento), o app mostra e oferece **atualizar** em vez de duplicar.
 - **Categoria nova na hora**: os formulários de despesa, despesa fixa e compra no cartão têm "…ou crie uma categoria nova" (ex.: Contador, Eletrônicos, Presentes). A IA sugere a categoria quando o documento deixa claro; se ela já existir, é usada; senão vem pré-preenchida como nova, e você pode trocar.

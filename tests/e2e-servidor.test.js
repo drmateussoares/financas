@@ -136,6 +136,46 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   const ci = await p.evaluate(() => MF.session.state.cardItems.find(x => x.desc === 'Mercado Exemplo'));
   ok('crédito 3x: vai para o cartão como 3 parcelas de R$ 100, categoria Supermercado, marcada como vinda da nota', ci && ci.amount === 100 && ci.total === 3 && ci.category === 'mercado' && ci.fromReceipt === true && ci.ym === '2027-01', JSON.stringify(ci));
 
+  // ---------- guias de imposto da PJ → imposto pago (não despesa) e alíquota real ----------
+  await p.evaluate(() => MF.app.mutate('faturamento fictício', st => { st.medFiscal.push({ ym: '2026-11', gross: 17900, prov: 'inf' }); st.assumptions.medTaxPct = 8; }));
+  const guia = (type, nature, total, items, extra = {}) => ({ model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'guia_imposto', issuer: 'Órgão Exemplo', confidence: 0.95, notes: '', tax: { tax_type: type, revenue_code: null, competence: '2026-11', due_date: '2026-12-18', principal: total, fine: null, interest: null, total, taxpayer_type: 'PJ', paid: false, payment_date: null, nature, period_kind: 'mensal', items, ...extra } } });
+  const nTx0 = await p.evaluate(() => MF.session.state.transactions.length);
+  await readDoc(guia('ISS', 'imposto_faturamento', 358, [{ code: '1708', desc: 'ISS NORMAL', total: 358 }], { due_date: '2026-12-21' })); await p.waitForSelector('.modal >> text=Imposto sobre o faturamento (PJ)');
+  await modalBtn('Continuar'); await p.waitForSelector('text=Ela não entra como despesa');
+  ok('ISS: explica que não é despesa (a receita já sai líquida)', true);
+  await modalBtn('Registrar imposto da PJ'); await p.waitForSelector('text=Falta a guia federal');
+  ok('ISS registrado; avisa que falta a guia federal para fechar o mês', await p.evaluate(() => MF.session.state.taxPayments.length === 1));
+  await readDoc(guia('DARF', 'imposto_faturamento', 659.55, [{ code: '1099', desc: 'CP DESCONTADA SEGURADO', total: 2.2 }, { code: '1138', desc: 'CONTRIB PREVIDENCIARIA', total: 4 }, { code: '2172', desc: 'COFINS', total: 537 }, { code: '8109', desc: 'PIS - FATURAMENTO', total: 116.35 }]));
+  await p.waitForSelector('.modal >> text=Composição'); ok('resumo mostra a composição da guia (PIS, COFINS…)', (await p.locator('.modal').last().innerText()).replace(/\s+/g, ' ').includes('PIS - FATURAMENTO R$ 116,35'));
+  await modalBtn('Continuar'); await modalBtn('Registrar imposto da PJ'); await p.waitForSelector('text=Alíquota real: 5,68% do faturamento');
+  ok('DARF fecha o mês: alíquota real 5,68% sobre R$ 17.900', true);
+  ok('nenhuma despesa foi criada pelos impostos da PJ', await p.evaluate(n => MF.session.state.transactions.length === n, nTx0));
+  await readDoc(guia('ISS', 'imposto_faturamento', 358, [{ code: '1708', desc: 'ISS NORMAL', total: 358 }])); await modalBtn('Continuar'); await p.waitForSelector('text=Guia já registrada');
+  ok('mesma guia de novo: não duplica', await p.evaluate(() => MF.session.state.taxPayments.length === 2)); await modalBtn('Entendi');
+  await p.evaluate(() => { MF.app.go('rendas'); }); await p.waitForTimeout(300); await p.evaluate(() => { const t = [...document.querySelectorAll('.tabs button, [role=tab]')].find(b => /Medicina/.test(b.textContent)); t && t.click(); }); await p.waitForSelector('text=Impostos da PJ (guias pagas)');
+  ok('Rendas → Medicina mostra a alíquota real e oferece trocar a premissa', await p.locator('button:has-text("Usar 5,68% como premissa")').count() === 1);
+  await p.click('button:has-text("Usar 5,68% como premissa")'); ok('premissa atualizada para 5,68%', await p.evaluate(() => MF.session.state.assumptions.medTaxPct === 5.68));
+
+  // ---------- eSocial da empregada: conta mensal de valor variável ----------
+  const esocial = (total, due, comp, period = 'mensal') => ({ model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'guia_imposto', issuer: 'eSocial', confidence: 0.95, notes: '', tax: { tax_type: 'DAE eSocial', revenue_code: null, competence: comp, due_date: due, principal: total, fine: null, interest: null, total, taxpayer_type: 'PF', paid: false, payment_date: null, nature: 'folha_pagamento', period_kind: period, items: [{ code: '1082', desc: 'CP SEGURADOS', total: 200.68 }, { code: '1718', desc: 'FGTS', total: U2(total - 200.68) }] } } });
+  const U2 = x => Math.round(x * 100) / 100;
+  await readDoc(esocial(840.68, '2026-12-18', '2026-11')); await p.waitForSelector('.modal >> text=Encargos de empregado (INSS/FGTS)'); await modalBtn('Continuar');
+  await p.waitForSelector('text=Conta fixa ou avulsa?'); await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova despesa fixa (lida por IA)');
+  ok('formulário já vem com "O valor muda todo mês" marcado', await p.locator('.modal label.fld:has(span:has-text("O valor muda todo mês")) input').isChecked());
+  await modalBtn('Salvar');
+  const es1 = await p.evaluate(() => MF.session.state.expenses.find(e => /Encargos de empregado/.test(e.name)));
+  ok('conta variável criada: R$ 840,68 como valor real de dez/2026, categoria Casa e funcionários', es1 && es1.variable === true && es1.actuals['2026-12'] === 840.68 && es1.category === 'casa', JSON.stringify(es1));
+  await readDoc(esocial(870, '2027-01-18', '2026-12')); await modalBtn('Continuar'); await p.waitForSelector('text=Já existe a despesa fixa "Encargos de empregado');
+  await modalBtn('Atualizar'); await modalBtn('Salvar');
+  const es2 = await p.evaluate(() => { const l = MF.session.state.expenses.filter(e => /Encargos de empregado/.test(e.name)); return { n: l.length, a: l[0].actuals, next: MF.engine.variableAmount(l[0], '2027-03').value }; });
+  ok('2ª guia: guarda o real de jan/2027 sem criar outra conta', es2.n === 1 && es2.a['2026-12'] === 840.68 && es2.a['2027-01'] === 870, JSON.stringify(es2));
+  ok('meses seguintes usam a média das guias (R$ 855,34)', es2.next === 855.34, String(es2.next));
+  // 13º: anual → lançamento avulso, sem perguntar conta fixa
+  await readDoc(esocial(420.68, '2027-01-20', '2026-12', '13_salario')); await modalBtn('Continuar'); await p.waitForSelector('.modal >> text=Despesa / gasto');
+  ok('guia do 13º vai direto para lançamento avulso', await p.locator('text=Conta fixa ou avulsa?').count() === 0);
+  await modalBtn('Salvar');
+  ok('13º lançado a pagar em 20/01/2027', await p.evaluate(() => { const t = MF.session.state.transactions.find(x => /13º/.test(x.desc)); return t && t.amount === 420.68 && t.planned === true && t.date === '2027-01-20'; }));
+
   // ---------- sincronização pelo servidor ----------
   await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('button:has-text("Sincronizar pelo servidor")');
   await p.click('button:has-text("Sincronizar pelo servidor")');

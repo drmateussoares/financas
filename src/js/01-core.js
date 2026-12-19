@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.11.0';
+MF.APP_VERSION = '1.12.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -207,6 +207,7 @@ MF.schema = (() => {
       ],
       payslips: [], extraIncomes: [], medBaseline: { monthlyGross: null, note: '' }, medFiscal: [], medEntries: [],
       expenses: [], transactions: [], budgets: {}, debts: [], consortia: [],
+      taxPayments: [], taxMonths: {},
       cards: [], cardInvoices: [], cardItems: [],
       accounts: [], investments: [], allocTargets: { rv_br: null, rv_global: null, rf_ipca: null, rf_pos: null, rf_pre: null, fundos: null, fii: null, previdencia: null, proventos: null },
       crypto: [], cryptoOps: [], fx: { usdbrl: null, date: null, source: null },
