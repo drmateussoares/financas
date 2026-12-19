@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.10.0 + servidor v0.1.3 (branch `claude/app-servidor`)
+## v1.10.0 + servidor v0.1.3 — 19/12/2026
 - **Configurações → Servidor próprio**: testar conexão, parear o aparelho com o código do `sudo mfin-codigo` (o token fica dentro do cofre cifrado), desparear.
 - **Ler documento com IA** (PDF ou foto; foto vira JPEG de até 2400 px no aparelho): resumo da leitura (tipo, emissor, confiança, conferência automática, observações; campo ausente = "não consta") e depois a conferência de sempre:
   fatura de qualquer cartão → mesma tela da fatura Itaú (cartão escolhido pelo emissor); extrato de empréstimo → atualização da dívida campo a campo; contracheque → tela do contracheque; extrato bancário → tela do OFX; DARF/guias → despesa (planejada se não paga); boleto/conta → despesa planejada; nota fiscal → receita médica; informe de rendimentos → lembrete.
