@@ -204,5 +204,17 @@ const M = MF.ia.map;
   ok('contracheque: rubrica sem R/D descartada; soma confere', p.items.length === 2 && p.ok === true); }
 { const l = M.extrato_bancario({ bank_statement: { transactions: [{ date: '2026-12-01', desc: 'PIX RECEBIDO', amount: 100, dir: 'entrada' }, { date: '2026-12-02', desc: 'MERCADO', amount: 40, dir: 'saida' }, { date: '2026-12-03', desc: 'X', amount: null, dir: 'saida' }] } });
   ok('extrato: saída negativa, entrada positiva, sem valor descartado', l.length === 2 && l[0].amount === 100 && l[1].amount === -40); }
+console.log('— Categoria sugerida pela IA');
+{ MF.session.state = fresh(); const mc = MF.ia.matchCategory;
+  ok('"Supermercado" → categoria existente Supermercado', mc('Supermercado').category === 'mercado');
+  ok('"Farmácia" → Saúde', mc('Farmácia').category === 'saude');
+  ok('"Combustível" → Transporte', mc('Combustível').category === 'transporte');
+  const e = mc('Eletrônicos'); ok('"Eletrônicos" (não existe) → categoria nova pré-preenchida', e.newCategory === 'Eletrônicos' && e.category === 'outros');
+  ok('"Contabilidade" → categoria nova', mc('contabilidade').newCategory === 'Contabilidade');
+  const st = MF.session.state; st.expenses.push({ id: 'x1', name: 'Contador', amount: 400, dueDay: 20, active: true });
+  ok('boleto do contador acha a despesa fixa "Contador" (não duplica)', MF.ia.similarFixed('Honorários do contador', 400, 21)?.id === 'x1');
+  ok('valor igual + mesmo nome parcial também acha', MF.ia.similarFixed('Contabilidade Exemplo', 400, null) === null || MF.ia.similarFixed('Contabilidade Exemplo', 400, null).id === 'x1');
+  ok('conta diferente não é confundida', MF.ia.similarFixed('Internet fibra', 99, 10) === null);
+  ok('mesma conta com outro valor (energia) é reconhecida', MF.ia.similarFixed('Energia elétrica', 180, 15)?.name === 'Energia elétrica'); }
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);
 }

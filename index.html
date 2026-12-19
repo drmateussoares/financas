@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eFy7M1vfzy9fJNGCH01867+pVteKm7Z+sYyHT+Dd2+o='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lJ8PEVX02LUymM1Jvh4Me4pRKHQy1iL+6lRIq99Q7sY='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,8 +367,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '0b2caa4855ce';
-MF.APP_VERSION = '1.10.0';
+MF.BUILD = '3a8835367fa9';
+MF.APP_VERSION = '1.11.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -429,6 +429,7 @@ MF.util = (() => {
   const dateOf = (ym, day) => `${ym}-${pad(Math.min(day, daysInMonth(ym)))}`;
   const weekday = iso => new Date(iso + 'T12:00:00').getDay();
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
   const uid = () => (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID().slice(0, 13) : Math.random().toString(36).slice(2, 15);
   const clone = o => JSON.parse(JSON.stringify(o));
   const sum = (arr, f = x => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
@@ -456,7 +457,7 @@ MF.util = (() => {
     return rows.filter(r => r.some(x => x.trim() !== ''));
   }
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  return { isNum, brl, brlShort, num, numMax, pct, parseNum, r2, pad, isoDate, today, ymOf, ymNow, addM, diffM, ymLabel, ymLong, fmtDate, parseDateBR, parseYM, daysInMonth, dateOf, weekday, addDays, uid, clone, sum, clamp, clean, csv, parseCSV, norm, MESES };
+  return { isNum, brl, brlShort, num, numMax, pct, parseNum, r2, pad, isoDate, today, ymOf, ymNow, addM, diffM, ymLabel, ymLong, fmtDate, parseDateBR, parseYM, daysInMonth, dateOf, weekday, addDays, daysBetween, uid, clone, sum, clamp, clean, csv, parseCSV, norm, MESES };
 })();
 
 /* ---------------------------- CRYPTO ------------------------------- */
@@ -2181,17 +2182,39 @@ MF.app = (() => {
   MF.viewHelpers = { catOpts, cardOpts, catName, catColor, SCOPE, editRow, delRow, partner };
 
   /* ======================= LANÇAMENTOS RÁPIDOS ====================== */
+  /* Categoria escolhida OU criada na hora ("Contador", "Eletrônicos", "Presentes"…). */
+  const NEW_CAT = { key: 'newCategory', label: '…ou crie uma categoria nova', placeholder: 'ex.: Contador, Eletrônicos, Presentes', full: true, help: 'Se preencher, a categoria é criada e usada.' };
+  const PALETTE = ['#0891b2', '#7c3aed', '#db2777', '#65a30d', '#ea580c', '#2563eb', '#ca8a04', '#9333ea', '#059669', '#dc2626'];
+  function ensureCategory(st, name, group = 'estilo') {
+    const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40); if (!n) return null;
+    const ex = st.categories.find(c => U.norm(c.name) === U.norm(n)); if (ex) return ex.id;
+    let id = 'c-' + U.norm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'c' + U.uid(); while (st.categories.some(c => c.id === id)) id += '-2';
+    st.categories.push({ id, name: n.charAt(0).toUpperCase() + n.slice(1), group, color: PALETTE[st.categories.length % PALETTE.length], kind: 'saida' }); return id;
+  }
+  const applyCat = (st, v) => { const nc = v.newCategory; delete v.newCategory; if (nc && String(nc).trim()) v.category = ensureCategory(st, nc, v.scope === 'profissional' ? 'profissional' : 'estilo'); return v; };
+  const catLabel = v => v.newCategory && String(v.newCategory).trim() ? String(v.newCategory).trim() : catName(v.category);
+
   MF.forms = {
+    ensureCategory,
     async despesa(initial = {}) {
       const v = await UI.form('Despesa / gasto', [
         { key: 'date', label: 'Data', type: 'date', required: true }, { key: 'amount', label: 'Valor (R$)', type: 'money', required: true },
         { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts },
         { key: 'method', label: 'Forma de pagamento', type: 'select', options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência']] },
         { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'planned', label: 'Ainda vai pagar (planejado)', type: 'bool' },
-        { key: 'note', label: 'Observação', full: true }], { date: U.today(), category: 'outros', method: 'pix', scope: 'pessoal', ...initial });
+        NEW_CAT, { key: 'note', label: 'Observação', full: true }], { date: U.today(), category: 'outros', method: 'pix', scope: 'pessoal', ...initial });
       if (!v) return;
-      M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...v }));
-      UI.toast('Despesa lançada.');
+      const cat = catLabel(v);
+      M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...applyCat(s, v) }));
+      UI.toast(`Despesa lançada em ${cat}.`); return true;
+    },
+    /** Despesa fixa/recorrente (conta mensal: contador, escola, internet…). */
+    async despesaFixa(initial = {}, title = 'Nova despesa fixa/recorrente') {
+      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
+      if (!v) return;
+      const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
+      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: U.uid(), ...applyCat(st, v), months, active: true, prov: v.prov || 'inf' }));
+      UI.toast(`Despesa fixa "${v.name}" criada: entra todo mês nas projeções e na liquidez.`, 'ok', 5000); return true;
     },
     async medicina(initial = {}) {
       const v = await UI.form('Receita médica', [
@@ -2206,21 +2229,22 @@ MF.app = (() => {
       M(`Receita médica: ${v.source || v.type} ${U.brl(v.gross)}`, s => s.medEntries.push({ id: U.uid(), ...v }));
       UI.toast('Receita médica lançada.');
     },
-    async cartao() {
+    async cartao(initial = {}) {
       if (!S().cards.length) return UI.toast('Cadastre um cartão primeiro.', 'err');
       const v = await UI.form('Compra no cartão', [
         { key: 'cardId', label: 'Cartão', type: 'select', options: cardOpts, required: true }, { key: 'date', label: 'Data da compra', type: 'date', required: true },
         { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'amount', label: 'Valor da PARCELA (R$)', type: 'money', required: true },
         { key: 'total', label: 'Nº de parcelas', type: 'int' }, { key: 'firstYM', label: 'Fatura da 1ª parcela', type: 'ym', required: true },
-        { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE },
+        { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE },
         { key: 'recurring', label: 'É assinatura/recorrente (sem fim)', type: 'bool' }],
-        { date: U.today(), total: 1, firstYM: U.addM(U.ymNow(), 1), category: 'compras', scope: 'pessoal', cardId: S().cards[0].id });
+        { date: U.today(), total: 1, firstYM: U.addM(U.ymNow(), 1), category: 'compras', scope: 'pessoal', cardId: S().cards[0].id, ...initial });
       if (!v) return;
       M(`Compra no cartão: ${v.desc}`, s => {
-        s.cardItems.push({ id: U.uid(), cardId: v.cardId, desc: v.desc, amount: v.amount, n: 1, total: v.recurring ? null : Math.max(1, v.total || 1), ym: v.firstYM, recurring: !!v.recurring, category: v.category, scope: v.scope, purchaseDate: v.date });
+        applyCat(s, v);
+        s.cardItems.push({ id: U.uid(), cardId: v.cardId, desc: v.desc, amount: v.amount, n: 1, total: v.recurring ? null : Math.max(1, v.total || 1), ym: v.firstYM, recurring: !!v.recurring, category: v.category, scope: v.scope, purchaseDate: v.date, ...(v.fromReceipt ? { fromReceipt: true, prov: 'doc' } : {}) });
         const c = s.cards.find(x => x.id === v.cardId); if (c && U.isNum(c.used)) c.used = U.r2(c.used + v.amount * (v.recurring ? 1 : Math.max(1, v.total || 1)));
       });
-      UI.toast('Compra registrada; parcelas futuras geradas automaticamente.');
+      UI.toast('Compra registrada; parcelas futuras geradas automaticamente.'); return true;
     },
     async casal() {
       const v = await UI.form('Despesa compartilhada', [
@@ -2447,11 +2471,7 @@ MF.app = (() => {
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
       { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
       { key: 'endYM', label: 'Até', type: 'ym', editable: true }, { key: 'active', label: 'Ativa', type: 'bool', editable: true }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
-    }), { icon: 'expense', actions: btn('Nova despesa fixa', async () => {
-      const v = await UI.form('Nova despesa fixa/recorrente', [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao' });
-      if (!v) return; const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
-      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: U.uid(), ...v, months, active: true, prov: 'inf' }));
-    }, 'sm primary', 'plus') }));
+    }), { icon: 'expense', actions: btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus') }));
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
     root.appendChild(card('Gastos variáveis (cartão/Pix novos)', h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Orçamento mensal'), UI.input('money', s.assumptions.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }))),
       h('label', { class: 'fld chk' }, UI.input('bool', s.assumptions.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), h('span', null, 'Incluir nas projeções e na liquidez')),
@@ -3515,7 +3535,9 @@ MF.importer = (() => {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
         fut = ex ? { exists: true, desc: ex.desc } : { exists: false, item: { cardId, desc: it.desc, amount: it.amount, n: it.k + 1, total: it.N, ym: U.addM(ym, 1), scope: 'pessoal', category: guessCategory(it.desc), prov: 'doc' } };
       }
-      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: it.catHint && s.categories.some(c => c.id === it.catHint) ? it.catHint : guessCategory(it.desc), fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
+      // compra já lançada pela foto da nota (cupom) → usa a categoria escolhida lá
+      const rc = !pay && s.cardItems.find(ci => ci.fromReceipt && ci.cardId === cardId && Math.abs(ci.amount - it.amount) < 0.011 && ci.purchaseDate && Math.abs(U.daysBetween(ci.purchaseDate, it.date)) <= 4);
+      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: rc ? rc.category : it.catHint && s.categories.some(c => c.id === it.catHint) ? it.catHint : guessCategory(it.desc), fromReceipt: !!rc, fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
     });
     return { ym, rows };
   }
@@ -4305,7 +4327,7 @@ MF.ia = (() => {
   const U = MF.util, UI = MF.ui, { h } = UI;
   const S = () => MF.session.state;
   const MAX_BYTES = 8 * 1024 * 1024;
-  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal', boleto: 'Boleto / conta', outro: 'Outro documento' };
+  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', outro: 'Outro documento' };
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
   const ymOk = v => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
@@ -4380,6 +4402,61 @@ MF.ia = (() => {
   const brl = v => num(v) === null ? null : U.brl(v);
   const dt = v => iso(v) ? U.fmtDate(v) : null;
 
+  /* ------------------------------ categoria ------------------------------ */
+  // sugestão da IA (só quando o documento deixa claro) → categoria existente; senão, categoria nova pré-preenchida (você pode trocar)
+  const SYN = [[/supermerc|mercado|hortifrut|padaria|acougue|atacad/, 'mercado'], [/farmac|drogar|remedio|medicament/, 'saude'], [/saude|clinica|laborat|hospital|dentist|medic/, 'saude'],
+    [/restaurant|lanchonet|\bbar\b|delivery|ifood|cafe|pizz|lazer|cinema|viagem|hotel/, 'lazer'], [/combust|posto|gasolin|uber|transporte|estaciona|pedagio|oficina|automov/, 'transporte'],
+    [/energia|eletric|\bluz\b|agua|saneam|internet|telefon|celular|\bgas\b|contas/, 'contas'], [/escola|curso|faculd|educac|livr/, 'educacao'], [/vestu|roupa|calcad|moda/, 'vestuario'],
+    [/\bpets?\b|veterin|racao/, 'pets'], [/impost|tribut|darf|\bdas\b|\biss\b|iptu|ipva/, 'impostos'], [/aluguel|condomin|moradia/, 'moradia'], [/assinatur|streaming/, 'assinaturas'], [/limpeza|diarista|funcionari/, 'casa']];
+  const sameRoot = (a, b) => a.length >= 5 && b.length >= 5 && a.slice(0, 6) === b.slice(0, 6);
+  function matchCategory(hint, text) {
+    const cats = S().categories; const hn = U.norm(hint || '');
+    if (hn) {
+      const ex = cats.find(c => U.norm(c.name) === hn || c.id === hn); if (ex) return { category: ex.id, label: ex.name };
+      for (const [re, id] of SYN) if (re.test(hn) && cats.some(c => c.id === id)) { const c = cats.find(x => x.id === id); return { category: id, label: c.name }; }
+      const part = cats.find(c => c.id !== 'outros' && c.kind !== 'entrada' && hn.length >= 4 && U.norm(c.name).split(/[^a-z0-9]+/).some(w => hn.split(/[^a-z0-9]+/).some(x => sameRoot(w, x))));
+      if (part) return { category: part.id, label: part.name };
+      const nice = String(hint).trim().replace(/\s+/g, ' ').slice(0, 40); return { category: 'outros', newCategory: nice.charAt(0).toUpperCase() + nice.slice(1), label: nice + ' (nova)' };
+    }
+    const g = text ? MF.importer.guessCategory(text) : 'outros'; const c = cats.find(x => x.id === g); return { category: g, label: c ? c.name : g };
+  }
+
+  /* -------------------- conta fixa mensal ou só este boleto -------------------- */
+  const words = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^(servicos?|prestados?|pagamento|boleto|mensal|referente|conta|ltda|eireli|cod)$/.test(w));
+  function similarFixed(name, amount, dueDay) {
+    const ws = words(name); let best = null;
+    for (const e of S().expenses.filter(x => x.active !== false)) {
+      let sc = 0; const ew = words(e.name);
+      if (ws.some(w => ew.some(x => sameRoot(w, x)))) sc += 2;
+      if (amount !== null && U.isNum(e.amount) && Math.abs(e.amount - amount) <= Math.max(1, amount * 0.02)) sc += 1.5;
+      if (dueDay && e.dueDay && Math.abs(e.dueDay - dueDay) <= 3) sc += 0.5;
+      if (sc >= 2 && (!best || sc > best.sc)) best = { e, sc };
+    }
+    return best && best.e;
+  }
+  /** Pergunta se é conta mensal (despesa fixa) ou só este boleto; evita duplicar despesa fixa existente. */
+  async function fixedOrOnce({ name, amount, dueDate, category, newCategory, scope, recurring, note }) {
+    const dueDay = iso(dueDate) ? Number(dueDate.slice(8, 10)) : null; const sim = similarFixed(name, amount, dueDay);
+    const body = h('div', null,
+      h('p', null, recurring ? 'O documento indica uma cobrança recorrente.' : 'Como esta conta entra nas suas finanças?'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta fixa mensal: '), 'entra todo mês nas projeções e na liquidez (ex.: contador, escola, internet). Não precisa lançar o boleto de cada mês.'),
+        h('li', null, h('b', null, 'Só este boleto: '), 'uma despesa avulsa, nesta data.')),
+      sim ? UI.note(`Já existe a despesa fixa "${sim.name}" (${U.brl(sim.amount)}${sim.dueDay ? ', dia ' + sim.dueDay : ''}). Se for a mesma conta, atualize em vez de criar outra — assim ela não conta duas vezes.`, 'warn') : null);
+    const btns = [{ label: 'Cancelar', value: false }, { label: 'Só este boleto', value: 'once', cls: recurring || sim ? '' : 'primary' }];
+    if (sim) btns.push({ label: 'Nova conta fixa', value: 'fixed' }, { label: `Atualizar "${U.clean(sim.name, 22)}"`, value: 'upd', cls: 'primary' });
+    else btns.push({ label: 'Conta fixa mensal', value: 'fixed', cls: recurring ? 'primary' : '' });
+    const ch = await UI.modal('Conta fixa ou avulsa?', body, btns);
+    if (!ch) return null;
+    if (ch === 'upd') {
+      const v = await UI.form(`Atualizar a despesa fixa "${sim.name}"`, [{ key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }], { amount: amount ?? sim.amount, dueDay: dueDay || sim.dueDay });
+      if (!v) return null;
+      MF.app.mutate(`Despesa fixa atualizada pelo documento: ${sim.name}`, st => { const e = st.expenses.find(x => x.id === sim.id); if (e) { e.amount = v.amount; if (v.dueDay) e.dueDay = v.dueDay; e.prov = 'doc'; } });
+      UI.toast(`"${sim.name}" atualizada: ${U.brl(v.amount)}${v.dueDay ? ', dia ' + v.dueDay : ''}.`, 'ok', 5000); return 'upd';
+    }
+    if (ch === 'fixed') return (await MF.forms.despesaFixa({ name, amount, dueDay, category, ...(newCategory ? { newCategory } : {}), scope, startYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), growth: 'nenhum', prov: 'doc', note }, 'Nova despesa fixa (lida por IA)')) ? 'fixed' : null;
+    return 'once';
+  }
+
   /* ----------------------- mapeamento para as telas do app ----------------------- */
   const map = {
     fatura_cartao(r) {
@@ -4437,23 +4514,60 @@ MF.ia = (() => {
     }
     if (r.kind === 'guia_imposto') {
       const t = r.tax || {}; const total = num(t.total) ?? num(t.principal);
-      if (!(await summary(name, r, chk, model, [['Tipo', txt(t.tax_type)], ['Código da receita', txt(t.revenue_code)], ['Competência', ymOk(t.competence) ? U.ymLabel(t.competence) : null], ['Vencimento', dt(t.due_date)], ['Principal', brl(t.principal)], ['Multa', brl(t.fine)], ['Juros', brl(t.interest)], ['Total', brl(t.total)], ['Pago em', dt(t.payment_date)]], 'Lançar como despesa'))) return;
+      if (!(await summary(name, r, chk, model, [['Tipo', txt(t.tax_type)], ['Código da receita', txt(t.revenue_code)], ['Competência', ymOk(t.competence) ? U.ymLabel(t.competence) : null], ['Vencimento', dt(t.due_date)], ['Principal', brl(t.principal)], ['Multa', brl(t.fine)], ['Juros', brl(t.interest)], ['Total', brl(t.total)], ['Pago em', dt(t.payment_date)]], 'Continuar'))) return;
       const desc = [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null, ymOk(t.competence) ? 'comp. ' + U.ymLabel(t.competence) : null].filter(Boolean).join(' · ');
+      const paidAlready = t.paid === true || !!iso(t.payment_date);
+      if (!paidAlready) { const how = await fixedOrOnce({ name: [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null].filter(Boolean).join(' · '), amount: total, dueDate: t.due_date, category: 'impostos', scope: t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal', recurring: /\bdas\b|simples|mensal/i.test(t.tax_type || ''), note: 'lido por IA' }); if (how !== 'once') return; }
       const dup = s.transactions.find(x => x.category === 'impostos' && total !== null && Math.abs(x.amount - total) < 0.005 && (x.date === t.payment_date || x.date === t.due_date));
       if (dup && !(await UI.confirmBox(`Já existe "${dup.desc}" de ${U.brl(dup.amount)} em ${U.fmtDate(dup.date)}. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
       return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc, category: 'impostos', method: 'boleto', scope: t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal', planned: t.paid === true || iso(t.payment_date) ? false : true, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
     }
     if (r.kind === 'boleto') {
       const b = r.bill || {};
-      if (!(await summary(name, r, chk, model, [['Conta', txt(b.category)], ['Vencimento', dt(b.due_date)], ['Valor', brl(b.amount)], ['Referência', ymOk(b.reference) ? U.ymLabel(b.reference) : null]], 'Lançar como despesa'))) return;
-      const desc = [txt(b.category) || txt(r.issuer) || 'Conta', ymOk(b.reference) ? U.ymLabel(b.reference) : null].filter(Boolean).join(' · ');
-      return MF.forms.despesa({ date: iso(b.due_date) || U.today(), amount: num(b.amount), desc, category: MF.importer.guessCategory(desc + ' ' + (r.issuer || '')), method: 'boleto', planned: true, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
+      const what = txt(b.service) || txt(b.category); const cat = matchCategory(b.category_hint, [what, r.issuer].filter(Boolean).join(' '));
+      if (!(await summary(name, r, chk, model, [['Conta', what], ['Vencimento', dt(b.due_date)], ['Valor', brl(b.amount)], ['Referência', ymOk(b.reference) ? U.ymLabel(b.reference) : null], ['Categoria sugerida', cat.label], ['Cobrança mensal?', b.recurring === true ? 'sim, pelo documento' : b.recurring === false ? 'não' : null]], 'Continuar'))) return;
+      const base = what ? what.charAt(0).toUpperCase() + what.slice(1) : (txt(r.issuer) || 'Conta');
+      const nt = [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · ');
+      const how = await fixedOrOnce({ name: base, amount: num(b.amount), dueDate: b.due_date, category: cat.category, newCategory: cat.newCategory, scope: 'pessoal', recurring: b.recurring === true, note: nt });
+      if (how !== 'once') return;
+      const desc = [base, ymOk(b.reference) ? U.ymLabel(b.reference) : null].filter(Boolean).join(' · ');
+      return MF.forms.despesa({ date: iso(b.due_date) || U.today(), amount: num(b.amount), desc, category: cat.category, ...(cat.newCategory ? { newCategory: cat.newCategory } : {}), method: 'boleto', planned: true, note: nt, prov: 'doc' });
     }
     if (r.kind === 'nota_fiscal') {
       const n = r.invoice || {};
-      if (!(await summary(name, r, chk, model, [['Número', txt(n.number)], ['Emissão', dt(n.issue_date)], ['Valor bruto', brl(n.gross)], ['ISS', brl(n.iss)], ['Situação', txt(n.status)]], 'Lançar como receita médica'))) return;
+      if (!(await summary(name, r, chk, model, [['Número', txt(n.number)], ['Serviço', txt(n.service)], ['Emissão', dt(n.issue_date)], ['Valor bruto', brl(n.gross)], ['ISS', brl(n.iss)], ['Situação', txt(n.status)]], 'Continuar'))) return;
+      const side = await UI.modal('Esta nota é…', h('p', null, 'Uma nota que você emitiu (você prestou o serviço e recebe) ou um serviço que você contratou e pagou (ex.: contador)?'), [{ label: 'Cancelar', value: false }, { label: 'Serviço que paguei (despesa)', value: 'paid' }, { label: 'Emiti — receita médica', value: 'mine', cls: 'primary' }]);
+      if (!side) return;
+      if (side === 'paid') {
+        const what0 = txt(n.service) || txt(r.issuer) || 'Serviço'; const what = what0.charAt(0).toUpperCase() + what0.slice(1);
+        const cat = matchCategory(n.category_hint, what + ' ' + (r.issuer || ''));
+        const nt = [txt(n.number) ? 'NFS-e nº ' + n.number : null, 'lida por IA'].filter(Boolean).join(' · ');
+        const how = await fixedOrOnce({ name: what, amount: num(n.gross), dueDate: n.issue_date, category: cat.category, newCategory: cat.newCategory, scope: 'pessoal', recurring: false, note: nt });
+        if (how !== 'once') return;
+        return MF.forms.despesa({ date: iso(n.issue_date) || U.today(), amount: num(n.gross), desc: what, category: cat.category, ...(cat.newCategory ? { newCategory: cat.newCategory } : {}), method: 'pix', note: nt, prov: 'doc' });
+      }
+
       if (txt(n.number) && s.medEntries.some(e => String(e.nf || '') === String(n.number)) && !(await UI.confirmBox(`A nota ${n.number} já está lançada. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
       return MF.forms.medicina({ date: iso(n.issue_date) || U.today(), gross: num(n.gross), status: s.settings.nfAtPayment ? 'recebido' : 'previsto', note: txt(n.number) ? `NFS-e nº ${n.number} (lida por IA)` : 'NFS-e (lida por IA)', ...(txt(n.number) ? { nf: String(n.number) } : {}), prov: 'doc' });
+    }
+    if (r.kind === 'cupom_compra') {
+      const pu = r.purchase || {}; const total = num(pu.total);
+      if (total === null) return UI.alertBox('Nota sem total', 'A IA não encontrou o valor total desta compra. ' + (txt(r.notes) || ''));
+      const items = (pu.items || []).filter(i => txt(i.desc)); const store = txt(pu.store) || txt(r.issuer) || 'Compra';
+      const cat = matchCategory(pu.category_hint, [store, ...items.slice(0, 8).map(i => i.desc)].join(' '));
+      const PAY = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto', outro: 'Outro' };
+      if (!(await summary(name, r, chk, model, [['Estabelecimento', store], ['Data', dt(pu.date)], ['Total', brl(total)], ['Desconto', brl(pu.discount)], ['Pagamento', PAY[pu.payment_method] || null], ['Parcelas', Number.isInteger(pu.installments) ? String(pu.installments) : null], ['Itens', items.length ? items.slice(0, 6).map(i => i.desc).join(', ') + (items.length > 6 ? ` e mais ${items.length - 6}` : '') : null], ['Categoria sugerida', cat.label]], 'Lançar'))) return;
+      const note = U.clean([items.length ? 'Itens: ' + items.slice(0, 12).map(i => i.desc).join(', ') : null, 'lido por IA'].filter(Boolean).join(' · '), 300);
+      const date = iso(pu.date) || U.today();
+      const dup = s.transactions.find(t => t.date === date && Math.abs(t.amount - total) < 0.005) || s.cardItems.find(c => c.fromReceipt && c.purchaseDate === date && Math.abs(c.amount * (c.total || 1) - total) < 0.02);
+      if (dup && !(await UI.confirmBox(`Já existe "${dup.desc}" de ${U.brl(dup.amount)} nesta data. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
+      if (pu.payment_method === 'credito' && s.cards.length) {
+        const n = Number.isInteger(pu.installments) && pu.installments > 1 ? pu.installments : 1;
+        UI.toast('Compra no crédito: entra na fatura do cartão. Quando você importar a fatura, ela usa esta categoria e não conta de novo.', 'info', 7000);
+        return MF.forms.cartao({ date, desc: store, amount: U.r2(total / n), total: n, category: cat.category, ...(cat.newCategory ? { newCategory: cat.newCategory } : {}), fromReceipt: true, firstYM: U.addM(date.slice(0, 7), 1) });
+      }
+      const method = { pix: 'pix', debito: 'debito', dinheiro: 'dinheiro', boleto: 'boleto' }[pu.payment_method] || 'pix';
+      return MF.forms.despesa({ date, amount: total, desc: store, category: cat.category, ...(cat.newCategory ? { newCategory: cat.newCategory } : {}), method, note, prov: 'doc' });
     }
     if (r.kind === 'informe_rendimentos') {
       const i = r.income_report || {};
@@ -4465,7 +4579,7 @@ MF.ia = (() => {
     }
     return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
-  return { open, offer, read, route, map, KIND };
+  return { open, offer, read, route, map, KIND, matchCategory, similarFixed };
 })();
 
 MF.app.boot();

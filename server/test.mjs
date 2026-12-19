@@ -65,6 +65,11 @@ ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
 { const out = JSON.stringify(sanitize({ a: 'CNPJ ' + FAKE_CNPJ, b: 'cartão ' + FAKE_CARD })); ok('sanitize remove CNPJ e cartão', !out.includes(FAKE_CNPJ) && !out.includes(FAKE_CARD)); }
 ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 103 } }).ok && !checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 110 } }).ok);
 ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
+{ const ck = (await import('./extract-schema.mjs')).checkResult;
+  ok('checkResult: cupom de compra confere itens − desconto = total', ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 95, discount: 5, items: [{ desc: 'A', total: 60 }, { desc: 'B', total: 40 }] } }).ok);
+  ok('checkResult: cupom com soma errada é apontado', !ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 120, items: [{ desc: 'A', total: 60 }] } }).ok);
+  const { EXTRACT_TOOL } = await import('./extract-schema.mjs'); const P = EXTRACT_TOOL.input_schema.properties;
+  ok('esquema: cupom_compra, categoria sugerida e recorrência do boleto', P.kind.enum.includes('cupom_compra') && P.purchase && P.bill.properties.recurring && P.bill.properties.category_hint); }
 // gravações concorrentes não deixam arquivo temporário nem perdem a última versão
 { await Promise.all([1, 2, 3, 4, 5].map(() => req('/v1/vault', { token: T }))); await app.flush(); const left = await fs.readdir(dir); ok('gravações em fila: nenhum .tmp sobra', !left.some(f => f.endsWith('.tmp')), left.join(',')); }
 // instalador: Caddyfile sem bloco aberto e fechado na mesma linha (o Caddy recusa: "Unexpected next token after '{' on same line")

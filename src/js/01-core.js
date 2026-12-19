@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.10.0';
+MF.APP_VERSION = '1.11.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -70,6 +70,7 @@ MF.util = (() => {
   const dateOf = (ym, day) => `${ym}-${pad(Math.min(day, daysInMonth(ym)))}`;
   const weekday = iso => new Date(iso + 'T12:00:00').getDay();
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
   const uid = () => (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID().slice(0, 13) : Math.random().toString(36).slice(2, 15);
   const clone = o => JSON.parse(JSON.stringify(o));
   const sum = (arr, f = x => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
@@ -97,7 +98,7 @@ MF.util = (() => {
     return rows.filter(r => r.some(x => x.trim() !== ''));
   }
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  return { isNum, brl, brlShort, num, numMax, pct, parseNum, r2, pad, isoDate, today, ymOf, ymNow, addM, diffM, ymLabel, ymLong, fmtDate, parseDateBR, parseYM, daysInMonth, dateOf, weekday, addDays, uid, clone, sum, clamp, clean, csv, parseCSV, norm, MESES };
+  return { isNum, brl, brlShort, num, numMax, pct, parseNum, r2, pad, isoDate, today, ymOf, ymNow, addM, diffM, ymLabel, ymLong, fmtDate, parseDateBR, parseYM, daysInMonth, dateOf, weekday, addDays, daysBetween, uid, clone, sum, clamp, clean, csv, parseCSV, norm, MESES };
 })();
 
 /* ---------------------------- CRYPTO ------------------------------- */

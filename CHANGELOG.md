@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado — v1.11.0 + servidor v0.1.4 (branch `claude/categorias-cupom`)
+- **Conta fixa mensal ou só este boleto?** Boletos, guias de imposto ainda não pagas e notas de serviço pagas perguntam como entram nas finanças. "Conta fixa mensal" cria a despesa fixa (entra todo mês na projeção e na liquidez); se já existir uma parecida (nome, valor, vencimento), o app mostra e oferece **atualizar** em vez de duplicar.
+- **Categoria nova na hora**: os formulários de despesa, despesa fixa e compra no cartão têm "…ou crie uma categoria nova" (ex.: Contador, Eletrônicos, Presentes). A IA sugere a categoria quando o documento deixa claro; se ela já existir, é usada; senão vem pré-preenchida como nova, e você pode trocar.
+- **Nota/cupom de compra por foto** (NFC-e, cupom fiscal, DANFE, recibo): estabelecimento, data, total, desconto, forma de pagamento, parcelas, itens e categoria. Débito/Pix/dinheiro → despesa; crédito → compra no cartão (parcelas), e a fatura importada depois usa a mesma categoria sem contar a compra de novo (a fatura tem prioridade no mês).
+- **Nota fiscal de serviço**: pergunta se você emitiu (receita médica) ou pagou (despesa, ex.: contador).
+- Servidor v0.1.4: esquema da IA com `cupom_compra`, `category_hint`, `service` e `recurring`; conferência automática do cupom (itens − desconto = total).
+- Testes: +9 no motor (categorias e detecção de conta fixa), +3 no servidor, +11 no navegador.
+
 ## v1.10.0 + servidor v0.1.3 — 19/12/2026
 - **Configurações → Servidor próprio**: testar conexão, parear o aparelho com o código do `sudo mfin-codigo` (o token fica dentro do cofre cifrado), desparear.
 - **Ler documento com IA** (PDF ou foto; foto vira JPEG de até 2400 px no aparelho): resumo da leitura (tipo, emissor, confiança, conferência automática, observações; campo ausente = "não consta") e depois a conferência de sempre:

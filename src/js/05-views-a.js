@@ -18,17 +18,39 @@
   MF.viewHelpers = { catOpts, cardOpts, catName, catColor, SCOPE, editRow, delRow, partner };
 
   /* ======================= LANÇAMENTOS RÁPIDOS ====================== */
+  /* Categoria escolhida OU criada na hora ("Contador", "Eletrônicos", "Presentes"…). */
+  const NEW_CAT = { key: 'newCategory', label: '…ou crie uma categoria nova', placeholder: 'ex.: Contador, Eletrônicos, Presentes', full: true, help: 'Se preencher, a categoria é criada e usada.' };
+  const PALETTE = ['#0891b2', '#7c3aed', '#db2777', '#65a30d', '#ea580c', '#2563eb', '#ca8a04', '#9333ea', '#059669', '#dc2626'];
+  function ensureCategory(st, name, group = 'estilo') {
+    const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40); if (!n) return null;
+    const ex = st.categories.find(c => U.norm(c.name) === U.norm(n)); if (ex) return ex.id;
+    let id = 'c-' + U.norm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'c' + U.uid(); while (st.categories.some(c => c.id === id)) id += '-2';
+    st.categories.push({ id, name: n.charAt(0).toUpperCase() + n.slice(1), group, color: PALETTE[st.categories.length % PALETTE.length], kind: 'saida' }); return id;
+  }
+  const applyCat = (st, v) => { const nc = v.newCategory; delete v.newCategory; if (nc && String(nc).trim()) v.category = ensureCategory(st, nc, v.scope === 'profissional' ? 'profissional' : 'estilo'); return v; };
+  const catLabel = v => v.newCategory && String(v.newCategory).trim() ? String(v.newCategory).trim() : catName(v.category);
+
   MF.forms = {
+    ensureCategory,
     async despesa(initial = {}) {
       const v = await UI.form('Despesa / gasto', [
         { key: 'date', label: 'Data', type: 'date', required: true }, { key: 'amount', label: 'Valor (R$)', type: 'money', required: true },
         { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts },
         { key: 'method', label: 'Forma de pagamento', type: 'select', options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência']] },
         { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'planned', label: 'Ainda vai pagar (planejado)', type: 'bool' },
-        { key: 'note', label: 'Observação', full: true }], { date: U.today(), category: 'outros', method: 'pix', scope: 'pessoal', ...initial });
+        NEW_CAT, { key: 'note', label: 'Observação', full: true }], { date: U.today(), category: 'outros', method: 'pix', scope: 'pessoal', ...initial });
       if (!v) return;
-      M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...v }));
-      UI.toast('Despesa lançada.');
+      const cat = catLabel(v);
+      M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...applyCat(s, v) }));
+      UI.toast(`Despesa lançada em ${cat}.`); return true;
+    },
+    /** Despesa fixa/recorrente (conta mensal: contador, escola, internet…). */
+    async despesaFixa(initial = {}, title = 'Nova despesa fixa/recorrente') {
+      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
+      if (!v) return;
+      const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
+      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: U.uid(), ...applyCat(st, v), months, active: true, prov: v.prov || 'inf' }));
+      UI.toast(`Despesa fixa "${v.name}" criada: entra todo mês nas projeções e na liquidez.`, 'ok', 5000); return true;
     },
     async medicina(initial = {}) {
       const v = await UI.form('Receita médica', [
@@ -43,21 +65,22 @@
       M(`Receita médica: ${v.source || v.type} ${U.brl(v.gross)}`, s => s.medEntries.push({ id: U.uid(), ...v }));
       UI.toast('Receita médica lançada.');
     },
-    async cartao() {
+    async cartao(initial = {}) {
       if (!S().cards.length) return UI.toast('Cadastre um cartão primeiro.', 'err');
       const v = await UI.form('Compra no cartão', [
         { key: 'cardId', label: 'Cartão', type: 'select', options: cardOpts, required: true }, { key: 'date', label: 'Data da compra', type: 'date', required: true },
         { key: 'desc', label: 'Descrição', required: true, full: true }, { key: 'amount', label: 'Valor da PARCELA (R$)', type: 'money', required: true },
         { key: 'total', label: 'Nº de parcelas', type: 'int' }, { key: 'firstYM', label: 'Fatura da 1ª parcela', type: 'ym', required: true },
-        { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE },
+        { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE },
         { key: 'recurring', label: 'É assinatura/recorrente (sem fim)', type: 'bool' }],
-        { date: U.today(), total: 1, firstYM: U.addM(U.ymNow(), 1), category: 'compras', scope: 'pessoal', cardId: S().cards[0].id });
+        { date: U.today(), total: 1, firstYM: U.addM(U.ymNow(), 1), category: 'compras', scope: 'pessoal', cardId: S().cards[0].id, ...initial });
       if (!v) return;
       M(`Compra no cartão: ${v.desc}`, s => {
-        s.cardItems.push({ id: U.uid(), cardId: v.cardId, desc: v.desc, amount: v.amount, n: 1, total: v.recurring ? null : Math.max(1, v.total || 1), ym: v.firstYM, recurring: !!v.recurring, category: v.category, scope: v.scope, purchaseDate: v.date });
+        applyCat(s, v);
+        s.cardItems.push({ id: U.uid(), cardId: v.cardId, desc: v.desc, amount: v.amount, n: 1, total: v.recurring ? null : Math.max(1, v.total || 1), ym: v.firstYM, recurring: !!v.recurring, category: v.category, scope: v.scope, purchaseDate: v.date, ...(v.fromReceipt ? { fromReceipt: true, prov: 'doc' } : {}) });
         const c = s.cards.find(x => x.id === v.cardId); if (c && U.isNum(c.used)) c.used = U.r2(c.used + v.amount * (v.recurring ? 1 : Math.max(1, v.total || 1)));
       });
-      UI.toast('Compra registrada; parcelas futuras geradas automaticamente.');
+      UI.toast('Compra registrada; parcelas futuras geradas automaticamente.'); return true;
     },
     async casal() {
       const v = await UI.form('Despesa compartilhada', [
@@ -284,11 +307,7 @@
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
       { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
       { key: 'endYM', label: 'Até', type: 'ym', editable: true }, { key: 'active', label: 'Ativa', type: 'bool', editable: true }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
-    }), { icon: 'expense', actions: btn('Nova despesa fixa', async () => {
-      const v = await UI.form('Nova despesa fixa/recorrente', [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal', type: 'money', required: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao' });
-      if (!v) return; const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
-      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: U.uid(), ...v, months, active: true, prov: 'inf' }));
-    }, 'sm primary', 'plus') }));
+    }), { icon: 'expense', actions: btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus') }));
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
     root.appendChild(card('Gastos variáveis (cartão/Pix novos)', h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Orçamento mensal'), UI.input('money', s.assumptions.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }))),
       h('label', { class: 'fld chk' }, UI.input('bool', s.assumptions.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), h('span', null, 'Incluir nas projeções e na liquidez')),

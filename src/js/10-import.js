@@ -124,7 +124,9 @@ MF.importer = (() => {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
         fut = ex ? { exists: true, desc: ex.desc } : { exists: false, item: { cardId, desc: it.desc, amount: it.amount, n: it.k + 1, total: it.N, ym: U.addM(ym, 1), scope: 'pessoal', category: guessCategory(it.desc), prov: 'doc' } };
       }
-      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: it.catHint && s.categories.some(c => c.id === it.catHint) ? it.catHint : guessCategory(it.desc), fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
+      // compra já lançada pela foto da nota (cupom) → usa a categoria escolhida lá
+      const rc = !pay && s.cardItems.find(ci => ci.fromReceipt && ci.cardId === cardId && Math.abs(ci.amount - it.amount) < 0.011 && ci.purchaseDate && Math.abs(U.daysBetween(ci.purchaseDate, it.date)) <= 4);
+      return { ...it, extId, pay, inc: !pay && !dupTx, dup: !!dupTx, category: rc ? rc.category : it.catHint && s.categories.some(c => c.id === it.catHint) ? it.catHint : guessCategory(it.desc), fromReceipt: !!rc, fut, status: pay ? 'pagamento (ignorado)' : dupTx ? 'já importado' : it.k ? `parcela ${it.k}/${it.N}` : 'à vista' };
     });
     return { ym, rows };
   }

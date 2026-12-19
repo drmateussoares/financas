@@ -77,7 +77,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('button:has-text("Ler documento com IA")')]); await fc2.setFiles(FX('fatura-itau-ficticia.pdf'));
   await p.waitForSelector('.modal >> text=Guia de imposto'); ok('não pede a autorização de novo', await p.locator('text=antes da primeira vez').count() === 0);
   ok('campos ausentes aparecem como "não consta" (nada estimado)', await p.locator('.modal >> text=— (não consta)').count() >= 2);
-  await modalBtn('Lançar como despesa'); await p.waitForSelector('.modal >> text=Despesa / gasto');
+  await modalBtn('Continuar'); await p.waitForSelector('text=Conta fixa ou avulsa?'); await modalBtn('Só este boleto'); await p.waitForSelector('.modal >> text=Despesa / gasto');
   await modalBtn('Salvar');
   const darf = await p.evaluate(() => MF.session.state.transactions.find(t => /DARF/.test(t.desc)));
   ok('DARF lançado: R$ 400, categoria Impostos, vencimento, planejado (a pagar)', darf && darf.amount === 400 && darf.category === 'impostos' && darf.date === '2026-12-30' && darf.planned === true && darf.prov === 'doc', JSON.stringify(darf));
@@ -97,8 +97,44 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   const [fc4] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.importer.open(); })]); await fc4.setFiles({ name: 'conta-luz.png', mimeType: 'image/png', buffer: png });
   await p.waitForSelector('text=Fotos e imagens são lidas pela IA'); await modalBtn('Ler com IA'); await p.waitForSelector('.modal >> text=Boleto / conta').catch(async e => { console.log('MODAIS:', await p.locator('.modal').allInnerTexts(), errs); throw e; });
   ok('foto convertida para JPEG antes de sair do aparelho', srv.extracts.at(-1).mime === 'image/jpeg', srv.extracts.at(-1).mime);
-  await modalBtn('Lançar como despesa'); await modalBtn('Salvar');
+  await modalBtn('Continuar'); await p.waitForSelector('text=Conta fixa ou avulsa?');
+  ok('conta de energia: reconhece a despesa fixa "Energia elétrica" já cadastrada', await p.locator('text=Já existe a despesa fixa "Energia elétrica"').count() === 1);
+  await modalBtn('Só este boleto'); await modalBtn('Salvar');
   ok('conta de energia lançada como despesa planejada', await p.evaluate(() => { const t = MF.session.state.transactions.find(x => /Energia/.test(x.desc)); return t && t.amount === 150 && t.planned === true && t.method === 'boleto'; }));
+
+  // ---------- boleto do contador → conta fixa mensal com categoria nova ----------
+  const readDoc = async (res, file = 'fatura-itau-ficticia.pdf') => { srv.next = res; const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.ia.open(); })]); await fc.setFiles(typeof file === 'string' ? FX(file) : file); };
+  const contador = { model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'boleto', issuer: 'Banco Exemplo', confidence: 0.95, notes: '', bill: { category: 'Serviços prestados', service: 'honorários contábeis', category_hint: 'Contabilidade', recurring: true, due_date: '2026-12-21', amount: 400, reference: '2026-11' } } };
+  await readDoc(contador); await p.waitForSelector('.modal >> text=Categoria sugerida');
+  ok('resumo mostra a categoria sugerida (nova: Contabilidade)', await p.locator('.modal >> text=Contabilidade (nova)').count() === 1);
+  await modalBtn('Continuar'); await p.waitForSelector('text=O documento indica uma cobrança recorrente');
+  await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova despesa fixa (lida por IA)');
+  ok('formulário da conta fixa já vem com a categoria nova preenchida', await p.locator('.modal label.fld:has(span:has-text("crie uma categoria nova")) input').inputValue() === 'Contabilidade');
+  await fld('Nome').fill('Contador'); await modalBtn('Salvar');
+  const fx1 = await p.evaluate(() => { const s = MF.session.state; const e = s.expenses.find(x => x.name === 'Contador'); const c = e && s.categories.find(x => x.id === e.category); return { e, c: c && c.name, n: s.transactions.filter(t => /honor/i.test(t.desc)).length }; });
+  ok('despesa fixa "Contador": R$ 400, dia 21, categoria nova "Contabilidade", sem lançamento avulso', fx1.e && fx1.e.amount === 400 && fx1.e.dueDay === 21 && fx1.c === 'Contabilidade' && fx1.n === 0, JSON.stringify(fx1));
+  // mês seguinte, valor reajustado: atualiza a mesma conta em vez de duplicar
+  await readDoc({ ...contador, result: { ...contador.result, bill: { ...contador.result.bill, service: 'honorários do contador', amount: 420, due_date: '2027-01-21', reference: '2026-12' } } });
+  await p.waitForSelector('.modal >> text=Categoria sugerida'); await modalBtn('Continuar');
+  await p.waitForSelector('text=Já existe a despesa fixa "Contador"'); ok('2º boleto: encontra a despesa fixa "Contador"', true);
+  await modalBtn('Atualizar'); await modalBtn('Salvar');
+  ok('atualizou para R$ 420 e não criou outra', await p.evaluate(() => { const l = MF.session.state.expenses.filter(x => x.name === 'Contador'); return l.length === 1 && l[0].amount === 420; }));
+  ok('a categoria "Contabilidade" foi criada uma vez só', await p.evaluate(() => MF.session.state.categories.filter(c => c.name === 'Contabilidade').length === 1));
+
+  // ---------- nota de compra por foto: débito, categoria nova ----------
+  const cupom = (pm, inst, hint, store, total) => ({ model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'cupom_compra', issuer: store, confidence: 0.92, notes: '', purchase: { store, date: '2026-12-18', total, discount: null, payment_method: pm, installments: inst, card_last4: null, category_hint: hint, items: [{ desc: 'ITEM FICTICIO A', qty: 1, total }] } } });
+  await readDoc(cupom('debito', null, 'Eletrônicos', 'Loja de Eletrônicos Exemplo', 250), { name: 'nota.png', mimeType: 'image/png', buffer: png });
+  await p.waitForSelector('.modal >> text=Nota / cupom de compra');
+  ok('foto da nota: resumo com estabelecimento, pagamento e categoria sugerida', await p.locator('.modal >> text=Eletrônicos (nova)').count() === 1 && await p.locator('.modal >> text=Débito').count() >= 1);
+  await modalBtn('Lançar'); await p.waitForSelector('.modal >> text=Despesa / gasto'); await modalBtn('Salvar');
+  const c1 = await p.evaluate(() => { const s = MF.session.state; const t = s.transactions.find(x => x.desc === 'Loja de Eletrônicos Exemplo'); return t && { amount: t.amount, method: t.method, cat: (s.categories.find(c => c.id === t.category) || {}).name, planned: !!t.planned, note: t.note }; });
+  ok('compra no débito lançada: R$ 250, débito, categoria nova "Eletrônicos", itens na observação', c1 && c1.amount === 250 && c1.method === 'debito' && c1.cat === 'Eletrônicos' && !c1.planned && /ITEM FICTICIO A/.test(c1.note), JSON.stringify(c1));
+  // ---------- nota de compra no crédito em 3x → cartão; fatura depois não duplica ----------
+  await readDoc(cupom('credito', 3, 'Supermercado', 'Mercado Exemplo', 300)); await p.waitForSelector('.modal >> text=Nota / cupom de compra');
+  ok('categoria "Supermercado" reconhecida como a existente', await p.locator('.modal >> text=Supermercado').count() >= 1 && await p.locator('.modal >> text=Supermercado (nova)').count() === 0);
+  await modalBtn('Lançar'); await p.waitForSelector('.modal >> text=Compra no cartão'); await modalBtn('Salvar');
+  const ci = await p.evaluate(() => MF.session.state.cardItems.find(x => x.desc === 'Mercado Exemplo'));
+  ok('crédito 3x: vai para o cartão como 3 parcelas de R$ 100, categoria Supermercado, marcada como vinda da nota', ci && ci.amount === 100 && ci.total === 3 && ci.category === 'mercado' && ci.fromReceipt === true && ci.ym === '2027-01', JSON.stringify(ci));
 
   // ---------- sincronização pelo servidor ----------
   await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('button:has-text("Sincronizar pelo servidor")');

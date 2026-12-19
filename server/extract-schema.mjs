@@ -10,7 +10,7 @@ export const EXTRACT_TOOL = {
     type: 'object', additionalProperties: false,
     required: ['kind', 'confidence', 'notes'],
     properties: {
-      kind: { type: 'string', enum: ['fatura_cartao', 'extrato_emprestimo', 'contracheque', 'guia_imposto', 'informe_rendimentos', 'extrato_bancario', 'nota_fiscal', 'boleto', 'outro'] },
+      kind: { type: 'string', enum: ['fatura_cartao', 'extrato_emprestimo', 'contracheque', 'guia_imposto', 'informe_rendimentos', 'extrato_bancario', 'nota_fiscal', 'cupom_compra', 'boleto', 'outro'] },
       issuer: { ...str, description: 'Instituição/órgão emissor (ex.: Itaú, Banco do Brasil, Receita Federal). Nunca nome de pessoa.' },
       confidence: { type: 'number', description: '0 a 1: quão seguro você está da leitura' },
       notes: { type: 'string', description: 'Observações curtas em português (o que não foi possível ler, ambiguidades).' },
@@ -32,8 +32,12 @@ export const EXTRACT_TOOL = {
       bank_statement: { type: ['object', 'null'], properties: {
         period_start: date, period_end: date, opening_balance: num, closing_balance: num,
         transactions: { type: 'array', items: { type: 'object', properties: { date, desc: str, amount: num, dir: { type: 'string', enum: ['entrada', 'saida'] } } } } } },
-      invoice: { type: ['object', 'null'], properties: { number: str, issue_date: date, gross: num, net: num, iss: num, status: str } },
-      bill: { type: ['object', 'null'], description: 'Boleto/conta (luz, água, internet, condomínio…)', properties: { category: str, due_date: date, amount: num, reference: ym } },
+      invoice: { type: ['object', 'null'], description: 'NFS-e (nota de SERVIÇO)', properties: { number: str, issue_date: date, gross: num, net: num, iss: num, status: str, service: { ...str, description: 'O serviço descrito na nota, em poucas palavras (ex.: consulta médica, honorários contábeis).' }, category_hint: str } },
+      purchase: { type: ['object', 'null'], description: 'Nota/cupom de COMPRA (NFC-e, cupom fiscal, DANFE de loja, recibo de compra)', properties: {
+        store: { ...str, description: 'Nome fantasia do estabelecimento (empresa). Nunca nome de pessoa física.' }, date, total: num, discount: num,
+        payment_method: { type: ['string', 'null'], enum: ['pix', 'debito', 'credito', 'dinheiro', 'boleto', 'outro', null] }, installments: { type: ['integer', 'null'] }, card_last4: str,
+        category_hint: str, items: { type: 'array', items: { type: 'object', properties: { desc: str, qty: num, total: num } } } } },
+      bill: { type: ['object', 'null'], description: 'Boleto/conta (luz, água, internet, condomínio, contador, escola…)', properties: { category: str, service: { ...str, description: 'O que está sendo cobrado, em poucas palavras (ex.: honorários contábeis, mensalidade escolar, energia elétrica).' }, category_hint: str, recurring: { type: ['boolean', 'null'], description: 'true se o documento indica cobrança mensal/recorrente (mensalidade, honorários do mês, assinatura); null se não der para saber.' }, due_date: date, amount: num, reference: ym } },
     },
   },
 };
@@ -46,7 +50,9 @@ Regras:
 4. NÃO inclua nome de pessoas, CPF, CNPJ completo, RG, endereço, agência, conta ou número completo de cartão/contrato (no máximo os 4 últimos dígitos).
 5. Em faturas: liste cada lançamento do mês em items (pagamentos com is_payment=true); "Parcela 3/10" ou "03/10" → installment_k=3, installment_n=10. Não misture o quadro de próximas faturas com os lançamentos do mês.
 6. Em extratos de empréstimo: parcelas "em ser"/"a vencer" = remaining; "saldo para liquidação/quitação" = payoff_value.
-7. Em notes, diga em português o que ficou ilegível ou duvidoso.
+7. NFS-e de serviço → nota_fiscal. Nota ou cupom de COMPRA de produtos/serviços em loja, mercado, farmácia, restaurante, site (NFC-e, cupom fiscal, DANFE, recibo) → cupom_compra; liste os itens (desc, qty, total) e a forma de pagamento se estiver escrita.
+8. category_hint: uma categoria curta em português que o PRÓPRIO documento deixe clara pelo tipo de estabelecimento, serviço ou itens (ex.: Supermercado, Farmácia, Eletrônicos, Restaurante, Presentes, Combustível, Contabilidade, Educação, Vestuário). Se não estiver claro, null — não chute.
+9. Em notes, diga em português o que ficou ilegível ou duvidoso.
 Use a ferramenta dados_do_documento para responder.`;
 
 /* ---- remove qualquer dado pessoal que tenha escapado ---- */
@@ -72,6 +78,7 @@ export function checkResult(r) {
     if (typeof p.gross === 'number' && its.length && !close(R, p.gross)) issues.push('rubricas ≠ bruto');
     if (typeof p.gross === 'number' && typeof p.deductions === 'number' && typeof p.net === 'number' && !close(p.gross - p.deductions, p.net)) issues.push('bruto − descontos ≠ líquido');
   }
+  if (r.kind === 'cupom_compra' && r.purchase) { const pu = r.purchase; const it = (pu.items || []).filter(i => typeof i.total === 'number'); if (typeof pu.total !== 'number') issues.push('cupom sem total'); else if (it.length && !close(it.reduce((a, i) => a + i.total, 0) - (pu.discount || 0), pu.total)) issues.push('soma dos itens − desconto ≠ total'); }
   if (r.kind === 'guia_imposto' && r.tax) { const t = r.tax; if ([t.principal, t.total].every(x => typeof x === 'number') && !close((t.principal || 0) + (t.fine || 0) + (t.interest || 0), t.total)) issues.push('principal + multa + juros ≠ total'); }
   if (r.kind === 'extrato_emprestimo' && r.loan) { const l = r.loan; if (l.next_due && l.last_due && l.remaining) { const [y1, m1] = l.next_due.split('-').map(Number), [y2, m2] = l.last_due.split('-').map(Number); if ((y2 - y1) * 12 + (m2 - m1) + 1 !== l.remaining) issues.push('parcelas a vencer não batem com as datas'); } }
   if (typeof r.confidence === 'number' && r.confidence < 0.6) issues.push('baixa confiança');
