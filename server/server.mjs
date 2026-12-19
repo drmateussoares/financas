@@ -99,10 +99,13 @@ export function createApp(cfg = {}) {
   /* ---------------- cofre (já cifrado no aparelho) ---------------- */
   async function getVault() { const v = await readJSON('vault.json', null); return v ? [200, v] : [404, { error: 'Nenhum cofre no servidor ainda.' }]; }
   async function putVault(body, req) {
-    if (!body || body.format !== 'mfin-backup' || typeof body.box !== 'string') return [400, { error: 'Formato inválido (esperado envelope cifrado mfin-backup).' }];
+    // envelope do app: { format: 'mfin-backup', iv, ct, salt, iter, updatedAt, ... } — só texto cifrado
+    const cipherText = typeof body?.ct === 'string' && typeof body?.iv === 'string' ? body.iv + '.' + body.ct : typeof body?.box === 'string' ? body.box : null;
+    if (!body || body.format !== 'mfin-backup' || !cipherText) return [400, { error: 'Formato inválido (esperado envelope cifrado mfin-backup).' }];
+    if (body.data !== undefined || body.state !== undefined) return [400, { error: 'Recusado: o cofre deve chegar já cifrado.' }];
     const cur = await readJSON('vault.json', null); const ifm = req.headers['if-match'];
     if (cur && ifm && ifm !== cur.etag) return [409, { error: 'Conflito: o cofre mudou em outro aparelho.', etag: cur.etag }];
-    const etag = sha(body.box).slice(0, 16); const v = { ...body, etag, storedAt: new Date().toISOString() };
+    const etag = sha(cipherText).slice(0, 16); const v = { ...body, etag, storedAt: new Date().toISOString() };
     if (cur) { const hist = await readJSON('vault-history.json', []); hist.unshift(cur); await writeJSON('vault-history.json', hist.slice(0, 30)); }
     await writeJSON('vault.json', v); return [200, { etag }];
   }

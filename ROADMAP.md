@@ -41,9 +41,16 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🚀 Simulador: quitar com investimentos agora/depois, amortização parcial, premissas da simulação (v1.7.0)
 - 🚀 Receitas recorrentes sem nota; média real de gastos do dia a dia (v1.7.0)
 - 🗓 Medicina: previsto × realizado mês a mês e crescimento sugerido a partir do histórico
-- 🧪⏳ Cotações automáticas B3 (brapi) e cripto; IPCA/CDI/Selic do Banco Central; premissas automáticas (v1.8.0)
-- 🧪⏳ Relatórios sem meses passados inventados; plano mês a mês do valor extra das dívidas (v1.8.0)
+- 🚀 Cotações automáticas B3 (brapi) e cripto; IPCA/CDI/Selic do Banco Central; premissas automáticas (v1.8.0)
+- 🚀 Relatórios sem meses passados inventados; plano mês a mês do valor extra das dívidas (v1.8.0)
 - 🗓 Bolsas EUA/Europa (provedor global) e conversão de moedas
 - 🗓 Idiomas (i18n: pt-BR, en, es) e regras por país
 - 🗓 Nome da renda profissional configurável em todas as telas (hoje "medicina" em parte delas)
 - 🗓 Produto comercial — ver PRODUCT.md
+
+## Fase B — Servidor próprio (Lightsail, São Paulo)
+- 🚀 Servidor: pareamento por código, leitura por IA (Haiku → Sonnet), cofre cifrado com etag/histórico, HTTPS (servidor v0.1.0–0.1.2)
+- 🧪⏳ App ↔ servidor: Configurações → Servidor próprio (pareamento), "Ler documento com IA" (PDF e foto) com conferência por tipo, oferta automática para PDFs não reconhecidos, sincronização pelo servidor (v1.10.0 + servidor v0.1.3)
+- 🧪⏳ Sincronização: cotações automáticas não abrem mais "conflito" (v1.10.0)
+- 🗓 Primeiro acesso de um aparelho novo direto pelo servidor (hoje: pelo Gist ou backup, depois pareia)
+- 🗓 Revogar aparelho pelo app; painel de uso/custo da IA

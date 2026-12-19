@@ -13,7 +13,7 @@ MF.market = (() => {
   const TEST = new Set(['PETR4', 'VALE3', 'MGLU3', 'ITUB4']); // a brapi responde estes sem token
   const isB3 = t => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(String(t || '').trim().toUpperCase());
   const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
-  const save = (desc, fn, manual) => MF.app.mutate(desc, fn, manual ? {} : { noAudit: true, noUndo: true, noRender: typing() });
+  const save = (desc, fn, manual) => MF.app.mutate(desc, fn, manual ? {} : { noAudit: true, noUndo: true, volatile: true, noRender: typing() });
   const getJSON = async (url, opt = {}) => { const r = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit', ...opt }); if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; } return r.json(); };
   const status = { stocks: null, crypto: null, macro: null };
 

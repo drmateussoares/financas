@@ -28,12 +28,12 @@ MF.pdfImport = (() => {
     let pg; const t = UI.toast('Lendo o PDF no aparelho…', 'info', 2000);
     try { pg = await pages(file); } catch (e) { console.warn(e); return UI.alertBox('Não foi possível ler o PDF', /password/i.test(e.name + e.message) ? 'O PDF tem senha. Abra e salve sem senha, ou mande ao Claude.' : 'O arquivo pode estar danificado. ' + NOT); }
     const kind = P.detect(pg);
-    if (kind === 'sem-texto') return UI.alertBox('PDF sem texto', 'Este PDF parece ser uma foto/digitalização (sem texto selecionável). O app não lê imagens. Mande ao Claude.');
+    if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
-    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC — Documento Descritivo de Crédito). ' + NOT);
+    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: contracheque da Justiça Federal, fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -99,18 +99,18 @@ MF.pdfImport = (() => {
       UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
-      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
+      h('div', null, h('b', null, f.modality || (p.kind === 'ia' ? 'Empréstimo' : 'Operação BB')), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
       p.late ? UI.note(`O extrato mostra ${p.late} parcela(s) em atraso.`, 'warn') : null, p.okEnd === false ? UI.note('Atenção: a última parcela do extrato não bate com próxima parcela + parcelas a vencer. Confira.', 'warn') : null, box,
       UI.note('Só os campos marcados são alterados. CPF, conta e número completo do contrato não são guardados.'));
     draw();
-    const ok = await UI.modal(p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
+    const ok = await UI.modal(p.kind === 'ia' ? 'Atualizar dívida pelo extrato (lido por IA)' : p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     if (!target) return UI.alertBox('Escolha a dívida', 'Selecione qual dívida do app corresponde a este extrato (ou cadastre-a antes).');
     const ch = rows.filter(r => r.apply && !r.same); if (!ch.length) return UI.toast('Nada a atualizar: tudo igual ao extrato.', 'info');
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file);
-    MF.app.mutate(`Importação: extrato BB (${file})`, st => { const d = st.debts.find(x => x.id === target); const prevF = {};
+    MF.app.mutate(`Importação: extrato ${p.kind === 'ia' ? 'de empréstimo (IA)' : 'BB'} (${file})`, st => { const d = st.debts.find(x => x.id === target); const prevF = {};
       for (const r of ch) { prevF[r.k] = d[r.k]; d[r.k] = f[r.k]; } d.prov = 'doc'; if (d.endEstimated && ch.some(r => r.k === 'endYM')) { prevF.endEstimated = true; d.endEstimated = false; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato de dívida', file, summary: `${d.name}: ${ch.length} campos atualizados`, debtsPrev: [{ id: d.id, fields: prevF }] }); });
     UI.toast(`Dívida atualizada (${ch.length} campos).`, 'ok');
   }
-  return { handle, pages, load };
+  return { handle, pages, load, reviewPayslip, reviewDebt };
 })();

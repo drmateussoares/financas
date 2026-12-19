@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.9.0';
+MF.APP_VERSION = '1.10.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -180,7 +180,8 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
+        server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',
@@ -229,6 +230,7 @@ MF.schema = (() => {
     for (const k of ['meta', 'settings', 'assumptions', 'profile', 'funpresp', 'fx', 'shared', 'allocTargets', 'medBaseline'])
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
+    for (const kk of Object.keys(d.settings.server)) if (s.settings.server[kk] === undefined) s.settings.server[kk] = d.settings.server[kk];
     // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
     // rendimento esperado da renda variável: 8% a.a. como ponto de partida (ajustável de 0 a 100%)
     if (!s.meta.rvDefaultV1) { if (!MF.util.isNum(s.assumptions.rvReturnPct)) s.assumptions.rvReturnPct = 8; s.meta.rvDefaultV1 = true; }
@@ -389,15 +391,47 @@ MF.session = (() => {
   };
 })();
 
+/* ----------------------------- SERVIDOR -----------------------------
+ * Servidor próprio (Lightsail). Cada aparelho é pareado uma vez com um código
+ * gerado no servidor (mfin-codigo); o token fica DENTRO do cofre cifrado.
+ * Serve para: leitura de documentos por IA e sincronização do cofre já cifrado. */
+MF.server = (() => {
+  const cfg = () => (MF.session.state && MF.session.state.settings.server) || {};
+  const paired = () => !!(cfg().url && cfg().token);
+  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000 } = {}) {
+    const c = cfg(); if (!c.url) throw new Error('Servidor não configurado.');
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ctl && setTimeout(() => ctl.abort(), timeoutMs);
+    let r;
+    try {
+      r = await fetch(c.url.replace(/\/+$/, '') + path, { method, cache: 'no-store', signal: ctl && ctl.signal, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...((token ?? c.token) ? { authorization: 'Bearer ' + (token ?? c.token) } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) { throw new Error(e.name === 'AbortError' ? 'O servidor demorou demais para responder.' : 'Sem conexão com o servidor (internet ou servidor fora do ar).'); }
+    finally { if (tm) clearTimeout(tm); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || ('Servidor respondeu ' + r.status)); e.status = r.status; e.body = j; throw e; }
+    return j;
+  }
+  const health = () => req('/health', { token: '' , timeoutMs: 10000 });
+  const pair = (code, name) => req('/v1/pair', { method: 'POST', token: '', body: { code, name } });
+  /** Envia o arquivo (base64) para leitura por IA. Nada é gravado no servidor. */
+  const extract = (mime, data, hint) => req('/v1/extract', { method: 'POST', body: { mime, data, hint }, timeoutMs: 180000 });
+  async function getVault() { try { return await req('/v1/vault'); } catch (e) { if (e.status === 404) return null; throw e; } }
+  async function putVault(env, etag) {
+    try { return await req('/v1/vault', { method: 'PUT', body: env, headers: etag ? { 'if-match': etag } : {} }); }
+    catch (e) { if (e.status === 409) { const c = new Error('O cofre mudou em outro aparelho. Sincronize de novo.'); c.conflict = true; throw c; } throw e; }
+  }
+  return { req, health, pair, extract, getVault, putVault, paired, cfg };
+})();
+
 /* ------------------------------ SYNC -------------------------------
  * Opcional. Envia SOMENTE o envelope criptografado para um Gist secreto
- * da sua conta GitHub (token com escopo "gist"). Sem a senha, o arquivo
- * é ilegível para o GitHub ou qualquer pessoa.                         */
+ * da sua conta GitHub (token com escopo "gist") ou para o servidor próprio.
+ * Sem a senha, o arquivo é ilegível para o GitHub, o servidor ou qualquer pessoa. */
 MF.sync = (() => {
   const C = MF.crypto, FILE = 'meu-financeiro.cofre.json';
   const API = 'https://api.github.com/gists';
   const hdr = t => ({ 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
-  async function fetchRemote(sy) {
+  const viaServer = sy => sy && sy.provider === 'server';
+  async function fetchGist(sy) {
     if (!sy.gistId) return null;
     const r = await fetch(`${API}/${encodeURIComponent(sy.gistId)}`, { headers: hdr(sy.token), cache: 'no-store' });
     if (r.status === 404) throw new Error('Gist não encontrado (confira o ID e o token).');
@@ -408,13 +442,32 @@ MF.sync = (() => {
     if (f.truncated && f.raw_url) { const rr = await fetch(f.raw_url, { cache: 'no-store' }); content = await rr.text(); }
     return JSON.parse(content);
   }
+  const fetchRemote = sy => viaServer(sy) ? MF.server.getVault() : fetchGist(sy);
   async function pushRemote(sy, env) {
+    if (viaServer(sy)) { const r = await MF.server.putVault(env, sy.etag); sy.etag = r.etag || null; return 'servidor'; }
     const body = JSON.stringify({ description: 'Meu Financeiro — cofre criptografado (AES-256-GCM)', files: { [FILE]: { content: JSON.stringify(env) } }, ...(sy.gistId ? {} : { public: false }) });
     const r = await fetch(sy.gistId ? `${API}/${encodeURIComponent(sy.gistId)}` : API, { method: sy.gistId ? 'PATCH' : 'POST', headers: { ...hdr(sy.token), 'Content-Type': 'application/json' }, body });
     if (!r.ok) throw new Error('Falha ao enviar (GitHub ' + r.status + '). Confira o token (escopo gist).');
     const g = await r.json(); return g.id;
   }
-  /** Decide puxar/enviar. Retorna {action, remoteState?}. Conflito → pede decisão do usuário. */
+  /* Campos que mudam sozinhos (cotações, indicadores, carimbos de sincronização).
+   * Se dois aparelhos só diferem neles, não é conflito de verdade. */
+  function essence(st) {
+    const x = JSON.parse(JSON.stringify(st || {}));
+    if (x.meta) { delete x.meta.updatedAt; delete x.meta.savedAt; delete x.meta.rev; delete x.meta.lastBackupAt; }
+    if (x.settings) { delete x.settings.sync; delete x.settings.server; delete x.settings.marketStatus; delete x.settings.macro; }
+    delete x.fx;
+    for (const i of x.investments || []) { delete i.price; delete i.priceDate; delete i.priceSource; if (i.ticker) delete i.value; }
+    for (const c of x.crypto || []) { delete c.priceBRL; delete c.priceUSD; delete c.priceDate; delete c.source; }
+    const A = x.assumptions || {};
+    if (A.inflationAuto !== false) delete A.inflationPct;
+    if (A.cashReturnAuto !== false) delete A.cashReturnPct;
+    if (A.investReturnAuto !== false) delete A.investReturnPct;
+    const sort = v => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = sort(v[k]), o), {}) : v;
+    return JSON.stringify(sort(x));
+  }
+  const onlyVolatile = (a, b) => essence(a) === essence(b);
+  /** Decide puxar/enviar. Retorna {action, remote?}. Conflito → pede decisão do usuário. */
   async function analyze() {
     const st = MF.session.state, sy = st.settings.sync;
     const remote = await fetchRemote(sy);
@@ -422,8 +475,15 @@ MF.sync = (() => {
     if (!sy.lastRemoteUpdatedAt) return { action: 'first', remote };           // 1ª conexão deste aparelho
     const localChanged = st.meta.updatedAt !== sy.lastSyncAt;
     const remoteChanged = remote.updatedAt !== sy.lastRemoteUpdatedAt;
-    if (!localChanged && !remoteChanged) return { action: 'none', remote };
-    if (localChanged && remoteChanged) return { action: 'conflict', remote };
+    if (!localChanged && !remoteChanged) { if (viaServer(sy)) sy.etag = remote.etag || sy.etag; return { action: 'none', remote }; }
+    // aqui só mudaram cotações/indicadores automáticos desde a última sincronização?
+    const localReal = localChanged && (!st.meta.contentAt || st.meta.contentAt > (sy.lastSyncAt || ''));
+    if (localChanged && remoteChanged && !localReal) return { action: 'pull', remote, auto: true };
+    if (localChanged && remoteChanged) {
+      // conteúdo igual nos dois (só cotações/indicadores diferem)? recebe a da nuvem sem perguntar
+      try { const other = await openRemote(remote); if (onlyVolatile(other, st)) return { action: 'pull', remote, auto: true }; } catch (e) { /* senha diferente etc.: pergunta */ }
+      return { action: 'conflict', remote };
+    }
     return { action: remoteChanged ? 'pull' : 'push', remote };
   }
   async function push() {
@@ -432,7 +492,7 @@ MF.sync = (() => {
     if (!S.syncKey) throw new Error('Bloqueie e desbloqueie o app uma vez para ativar a chave de sincronização.');
     const env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER);
     const id = await pushRemote(sy, env);
-    if (!sy.gistId) sy.gistId = id;
+    if (!viaServer(sy) && !sy.gistId) sy.gistId = id;
     sy.lastSyncAt = st.meta.updatedAt; sy.lastRemoteUpdatedAt = env.updatedAt;
     await S.save();
     return id;
@@ -446,13 +506,15 @@ MF.sync = (() => {
     if (!k) S.syncKey = await C.deriveKey(password, C.unb64(remote.salt), remote.iter || C.ITER);
     return st;
   }
+  /** Adota o estado remoto. O que é DESTE aparelho (servidor pareado, forma de sincronizar) é preservado. */
   async function adopt(remoteState, remote) {
-    const S = MF.session, mine = S.state.settings.sync;
+    const S = MF.session, mine = S.state.settings.sync, myServer = S.state.settings.server;
     const rs = remoteState.settings.sync || {};
-    remoteState.settings.sync = { ...rs, token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
+    remoteState.settings.sync = { ...rs, provider: mine.provider || 'gist', token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, etag: remote.etag || null, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
+    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer };
     await S.replaceState(remoteState);
   }
-  return { analyze, push, openRemote, adopt, fetchRemote, FILE };
+  return { analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };
 })();
 
 if (typeof module !== 'undefined') module.exports = MF;

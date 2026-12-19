@@ -13,7 +13,7 @@ js = js.replace("MF.APP_NAME = 'Meu Financeiro';", "MF.APP_NAME = 'Meu Financeir
 css = open(os.path.join(SRC, 'styles.css'), encoding='utf-8').read()
 assert '</script' not in js.lower() and '</style' not in css.lower()
 h = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode('utf-8')).digest()).decode() + "'"
-CONNECT = "'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br"
+CONNECT = "'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com"
 csp_meta = (f"default-src 'none'; script-src 'self' {h(js)}; style-src {h(css)}; img-src 'self' data: blob:; font-src 'none'; "
             f"connect-src {CONNECT}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'")
 html = open(os.path.join(SRC, 'template.html'), encoding='utf-8').read()

@@ -162,4 +162,47 @@ let threw = false; try { MF.schema.migrate({ schemaVersion: 999 }); } catch (e) 
   ok('dinheiro/convênio não pagam taxa', E.feeTablePct(st, 'dinheiro') === 0 && E.feeTablePct(st, 'convenio') === 0);
   ok('crédito 10x usa a faixa 7 a 12x', E.feeTablePct(st, 'credito', 10) === 6); }
 
+console.log('— Sincronização: cotações automáticas não viram conflito');
+{ const a = fresh(), b = JSON.parse(JSON.stringify(a));
+  b.meta.updatedAt = '2026-12-15T10:00:00.000Z'; b.settings.marketStatus = { stocksAt: 'x' }; b.settings.macro = { cdi: 11 }; b.fx = { usdbrl: 5.5 };
+  if (b.investments[0]) { b.investments[0].price = 123.45; b.investments[0].priceDate = 'hoje'; }
+  b.settings.server = { token: 'outro-aparelho' }; b.settings.sync = { provider: 'server' };
+  ok('só cotações/indicadores/carimbos diferentes → mesmo conteúdo', MF.sync.onlyVolatile(a, b));
+  const c = JSON.parse(JSON.stringify(a)); c.debts[0].payment = (c.debts[0].payment || 0) + 1;
+  ok('parcela de dívida diferente → conteúdo diferente (pergunta)', !MF.sync.onlyVolatile(a, c));
+  const d = JSON.parse(JSON.stringify(a)); d.assumptions.inflationAuto = false; d.assumptions.inflationPct = 9; const e = JSON.parse(JSON.stringify(d)); e.assumptions.inflationPct = 4;
+  ok('premissa digitada à mão (não automática) conta como conteúdo', !MF.sync.onlyVolatile(d, e));
+  const g = JSON.parse(JSON.stringify(a)); for (const i of g.investments) if (!i.ticker) i.value = (i.value || 0) + 10;
+  ok('valor de investimento sem ticker (digitado) conta como conteúdo', !g.investments.some(i => !i.ticker) || !MF.sync.onlyVolatile(a, g)); }
+{ // analyze: aqui só mudaram cotações e lá mudou de verdade → recebe sem perguntar
+  const st = fresh(); const sv = MF.server.getVault;
+  st.settings.sync = { ...st.settings.sync, enabled: true, provider: 'server', lastSyncAt: '2026-12-10T00:00:00.000Z', lastRemoteUpdatedAt: '2026-12-10T00:00:00.000Z' };
+  st.meta.contentAt = '2026-12-09T00:00:00.000Z'; st.meta.updatedAt = '2026-12-12T00:00:00.000Z';
+  MF.session.state = st; MF.server.getVault = async () => ({ format: 'mfin-backup', updatedAt: '2026-12-11T00:00:00.000Z', etag: 'e2' });
+  (async () => {
+    const a1 = await MF.sync.analyze(); ok('só cotações aqui + mudança lá → pull automático', a1.action === 'pull' && a1.auto === true, JSON.stringify(a1));
+    st.meta.contentAt = '2026-12-12T00:00:00.000Z'; const a2 = await MF.sync.analyze(); ok('mudança real aqui e lá → conflito (sem chave para comparar)', a2.action === 'conflict', a2.action);
+    st.meta.updatedAt = st.settings.sync.lastSyncAt; MF.server.getVault = async () => ({ format: 'mfin-backup', updatedAt: '2026-12-10T00:00:00.000Z', etag: 'e9' });
+    const a3 = await MF.sync.analyze(); ok('nada mudou → none e guarda o etag do servidor', a3.action === 'none' && st.settings.sync.etag === 'e9');
+    MF.server.getVault = sv; iaTests();
+  })();
+}
+
+function iaTests() {
+console.log('— Leitura por IA: mapeamento sem inventar valores');
+MF.ui = MF.ui || { h: () => null }; vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../src/js/16-ia.js'), 'utf8'), { filename: '16-ia.js' });
+const M = MF.ia.map;
+{ const p = M.fatura_cartao({ kind: 'fatura_cartao', issuer: 'Banco Exemplo', card_invoice: { due_date: '2027-01-10', total: 300, current_charges_total: 350, items: [
+    { date: '2026-12-01', desc: 'LOJA A', amount: 100 }, { date: '2026-12-02', desc: 'LOJA B 02/05', amount: 250, installment_k: 2, installment_n: 5 }, { date: '2026-12-05', desc: 'PAGAMENTO', amount: 50, is_payment: true }, { date: null, desc: 'sem data', amount: 9 }] } });
+  ok('fatura: pagamento vira negativo; item sem data é descartado', p.items.length === 3 && p.items[2].amount === -50);
+  eq('fatura: soma só das compras', p.sum, 350); ok('fatura: confere com o total de lançamentos', p.ok === true); ok('fatura: parcela 2/5 preservada', p.items[1].k === 2 && p.items[1].N === 5);
+  ok('fatura: prefixo próprio para não duplicar com o leitor do Itaú', p.extPrefix === 'ia-cartao'); }
+{ const p = M.extrato_emprestimo({ kind: 'extrato_emprestimo', loan: { payment: 1000, remaining: 12, next_due: '2027-01-15', last_due: '2027-12-15', rate_monthly_pct: 1.5, payoff_value: null } });
+  ok('empréstimo: última parcela confere com parcelas a vencer', p.okEnd === true); ok('empréstimo: valor ausente fica null (não estima)', p.fields.payoffQuote === null && p.fields.principal === null);
+  ok('empréstimo: fim em AAAA-MM', p.fields.endYM === '2027-12'); }
+{ const p = M.contracheque({ kind: 'contracheque', payslip: { comp: '2026-11', gross: 10000, deductions: 3000, net: 7000, items: [{ code: '1', desc: 'VENCIMENTO', type: 'R', value: 10000 }, { code: '2', desc: 'IR', type: 'D', value: 3000 }, { desc: 'sem tipo', value: 5 }] } });
+  ok('contracheque: rubrica sem R/D descartada; soma confere', p.items.length === 2 && p.ok === true); }
+{ const l = M.extrato_bancario({ bank_statement: { transactions: [{ date: '2026-12-01', desc: 'PIX RECEBIDO', amount: 100, dir: 'entrada' }, { date: '2026-12-02', desc: 'MERCADO', amount: 40, dir: 'saida' }, { date: '2026-12-03', desc: 'X', amount: null, dir: 'saida' }] } });
+  ok('extrato: saída negativa, entrada positiva, sem valor descartado', l.length === 2 && l[0].amount === 100 && l[1].amount === -40); }
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);
+}

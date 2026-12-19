@@ -1,5 +1,16 @@
 # Changelog
 
+## Não publicado — v1.10.0 + servidor v0.1.3 (branch `claude/app-servidor`)
+- **Configurações → Servidor próprio**: testar conexão, parear o aparelho com o código do `sudo mfin-codigo` (o token fica dentro do cofre cifrado), desparear.
+- **Ler documento com IA** (PDF ou foto; foto vira JPEG de até 2400 px no aparelho): resumo da leitura (tipo, emissor, confiança, conferência automática, observações; campo ausente = "não consta") e depois a conferência de sempre:
+  fatura de qualquer cartão → mesma tela da fatura Itaú (cartão escolhido pelo emissor); extrato de empréstimo → atualização da dívida campo a campo; contracheque → tela do contracheque; extrato bancário → tela do OFX; DARF/guias → despesa (planejada se não paga); boleto/conta → despesa planejada; nota fiscal → receita médica; informe de rendimentos → lembrete.
+- PDFs que os leitores do aparelho não conhecem (e PDFs digitalizados) e fotos escolhidas em "Importar" passam a **oferecer a leitura por IA**. Primeira vez em cada aparelho: explicação e confirmação.
+- **Sincronização pelo servidor** (opcional, no lugar do Gist): o mesmo envelope cifrado, com controle de versão (If-Match/etag) para nunca sobrescrever outro aparelho; o que é do aparelho (pareamento, forma de sincronizar) não é copiado dos outros.
+- **Fim do conflito falso**: atualizações automáticas de cotações/indicadores não contam como alteração sua; se só elas diferem, o app recebe a versão da nuvem sem perguntar.
+- Servidor v0.1.3: aceita o envelope do app (`iv` + `ct`), recusa cofre com dados abertos.
+- CSP: `connect-src` inclui `https://financas-api.drmateussoares.com`.
+- Testes: +17 no motor (sincronização e mapeamento da IA, sem inventar valores), +3 no servidor, novo `tests/e2e-servidor.test.js` (32 verificações no navegador com servidor simulado, incluindo o que sai do aparelho).
+
 ## servidor v0.1.2 — 18/12/2026
 - Gravações do servidor em fila, com nome temporário único: duas gravações simultâneas (ex.: "último acesso" do aparelho) não disputam mais o mesmo arquivo. Era isso que fazia um teste falhar de vez em quando no servidor real (sobrava um `.tmp` no momento da conferência).
 - O instalador ignora o `\r` e espaços que a caixa "Paste into terminal" acrescenta ao domínio.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-LAK2pFG+HdOH7g8lfCCpy8jmGsP24OdNNGascqyewSk='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eFy7M1vfzy9fJNGCH01867+pVteKm7Z+sYyHT+Dd2+o='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,8 +367,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '4fb22905b91c';
-MF.APP_VERSION = '1.9.0';
+MF.BUILD = '0b2caa4855ce';
+MF.APP_VERSION = '1.10.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -539,7 +539,8 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, token: '', gistId: '', salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true } },
+      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
+        server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
         medGrowthPct: 0, medTaxPct: 8, medScenario: 'real', medScenarios: { cons: null, real: null, otim: null }, medDistribution: 'uteis',
@@ -588,6 +589,7 @@ MF.schema = (() => {
     for (const k of ['meta', 'settings', 'assumptions', 'profile', 'funpresp', 'fx', 'shared', 'allocTargets', 'medBaseline'])
       for (const kk of Object.keys(d[k])) if (s[k][kk] === undefined) s[k][kk] = d[k][kk];
     for (const kk of Object.keys(d.settings.sync)) if (s.settings.sync[kk] === undefined) s.settings.sync[kk] = d.settings.sync[kk];
+    for (const kk of Object.keys(d.settings.server)) if (s.settings.server[kk] === undefined) s.settings.server[kk] = d.settings.server[kk];
     // "parcelas em ser" (jargão do extrato bancário) → "parcelas a vencer"
     // rendimento esperado da renda variável: 8% a.a. como ponto de partida (ajustável de 0 a 100%)
     if (!s.meta.rvDefaultV1) { if (!MF.util.isNum(s.assumptions.rvReturnPct)) s.assumptions.rvReturnPct = 8; s.meta.rvDefaultV1 = true; }
@@ -748,15 +750,47 @@ MF.session = (() => {
   };
 })();
 
+/* ----------------------------- SERVIDOR -----------------------------
+ * Servidor próprio (Lightsail). Cada aparelho é pareado uma vez com um código
+ * gerado no servidor (mfin-codigo); o token fica DENTRO do cofre cifrado.
+ * Serve para: leitura de documentos por IA e sincronização do cofre já cifrado. */
+MF.server = (() => {
+  const cfg = () => (MF.session.state && MF.session.state.settings.server) || {};
+  const paired = () => !!(cfg().url && cfg().token);
+  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000 } = {}) {
+    const c = cfg(); if (!c.url) throw new Error('Servidor não configurado.');
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ctl && setTimeout(() => ctl.abort(), timeoutMs);
+    let r;
+    try {
+      r = await fetch(c.url.replace(/\/+$/, '') + path, { method, cache: 'no-store', signal: ctl && ctl.signal, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...((token ?? c.token) ? { authorization: 'Bearer ' + (token ?? c.token) } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) { throw new Error(e.name === 'AbortError' ? 'O servidor demorou demais para responder.' : 'Sem conexão com o servidor (internet ou servidor fora do ar).'); }
+    finally { if (tm) clearTimeout(tm); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || ('Servidor respondeu ' + r.status)); e.status = r.status; e.body = j; throw e; }
+    return j;
+  }
+  const health = () => req('/health', { token: '' , timeoutMs: 10000 });
+  const pair = (code, name) => req('/v1/pair', { method: 'POST', token: '', body: { code, name } });
+  /** Envia o arquivo (base64) para leitura por IA. Nada é gravado no servidor. */
+  const extract = (mime, data, hint) => req('/v1/extract', { method: 'POST', body: { mime, data, hint }, timeoutMs: 180000 });
+  async function getVault() { try { return await req('/v1/vault'); } catch (e) { if (e.status === 404) return null; throw e; } }
+  async function putVault(env, etag) {
+    try { return await req('/v1/vault', { method: 'PUT', body: env, headers: etag ? { 'if-match': etag } : {} }); }
+    catch (e) { if (e.status === 409) { const c = new Error('O cofre mudou em outro aparelho. Sincronize de novo.'); c.conflict = true; throw c; } throw e; }
+  }
+  return { req, health, pair, extract, getVault, putVault, paired, cfg };
+})();
+
 /* ------------------------------ SYNC -------------------------------
  * Opcional. Envia SOMENTE o envelope criptografado para um Gist secreto
- * da sua conta GitHub (token com escopo "gist"). Sem a senha, o arquivo
- * é ilegível para o GitHub ou qualquer pessoa.                         */
+ * da sua conta GitHub (token com escopo "gist") ou para o servidor próprio.
+ * Sem a senha, o arquivo é ilegível para o GitHub, o servidor ou qualquer pessoa. */
 MF.sync = (() => {
   const C = MF.crypto, FILE = 'meu-financeiro.cofre.json';
   const API = 'https://api.github.com/gists';
   const hdr = t => ({ 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
-  async function fetchRemote(sy) {
+  const viaServer = sy => sy && sy.provider === 'server';
+  async function fetchGist(sy) {
     if (!sy.gistId) return null;
     const r = await fetch(`${API}/${encodeURIComponent(sy.gistId)}`, { headers: hdr(sy.token), cache: 'no-store' });
     if (r.status === 404) throw new Error('Gist não encontrado (confira o ID e o token).');
@@ -767,13 +801,32 @@ MF.sync = (() => {
     if (f.truncated && f.raw_url) { const rr = await fetch(f.raw_url, { cache: 'no-store' }); content = await rr.text(); }
     return JSON.parse(content);
   }
+  const fetchRemote = sy => viaServer(sy) ? MF.server.getVault() : fetchGist(sy);
   async function pushRemote(sy, env) {
+    if (viaServer(sy)) { const r = await MF.server.putVault(env, sy.etag); sy.etag = r.etag || null; return 'servidor'; }
     const body = JSON.stringify({ description: 'Meu Financeiro — cofre criptografado (AES-256-GCM)', files: { [FILE]: { content: JSON.stringify(env) } }, ...(sy.gistId ? {} : { public: false }) });
     const r = await fetch(sy.gistId ? `${API}/${encodeURIComponent(sy.gistId)}` : API, { method: sy.gistId ? 'PATCH' : 'POST', headers: { ...hdr(sy.token), 'Content-Type': 'application/json' }, body });
     if (!r.ok) throw new Error('Falha ao enviar (GitHub ' + r.status + '). Confira o token (escopo gist).');
     const g = await r.json(); return g.id;
   }
-  /** Decide puxar/enviar. Retorna {action, remoteState?}. Conflito → pede decisão do usuário. */
+  /* Campos que mudam sozinhos (cotações, indicadores, carimbos de sincronização).
+   * Se dois aparelhos só diferem neles, não é conflito de verdade. */
+  function essence(st) {
+    const x = JSON.parse(JSON.stringify(st || {}));
+    if (x.meta) { delete x.meta.updatedAt; delete x.meta.savedAt; delete x.meta.rev; delete x.meta.lastBackupAt; }
+    if (x.settings) { delete x.settings.sync; delete x.settings.server; delete x.settings.marketStatus; delete x.settings.macro; }
+    delete x.fx;
+    for (const i of x.investments || []) { delete i.price; delete i.priceDate; delete i.priceSource; if (i.ticker) delete i.value; }
+    for (const c of x.crypto || []) { delete c.priceBRL; delete c.priceUSD; delete c.priceDate; delete c.source; }
+    const A = x.assumptions || {};
+    if (A.inflationAuto !== false) delete A.inflationPct;
+    if (A.cashReturnAuto !== false) delete A.cashReturnPct;
+    if (A.investReturnAuto !== false) delete A.investReturnPct;
+    const sort = v => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = sort(v[k]), o), {}) : v;
+    return JSON.stringify(sort(x));
+  }
+  const onlyVolatile = (a, b) => essence(a) === essence(b);
+  /** Decide puxar/enviar. Retorna {action, remote?}. Conflito → pede decisão do usuário. */
   async function analyze() {
     const st = MF.session.state, sy = st.settings.sync;
     const remote = await fetchRemote(sy);
@@ -781,8 +834,15 @@ MF.sync = (() => {
     if (!sy.lastRemoteUpdatedAt) return { action: 'first', remote };           // 1ª conexão deste aparelho
     const localChanged = st.meta.updatedAt !== sy.lastSyncAt;
     const remoteChanged = remote.updatedAt !== sy.lastRemoteUpdatedAt;
-    if (!localChanged && !remoteChanged) return { action: 'none', remote };
-    if (localChanged && remoteChanged) return { action: 'conflict', remote };
+    if (!localChanged && !remoteChanged) { if (viaServer(sy)) sy.etag = remote.etag || sy.etag; return { action: 'none', remote }; }
+    // aqui só mudaram cotações/indicadores automáticos desde a última sincronização?
+    const localReal = localChanged && (!st.meta.contentAt || st.meta.contentAt > (sy.lastSyncAt || ''));
+    if (localChanged && remoteChanged && !localReal) return { action: 'pull', remote, auto: true };
+    if (localChanged && remoteChanged) {
+      // conteúdo igual nos dois (só cotações/indicadores diferem)? recebe a da nuvem sem perguntar
+      try { const other = await openRemote(remote); if (onlyVolatile(other, st)) return { action: 'pull', remote, auto: true }; } catch (e) { /* senha diferente etc.: pergunta */ }
+      return { action: 'conflict', remote };
+    }
     return { action: remoteChanged ? 'pull' : 'push', remote };
   }
   async function push() {
@@ -791,7 +851,7 @@ MF.sync = (() => {
     if (!S.syncKey) throw new Error('Bloqueie e desbloqueie o app uma vez para ativar a chave de sincronização.');
     const env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER);
     const id = await pushRemote(sy, env);
-    if (!sy.gistId) sy.gistId = id;
+    if (!viaServer(sy) && !sy.gistId) sy.gistId = id;
     sy.lastSyncAt = st.meta.updatedAt; sy.lastRemoteUpdatedAt = env.updatedAt;
     await S.save();
     return id;
@@ -805,13 +865,15 @@ MF.sync = (() => {
     if (!k) S.syncKey = await C.deriveKey(password, C.unb64(remote.salt), remote.iter || C.ITER);
     return st;
   }
+  /** Adota o estado remoto. O que é DESTE aparelho (servidor pareado, forma de sincronizar) é preservado. */
   async function adopt(remoteState, remote) {
-    const S = MF.session, mine = S.state.settings.sync;
+    const S = MF.session, mine = S.state.settings.sync, myServer = S.state.settings.server;
     const rs = remoteState.settings.sync || {};
-    remoteState.settings.sync = { ...rs, token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
+    remoteState.settings.sync = { ...rs, provider: mine.provider || 'gist', token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, etag: remote.etag || null, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
+    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer };
     await S.replaceState(remoteState);
   }
-  return { analyze, push, openRemote, adopt, fetchRemote, FILE };
+  return { analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };
 })();
 
 
@@ -1434,6 +1496,7 @@ MF.ui = (() => {
     const host = document.getElementById('toasts'); if (!host) return;
     const t = h('div', { class: 'toast t-' + kind, role: 'status' }, text); host.appendChild(t);
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+    return t;
   }
   function modal(title, body, actions = [], opts = {}) {
     return new Promise(resolve => {
@@ -1725,6 +1788,7 @@ MF.app = (() => {
     if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
+    if (!opts.volatile) S.state.meta.contentAt = S.state.meta.updatedAt; // mudança feita por você (não cotação automática)
     if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
     scheduleSave();
     if (!opts.noRender) render();
@@ -2027,7 +2091,7 @@ MF.app = (() => {
     const sy = st() && st().settings.sync; if (!sy || !sy.enabled || !sy.auto) return;
     clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
   }
-  let syncing = false;
+  let syncing = false, retried = false;
   async function syncNow(manual) {
     const s = st(); if (!s) return;
     if (!s.settings.sync.enabled) { if (manual) go('config'); return; }
@@ -2046,6 +2110,7 @@ MF.app = (() => {
       }
       setSyncState('idle');
     } catch (e) {
+      if (e.conflict && !retried) { retried = true; syncing = false; try { return await syncNow(manual); } finally { retried = false; } }
       if (e.needPassword) { const pw = await UI.askPassword('Senha da nuvem', 'A cópia da nuvem foi criada com outra senha (ex.: você trocou a senha em outro aparelho). Informe-a:'); if (pw) { syncing = false; try { const ns = await MF.sync.openRemote(await MF.sync.fetchRemote(st().settings.sync), pw); void ns; return syncNow(manual); } catch (e2) { setSyncState('err', e2.message); toast(e2.message, 'err'); } } }
       else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
     } finally { syncing = false; }
@@ -2128,14 +2193,14 @@ MF.app = (() => {
       M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...v }));
       UI.toast('Despesa lançada.');
     },
-    async medicina() {
+    async medicina(initial = {}) {
       const v = await UI.form('Receita médica', [
         { key: 'date', label: 'Data', type: 'date', required: true }, { key: 'gross', label: 'Valor bruto (R$)', type: 'money', required: true },
         { key: 'source', label: 'Fonte (clínica, convênio, paciente…)', full: true }, { key: 'type', label: 'Tipo', type: 'select', options: [['consulta', 'Consulta'], ['acompanhamento', 'Acompanhamento'], ['procedimento', 'Procedimento'], ['pericia', 'Perícia'], ['plantao', 'Plantão'], ['outro', 'Outro']] },
         { key: 'status', label: 'Situação', type: 'select', options: [['recebido', 'Recebido'], ['previsto', 'Previsto / a receber']] },
         { key: 'method', label: 'Forma de pagamento', type: 'select', options: [['pix', 'Pix'], ['debito', 'Débito'], ['credito', 'Crédito'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência/TED'], ['convenio', 'Convênio/repasse']] }, { key: 'installments', label: 'Parcelas (se crédito)', type: 'int', help: '1 = à vista' },
         { key: 'taxPct', label: 'Imposto % (vazio = premissa)', type: 'pct' }, { key: 'feePct', label: 'Taxa da maquininha % (vazio = tabela)', type: 'pct' }, { key: 'note', label: 'Observação', full: true }],
-        { date: U.today(), type: 'consulta', status: 'recebido', method: 'pix', installments: 1 });
+        { date: U.today(), type: 'consulta', status: 'recebido', method: 'pix', installments: 1, ...initial });
       if (v && v.method !== 'credito') delete v.installments;
       if (!v) return;
       M(`Receita médica: ${v.source || v.type} ${U.brl(v.gross)}`, s => s.medEntries.push({ id: U.uid(), ...v }));
@@ -2987,9 +3052,10 @@ MF.app = (() => {
       h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), '', 'check')),
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
+    root.appendChild(serverCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
-      h('p', null, sy.enabled ? `Ativa. Gist: ${sy.gistId || '(será criado no 1º envio)'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
+      h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
       formula('Como funciona e é seguro?', ['O app envia ao GitHub (Gist secreto da SUA conta) apenas o cofre já criptografado com AES-256-GCM. O GitHub não tem a chave; ninguém lê seus dados sem a senha.', 'Passo a passo: 1) Crie uma conta em github.com. 2) Em Settings → Developer settings → Personal access tokens → Fine-grained (ou Classic), crie um token só com permissão "Gists" (leitura e escrita). 3) Cole aqui. 4) No outro aparelho, no primeiro acesso, escolha "Conectar à minha sincronização" e informe o mesmo token e o ID do Gist mostrado aqui.', 'Use a MESMA senha nos dois aparelhos. Conflitos (alterações nos dois ao mesmo tempo, sem sincronizar) são detectados e você escolhe qual manter.', 'O token fica guardado dentro do cofre criptografado. Metadado visível no Gist: data da última alteração.'])], { icon: 'cloud' }));
     const histBox = h('div'); MF.session.listSnapshots().then(list => { UI.put(UI.clear(histBox), list.length ? table({ rows: list, search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'reason', label: 'Motivo' }],
@@ -3025,6 +3091,72 @@ MF.app = (() => {
     if (!(await UI.confirmBox('Apagar TODOS os dados deste aparelho? Sem backup, não há volta.', { danger: true, ok: 'Continuar' }))) return;
     const t = await UI.form('Confirmação final', [{ key: 'w', label: 'Digite APAGAR para confirmar', required: true }]); if (!t || t.w !== 'APAGAR') return;
     await MF.session.wipe(); location.reload();
+  }
+  /* ------------------------- SERVIDOR PRÓPRIO ------------------------- */
+  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  function serverCard(s) {
+    const sv = s.settings.server || {}, sy = s.settings.sync, paired = !!sv.token;
+    const status = h('small', { class: 'muted d-block' }, '');
+    const test = async () => { status.textContent = 'Testando…'; try { const r = await MF.server.health(); status.textContent = r.ok ? `Servidor no ar${r.ai ? ' · leitura por IA ativa' : ' · leitura por IA desligada (falta a chave no servidor)'}.` : 'Resposta inesperada.'; } catch (e) { status.textContent = e.message; } };
+    return card('Servidor próprio (leitura por IA e sincronização)', [
+      h('p', null, paired ? `Este aparelho está pareado como "${sv.deviceName || 'aparelho'}"${sv.pairedAt ? ' desde ' + U.fmtDate(sv.pairedAt.slice(0, 10)) : ''}.` : 'Este aparelho ainda não está pareado com o servidor.'),
+      h('p', { class: 'muted' }, `Endereço: ${sv.url || '—'}`), status,
+      h('div', { class: 'btns' }, btn('Testar conexão', test, '', 'refresh'),
+        paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
+          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', useServerSync, '', 'cloud'),
+          btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
+          : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
+      formula('Como funciona e é seguro?', [
+        'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
+        'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
+        'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
+        'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  async function pairDevice() {
+    const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });
+    if (!v) return;
+    try {
+      const r = await MF.server.pair(String(v.code).trim(), String(v.name).trim());
+      M('Servidor: aparelho pareado', x => { x.settings.server = { ...x.settings.server, token: r.token, deviceName: (r.device && r.device.name) || v.name, pairedAt: new Date().toISOString() }; }, { volatile: true });
+      await MF.app.flushSave(); UI.toast('Aparelho pareado com o servidor.', 'ok');
+    } catch (e) { UI.alertBox('Não foi possível parear', e.status === 401 ? 'Código inválido. Confira as letras e números (sem confundir 0 com O) ou gere outro com sudo mfin-codigo.' : e.message); }
+  }
+  async function unpair() {
+    if (!(await UI.confirmBox('Desparear este aparelho? Ele deixa de usar a leitura por IA e a sincronização pelo servidor até ser pareado de novo.', { ok: 'Desparear', danger: true }))) return;
+    M('Servidor: aparelho despareado', x => { x.settings.server = { ...x.settings.server, token: '', pairedAt: null }; if (x.settings.sync.provider === 'server') { x.settings.sync.provider = 'gist'; x.settings.sync.enabled = !!x.settings.sync.token; x.settings.sync.lastRemoteUpdatedAt = null; x.settings.sync.etag = null; } }, { volatile: true });
+    UI.toast('Aparelho despareado.');
+  }
+  /** Passa a sincronizar pelo servidor. Se já houver cofre lá (outro aparelho), oferece recebê-lo; nunca sobrescreve sem perguntar. */
+  async function useServerSync() {
+    const S0 = MF.session; let pw = null;
+    try {
+      await MF.app.flushSave();
+      if (!S0.syncKey || !S().settings.sync.salt) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
+      const remote = await MF.server.getVault();
+      if (remote) {
+        const use = await UI.confirmBox(`Já existe um cofre no servidor (enviado por outro aparelho em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Usar os dados do servidor neste aparelho? Os dados atuais deste aparelho ficam guardados em "Versões anteriores".`, { ok: 'Usar o do servidor' });
+        if (!use) return;
+        const k = remote.salt === S().settings.sync.salt && S0.syncKey ? S0.syncKey : null;
+        if (!k && !pw) { pw = await UI.askPassword('Senha da nuvem', 'O cofre do servidor foi criado com outra chave. Informe a senha usada lá:'); if (!pw) return; }
+        const ns = await S0.openEnvelope(remote, pw, k);
+        if (!k) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(remote.salt), remote.iter || MF.crypto.ITER);
+        await S0.snapshot('Antes de receber dados do servidor');
+        S().settings.sync.provider = 'server';
+        await MF.sync.adopt(ns, remote); MF.app.setSyncState('idle'); MF.app.render(); return UI.toast('Sincronizando pelo servidor.', 'ok');
+      }
+      const salt = S().settings.sync.salt || MF.crypto.b64(MF.crypto.rand(16));
+      if (!S0.syncKey || !S().settings.sync.salt) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
+      M('Sincronização pelo servidor ativada', x => { x.settings.sync = { ...x.settings.sync, enabled: true, provider: 'server', salt, auto: true, etag: null, lastSyncAt: null, lastRemoteUpdatedAt: null }; }, { volatile: true });
+      await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render();
+      UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
+    } catch (e) { UI.alertBox('Erro na sincronização pelo servidor', e.message); }
+  }
+  async function useGistSync() {
+    const sy = S().settings.sync;
+    if (!sy.token) return UI.alertBox('Sem token do GitHub', 'Este aparelho não tem o token do Gist guardado. Use "Ativar sincronização" depois de desligar a atual.');
+    if (!(await UI.confirmBox('Voltar a sincronizar pelo GitHub (Gist)? O cofre no servidor continua lá, sem ser atualizado.', { ok: 'Voltar ao GitHub' }))) return;
+    M('Sincronização: de volta ao GitHub', x => { Object.assign(x.settings.sync, { provider: 'gist', etag: null, lastRemoteUpdatedAt: null, lastSyncAt: null }); }, { volatile: true });
+    MF.app.syncNow(true);
   }
   async function enableSync() {
     const v = await UI.form('Ativar sincronização (GitHub Gist)', [{ key: 'token', label: 'Token do GitHub (permissão Gists)', required: true, full: true }, { key: 'gistId', label: 'ID do Gist existente (deixe vazio para criar)', full: true }]); if (!v) return;
@@ -3376,7 +3508,7 @@ MF.importer = (() => {
     const s = S(); const ym = p.due ? U.ymOf(p.due) : U.ymNow();
     const rows = p.items.map(it => {
       const pay = it.amount < 0;
-      const extId = 'itau:' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
+      const extId = (p.extPrefix || 'itau') + ':' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
       const dupTx = s.transactions.find(t => t.extId === extId || (t.date === it.date && Math.abs(t.amount - it.amount) < 0.005 && norm(t.desc) === norm(it.desc)));
       let fut = null;
       if (it.k && it.N && it.k < it.N) {
@@ -3421,8 +3553,9 @@ MF.importer = (() => {
 
   /* ------------------------------- interface ------------------------------- */
   async function open() {
-    const f = await UI.pickFile('.pdf,.xlsx,.ofx,.qfx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (!f) return;
+    const f = await UI.pickFile('.pdf,.xlsx,.ofx,.qfx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
     try {
+      if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
       if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()));
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
@@ -3436,7 +3569,8 @@ MF.importer = (() => {
 
   async function reviewItau(file, p) {
     const s = S(); if (!s.cards.length) return UI.toast('Cadastre o cartão antes.', 'err');
-    let cardId = (s.cards.find(c => /ita[uú]/i.test(c.name)) || s.cards[0]).id;
+    const byIssuer = p.issuer ? U.norm(p.issuer).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(banco|cartao|credito|bank|s\.?a)$/.test(w)) : [];
+    let cardId = ((byIssuer.length && s.cards.find(c => byIssuer.some(w => U.norm(c.name).includes(w)))) || (!p.issuer && s.cards.find(c => /ita[uú]/i.test(c.name))) || s.cards[0]).id;
     const box = h('div'); let plan;
     const draw = () => {
       plan = planItau(p, cardId); UI.clear(box);
@@ -3486,12 +3620,12 @@ MF.importer = (() => {
     UI.toast(`Importado: ${p.months.length} meses${nE ? ` e ${nE} receitas` : ''}.`, 'ok', 5000);
   }
 
-  async function reviewOFX(file, list) {
+  async function reviewOFX(file, list, title) {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo OFX não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const dup = fits.has(extId); const out = t.amount < 0;
       return { ...t, extId, dup, inc: !dup, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada', kind: out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(t.desc) ? 'transferencia' : 'receita'), category: out ? guessCategory(t.desc) : 'outros' }; });
-    const ok = await UI.modal('Importar extrato bancário (OFX)', h('div', null, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
+    const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
       UI.note('Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.')), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
     if (!ok) return;
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let n = 0;
@@ -3515,7 +3649,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, reviewItau, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -3796,12 +3930,12 @@ MF.pdfImport = (() => {
     let pg; const t = UI.toast('Lendo o PDF no aparelho…', 'info', 2000);
     try { pg = await pages(file); } catch (e) { console.warn(e); return UI.alertBox('Não foi possível ler o PDF', /password/i.test(e.name + e.message) ? 'O PDF tem senha. Abra e salve sem senha, ou mande ao Claude.' : 'O arquivo pode estar danificado. ' + NOT); }
     const kind = P.detect(pg);
-    if (kind === 'sem-texto') return UI.alertBox('PDF sem texto', 'Este PDF parece ser uma foto/digitalização (sem texto selecionável). O app não lê imagens. Mande ao Claude.');
+    if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
-    return UI.alertBox('Documento não reconhecido', 'O app lê, em PDF: contracheque da Justiça Federal (inclusive gratificação natalina), fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC — Documento Descritivo de Crédito). ' + NOT);
+    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: contracheque da Justiça Federal, fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -3867,20 +4001,20 @@ MF.pdfImport = (() => {
       UI.put(box, UI.table({ rows, compact: true, search: false, onEdit: (r, k, v) => { r[k] = v; }, rowClass: r => r.same ? 'muted' : '', columns: [{ key: 'apply', label: 'Atualizar', type: 'bool', editable: r => !r.same }, { key: 'label', label: 'Campo' }, { key: 'cur', label: 'No app' }, { key: 'nv', label: 'No extrato' }] }));
     };
     const body = h('div', null, h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dívida'), UI.input('select', target, v => { target = v; draw(); }, { allowEmpty: true, options: s.debts.map(d => [d.id, d.name]) })),
-      h('div', null, h('b', null, f.modality || 'Operação BB'), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
+      h('div', null, h('b', null, f.modality || (p.kind === 'ia' ? 'Empréstimo' : 'Operação BB')), h('small', { class: 'd-block muted' }, `situação: ${p.status || '—'} · posição em ${U.fmtDate(f.balanceDate)}`))),
       p.late ? UI.note(`O extrato mostra ${p.late} parcela(s) em atraso.`, 'warn') : null, p.okEnd === false ? UI.note('Atenção: a última parcela do extrato não bate com próxima parcela + parcelas a vencer. Confira.', 'warn') : null, box,
       UI.note('Só os campos marcados são alterados. CPF, conta e número completo do contrato não são guardados.'));
     draw();
-    const ok = await UI.modal(p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
+    const ok = await UI.modal(p.kind === 'ia' ? 'Atualizar dívida pelo extrato (lido por IA)' : p.kind === 'ddc' ? 'Atualizar dívida pelo extrato do banco (DDC)' : 'Atualizar dívida pelo extrato do BB', body, [{ label: 'Cancelar', value: false }, { label: 'Atualizar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     if (!target) return UI.alertBox('Escolha a dívida', 'Selecione qual dívida do app corresponde a este extrato (ou cadastre-a antes).');
     const ch = rows.filter(r => r.apply && !r.same); if (!ch.length) return UI.toast('Nada a atualizar: tudo igual ao extrato.', 'info');
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file);
-    MF.app.mutate(`Importação: extrato BB (${file})`, st => { const d = st.debts.find(x => x.id === target); const prevF = {};
+    MF.app.mutate(`Importação: extrato ${p.kind === 'ia' ? 'de empréstimo (IA)' : 'BB'} (${file})`, st => { const d = st.debts.find(x => x.id === target); const prevF = {};
       for (const r of ch) { prevF[r.k] = d[r.k]; d[r.k] = f[r.k]; } d.prov = 'doc'; if (d.endEstimated && ch.some(r => r.k === 'endYM')) { prevF.endEstimated = true; d.endEstimated = false; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato de dívida', file, summary: `${d.name}: ${ch.length} campos atualizados`, debtsPrev: [{ id: d.id, fields: prevF }] }); });
     UI.toast(`Dívida atualizada (${ch.length} campos).`, 'ok');
   }
-  return { handle, pages, load };
+  return { handle, pages, load, reviewPayslip, reviewDebt };
 })();
 
 /* =====================================================================
@@ -4071,7 +4205,7 @@ MF.market = (() => {
   const TEST = new Set(['PETR4', 'VALE3', 'MGLU3', 'ITUB4']); // a brapi responde estes sem token
   const isB3 = t => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(String(t || '').trim().toUpperCase());
   const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
-  const save = (desc, fn, manual) => MF.app.mutate(desc, fn, manual ? {} : { noAudit: true, noUndo: true, noRender: typing() });
+  const save = (desc, fn, manual) => MF.app.mutate(desc, fn, manual ? {} : { noAudit: true, noUndo: true, volatile: true, noRender: typing() });
   const getJSON = async (url, opt = {}) => { const r = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit', ...opt }); if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; } return r.json(); };
   const status = { stocks: null, crypto: null, macro: null };
 
@@ -4158,6 +4292,180 @@ MF.market = (() => {
   let started = false;
   function start() { clearInterval(timer); if (!started) { started = true; document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); }); } setTimeout(tick, 4000); timer = setInterval(tick, 5 * 60e3); }
   return { start, tick, updateStocks, updateCrypto, updateMacro, expectedReturn, applyAuto, isB3, status };
+})();
+
+/* =====================================================================
+ * LEITURA POR IA — para documentos que os leitores do aparelho não conhecem
+ * (outros bancos, DARF, guias, boletos, informes, fotos). O arquivo vai ao
+ * SEU servidor, que pede à IA só os números e devolve sem dados pessoais.
+ * Nada é gravado sem passar pela mesma conferência das outras importações.
+ * Regra: o que a IA não leu fica vazio — o app nunca completa valores.
+ * ===================================================================== */
+MF.ia = (() => {
+  const U = MF.util, UI = MF.ui, { h } = UI;
+  const S = () => MF.session.state;
+  const MAX_BYTES = 8 * 1024 * 1024;
+  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal', boleto: 'Boleto / conta', outro: 'Outro documento' };
+  const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  const ymOk = v => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
+  const txt = v => typeof v === 'string' && v.trim() ? v.trim() : null;
+
+  /* ------------------------------ entrada ------------------------------ */
+  async function open() {
+    const f = await UI.pickFile('application/pdf,.pdf,image/*'); if (!f) return;
+    return read(f);
+  }
+  /** Chamado quando os leitores do aparelho não reconhecem o arquivo. */
+  async function offer(file, why) {
+    if (!MF.server.paired()) return UI.alertBox('Documento não reconhecido', `${why} Para ler qualquer PDF ou foto, pareie este aparelho com o seu servidor em Configurações → Servidor próprio. Enquanto isso, você pode mandar o arquivo ao Claude, que gera um pacote de correções.`);
+    const ok = await UI.confirmBox(`${why} Quer que a IA do seu servidor leia o documento? Você confere tudo antes de gravar.`, { ok: 'Ler com IA' });
+    if (ok) return read(file);
+  }
+
+  /* --------------------------- preparo do arquivo --------------------------- */
+  const isImage = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name);
+  const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  function blobToB64(blob) {
+    return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
+  }
+  /** Foto → JPEG de até 2400 px (o iPhone fotografa em HEIC; a IA aceita JPG/PNG/WEBP). */
+  async function toJpeg(file) {
+    let bmp;
+    try { bmp = await createImageBitmap(file); } catch (e) { throw new Error('Não consegui abrir esta imagem. Tire um print da tela ou salve como JPG e tente de novo.'); }
+    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    if (!blob) throw new Error('Não consegui converter a imagem.');
+    return blob;
+  }
+  async function prepare(file) {
+    if (isPdf(file)) { if (file.size > MAX_BYTES) throw new Error('O PDF passa de 8 MB. Envie só as páginas necessárias.'); return { mime: 'application/pdf', data: await blobToB64(file) }; }
+    if (isImage(file)) { const j = await toJpeg(file); if (j.size > MAX_BYTES) throw new Error('A imagem ficou grande demais.'); return { mime: 'image/jpeg', data: await blobToB64(j) }; }
+    throw new Error('Envie um PDF ou uma foto (JPG, PNG, HEIC).');
+  }
+
+  /* ------------------------------ leitura ------------------------------ */
+  async function consent() {
+    const sv = S().settings.server || {}; if (sv.aiConsent) return true;
+    const ok = await UI.modal('Leitura por IA — antes da primeira vez', h('div', null,
+      h('p', null, 'O documento vai deste aparelho para o seu servidor (AWS, São Paulo) e dele para a IA da Anthropic, que devolve só os números.'),
+      h('ul', { class: 'plain' }, ['O arquivo não é gravado no servidor.', 'A Anthropic não usa esses dados para treinar modelos.', 'CPF, CNPJ e número de cartão são removidos da resposta.', 'Nada entra nas suas contas sem você conferir e confirmar.', 'Custo: centavos de dólar por documento, descontados dos créditos da sua conta da IA.'].map(t => h('li', null, t))),
+      UI.note('Evite enviar documentos com dados de pacientes: eles não são necessários para as finanças.', 'warn')),
+    [{ label: 'Cancelar', value: false }, { label: 'Entendi, continuar', cls: 'primary', value: true }]);
+    if (ok) { MF.app.mutate('Leitura por IA autorizada neste aparelho', x => { x.settings.server.aiConsent = true; }, { volatile: true }); await MF.app.flushSave(); }
+    return !!ok;
+  }
+  async function read(file) {
+    if (!MF.server.paired()) return UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
+    if (!(await consent())) return;
+    let res; const t = UI.toast('Lendo com IA… pode levar até 1 minuto.', 'info', 180000);
+    try { const { mime, data } = await prepare(file); res = await MF.server.extract(mime, data); }
+    catch (e) { return UI.alertBox('Não foi possível ler com IA', e.message); }
+    finally { if (t) t.remove(); }
+    return route(file.name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
+  }
+
+  /* ---------------------- resumo da leitura (1ª conferência) ---------------------- */
+  async function summary(name, r, chk, model, rows, next = 'Conferir e importar') {
+    const body = h('div', null,
+      h('div', { class: 'kpis' }, UI.kpi('Documento', KIND[r.kind] || r.kind), UI.kpi('Emissor', txt(r.issuer) || '—'), UI.kpi('Confiança da leitura', num(r.confidence) === null ? '—' : Math.round(r.confidence * 100) + '%', { tone: (r.confidence || 0) >= 0.8 ? 'green' : 'red' })),
+      rows && rows.length ? UI.table({ rows: rows.map(([k, v]) => ({ k, v: v === null || v === undefined || v === '' ? '— (não consta)' : v })), compact: true, search: false, columns: [{ key: 'k', label: 'Campo' }, { key: 'v', label: 'Lido' }] }) : null,
+      chk.ok ? UI.note('Conferência automática: os totais batem.', 'info') : UI.note('Atenção — a conferência automática encontrou: ' + (chk.issues || []).join('; ') + '. Confira com o documento antes de gravar.', 'warn'),
+      txt(r.notes) ? UI.note('Observação da IA: ' + r.notes, 'info') : null,
+      h('small', { class: 'muted' }, `${name} · lido por ${model || 'IA'} · campos vazios ficam vazios (nada é estimado).`));
+    return UI.modal('Leitura por IA', body, [{ label: 'Cancelar', value: false }, { label: next, cls: 'primary', value: true }], { wide: true });
+  }
+  const brl = v => num(v) === null ? null : U.brl(v);
+  const dt = v => iso(v) ? U.fmtDate(v) : null;
+
+  /* ----------------------- mapeamento para as telas do app ----------------------- */
+  const map = {
+    fatura_cartao(r) {
+      const c = r.card_invoice || {};
+      const items = (c.items || []).filter(i => iso(i.date) && num(i.amount) !== null && txt(i.desc)).map(i => ({ date: i.date, desc: i.desc.trim(), amount: i.is_payment ? -Math.abs(i.amount) : i.amount, k: Number.isInteger(i.installment_k) ? i.installment_k : null, N: Number.isInteger(i.installment_n) ? i.installment_n : null }));
+      const charges = items.filter(i => i.amount > 0); const sum = U.r2(U.sum(charges, i => i.amount)); const current = num(c.current_charges_total);
+      return { due: iso(c.due_date), total: num(c.total), current, items, sum, ok: current === null ? null : Math.abs(sum - current) < 0.02, issuer: txt(r.issuer), extPrefix: 'ia-cartao', source: 'ia' };
+    },
+    extrato_emprestimo(r) {
+      const l = r.loan || {};
+      const fields = { modality: txt(l.modality), contractRef: txt(l.contract_last4), payment: num(l.payment), remaining: Number.isInteger(l.remaining) ? l.remaining : null, nextDue: iso(l.next_due), endYM: iso(l.last_due) ? l.last_due.slice(0, 7) : null,
+        dueDay: Number.isInteger(l.due_day) ? l.due_day : null, rateMonthlyPct: num(l.rate_monthly_pct), rateAnnualPct: num(l.rate_annual_pct), cetMonthlyPct: num(l.cet_monthly_pct), cetAnnualPct: num(l.cet_annual_pct), principal: num(l.principal), released: num(l.released),
+        totalInstallments: Number.isInteger(l.total_installments) ? l.total_installments : null, payoffQuote: num(l.payoff_value), payoffQuoteDate: iso(l.payoff_date) };
+      let okEnd = null; if (fields.nextDue && fields.endYM && fields.remaining) okEnd = U.addM(fields.nextDue.slice(0, 7), fields.remaining - 1) === fields.endYM;
+      return { kind: 'ia', fields, late: Number.isInteger(l.late_installments) && l.late_installments > 0 ? l.late_installments : 0, okEnd, status: null };
+    },
+    contracheque(r) {
+      const p = r.payslip || {};
+      const items = (p.items || []).filter(i => (i.type === 'R' || i.type === 'D') && num(i.value) !== null && txt(i.desc)).map(i => ({ code: txt(i.code) || '', desc: i.desc.trim(), type: i.type, value: i.value, prazo: txt(i.prazo) || '' }));
+      const sumR = U.r2(U.sum(items.filter(i => i.type === 'R'), i => i.value)), sumD = U.r2(U.sum(items.filter(i => i.type === 'D'), i => i.value));
+      const gross = num(p.gross), ded = num(p.deductions), net = num(p.net);
+      return { comp: ymOk(p.comp), kind: p.kind === 'natalina' ? 'natalina' : undefined, items, gross, ded, net, sumR, sumD, ok: gross !== null && ded !== null && Math.abs(sumR - gross) < 0.02 && Math.abs(sumD - ded) < 0.02 };
+    },
+    extrato_bancario(r) {
+      const b = r.bank_statement || {};
+      return (b.transactions || []).filter(t => iso(t.date) && num(t.amount) !== null && txt(t.desc)).map(t => ({ date: t.date, desc: t.desc.trim(), fitid: '', amount: t.dir === 'saida' ? -Math.abs(t.amount) : Math.abs(t.amount) }));
+    },
+  };
+
+  async function route(name, r, chk, model) {
+    const s = S();
+    if (r.kind === 'fatura_cartao') {
+      const p = map.fatura_cartao(r);
+      if (!p.items.length && p.total === null) return UI.alertBox('Fatura sem dados', 'A IA não encontrou lançamentos nem total nesta fatura. ' + (txt(r.notes) || ''));
+      if (!(await summary(name, r, chk, model, [['Vencimento', dt(p.due)], ['Total da fatura', brl(p.total)], ['Lançamentos lidos', String(p.items.filter(i => i.amount > 0).length)], ['Soma dos lançamentos', brl(p.sum)]]))) return;
+      return MF.importer.reviewItau(name, p);
+    }
+    if (r.kind === 'extrato_emprestimo') {
+      const p = map.extrato_emprestimo(r); const f = p.fields;
+      if (!(await summary(name, r, chk, model, [['Modalidade', f.modality], ['Parcela', brl(f.payment)], ['Parcelas a vencer', f.remaining], ['Próximo vencimento', dt(f.nextDue)], ['Valor para quitar', brl(f.payoffQuote)]]))) return;
+      return MF.pdfImport.reviewDebt(name, p);
+    }
+    if (r.kind === 'contracheque') {
+      const p = map.contracheque(r);
+      if (!p.comp || !p.items.length) return UI.alertBox('Contracheque incompleto', 'A IA não encontrou a competência ou as rubricas. ' + (txt(r.notes) || ''));
+      if (!(await summary(name, r, chk, model, [['Competência', U.ymLabel(p.comp)], ['Bruto', brl(p.gross)], ['Descontos', brl(p.ded)], ['Líquido', brl(p.net)], ['Rubricas', String(p.items.length)]]))) return;
+      return MF.pdfImport.reviewPayslip(name, p);
+    }
+    if (r.kind === 'extrato_bancario') {
+      const list = map.extrato_bancario(r);
+      if (!list.length) return UI.alertBox('Extrato sem lançamentos', 'A IA não encontrou lançamentos neste extrato. ' + (txt(r.notes) || ''));
+      const b = r.bank_statement || {};
+      if (!(await summary(name, r, chk, model, [['Período', iso(b.period_start) && iso(b.period_end) ? `${U.fmtDate(b.period_start)} a ${U.fmtDate(b.period_end)}` : null], ['Saldo final', brl(b.closing_balance)], ['Lançamentos', String(list.length)]]))) return;
+      return MF.importer.reviewOFX(name, list, 'Importar extrato bancário (lido por IA)');
+    }
+    if (r.kind === 'guia_imposto') {
+      const t = r.tax || {}; const total = num(t.total) ?? num(t.principal);
+      if (!(await summary(name, r, chk, model, [['Tipo', txt(t.tax_type)], ['Código da receita', txt(t.revenue_code)], ['Competência', ymOk(t.competence) ? U.ymLabel(t.competence) : null], ['Vencimento', dt(t.due_date)], ['Principal', brl(t.principal)], ['Multa', brl(t.fine)], ['Juros', brl(t.interest)], ['Total', brl(t.total)], ['Pago em', dt(t.payment_date)]], 'Lançar como despesa'))) return;
+      const desc = [txt(t.tax_type) || 'Imposto', txt(t.revenue_code) ? 'cód. ' + t.revenue_code : null, ymOk(t.competence) ? 'comp. ' + U.ymLabel(t.competence) : null].filter(Boolean).join(' · ');
+      const dup = s.transactions.find(x => x.category === 'impostos' && total !== null && Math.abs(x.amount - total) < 0.005 && (x.date === t.payment_date || x.date === t.due_date));
+      if (dup && !(await UI.confirmBox(`Já existe "${dup.desc}" de ${U.brl(dup.amount)} em ${U.fmtDate(dup.date)}. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
+      return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc, category: 'impostos', method: 'boleto', scope: t.taxpayer_type === 'PJ' ? 'profissional' : 'pessoal', planned: t.paid === true || iso(t.payment_date) ? false : true, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
+    }
+    if (r.kind === 'boleto') {
+      const b = r.bill || {};
+      if (!(await summary(name, r, chk, model, [['Conta', txt(b.category)], ['Vencimento', dt(b.due_date)], ['Valor', brl(b.amount)], ['Referência', ymOk(b.reference) ? U.ymLabel(b.reference) : null]], 'Lançar como despesa'))) return;
+      const desc = [txt(b.category) || txt(r.issuer) || 'Conta', ymOk(b.reference) ? U.ymLabel(b.reference) : null].filter(Boolean).join(' · ');
+      return MF.forms.despesa({ date: iso(b.due_date) || U.today(), amount: num(b.amount), desc, category: MF.importer.guessCategory(desc + ' ' + (r.issuer || '')), method: 'boleto', planned: true, note: [txt(r.issuer), 'lido por IA'].filter(Boolean).join(' · '), prov: 'doc' });
+    }
+    if (r.kind === 'nota_fiscal') {
+      const n = r.invoice || {};
+      if (!(await summary(name, r, chk, model, [['Número', txt(n.number)], ['Emissão', dt(n.issue_date)], ['Valor bruto', brl(n.gross)], ['ISS', brl(n.iss)], ['Situação', txt(n.status)]], 'Lançar como receita médica'))) return;
+      if (txt(n.number) && s.medEntries.some(e => String(e.nf || '') === String(n.number)) && !(await UI.confirmBox(`A nota ${n.number} já está lançada. Lançar de novo?`, { ok: 'Lançar mesmo assim' }))) return;
+      return MF.forms.medicina({ date: iso(n.issue_date) || U.today(), gross: num(n.gross), status: s.settings.nfAtPayment ? 'recebido' : 'previsto', note: txt(n.number) ? `NFS-e nº ${n.number} (lida por IA)` : 'NFS-e (lida por IA)', ...(txt(n.number) ? { nf: String(n.number) } : {}), prov: 'doc' });
+    }
+    if (r.kind === 'informe_rendimentos') {
+      const i = r.income_report || {};
+      const rows = [['Ano-calendário', Number.isInteger(i.year) ? String(i.year) : null], ['Fonte pagadora', txt(i.payer_type) || txt(r.issuer)], ['Rendimentos tributáveis', brl(i.taxable_income)], ['IR retido', brl(i.withheld_tax)], ['Previdência oficial', brl(i.social_security)], ['13º salário', brl(i.thirteenth_salary)], ['IR sobre o 13º', brl(i.thirteenth_tax)], ['Rendimentos isentos', brl(i.exempt_income)], ['Tributação exclusiva', brl(i.exclusive_taxation)]];
+      if (!(await summary(name, r, chk, model, rows, 'Guardar nos lembretes'))) return;
+      const text = `Informe de rendimentos ${rows[0][1] || ''} — ${rows[1][1] || 'fonte pagadora'}: ` + rows.slice(2).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ');
+      MF.app.mutate('Informe de rendimentos guardado (IA)', st => { (st.notes = st.notes || []).push({ area: 'Imposto de renda', text: U.clean(text, 600), open: true }); });
+      return UI.toast('Informe guardado em Conferência → Lembretes da base.', 'ok', 5000);
+    }
+    return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
+  }
+  return { open, offer, read, route, map, KIND };
 })();
 
 MF.app.boot();

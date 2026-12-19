@@ -30,14 +30,14 @@
       M(`Despesa lançada: ${v.desc} ${U.brl(v.amount)}`, s => s.transactions.push({ id: U.uid(), dir: 'saida', kind: 'despesa', ...v }));
       UI.toast('Despesa lançada.');
     },
-    async medicina() {
+    async medicina(initial = {}) {
       const v = await UI.form('Receita médica', [
         { key: 'date', label: 'Data', type: 'date', required: true }, { key: 'gross', label: 'Valor bruto (R$)', type: 'money', required: true },
         { key: 'source', label: 'Fonte (clínica, convênio, paciente…)', full: true }, { key: 'type', label: 'Tipo', type: 'select', options: [['consulta', 'Consulta'], ['acompanhamento', 'Acompanhamento'], ['procedimento', 'Procedimento'], ['pericia', 'Perícia'], ['plantao', 'Plantão'], ['outro', 'Outro']] },
         { key: 'status', label: 'Situação', type: 'select', options: [['recebido', 'Recebido'], ['previsto', 'Previsto / a receber']] },
         { key: 'method', label: 'Forma de pagamento', type: 'select', options: [['pix', 'Pix'], ['debito', 'Débito'], ['credito', 'Crédito'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência/TED'], ['convenio', 'Convênio/repasse']] }, { key: 'installments', label: 'Parcelas (se crédito)', type: 'int', help: '1 = à vista' },
         { key: 'taxPct', label: 'Imposto % (vazio = premissa)', type: 'pct' }, { key: 'feePct', label: 'Taxa da maquininha % (vazio = tabela)', type: 'pct' }, { key: 'note', label: 'Observação', full: true }],
-        { date: U.today(), type: 'consulta', status: 'recebido', method: 'pix', installments: 1 });
+        { date: U.today(), type: 'consulta', status: 'recebido', method: 'pix', installments: 1, ...initial });
       if (v && v.method !== 'credito') delete v.installments;
       if (!v) return;
       M(`Receita médica: ${v.source || v.type} ${U.brl(v.gross)}`, s => s.medEntries.push({ id: U.uid(), ...v }));

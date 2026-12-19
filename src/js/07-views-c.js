@@ -220,9 +220,10 @@
       h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), '', 'check')),
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
+    root.appendChild(serverCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
-      h('p', null, sy.enabled ? `Ativa. Gist: ${sy.gistId || '(será criado no 1º envio)'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
+      h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
       formula('Como funciona e é seguro?', ['O app envia ao GitHub (Gist secreto da SUA conta) apenas o cofre já criptografado com AES-256-GCM. O GitHub não tem a chave; ninguém lê seus dados sem a senha.', 'Passo a passo: 1) Crie uma conta em github.com. 2) Em Settings → Developer settings → Personal access tokens → Fine-grained (ou Classic), crie um token só com permissão "Gists" (leitura e escrita). 3) Cole aqui. 4) No outro aparelho, no primeiro acesso, escolha "Conectar à minha sincronização" e informe o mesmo token e o ID do Gist mostrado aqui.', 'Use a MESMA senha nos dois aparelhos. Conflitos (alterações nos dois ao mesmo tempo, sem sincronizar) são detectados e você escolhe qual manter.', 'O token fica guardado dentro do cofre criptografado. Metadado visível no Gist: data da última alteração.'])], { icon: 'cloud' }));
     const histBox = h('div'); MF.session.listSnapshots().then(list => { UI.put(UI.clear(histBox), list.length ? table({ rows: list, search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'reason', label: 'Motivo' }],
@@ -258,6 +259,72 @@
     if (!(await UI.confirmBox('Apagar TODOS os dados deste aparelho? Sem backup, não há volta.', { danger: true, ok: 'Continuar' }))) return;
     const t = await UI.form('Confirmação final', [{ key: 'w', label: 'Digite APAGAR para confirmar', required: true }]); if (!t || t.w !== 'APAGAR') return;
     await MF.session.wipe(); location.reload();
+  }
+  /* ------------------------- SERVIDOR PRÓPRIO ------------------------- */
+  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  function serverCard(s) {
+    const sv = s.settings.server || {}, sy = s.settings.sync, paired = !!sv.token;
+    const status = h('small', { class: 'muted d-block' }, '');
+    const test = async () => { status.textContent = 'Testando…'; try { const r = await MF.server.health(); status.textContent = r.ok ? `Servidor no ar${r.ai ? ' · leitura por IA ativa' : ' · leitura por IA desligada (falta a chave no servidor)'}.` : 'Resposta inesperada.'; } catch (e) { status.textContent = e.message; } };
+    return card('Servidor próprio (leitura por IA e sincronização)', [
+      h('p', null, paired ? `Este aparelho está pareado como "${sv.deviceName || 'aparelho'}"${sv.pairedAt ? ' desde ' + U.fmtDate(sv.pairedAt.slice(0, 10)) : ''}.` : 'Este aparelho ainda não está pareado com o servidor.'),
+      h('p', { class: 'muted' }, `Endereço: ${sv.url || '—'}`), status,
+      h('div', { class: 'btns' }, btn('Testar conexão', test, '', 'refresh'),
+        paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
+          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', useServerSync, '', 'cloud'),
+          btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
+          : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
+      formula('Como funciona e é seguro?', [
+        'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
+        'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
+        'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
+        'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  async function pairDevice() {
+    const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });
+    if (!v) return;
+    try {
+      const r = await MF.server.pair(String(v.code).trim(), String(v.name).trim());
+      M('Servidor: aparelho pareado', x => { x.settings.server = { ...x.settings.server, token: r.token, deviceName: (r.device && r.device.name) || v.name, pairedAt: new Date().toISOString() }; }, { volatile: true });
+      await MF.app.flushSave(); UI.toast('Aparelho pareado com o servidor.', 'ok');
+    } catch (e) { UI.alertBox('Não foi possível parear', e.status === 401 ? 'Código inválido. Confira as letras e números (sem confundir 0 com O) ou gere outro com sudo mfin-codigo.' : e.message); }
+  }
+  async function unpair() {
+    if (!(await UI.confirmBox('Desparear este aparelho? Ele deixa de usar a leitura por IA e a sincronização pelo servidor até ser pareado de novo.', { ok: 'Desparear', danger: true }))) return;
+    M('Servidor: aparelho despareado', x => { x.settings.server = { ...x.settings.server, token: '', pairedAt: null }; if (x.settings.sync.provider === 'server') { x.settings.sync.provider = 'gist'; x.settings.sync.enabled = !!x.settings.sync.token; x.settings.sync.lastRemoteUpdatedAt = null; x.settings.sync.etag = null; } }, { volatile: true });
+    UI.toast('Aparelho despareado.');
+  }
+  /** Passa a sincronizar pelo servidor. Se já houver cofre lá (outro aparelho), oferece recebê-lo; nunca sobrescreve sem perguntar. */
+  async function useServerSync() {
+    const S0 = MF.session; let pw = null;
+    try {
+      await MF.app.flushSave();
+      if (!S0.syncKey || !S().settings.sync.salt) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
+      const remote = await MF.server.getVault();
+      if (remote) {
+        const use = await UI.confirmBox(`Já existe um cofre no servidor (enviado por outro aparelho em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Usar os dados do servidor neste aparelho? Os dados atuais deste aparelho ficam guardados em "Versões anteriores".`, { ok: 'Usar o do servidor' });
+        if (!use) return;
+        const k = remote.salt === S().settings.sync.salt && S0.syncKey ? S0.syncKey : null;
+        if (!k && !pw) { pw = await UI.askPassword('Senha da nuvem', 'O cofre do servidor foi criado com outra chave. Informe a senha usada lá:'); if (!pw) return; }
+        const ns = await S0.openEnvelope(remote, pw, k);
+        if (!k) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(remote.salt), remote.iter || MF.crypto.ITER);
+        await S0.snapshot('Antes de receber dados do servidor');
+        S().settings.sync.provider = 'server';
+        await MF.sync.adopt(ns, remote); MF.app.setSyncState('idle'); MF.app.render(); return UI.toast('Sincronizando pelo servidor.', 'ok');
+      }
+      const salt = S().settings.sync.salt || MF.crypto.b64(MF.crypto.rand(16));
+      if (!S0.syncKey || !S().settings.sync.salt) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
+      M('Sincronização pelo servidor ativada', x => { x.settings.sync = { ...x.settings.sync, enabled: true, provider: 'server', salt, auto: true, etag: null, lastSyncAt: null, lastRemoteUpdatedAt: null }; }, { volatile: true });
+      await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render();
+      UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
+    } catch (e) { UI.alertBox('Erro na sincronização pelo servidor', e.message); }
+  }
+  async function useGistSync() {
+    const sy = S().settings.sync;
+    if (!sy.token) return UI.alertBox('Sem token do GitHub', 'Este aparelho não tem o token do Gist guardado. Use "Ativar sincronização" depois de desligar a atual.');
+    if (!(await UI.confirmBox('Voltar a sincronizar pelo GitHub (Gist)? O cofre no servidor continua lá, sem ser atualizado.', { ok: 'Voltar ao GitHub' }))) return;
+    M('Sincronização: de volta ao GitHub', x => { Object.assign(x.settings.sync, { provider: 'gist', etag: null, lastRemoteUpdatedAt: null, lastSyncAt: null }); }, { volatile: true });
+    MF.app.syncNow(true);
   }
   async function enableSync() {
     const v = await UI.form('Ativar sincronização (GitHub Gist)', [{ key: 'token', label: 'Token do GitHub (permissão Gists)', required: true, full: true }, { key: 'gistId', label: 'ID do Gist existente (deixe vazio para criar)', full: true }]); if (!v) return;

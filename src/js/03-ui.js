@@ -69,6 +69,7 @@ MF.ui = (() => {
     const host = document.getElementById('toasts'); if (!host) return;
     const t = h('div', { class: 'toast t-' + kind, role: 'status' }, text); host.appendChild(t);
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
+    return t;
   }
   function modal(title, body, actions = [], opts = {}) {
     return new Promise(resolve => {

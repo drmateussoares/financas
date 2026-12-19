@@ -24,6 +24,7 @@ MF.app = (() => {
     if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
+    if (!opts.volatile) S.state.meta.contentAt = S.state.meta.updatedAt; // mudança feita por você (não cotação automática)
     if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
     scheduleSave();
     if (!opts.noRender) render();
@@ -326,7 +327,7 @@ MF.app = (() => {
     const sy = st() && st().settings.sync; if (!sy || !sy.enabled || !sy.auto) return;
     clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
   }
-  let syncing = false;
+  let syncing = false, retried = false;
   async function syncNow(manual) {
     const s = st(); if (!s) return;
     if (!s.settings.sync.enabled) { if (manual) go('config'); return; }
@@ -345,6 +346,7 @@ MF.app = (() => {
       }
       setSyncState('idle');
     } catch (e) {
+      if (e.conflict && !retried) { retried = true; syncing = false; try { return await syncNow(manual); } finally { retried = false; } }
       if (e.needPassword) { const pw = await UI.askPassword('Senha da nuvem', 'A cópia da nuvem foi criada com outra senha (ex.: você trocou a senha em outro aparelho). Informe-a:'); if (pw) { syncing = false; try { const ns = await MF.sync.openRemote(await MF.sync.fetchRemote(st().settings.sync), pw); void ns; return syncNow(manual); } catch (e2) { setSyncState('err', e2.message); toast(e2.message, 'err'); } } }
       else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
     } finally { syncing = false; }

@@ -52,9 +52,14 @@ ok('cofre vazio → 404', (await req('/v1/vault', { token: T })).status === 404)
 ok('recusa cofre que não é envelope cifrado', (await req('/v1/vault', { method: 'PUT', token: T, body: { qualquer: 1 } })).status === 400);
 const v1 = await req('/v1/vault', { method: 'PUT', token: T, body: { format: 'mfin-backup', box: 'AAAA' } });
 ok('grava cofre cifrado e devolve etag', v1.status === 200 && v1.j.etag);
+{ const e1 = await req('/v1/vault', { method: 'PUT', token: T, headers: { 'if-match': v1.j.etag }, body: { format: 'mfin-backup', v: 1, iv: 'aXY=', ct: 'Y2lmcmFkbw==', salt: 'c2FsdA==', iter: 600000, updatedAt: '2026-12-19T00:00:00.000Z' } });
+  ok('aceita o envelope do app (iv + ct) e devolve etag novo', e1.status === 200 && e1.j.etag && e1.j.etag !== v1.j.etag);
+  const g = await req('/v1/vault', { token: T }); ok('devolve o envelope do app com etag e updatedAt', g.j.ct === 'Y2lmcmFkbw==' && g.j.etag === e1.j.etag && g.j.updatedAt === '2026-12-19T00:00:00.000Z');
+  ok('recusa envelope com dados abertos', (await req('/v1/vault', { method: 'PUT', token: T, body: { format: 'mfin-backup', iv: 'a', ct: 'b', state: { x: 1 } } })).status === 400);
+  v1.j.etag = e1.j.etag; }
 ok('conflito quando outro aparelho já mudou', (await req('/v1/vault', { method: 'PUT', token: T, headers: { 'if-match': 'velho' }, body: { format: 'mfin-backup', box: 'BBBB' } })).status === 409);
 const v2 = await req('/v1/vault', { method: 'PUT', token: T, headers: { 'if-match': v1.j.etag }, body: { format: 'mfin-backup', box: 'CCCC' } });
-ok('atualiza com etag correto e guarda versão anterior', v2.status === 200 && JSON.parse(await fs.readFile(path.join(dir, 'vault-history.json'), 'utf8'))[0].box === 'AAAA');
+ok('atualiza com etag correto e guarda versão anterior', v2.status === 200 && JSON.parse(await fs.readFile(path.join(dir, 'vault-history.json'), 'utf8'))[0].ct === 'Y2lmcmFkbw==' && JSON.parse(await fs.readFile(path.join(dir, 'vault-history.json'), 'utf8'))[1].box === 'AAAA');
 ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
 // funções puras
 { const out = JSON.stringify(sanitize({ a: 'CNPJ ' + FAKE_CNPJ, b: 'cartão ' + FAKE_CARD })); ok('sanitize remove CNPJ e cartão', !out.includes(FAKE_CNPJ) && !out.includes(FAKE_CARD)); }

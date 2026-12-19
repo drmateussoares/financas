@@ -1,0 +1,127 @@
+// Servidor próprio: pareamento, leitura por IA (fatura, guia de imposto, foto, documento desconhecido) e sincronização do cofre.
+// O servidor é SIMULADO aqui (page.route) — dados 100% fictícios. Confere também o que sai do aparelho.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+const API = 'https://financas-api.drmateussoares.com';
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } }); const p = await ctx.newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  // ---------- servidor simulado ----------
+  const srv = { vault: null, etag: 0, pairs: [], extracts: [], puts: [], next: null };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, if-match', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' };
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**']) await p.route(host, r => r.abort());
+  await p.route(API + '/**', route => {
+    const rq = route.request(), u = new URL(rq.url()), m = rq.method(), auth = rq.headers()['authorization'] || '';
+    if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    if (u.pathname === '/health') return json(route, { ok: true, ai: true });
+    if (u.pathname === '/v1/pair') { const bd = rq.postDataJSON(); srv.pairs.push(bd); return bd.code === 'ABCDE-FGHJK' ? json(route, { token: TOKEN, device: { id: 'd1', name: bd.name } }) : json(route, { error: 'Código inválido.' }, 401); }
+    if (auth !== 'Bearer ' + TOKEN) return json(route, { error: 'Aparelho não pareado.' }, 401);
+    if (u.pathname === '/v1/extract') { const bd = rq.postDataJSON(); srv.extracts.push({ mime: bd.mime, size: (bd.data || '').length, keys: Object.keys(bd) }); return json(route, srv.next); }
+    if (u.pathname === '/v1/vault' && m === 'GET') return srv.vault ? json(route, srv.vault) : json(route, { error: 'Nenhum cofre no servidor ainda.' }, 404);
+    if (u.pathname === '/v1/vault' && m === 'PUT') { const bd = rq.postDataJSON(); const im = rq.headers()['if-match']; srv.puts.push({ body: bd, ifMatch: im || null });
+      if (srv.vault && im && im !== srv.vault.etag) return json(route, { error: 'Conflito', etag: srv.vault.etag }, 409);
+      srv.vault = { ...bd, etag: 'e' + (++srv.etag) }; return json(route, { etag: srv.vault.etag }); }
+    return json(route, { error: 'Não encontrado.' }, 404);
+  });
+  // ---------- cofre com dados fictícios ----------
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc0] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc0.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = async t => { await p.locator(`.modal footer button:has-text("${t}")`).last().click(); await p.waitForTimeout(250); };
+
+  // ---------- pareamento ----------
+  await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('text=Servidor próprio');
+  ok('cartão do servidor mostra "não pareado"', await p.locator('text=ainda não está pareado').count() === 1);
+  await p.click('button:has-text("Testar conexão")'); await p.waitForSelector('text=leitura por IA ativa');
+  ok('testar conexão: servidor no ar e IA ativa', true);
+  await p.click('button:has-text("Parear este aparelho")');
+  const fld = l => p.locator(`.modal label.fld:has(span:has-text("${l}")) input`);
+  await fld('Código de pareamento').fill('ERRAD-OOOOO'); await modalBtn('Salvar');
+  ok('código errado: mensagem clara e nada salvo', await p.locator('text=Código inválido').count() >= 1 && !(await p.evaluate(() => MF.session.state.settings.server.token)));
+  await modalBtn('Entendi');
+  await p.click('button:has-text("Parear este aparelho")'); await fld('Código de pareamento').fill('ABCDE-FGHJK'); await fld('Nome deste aparelho').fill('Computador de teste'); await modalBtn('Salvar');
+  await p.waitForSelector('text=pareado como "Computador de teste"');
+  const sv = await p.evaluate(() => MF.session.state.settings.server);
+  ok('pareado: token guardado no cofre (estado cifrado), nome do aparelho', sv.token === TOKEN && sv.deviceName === 'Computador de teste' && sv.pairedAt);
+  ok('pareamento enviou só código e nome', srv.pairs.at(-1) && Object.keys(srv.pairs.at(-1)).sort().join() === 'code,name');
+  ok('o token não aparece na tela', !(await p.content()).includes(TOKEN));
+
+  // ---------- leitura por IA: fatura de cartão de outro banco ----------
+  srv.next = { model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'fatura_cartao', issuer: 'Banco Exemplo', confidence: 0.95, notes: '', card_invoice: { due_date: '2027-01-10', total: 330, current_charges_total: 330, items: [
+    { date: '2026-12-03', desc: 'MERCADO FICTICIO', amount: 80 }, { date: '2026-12-04', desc: 'LOJA EXEMPLO 01/03', amount: 250, installment_k: 1, installment_n: 3 }, { date: '2026-12-05', desc: 'PAGAMENTO FATURA', amount: 500, is_payment: true }] } } };
+  const txBefore = await p.evaluate(() => MF.session.state.transactions.length);
+  const [fc1] = await Promise.all([p.waitForEvent('filechooser'), p.click('button:has-text("Ler documento com IA")')]); await fc1.setFiles(FX('fatura-itau-ficticia.pdf'));
+  await p.waitForSelector('text=Leitura por IA — antes da primeira vez'); ok('1ª vez: explica o caminho do arquivo e pede confirmação', await p.locator('text=O arquivo não é gravado no servidor').count() === 1);
+  await modalBtn('Entendi, continuar');
+  await p.waitForSelector('.modal:has-text("Leitura por IA") >> text=Banco Exemplo');
+  ok('resumo: tipo, emissor, confiança e conferência', await p.locator('text=Conferência automática: os totais batem').count() === 1 && await p.locator('text=95%').count() >= 1);
+  ok('arquivo enviado como PDF em base64, sem outros dados', srv.extracts.length === 1 && srv.extracts[0].mime === 'application/pdf' && srv.extracts[0].size > 100 && srv.extracts[0].keys.every(k => ['mime', 'data', 'hint'].includes(k)), JSON.stringify(srv.extracts));
+  await modalBtn('Conferir e importar'); await p.waitForSelector('text=Importar fatura do cartão');
+  ok('tela de conferência da fatura (a mesma do Itaú) com o cartão escolhido', await p.locator('.modal >> text=Fatura de jan. de 2027').count() + await p.locator('.modal >> text=Fatura de janeiro de 2027').count() >= 1 || await p.locator('.modal >> text=/Fatura de .*2027/').count() >= 1);
+  await modalBtn('Importar');
+  const st1 = await p.evaluate(() => { const s = MF.session.state; return { n: s.transactions.length, inv: s.cardInvoices.find(v => v.ym === '2027-01'), fut: s.cardItems.filter(c => /LOJA EXEMPLO/.test(c.desc)).length, imp: s.imports.at(-1) }; });
+  ok('importou 2 compras (pagamento ignorado)', st1.n - txBefore === 2, String(st1.n - txBefore));
+  ok('fatura de jan/2027 registrada com o total lido (330)', st1.inv && st1.inv.amount === 330);
+  ok('parcelamento novo (1/3) gera as parcelas futuras', st1.fut === 1);
+  ok('importação registrada e pode ser desfeita', st1.imp && /Fatura de cartão/.test(st1.imp.kind));
+
+  // ---------- leitura por IA: DARF → despesa planejada ----------
+  srv.next = { model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'guia_imposto', issuer: 'Receita Federal', confidence: 0.9, notes: '', tax: { tax_type: 'DARF', revenue_code: '0190', competence: '2026-11', due_date: '2026-12-30', principal: 400, fine: null, interest: null, total: 400, taxpayer_type: 'PF', paid: false, payment_date: null } } };
+  const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('button:has-text("Ler documento com IA")')]); await fc2.setFiles(FX('fatura-itau-ficticia.pdf'));
+  await p.waitForSelector('.modal >> text=Guia de imposto'); ok('não pede a autorização de novo', await p.locator('text=antes da primeira vez').count() === 0);
+  ok('campos ausentes aparecem como "não consta" (nada estimado)', await p.locator('.modal >> text=— (não consta)').count() >= 2);
+  await modalBtn('Lançar como despesa'); await p.waitForSelector('.modal >> text=Despesa / gasto');
+  await modalBtn('Salvar');
+  const darf = await p.evaluate(() => MF.session.state.transactions.find(t => /DARF/.test(t.desc)));
+  ok('DARF lançado: R$ 400, categoria Impostos, vencimento, planejado (a pagar)', darf && darf.amount === 400 && darf.category === 'impostos' && darf.date === '2026-12-30' && darf.planned === true && darf.prov === 'doc', JSON.stringify(darf));
+
+  // ---------- documento que o aparelho não conhece → oferece a IA ----------
+  srv.next = { model: 'claude-sonnet-5-5', check: { ok: false, issues: ['baixa confiança'] }, result: { kind: 'outro', confidence: 0.3, notes: 'Documento sem valores financeiros.' } };
+  await p.evaluate(() => { MF.pdfParse._detect = MF.pdfParse.detect; MF.pdfParse.detect = () => 'desconhecido'; });
+  const [fc3] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.importer.open(); })]); await fc3.setFiles(FX('extrato-bb-ficticio.pdf'));
+  await p.waitForSelector('text=Quer que a IA do seu servidor leia o documento?'); ok('PDF de modelo desconhecido: oferece ler com IA', true);
+  await modalBtn('Ler com IA'); await p.waitForSelector('text=Documento não identificado');
+  ok('IA não identificou: avisa e não grava nada', await p.locator('text=Documento sem valores financeiros').count() >= 1);
+  await modalBtn('Entendi'); await p.evaluate(() => { MF.pdfParse.detect = MF.pdfParse._detect; });
+
+  // ---------- foto ----------
+  srv.next = { model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'boleto', issuer: 'Companhia de Energia Exemplo', confidence: 0.9, notes: '', bill: { category: 'Energia elétrica', due_date: '2027-01-08', amount: 150, reference: '2026-12' } } };
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWREEmIY1TCqYfhqAAAUBCwQ4b89uwAAAABJRU5ErkJggg==', 'base64');
+  const [fc4] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.importer.open(); })]); await fc4.setFiles({ name: 'conta-luz.png', mimeType: 'image/png', buffer: png });
+  await p.waitForSelector('text=Fotos e imagens são lidas pela IA'); await modalBtn('Ler com IA'); await p.waitForSelector('.modal >> text=Boleto / conta').catch(async e => { console.log('MODAIS:', await p.locator('.modal').allInnerTexts(), errs); throw e; });
+  ok('foto convertida para JPEG antes de sair do aparelho', srv.extracts.at(-1).mime === 'image/jpeg', srv.extracts.at(-1).mime);
+  await modalBtn('Lançar como despesa'); await modalBtn('Salvar');
+  ok('conta de energia lançada como despesa planejada', await p.evaluate(() => { const t = MF.session.state.transactions.find(x => /Energia/.test(x.desc)); return t && t.amount === 150 && t.planned === true && t.method === 'boleto'; }));
+
+  // ---------- sincronização pelo servidor ----------
+  await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('button:has-text("Sincronizar pelo servidor")');
+  await p.click('button:has-text("Sincronizar pelo servidor")');
+  await p.waitForSelector('text=Confirme sua senha'); await p.locator('.modal input[type=password]').fill(PASS); await modalBtn('OK');
+  await p.waitForFunction(() => MF.session.state.settings.sync.provider === 'server' && MF.session.state.settings.sync.etag, null, { timeout: 30000 });
+  const put = srv.puts.at(-1) || {}; const raw = JSON.stringify(put.body || {});
+  ok('cofre enviado ao servidor no formato cifrado (iv + ct, AES-256-GCM)', put.body && put.body.format === 'mfin-backup' && put.body.cipher === 'AES-256-GCM' && put.body.iv && put.body.ct);
+  ok('nada em texto aberto no envio (sem nomes, descrições ou token)', !/Consignado Exemplo|MERCADO FICTICIO|DARF|Energia/.test(raw) && !raw.includes(TOKEN));
+  ok('etag do servidor guardado', await p.evaluate(() => MF.session.state.settings.sync.etag === 'e1'));
+  // nova alteração → envia com If-Match do etag anterior
+  await p.evaluate(() => MF.app.mutate('alteração de teste', st => { st.notes.push({ area: 'Teste', text: 'nota fictícia', open: false }); }));
+  await p.evaluate(() => MF.app.syncNow(true)); await p.waitForFunction(() => MF.session.state.settings.sync.etag === 'e2', null, { timeout: 15000 }).catch(() => {});
+  ok('próximo envio usa If-Match (protege contra sobrescrever outro aparelho)', srv.puts.at(-1).ifMatch === 'e1' && await p.evaluate(() => MF.session.state.settings.sync.etag === 'e2'), JSON.stringify(srv.puts.map(x => x.ifMatch)));
+  // outro aparelho mudou só "por fora" → aqui só cotações mudaram → recebe sem perguntar
+  const remote2 = await p.evaluate(async () => { const S = MF.session; const st = JSON.parse(JSON.stringify(S.state)); st.notes.push({ area: 'Teste', text: 'nota do outro aparelho', open: false }); st.meta.updatedAt = st.meta.contentAt = new Date(Date.now() + 1000).toISOString();
+    const keep = S.state; S.state = st; const env = await S.makeEnvelope(S.syncKey, st.settings.sync.salt, MF.crypto.ITER); S.state = keep; return env; });
+  srv.vault = { ...remote2, etag: 'e99' };
+  await p.evaluate(() => MF.app.mutate('Cotações (teste)', st => { st.settings.marketStatus = { stocksAt: new Date().toISOString() }; }, { noAudit: true, noUndo: true, volatile: true }));
+  await p.evaluate(() => MF.app.syncNow(false)); await p.waitForTimeout(1500);
+  ok('só cotações aqui + mudança no outro aparelho: recebe sem abrir conflito', await p.locator('text=Conflito de sincronização').count() === 0 && await p.evaluate(() => MF.session.state.notes.some(n => n.text === 'nota do outro aparelho')));
+  ok('servidor pareado e forma de sincronizar continuam deste aparelho', await p.evaluate(() => MF.session.state.settings.server.token) === TOKEN && await p.evaluate(() => MF.session.state.settings.sync.provider === 'server'));
+
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do servidor no navegador passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
