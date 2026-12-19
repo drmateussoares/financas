@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.12.0 + servidor v0.1.5 (branch `claude/contas-variaveis-impostos`)
+## v1.12.0 + servidor v0.1.5 — 19/12/2026
 - **Conta mensal de valor variável** (eSocial/encargos de empregado, energia, água…): marque "O valor muda todo mês". O app guarda o valor real de cada mês (`actuals`) e, para os meses seguintes, usa a média das últimas 3 guias (ou a estimativa digitada, se ainda não houver guia). Despesas → Fixas ganhou as colunas "Varia", "Real <mês>" e "Próximos meses". Lendo a guia do mês seguinte, "Atualizar" registra o valor real daquele mês sem criar outra conta.
 - **Impostos da PJ sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não viram despesa**: a receita médica já sai líquida da alíquota. A guia é registrada como imposto pago na competência; Rendas → Medicina → **Impostos da PJ (guias pagas)** mostra impostos ÷ faturamento (alíquota efetiva real) e oferece usar a média como premissa. Em mês completo (guia municipal + federal, ou DAS — ou marcado à mão), o imposto real substitui a porcentagem.
 - Guia de **13º** vai direto para lançamento avulso (a pagar).
