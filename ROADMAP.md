@@ -52,6 +52,6 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🚀 Servidor: pareamento por código, leitura por IA (Haiku → Sonnet), cofre cifrado com etag/histórico, HTTPS (servidor v0.1.0–0.1.2)
 - 🚀 App ↔ servidor: Configurações → Servidor próprio (pareamento), "Ler documento com IA" (PDF e foto) com conferência por tipo, oferta automática para PDFs não reconhecidos, sincronização pelo servidor (v1.10.0 + servidor v0.1.3)
 - 🚀 Sincronização: cotações automáticas não abrem mais "conflito" (v1.10.0)
-- 🧪⏳ Conta fixa × avulsa na leitura por IA, categoria nova na hora, nota/cupom de compra por foto (v1.11.0 + servidor v0.1.4)
+- 🚀 Conta fixa × avulsa na leitura por IA, categoria nova na hora, nota/cupom de compra por foto (v1.11.0 + servidor v0.1.4)
 - 🗓 Primeiro acesso de um aparelho novo direto pelo servidor (hoje: pelo Gist ou backup, depois pareia)
 - 🗓 Revogar aparelho pelo app; painel de uso/custo da IA
