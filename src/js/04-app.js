@@ -248,6 +248,7 @@ MF.app = (() => {
     r.append(side, h('div', { class: 'content' }, top, main), tabbar);
     if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
     if (MF.market) try { MF.market.start(); } catch (e) { console.warn(e); }
+    if (MF.bank) try { MF.bank.start(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
     checkUpdate(false);

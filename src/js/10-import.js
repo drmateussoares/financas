@@ -117,8 +117,9 @@ MF.importer = (() => {
     const s = S(); const ym = p.due ? U.ymOf(p.due) : U.ymNow();
     const rows = p.items.map(it => {
       const pay = it.amount < 0;
-      const extId = (p.extPrefix || 'itau') + ':' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
-      const dupTx = s.transactions.find(t => t.extId === extId || (t.date === it.date && Math.abs(t.amount - it.amount) < 0.005 && norm(t.desc) === norm(it.desc)));
+      const extId = it.extId || (p.extPrefix || 'itau') + ':' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
+      // banco (Open Finance): a mesma compra pode ter vindo antes pelo PDF com outra descrição → mesma data (±2 dias) e valor no mesmo cartão
+      const dupTx = s.transactions.find(t => t.extId === extId || (t.date === it.date && Math.abs(t.amount - it.amount) < 0.005 && norm(t.desc) === norm(it.desc)) || (p.loose && t.method === 'cartao' && t.cardId === cardId && Math.abs(t.amount - it.amount) < 0.005 && Math.abs(U.daysBetween(t.date, it.date)) <= 2));
       let fut = null;
       if (it.k && it.N && it.k < it.N) {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
@@ -181,7 +182,8 @@ MF.importer = (() => {
   async function reviewItau(file, p) {
     const s = S(); if (!s.cards.length) return UI.toast('Cadastre o cartão antes.', 'err');
     const byIssuer = p.issuer ? U.norm(p.issuer).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(banco|cartao|credito|bank|s\.?a)$/.test(w)) : [];
-    let cardId = ((byIssuer.length && s.cards.find(c => byIssuer.some(w => U.norm(c.name).includes(w)))) || (!p.issuer && s.cards.find(c => /ita[uú]/i.test(c.name))) || s.cards[0]).id;
+    const forced = p.cardId && s.cards.find(c => c.id === p.cardId);
+    let cardId = (forced || (byIssuer.length && s.cards.find(c => byIssuer.some(w => U.norm(c.name).includes(w)))) || (!p.issuer && s.cards.find(c => /ita[uú]/i.test(c.name))) || s.cards[0]).id;
     const box = h('div'); let plan;
     const draw = () => {
       plan = planItau(p, cardId); UI.clear(box);
@@ -201,9 +203,10 @@ MF.importer = (() => {
     let nTx = 0, nFut = 0;
     MF.app.mutate(`Importação: fatura ${U.ymLabel(plan.ym)} (${file})`, st => {
       const inv = st.cardInvoices.find(v => v.cardId === cardId && v.ym === plan.ym);
-      if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: 'doc', importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: 'doc', importId: id }); }
+      const pv = p.source === 'banco' ? 'banco' : 'doc';
+      if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: pv, importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: pv, importId: id }); }
       for (const r of plan.rows) {
-        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: 'doc', note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
+        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
         if (r.inc !== false && r.fut && !r.fut.exists) { st.cardItems.push({ id: U.uid(), ...r.fut.item, category: r.category, importId: id }); nFut++; }
       }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Fatura de cartão', file, summary: `${nTx} compras, ${nFut} parcelamentos novos, fatura ${U.ymLabel(plan.ym)}`, prevInvoice: prevInv, cardId, ym: plan.ym });
@@ -231,10 +234,11 @@ MF.importer = (() => {
     UI.toast(`Importado: ${p.months.length} meses${nE ? ` e ${nE} receitas` : ''}.`, 'ok', 5000);
   }
 
-  async function reviewOFX(file, list, title) {
+  async function reviewOFX(file, list, title, opt = {}) {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo OFX não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
-    const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const dup = fits.has(extId); const out = t.amount < 0;
+    const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
+      const dup = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup, inc: !dup, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada', kind: out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(t.desc) ? 'transferencia' : 'receita'), category: out ? guessCategory(t.desc) : 'outros' }; });
     const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
       UI.note('Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.')), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });

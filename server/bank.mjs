@@ -1,0 +1,85 @@
+// Open Finance (piloto) via Pluggy — uso pessoal pela Meu Pluggy.
+// • As credenciais (client id/secret) e os IDs dos bancos (items) ficam só em /etc/mfin/env (600).
+// • O servidor busca os dados na Pluggy quando um aparelho pareado pede, normaliza, REMOVE dados pessoais
+//   (CPF/CNPJ, titular, número completo de conta/cartão) e devolve. Nada é gravado em disco.
+// • Só leitura: nenhuma rota de pagamento/transferência é usada.
+const API = 'https://api.pluggy.ai';
+const PERSONAL = /^(taxNumber|owner|document|cpf|cnpj|email|phoneNumbers?|birthDate|cardNumber|transferNumber|payeeMCC|paymentData|ipocCode|cnpjConsignee)$/i;
+
+/** Últimos 4 dígitos (para reconhecer a conta/cartão/contrato sem guardar o número). */
+export const last4 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : null; };
+
+/** Remove campos pessoais em qualquer profundidade e mascara números longos em textos. */
+export function scrub(x) {
+  if (Array.isArray(x)) return x.map(scrub);
+  if (x && typeof x === 'object') { const o = {}; for (const [k, v] of Object.entries(x)) if (!PERSONAL.test(k)) o[k] = scrub(v); return o; }
+  if (typeof x === 'string') return x.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[removido]').replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[removido]').replace(/\b(?:\d[ -]?){13,19}\b/g, '[removido]');
+  return x;
+}
+
+export function parseItems(s) {
+  // PLUGGY_ITEMS="uuid1=Itaú,uuid2=BB,uuid3" (o rótulo é opcional)
+  return String(s || '').split(',').map(t => t.trim()).filter(Boolean).map(t => { const [id, ...l] = t.split('='); return { id: id.trim(), label: l.join('=').trim() || null }; }).filter(i => /^[0-9a-f-]{36}$/i.test(i.id));
+}
+
+export function createBank({ clientId, clientSecret, items, fetch, now = () => Date.now() }) {
+  let key = null, keyAt = 0;
+  const configured = () => !!(clientId && clientSecret && items.length);
+  async function apiKey() {
+    if (key && now() - keyAt < 90 * 60e3) return key; // a chave da Pluggy vale ~2 h; renova antes
+    const r = await fetch(API + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clientId, clientSecret }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.apiKey) { const e = new Error('pluggy_auth_' + r.status); e.status = r.status === 401 || r.status === 403 ? 401 : 502; throw e; }
+    key = j.apiKey; keyAt = now(); return key;
+  }
+  async function get(path) {
+    const r = await fetch(API + path, { headers: { 'x-api-key': await apiKey(), 'content-type': 'application/json' } });
+    if (r.status === 401) { key = null; } // chave expirou: a próxima chamada renova
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error('pluggy_' + r.status + ' ' + path.split('?')[0]); e.status = r.status; throw e; }
+    return j;
+  }
+  async function pages(path) { // paginação por página (accounts, bills, investments, loans)
+    const out = []; for (let p = 1; p <= 20; p++) { const j = await get(path + (path.includes('?') ? '&' : '?') + `pageSize=500&page=${p}`); out.push(...(j.results || [])); if (!j.totalPages || p >= j.totalPages) break; } return out;
+  }
+  async function transactions(accountId, from) { // /v2/transactions com cursor (o /transactions antigo sai em 31/12/2026)
+    const out = []; let next = `?accountId=${encodeURIComponent(accountId)}&dateFrom=${encodeURIComponent(from + 'T00:00:00.000Z')}`;
+    for (let i = 0; i < 40 && next; i++) { const j = await get('/v2/transactions' + next); out.push(...(j.results || [])); next = j.next || null; }
+    return out;
+  }
+  const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const day = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null;
+
+  /** Busca e normaliza tudo dos bancos configurados. from = AAAA-MM-DD (lançamentos desde). */
+  async function sync(from) {
+    const out = { fetchedAt: new Date(now()).toISOString(), from, items: [] };
+    for (const it of items) {
+      const item = { id: it.id, label: it.label, ok: true, error: null };
+      try {
+        const meta = await get('/items/' + encodeURIComponent(it.id));
+        Object.assign(item, { institution: it.label || (meta.connector && meta.connector.name) || 'Banco', connectorId: meta.connector && meta.connector.id, status: meta.status || null, executionStatus: meta.executionStatus || null, lastUpdatedAt: meta.lastUpdatedAt || null, products: meta.statusDetail ? Object.keys(meta.statusDetail).filter(k => meta.statusDetail[k] && meta.statusDetail[k].isUpdated === false) : [] });
+        const accs = await pages('/accounts?itemId=' + encodeURIComponent(it.id));
+        item.accounts = [];
+        for (const a of accs) {
+          const acc = { id: a.id, type: a.type, subtype: a.subtype || null, name: a.marketingName || a.name || null, last4: last4(a.number), balance: num(a.balance), currency: a.currencyCode || 'BRL', updatedAt: a.updatedAt || null };
+          if (a.type === 'CREDIT' && a.creditData) { const c = a.creditData; acc.credit = { brand: c.brand || null, limit: num(c.creditLimit), available: num(c.availableCreditLimit), closeDate: day(c.balanceCloseDate), dueDate: day(c.balanceDueDate), minimumPayment: num(c.minimumPayment), status: c.status || null }; }
+          if (a.type === 'BANK' && a.bankData) { const b = a.bankData; acc.bank = { autoInvested: num(b.automaticallyInvestedBalance), overdraftLimit: num(b.overdraftContractedLimit), overdraftUsed: num(b.overdraftUsedLimit) }; }
+          const txs = await transactions(a.id, from);
+          acc.transactions = txs.map(t => { const cm = t.creditCardMetadata || {}; return { id: t.id, date: day(t.date), desc: (t.description || t.descriptionRaw || '').trim(), amount: num(t.amount), type: t.type || null, status: t.status || null, category: t.category || null, merchant: t.merchant && t.merchant.name || null,
+            card: t.creditCardMetadata ? { purchaseDate: day(cm.purchaseDate), k: Number.isInteger(cm.installmentNumber) ? cm.installmentNumber : null, N: Number.isInteger(cm.totalInstallments) ? cm.totalInstallments : null, totalAmount: num(cm.totalAmount), billId: cm.billId || null } : null }; });
+          if (a.type === 'CREDIT') acc.bills = (await pages('/bills?accountId=' + encodeURIComponent(a.id))).map(b => ({ id: b.id, dueDate: day(b.dueDate), closeDate: day(b.billClosingDate), total: num(b.totalAmount), minimum: num(b.minimumPaymentAmount) }));
+          item.accounts.push(acc);
+        }
+        const inv = await pages('/investments?itemId=' + encodeURIComponent(it.id)).catch(e => { item.products.push('investments'); return []; });
+        item.investments = inv.map(v => ({ id: v.id, type: v.type || null, subtype: v.subtype || null, name: v.name || null, code: v.code || null, balance: num(v.balance), amount: num(v.amount), quantity: num(v.quantity), value: num(v.value), date: day(v.date), dueDate: day(v.dueDate), currency: v.currencyCode || 'BRL', status: v.status || null }));
+        const loans = await pages('/loans?itemId=' + encodeURIComponent(it.id)).catch(e => { item.products.push('loans'); return []; });
+        item.loans = loans.map(l => { const ins = l.installments || {}, pay = l.payments || {}; return { id: l.id, product: l.productName || null, type: l.type || null, contractLast4: last4(l.contractNumber), contractDate: day(l.contractDate), contractAmount: num(l.contractAmount), dueDate: day(l.dueDate), firstDue: day(l.firstInstallmentDueDate),
+          total: Number.isInteger(ins.totalNumberOfInstallments) ? ins.totalNumberOfInstallments : null, paid: Number.isInteger(ins.paidInstallments) ? ins.paidInstallments : null, due: Number.isInteger(ins.dueInstallments) ? ins.dueInstallments : null, pastDue: Number.isInteger(ins.pastDueInstallments) ? ins.pastDueInstallments : null,
+          outstanding: num(pay.contractOutstandingBalance), cet: num(l.CET), rates: (l.interestRates || []).map(r => ({ type: r.taxType || null, periodicity: r.taxPeriodicity || null, pre: num(r.preFixedRate), post: num(r.postFixedRate) })) }; });
+      } catch (e) { item.ok = false; item.error = e.status === 401 ? 'Credenciais da Pluggy recusadas.' : e.status === 404 ? 'Banco não encontrado na Pluggy (confira o ID).' : 'Não foi possível buscar este banco agora.'; }
+      out.items.push(item);
+    }
+    return scrub(out);
+  }
+  return { configured, sync };
+}

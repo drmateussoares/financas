@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.13.0';
+MF.APP_VERSION = '1.14.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -208,6 +208,7 @@ MF.schema = (() => {
       payslips: [], extraIncomes: [], medBaseline: { monthlyGross: null, note: '' }, medFiscal: [], medEntries: [],
       expenses: [], transactions: [], budgets: {}, debts: [], consortia: [],
       taxPayments: [], taxMonths: {},
+      bank: { enabled: false, auto: true, lastSyncAt: null, links: {}, invLinks: {}, loanLinks: {}, lastItems: [] },
       cards: [], cardInvoices: [], cardItems: [],
       accounts: [], investments: [], allocTargets: { rv_br: null, rv_global: null, rf_ipca: null, rf_pos: null, rf_pre: null, fundos: null, fii: null, previdencia: null, proventos: null },
       crypto: [], cryptoOps: [], fx: { usdbrl: null, date: null, source: null },
@@ -458,7 +459,7 @@ MF.sync = (() => {
     const x = JSON.parse(JSON.stringify(st || {}));
     if (x.meta) { delete x.meta.updatedAt; delete x.meta.savedAt; delete x.meta.rev; delete x.meta.lastBackupAt; }
     if (x.settings) { delete x.settings.sync; delete x.settings.server; delete x.settings.marketStatus; delete x.settings.macro; }
-    delete x.fx;
+    delete x.fx; if (x.bank) { delete x.bank.lastSyncAt; delete x.bank.lastItems; }
     for (const i of x.investments || []) { delete i.price; delete i.priceDate; delete i.priceSource; if (i.ticker) delete i.value; }
     for (const c of x.crypto || []) { delete c.priceBRL; delete c.priceUSD; delete c.priceDate; delete c.source; }
     const A = x.assumptions || {};

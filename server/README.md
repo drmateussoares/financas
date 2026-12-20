@@ -54,3 +54,10 @@
 - **Atualizar:** é automático, todo dia às 04:30, quando a pasta `server/` muda na `main`, e só se os testes passarem. Para forçar: `sudo mfin-atualizar`.
 - **Ver se está rodando:** `systemctl status mfin`.
 - **Trocar a chave da IA:** gere outra no Console, rode `sudo mfin-chave` e apague a antiga no Console.
+
+## Open Finance (piloto, Meu Pluggy)
+- Conecte os bancos em **meu.pluggy.ai**. No **dashboard.pluggy.ai**: adicione o conector *MeuPluggy* em *Customize*, crie uma *Development Application* (Client ID e Client Secret) e, na aplicação *Demo*, autorize a Meu Pluggy uma vez por banco; copie cada *Item ID*.
+- No servidor: `sudo mfin-pluggy` (o segredo não aparece na tela). Fica só em `/etc/mfin/env` (600).
+- Rota `GET /v1/bank?from=AAAA-MM-DD` (aparelho pareado): só leitura; remove CPF/CNPJ, titular e números completos; não grava nada.
+- A Meu Pluggy atualiza os dados uma vez por dia; para forçar, reconecte o banco em meu.pluggy.ai.
+- Comandos de administração ficam em `server/helpers.sh` e são reinstalados a cada `mfin-atualizar`.

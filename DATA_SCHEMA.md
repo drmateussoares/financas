@@ -10,6 +10,7 @@ Estado único (`MF.session.state`), cifrado inteiro no cofre. Principais coleç�
 | `medEntries[]`, `medFiscal[]`, `medBaseline` | receitas médicas lançadas, notas fiscais por mês, base de referência |
 | `expenses[]` | despesas fixas: amount, dueDay, partnerShare, growth, months (sazonais), start/endYM; `variable` + `actuals {AAAA-MM: valor}` para conta mensal de valor variável (v1.12.0) |
 | `taxPayments[]` | impostos da PJ sobre o faturamento pagos por guia: ym (competência), type, total, dueDate, paid, items[{code, desc, total}] (v1.12.0) |
+| `bank{}` | Open Finance (piloto): enabled, auto, lastSyncAt, links {conta/cartão da Pluggy → `account:<id>`/`card:<id>`/`ignore`}, invLinks, loanLinks, lastItems (status por banco). Origem `prov: 'banco'` nos valores atualizados por ele (v1.14.0) |
 | `taxMonths{}` | AAAA-MM → true/false: marca manual de mês de impostos completo/incompleto (v1.12.0) |
 | `debts[]` | dívidas: payment, nextDue, remaining, endYM, payroll, thirdParty, taxas, CET, saldo informado, cotação de quitação |
 | `consortia[]` | cotas de consórcio |

@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EXTRACT_TOOL, PROMPT, sanitize, checkResult } from './extract-schema.mjs';
+import { createBank, parseItems } from './bank.mjs';
 
 export function createApp(cfg = {}) {
   const C = {
@@ -27,8 +28,11 @@ export function createApp(cfg = {}) {
     fetch: cfg.fetch || globalThis.fetch,
     maxBytes: cfg.maxBytes || 12 * 1024 * 1024, // corpo JSON com o arquivo em base64
     extractPerHour: cfg.extractPerHour || 60,
+    bankPerHour: cfg.bankPerHour || 20,
     log: cfg.log || ((...a) => console.log(new Date().toISOString(), ...a)),
   };
+  // Open Finance (piloto): credenciais da Pluggy só no /etc/mfin/env
+  const bank = createBank({ clientId: cfg.pluggyClientId ?? process.env.PLUGGY_CLIENT_ID ?? '', clientSecret: cfg.pluggyClientSecret ?? process.env.PLUGGY_CLIENT_SECRET ?? '', items: parseItems(cfg.pluggyItems ?? process.env.PLUGGY_ITEMS ?? ''), fetch: cfg.bankFetch || C.fetch });
   const file = n => path.join(C.dataDir, n);
   const sha = s => crypto.createHash('sha256').update(s).digest('hex');
   const readJSON = async (n, d) => { try { return JSON.parse(await fs.readFile(file(n), 'utf8')); } catch { return d; } };
@@ -127,10 +131,17 @@ export function createApp(cfg = {}) {
       cors(res);
       if (req.headers.origin && req.headers.origin !== C.origin) { code = 403; return send(res, 403, { error: 'Origem não permitida.' }); }
       if (req.method === 'OPTIONS') { code = 204; res.writeHead(204); return res.end(); }
-      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey }); }
+      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured() }); }
       if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + (req.socket.remoteAddress || ''), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
       const dev = await auth(req); if (!dev) { code = 401; return send(res, 401, { error: 'Aparelho não pareado.' }); }
       if (url.pathname === '/v1/extract' && req.method === 'POST') { if (limited('x:' + dev.id, C.extractPerHour)) { code = 429; return send(res, 429, { error: 'Limite de leituras por hora atingido.' }); } const [c, o] = await extract(await readBody(req)); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/bank' && req.method === 'GET') {
+        if (!bank.configured()) { code = 503; return send(res, 503, { error: 'Open Finance não configurado no servidor (sudo mfin-pluggy).' }); }
+        if (limited('b:' + dev.id, C.bankPerHour)) { code = 429; return send(res, 429, { error: 'Limite de consultas aos bancos por hora atingido.' }); }
+        const today = new Date(); const min = new Date(today.getTime() - 365 * 864e5).toISOString().slice(0, 10); const def = new Date(today.getTime() - 90 * 864e5).toISOString().slice(0, 10);
+        let from = url.searchParams.get('from') || def; if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = def; if (from < min) from = min;
+        try { code = 200; return send(res, 200, await bank.sync(from)); } catch (e) { code = 502; return send(res, 502, { error: 'Não foi possível buscar os dados dos bancos agora.' }); }
+      }
       if (url.pathname === '/v1/vault' && req.method === 'GET') { const [c, o] = await getVault(); code = c; return send(res, c, o); }
       if (url.pathname === '/v1/vault' && req.method === 'PUT') { const [c, o] = await putVault(await readBody(req), req); code = c; return send(res, c, o); }
       code = 404; return send(res, 404, { error: 'Não encontrado.' });

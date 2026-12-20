@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MELz7OSCRDnb1z3u9lJmwilYnZvFNsM5EuI6289Gx+M='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-e67asD3qUjoWWYiOyz8XC649bK7FJuC/oNZXCFp+aUw='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4f46e5">
@@ -367,8 +367,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '68f29b8482c0';
-MF.APP_VERSION = '1.13.0';
+MF.BUILD = '9e72d73162f1';
+MF.APP_VERSION = '1.14.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -567,6 +567,7 @@ MF.schema = (() => {
       payslips: [], extraIncomes: [], medBaseline: { monthlyGross: null, note: '' }, medFiscal: [], medEntries: [],
       expenses: [], transactions: [], budgets: {}, debts: [], consortia: [],
       taxPayments: [], taxMonths: {},
+      bank: { enabled: false, auto: true, lastSyncAt: null, links: {}, invLinks: {}, loanLinks: {}, lastItems: [] },
       cards: [], cardInvoices: [], cardItems: [],
       accounts: [], investments: [], allocTargets: { rv_br: null, rv_global: null, rf_ipca: null, rf_pos: null, rf_pre: null, fundos: null, fii: null, previdencia: null, proventos: null },
       crypto: [], cryptoOps: [], fx: { usdbrl: null, date: null, source: null },
@@ -817,7 +818,7 @@ MF.sync = (() => {
     const x = JSON.parse(JSON.stringify(st || {}));
     if (x.meta) { delete x.meta.updatedAt; delete x.meta.savedAt; delete x.meta.rev; delete x.meta.lastBackupAt; }
     if (x.settings) { delete x.settings.sync; delete x.settings.server; delete x.settings.marketStatus; delete x.settings.macro; }
-    delete x.fx;
+    delete x.fx; if (x.bank) { delete x.bank.lastSyncAt; delete x.bank.lastItems; }
     for (const i of x.investments || []) { delete i.price; delete i.priceDate; delete i.priceSource; if (i.ticker) delete i.value; }
     for (const c of x.crypto || []) { delete c.priceBRL; delete c.priceUSD; delete c.priceDate; delete c.source; }
     const A = x.assumptions || {};
@@ -2047,6 +2048,7 @@ MF.app = (() => {
     r.append(side, h('div', { class: 'content' }, top, main), tabbar);
     if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
     if (MF.market) try { MF.market.start(); } catch (e) { console.warn(e); }
+    if (MF.bank) try { MF.bank.start(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
     checkUpdate(false);
@@ -3132,6 +3134,7 @@ MF.app = (() => {
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
+    root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
       h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
@@ -3190,6 +3193,27 @@ MF.app = (() => {
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
         'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  /* -------------------- BANCOS (Open Finance — piloto) -------------------- */
+  function bankCard(s) {
+    const b = s.bank || {}, paired = !!(s.settings.server || {}).token, items = b.lastItems || [];
+    const diag = () => { const d = MF.bank.lastData(); if (!d) return UI.alertBox('Sem dados nesta sessão', 'Toque em "Buscar dos bancos agora" primeiro.');
+      const rows = (d.items || []).flatMap(i => i.ok ? [...(i.accounts || []).map(a => ({ inst: i.institution, what: a.type === 'CREDIT' ? 'Cartão' : 'Conta', name: (a.name || '') + (a.last4 ? ' ••' + a.last4 : ''), value: a.balance, extra: `${(a.transactions || []).length} lançamentos${a.bills ? ', ' + a.bills.length + ' faturas' : ''}` })),
+        ...(i.investments || []).map(v => ({ inst: i.institution, what: 'Investimento', name: v.name || v.subtype || '', value: v.balance, extra: [v.type, v.subtype].filter(Boolean).join(' / ') })),
+        ...(i.loans || []).map(l => ({ inst: i.institution, what: 'Empréstimo', name: (l.product || '') + (l.contractLast4 ? ' ••' + l.contractLast4 : ''), value: l.outstanding, extra: Number.isInteger(l.total) ? `${l.paid}/${l.total} parcelas pagas` : '' }))] : [{ inst: i.institution || i.label || 'Banco', what: 'Erro', name: i.error, value: null, extra: '' }]);
+      UI.modal('Dados recebidos dos bancos', h('div', null, h('p', { class: 'muted' }, `Busca de ${new Date(d.fetchedAt).toLocaleString('pt-BR')} · lançamentos desde ${U.fmtDate(d.from)}. Dados pessoais (CPF, titular, número completo de conta e cartão) já chegam removidos.`),
+        UI.table({ rows, search: false, compact: true, columns: [{ key: 'inst', label: 'Banco' }, { key: 'what', label: 'Tipo' }, { key: 'name', label: 'Nome' }, { key: 'value', label: 'Saldo/valor', type: 'money' }, { key: 'extra', label: 'Detalhes' }] })), [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true }); };
+    return card('Bancos — Open Finance (piloto)', [
+      h('p', null, !paired ? 'Pareie este aparelho com o servidor (cartão acima) para usar.' : b.lastSyncAt ? `Última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')}.` : 'Ainda não buscou dados dos bancos.'),
+      items.length ? h('ul', { class: 'plain' }, items.map(i => h('li', null, `${i.ok ? '✓' : '⚠'} ${i.institution}` + (i.ok ? (i.lastUpdatedAt ? ` — dados do banco de ${new Date(i.lastUpdatedAt).toLocaleString('pt-BR')}` : '') : ` — ${i.error}`)))) : null,
+      paired ? h('div', { class: 'btns' }, btn('Buscar dos bancos agora', async () => { if (!S().bank || !S().bank.enabled) M('Bancos (Open Finance) ativado', st => { st.bank = { ...(st.bank || {}), enabled: true }; }, { volatile: true }); await MF.bank.syncNow(true); }, 'primary', 'refresh'),
+        b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
+      b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
+      formula('Como funciona (piloto)', [
+        'Os bancos são conectados na Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
+        'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
+        'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
+        'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
   }
   async function pairDevice() {
     const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });
@@ -3587,8 +3611,9 @@ MF.importer = (() => {
     const s = S(); const ym = p.due ? U.ymOf(p.due) : U.ymNow();
     const rows = p.items.map(it => {
       const pay = it.amount < 0;
-      const extId = (p.extPrefix || 'itau') + ':' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
-      const dupTx = s.transactions.find(t => t.extId === extId || (t.date === it.date && Math.abs(t.amount - it.amount) < 0.005 && norm(t.desc) === norm(it.desc)));
+      const extId = it.extId || (p.extPrefix || 'itau') + ':' + [it.date, norm(it.desc), it.amount, it.k || 0, it.N || 0].join('|');
+      // banco (Open Finance): a mesma compra pode ter vindo antes pelo PDF com outra descrição → mesma data (±2 dias) e valor no mesmo cartão
+      const dupTx = s.transactions.find(t => t.extId === extId || (t.date === it.date && Math.abs(t.amount - it.amount) < 0.005 && norm(t.desc) === norm(it.desc)) || (p.loose && t.method === 'cartao' && t.cardId === cardId && Math.abs(t.amount - it.amount) < 0.005 && Math.abs(U.daysBetween(t.date, it.date)) <= 2));
       let fut = null;
       if (it.k && it.N && it.k < it.N) {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
@@ -3651,7 +3676,8 @@ MF.importer = (() => {
   async function reviewItau(file, p) {
     const s = S(); if (!s.cards.length) return UI.toast('Cadastre o cartão antes.', 'err');
     const byIssuer = p.issuer ? U.norm(p.issuer).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(banco|cartao|credito|bank|s\.?a)$/.test(w)) : [];
-    let cardId = ((byIssuer.length && s.cards.find(c => byIssuer.some(w => U.norm(c.name).includes(w)))) || (!p.issuer && s.cards.find(c => /ita[uú]/i.test(c.name))) || s.cards[0]).id;
+    const forced = p.cardId && s.cards.find(c => c.id === p.cardId);
+    let cardId = (forced || (byIssuer.length && s.cards.find(c => byIssuer.some(w => U.norm(c.name).includes(w)))) || (!p.issuer && s.cards.find(c => /ita[uú]/i.test(c.name))) || s.cards[0]).id;
     const box = h('div'); let plan;
     const draw = () => {
       plan = planItau(p, cardId); UI.clear(box);
@@ -3671,9 +3697,10 @@ MF.importer = (() => {
     let nTx = 0, nFut = 0;
     MF.app.mutate(`Importação: fatura ${U.ymLabel(plan.ym)} (${file})`, st => {
       const inv = st.cardInvoices.find(v => v.cardId === cardId && v.ym === plan.ym);
-      if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: 'doc', importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: 'doc', importId: id }); }
+      const pv = p.source === 'banco' ? 'banco' : 'doc';
+      if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: pv, importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: pv, importId: id }); }
       for (const r of plan.rows) {
-        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: 'doc', note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
+        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
         if (r.inc !== false && r.fut && !r.fut.exists) { st.cardItems.push({ id: U.uid(), ...r.fut.item, category: r.category, importId: id }); nFut++; }
       }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Fatura de cartão', file, summary: `${nTx} compras, ${nFut} parcelamentos novos, fatura ${U.ymLabel(plan.ym)}`, prevInvoice: prevInv, cardId, ym: plan.ym });
@@ -3701,10 +3728,11 @@ MF.importer = (() => {
     UI.toast(`Importado: ${p.months.length} meses${nE ? ` e ${nE} receitas` : ''}.`, 'ok', 5000);
   }
 
-  async function reviewOFX(file, list, title) {
+  async function reviewOFX(file, list, title, opt = {}) {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo OFX não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
-    const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const dup = fits.has(extId); const out = t.amount < 0;
+    const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
+      const dup = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup, inc: !dup, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada', kind: out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(t.desc) ? 'transferencia' : 'receita'), category: out ? guessCategory(t.desc) : 'outros' }; });
     const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
       UI.note('Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.')), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
@@ -4745,6 +4773,163 @@ MF.ia = (() => {
     return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
   return { open, offer, read, route, map, KIND, matchCategory, similarFixed };
+})();
+
+/* =====================================================================
+ * BANCOS — Open Finance (PILOTO, uso pessoal via Meu Pluggy)
+ * O servidor busca nos bancos (só leitura), remove dados pessoais e entrega aqui.
+ * • Automático (uma vez por dia): saldos das contas, valores dos investimentos,
+ *   total das faturas FECHADAS dos cartões, saldo/parcelas dos empréstimos vinculados.
+ * • Para conferir: lançamentos novos (conta e cartão) — mesma tela das importações,
+ *   sem duplicar o que já veio por PDF, OFX ou digitação.
+ * • Nada é vinculado sem você escolher; o que não estiver vinculado é ignorado.
+ * ===================================================================== */
+MF.bank = (() => {
+  const U = MF.util, UI = MF.ui, { h } = UI;
+  const S = () => MF.session.state;
+  let last = null, running = false;
+  const cfg = () => S().bank || {};
+  const today = () => U.today();
+  const ago = d => U.addDays(today(), -d);
+
+  /* ------------------------------ busca ------------------------------ */
+  async function fetchData() {
+    const from = cfg().lastSyncAt ? ago(45) : ago(90);
+    last = await MF.server.req('/v1/bank?from=' + from, { timeoutMs: 180000 });
+    return last;
+  }
+  const allAccounts = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.accounts || []).map(a => ({ ...a, institution: i.institution, itemId: i.id })));
+  const allInvest = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.investments || []).map(v => ({ ...v, institution: i.institution })));
+  const allLoans = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.loans || []).map(l => ({ ...l, institution: i.institution })));
+  const label = a => `${a.institution} · ${a.name || (a.type === 'CREDIT' ? 'Cartão' : 'Conta')}${a.last4 ? ' ••' + a.last4 : ''}`;
+
+  /* ------------------------------ vínculos ------------------------------ */
+  function guess(a, s) {
+    const n = U.norm(a.name || '') + ' ' + U.norm(a.institution || '');
+    const words = n.split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(conta|corrente|cartao|credito|banco|meupluggy)$/.test(w));
+    const hit = list => list.find(x => words.some(w => U.norm(x.name).includes(w)));
+    if (a.type === 'CREDIT') { const c = hit(s.cards); return c ? 'card:' + c.id : 'new'; }
+    const c = hit(s.accounts); return c ? 'account:' + c.id : 'new';
+  }
+  async function link(d, onlyNew) {
+    const s = S(); const L = { ...(cfg().links || {}) }, IL = { ...(cfg().invLinks || {}) }, LL = { ...(cfg().loanLinks || {}) };
+    const accs = allAccounts(d).filter(a => !onlyNew || !L[a.id]), invs = allInvest(d).filter(v => !onlyNew || !IL[v.id]), loans = allLoans(d).filter(l => !onlyNew || !LL[l.id]);
+    if (!accs.length && !invs.length && !loans.length) return true;
+    const sel = {}, row = (id, text, opts, val) => { sel[id] = val; return h('label', { class: 'fld' }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts })); };
+    const body = h('div', null,
+      h('p', null, 'Escolha onde cada item dos bancos entra no app. O que ficar como "Ignorar" não é usado. Dá para mudar depois em Configurações → Bancos → Vincular de novo.'),
+      accs.length ? h('h4', null, 'Contas e cartões') : null,
+      ...accs.map(a => a.type === 'CREDIT'
+        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name])], L[a.id] || guess(a, s))
+        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova'], ...s.accounts.map(c => ['account:' + c.id, 'Conta: ' + c.name])], L[a.id] || guess(a, s))),
+      invs.length ? h('h4', null, 'Investimentos') : null,
+      ...invs.map(v => { const g = s.investments.find(x => (v.code && U.norm(x.ticker || '') === U.norm(v.code)) || U.norm(x.name) === U.norm(v.name || '')); return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, x.name])], IL[v.id] || (g ? 'inv:' + g.id : 'new')); }),
+      loans.length ? h('h4', null, 'Empréstimos') : null,
+      ...loans.map(l => { const g = s.debts.find(x => l.contractLast4 && String(x.contractRef || '').endsWith(l.contractLast4)); return row('loan:' + l.id, `${l.institution} · ${l.product || 'Empréstimo'}${l.contractLast4 ? ' ••' + l.contractLast4 : ''} — saldo ${U.brl(l.outstanding)}`, [['ignore', 'Ignorar'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], LL[l.id] || (g ? 'debt:' + g.id : 'ignore')); }));
+    const ok = await UI.modal('Vincular bancos ao app', body, [{ label: 'Cancelar', value: false }, { label: 'Salvar vínculos', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return false;
+    MF.app.mutate('Bancos: vínculos salvos', st => {
+      st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
+      for (const a of accs) { let v = sel[a.id];
+        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco' }); v = 'card:' + id; }
+        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', balance: a.balance, prov: 'banco' }); v = 'account:' + id; }
+        st.bank.links[a.id] = v; }
+      for (const x of invs) { let v = sel['inv:' + x.id];
+        if (v === 'new') { const id = U.uid(); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco' }); v = 'inv:' + id; }
+        st.bank.invLinks[x.id] = v; }
+      for (const l of loans) st.bank.loanLinks[l.id] = sel['loan:' + l.id];
+    });
+    return true;
+  }
+
+  /* ----------------------- atualização automática ----------------------- */
+  /** Aplica o que é "foto do momento" (saldos, valores, faturas fechadas, saldo de empréstimo). Devolve um resumo. */
+  function applySnapshot(d) {
+    const L = cfg().links || {}, IL = cfg().invLinks || {}, LL = cfg().loanLinks || {}; const sum = { accounts: 0, cards: 0, invest: 0, loans: 0 };
+    MF.app.mutate('Bancos: saldos e valores atualizados', st => {
+      for (const a of allAccounts(d)) {
+        const v = L[a.id] || ''; const when = (a.updatedAt || d.fetchedAt || '').slice(0, 10) || today();
+        if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { x.balance = a.balance; x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
+        if (v.startsWith('card:')) { const cardId = v.slice(5);
+          for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today())) continue; const ym = b.dueDate.slice(0, 7);
+            const inv = st.cardInvoices.find(z => z.cardId === cardId && z.ym === ym);
+            if (inv) { if (inv.amount !== b.total || inv.prov !== 'banco') { Object.assign(inv, { amount: b.total, dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } }
+            else { st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym, amount: b.total, status: 'aberta', dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } } }
+      }
+      for (const x of allInvest(d)) { const v = IL[x.id] || ''; if (!v.startsWith('inv:') || !U.isNum(x.balance)) continue; const i = st.investments.find(z => z.id === v.slice(4)); if (i) { i.value = x.balance; i.priceDate = (x.date || today()); i.priceSource = 'banco'; i.prov = 'banco'; sum.invest++; } }
+      for (const l of allLoans(d)) { const v = LL[l.id] || ''; if (!v.startsWith('debt:')) continue; const x = st.debts.find(z => z.id === v.slice(5)); if (!x) continue;
+        if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
+        if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
+        x.prov = 'banco'; sum.loans++; }
+      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, lastUpdatedAt: i.lastUpdatedAt || null }));
+    }, { noUndo: true });
+    return sum;
+  }
+
+  /* ----------------------- novidades para conferir ----------------------- */
+  function pending(d) {
+    const s = S(), L = cfg().links || {}, ext = new Set(s.transactions.map(t => t.extId)); const out = [];
+    // já lançado por PDF/extrato/digitação com outra descrição? (mesmo valor, data ±2 dias, mesmo cartão/conta)
+    const near = (pred, amount, date) => s.transactions.some(t => pred(t) && Math.abs(t.amount - Math.abs(amount)) < 0.005 && Math.abs(U.daysBetween(t.date, date)) <= 2);
+    for (const a of allAccounts(d)) {
+      const v = L[a.id] || '';
+      if (v.startsWith('account:')) {
+        const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
+        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh });
+      }
+      if (v.startsWith('card:')) {
+        const cardId = v.slice(5); const bills = new Map((a.bills || []).map(b => [b.id, b]));
+        const groups = new Map();
+        for (const t of a.transactions || []) {
+          if (!t.date || !U.isNum(t.amount) || t.status === 'PENDING') continue;
+          const b = t.card && t.card.billId ? bills.get(t.card.billId) : null; const key = b ? b.id : 'aberta';
+          const amount = t.type === 'CREDIT' ? -Math.abs(t.amount) : Math.abs(t.amount);
+          const it = { date: (t.card && t.card.purchaseDate) || t.date, desc: t.desc || 'Compra', amount, k: t.card && t.card.k, N: t.card && t.card.N, extId: 'pluggy:' + t.id };
+          if (ext.has(it.extId) || (it.amount > 0 && near(x => x.method === 'cartao' && x.cardId === cardId, it.amount, it.date))) continue;
+          if (!groups.has(key)) groups.set(key, { bill: b, items: [] }); groups.get(key).items.push(it);
+        }
+        for (const [, g] of groups) {
+          const closed = g.bill && (!g.bill.closeDate || g.bill.closeDate <= today());
+          const charges = g.items.filter(i => i.amount > 0);
+          out.push({ kind: 'cartao', name: label(a) + (g.bill && g.bill.dueDate ? ' · fatura ' + U.ymLabel(g.bill.dueDate.slice(0, 7)) : ' · fatura em aberto'),
+            p: { due: g.bill ? g.bill.dueDate : (a.credit && a.credit.dueDate) || null, total: closed ? g.bill.total : null, current: null, items: g.items, sum: U.r2(U.sum(charges, i => i.amount)), ok: null, cardId, extPrefix: 'pluggy-cartao', loose: true, source: 'banco' } });
+        }
+      }
+    }
+    return out;
+  }
+  async function review(d) {
+    const list = pending(d || last); if (!list.length) return UI.toast('Nenhum lançamento novo dos bancos.', 'ok');
+    for (const g of list) {
+      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, `Lançamentos novos do banco — ${g.name}`, { loose: true });
+      else await MF.importer.reviewItau(g.name, g.p);
+    }
+    MF.app.render();
+  }
+
+  /* ------------------------------ orquestração ------------------------------ */
+  async function syncNow(manual) {
+    if (running) return; if (!MF.server.paired()) return manual && UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
+    running = true; const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
+    try {
+      const d = await fetchData(); if (t) t.remove();
+      const bad = (d.items || []).filter(i => !i.ok);
+      if (manual || !Object.keys(cfg().links || {}).length) { const ok = await link(d, true); if (ok === false && manual) return; }
+      const sum = applySnapshot(d); const n = pending(d).reduce((a, g) => a + (g.list ? g.list.length : g.p.items.length), 0);
+      MF.app.render();
+      const msg = `Bancos atualizados: ${sum.accounts} saldo(s), ${sum.invest} investimento(s), ${sum.cards} fatura(s), ${sum.loans} empréstimo(s).` + (bad.length ? ` Com problema: ${bad.map(i => i.institution || i.label || 'banco').join(', ')}.` : '');
+      if (n) { const go = manual ? true : await UI.confirmBox(`${msg} Há ${n} lançamento(s) novo(s) para conferir. Conferir agora?`, { ok: 'Conferir agora' }); if (go) await review(d); else UI.toast(msg, 'ok', 6000); }
+      else UI.toast(msg + ' Nenhum lançamento novo.', 'ok', 6000);
+    } catch (e) { if (t) t.remove(); if (manual) UI.alertBox('Não foi possível buscar os bancos', e.message); else console.warn('bancos:', e.message); }
+    finally { running = false; }
+  }
+  /** Uma vez por dia, ao abrir o app (o servidor da Pluggy também atualiza uma vez por dia). */
+  function start() {
+    const b = cfg(); if (!b.enabled || b.auto === false || !MF.server.paired()) return;
+    const lastAt = b.lastSyncAt ? Date.parse(b.lastSyncAt) : 0; if (Date.now() - lastAt < 20 * 3600e3) return;
+    setTimeout(() => syncNow(false), 4000);
+  }
+  return { syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();
 
 MF.app.boot();

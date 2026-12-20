@@ -1,5 +1,15 @@
 # Changelog
 
+## Não publicado — v1.14.0 + servidor v0.2.0 (branch `claude/open-finance-pluggy`) — PILOTO
+- **Bancos — Open Finance (piloto, uso pessoal via Meu Pluggy)**: Configurações → "Bancos — Open Finance (piloto)".
+  - 1ª busca: você vincula cada conta, cartão, investimento e empréstimo do banco a um item do app (ou cria novo / ignora). Sugestões por nome, código e final do contrato.
+  - Automático (uma vez por dia ao abrir o app, ou "Buscar agora"): saldo das contas, valor dos investimentos, total das faturas **fechadas** e saldo devedor/parcelas restantes dos empréstimos vinculados (origem "banco").
+  - Para conferir: lançamentos novos da conta (tela do extrato) e do cartão, por fatura (tela da fatura, com parcelas futuras). O que já veio por PDF/extrato/digitação com outra descrição (mesmo valor, data ±2 dias, mesma conta/cartão) não aparece de novo; lançamentos pendentes ficam de fora.
+  - "Ver dados recebidos": diagnóstico do que chegou de cada banco (para validarmos o piloto com dados reais).
+- **Servidor v0.2.0**: rota `GET /v1/bank` (aparelho pareado; 20/hora): busca na Pluggy (auth com chave temporária reaproveitada; `/items`, `/accounts`, **`/v2/transactions`** com cursor — o `/transactions` antigo sai em 31/12/2026 —, `/bills`, `/investments`, `/loans`), só leitura, período máx. 365 dias, **remove dados pessoais** (CPF/CNPJ, titular, número completo de conta/cartão/contrato → só 4 últimos dígitos, dados do pagador) e **não grava nada**. Um banco com erro não derruba os outros. `/health` informa `bank`.
+  - Comando novo `sudo mfin-pluggy` (Client ID, Client Secret sem eco, Item IDs). Comandos de administração movidos para `server/helpers.sh` e reinstalados a cada `mfin-atualizar` (que agora roda também `server/bank.test.mjs`).
+- Testes: `server/bank.test.mjs` (22, Pluggy simulada com dados pessoais fictícios para provar a remoção), `tests/e2e-bancos.test.js` (19 no navegador).
+
 ## v1.13.0 + servidor v0.1.6 — 20/12/2026
 - **PDF com senha** (ex.: fatura do Itaú): o app pede a senha e abre o arquivo **no aparelho** (senha errada → pede de novo). A senha não é guardada no cofre nem enviada ao servidor.
   - Modelo que o aparelho conhece (fatura Itaú, contracheque JF, extratos BB) → leitor local, sem IA e sem custo — inclusive se você escolher "Ler documento com IA".

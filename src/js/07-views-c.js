@@ -221,6 +221,7 @@
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
+    root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
       h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
@@ -279,6 +280,27 @@
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
         'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  /* -------------------- BANCOS (Open Finance — piloto) -------------------- */
+  function bankCard(s) {
+    const b = s.bank || {}, paired = !!(s.settings.server || {}).token, items = b.lastItems || [];
+    const diag = () => { const d = MF.bank.lastData(); if (!d) return UI.alertBox('Sem dados nesta sessão', 'Toque em "Buscar dos bancos agora" primeiro.');
+      const rows = (d.items || []).flatMap(i => i.ok ? [...(i.accounts || []).map(a => ({ inst: i.institution, what: a.type === 'CREDIT' ? 'Cartão' : 'Conta', name: (a.name || '') + (a.last4 ? ' ••' + a.last4 : ''), value: a.balance, extra: `${(a.transactions || []).length} lançamentos${a.bills ? ', ' + a.bills.length + ' faturas' : ''}` })),
+        ...(i.investments || []).map(v => ({ inst: i.institution, what: 'Investimento', name: v.name || v.subtype || '', value: v.balance, extra: [v.type, v.subtype].filter(Boolean).join(' / ') })),
+        ...(i.loans || []).map(l => ({ inst: i.institution, what: 'Empréstimo', name: (l.product || '') + (l.contractLast4 ? ' ••' + l.contractLast4 : ''), value: l.outstanding, extra: Number.isInteger(l.total) ? `${l.paid}/${l.total} parcelas pagas` : '' }))] : [{ inst: i.institution || i.label || 'Banco', what: 'Erro', name: i.error, value: null, extra: '' }]);
+      UI.modal('Dados recebidos dos bancos', h('div', null, h('p', { class: 'muted' }, `Busca de ${new Date(d.fetchedAt).toLocaleString('pt-BR')} · lançamentos desde ${U.fmtDate(d.from)}. Dados pessoais (CPF, titular, número completo de conta e cartão) já chegam removidos.`),
+        UI.table({ rows, search: false, compact: true, columns: [{ key: 'inst', label: 'Banco' }, { key: 'what', label: 'Tipo' }, { key: 'name', label: 'Nome' }, { key: 'value', label: 'Saldo/valor', type: 'money' }, { key: 'extra', label: 'Detalhes' }] })), [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true }); };
+    return card('Bancos — Open Finance (piloto)', [
+      h('p', null, !paired ? 'Pareie este aparelho com o servidor (cartão acima) para usar.' : b.lastSyncAt ? `Última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')}.` : 'Ainda não buscou dados dos bancos.'),
+      items.length ? h('ul', { class: 'plain' }, items.map(i => h('li', null, `${i.ok ? '✓' : '⚠'} ${i.institution}` + (i.ok ? (i.lastUpdatedAt ? ` — dados do banco de ${new Date(i.lastUpdatedAt).toLocaleString('pt-BR')}` : '') : ` — ${i.error}`)))) : null,
+      paired ? h('div', { class: 'btns' }, btn('Buscar dos bancos agora', async () => { if (!S().bank || !S().bank.enabled) M('Bancos (Open Finance) ativado', st => { st.bank = { ...(st.bank || {}), enabled: true }; }, { volatile: true }); await MF.bank.syncNow(true); }, 'primary', 'refresh'),
+        b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
+      b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
+      formula('Como funciona (piloto)', [
+        'Os bancos são conectados na Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
+        'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
+        'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
+        'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
   }
   async function pairDevice() {
     const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });
