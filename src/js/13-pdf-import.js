@@ -14,19 +14,59 @@ MF.pdfImport = (() => {
     lib.GlobalWorkerOptions.workerSrc = new URL(VENDOR + 'pdf.worker.min.mjs', location.href).href;
     return lib;
   }
+  /* PDF com senha (ex.: fatura do Itaú): a senha é pedida e usada só para abrir o arquivo NESTE aparelho.
+   * Não é guardada no cofre nem enviada ao servidor; fica na memória só enquanto o arquivo está sendo lido. */
+  const pwOf = new WeakMap();
+  const isPwErr = e => e && (e.name === 'PasswordException' || /password/i.test(String(e.message)));
+  async function openDoc(file) {
+    const pdfjs = await load(); const bytes = new Uint8Array(await file.arrayBuffer());
+    let password = pwOf.get(file), wrong = false;
+    for (let tries = 0; tries < 4; tries++) {
+      const task = pdfjs.getDocument({ data: bytes.slice(), password, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+      try { const doc = await task.promise; if (password) pwOf.set(file, password); return { doc, task, encrypted: !!password }; }
+      catch (e) {
+        try { await task.destroy(); } catch (x) { }
+        if (!isPwErr(e)) throw e;
+        wrong = !!password;
+        password = await UI.askPassword(wrong ? 'Senha incorreta' : 'PDF protegido por senha', (wrong ? 'A senha não abriu o arquivo. Tente de novo. ' : '') + `"${U.clean(file.name, 60)}" tem senha (a do banco, por exemplo). Ela é usada só para abrir o arquivo neste aparelho: não é guardada nem enviada.`);
+        if (!password) { const c = new Error('cancelado'); c.cancelled = true; throw c; }
+      }
+    }
+    const e = new Error('Senha incorreta'); e.cancelled = true; throw e;
+  }
   /** PDF → páginas em linhas de texto. Nada sai do aparelho. */
   async function pages(file) {
-    const pdfjs = await load();
-    const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }); const doc = await task.promise;
+    const { doc, task } = await openDoc(file);
     const out = [];
     try { for (let i = 1; i <= doc.numPages; i++) { const tc = await (await doc.getPage(i)).getTextContent(); out.push({ rows: P.toRows(tc.items.map(t => ({ x: t.transform[4], y: t.transform[5], str: t.str }))) }); } }
     finally { try { await task.destroy(); } catch (e) { } }
     return out;
   }
+  /** Páginas do PDF como imagens JPEG (para a IA ler um PDF com senha sem a senha sair do aparelho). */
+  async function renderImages(file, maxPages = 12) {
+    const { doc, task } = await openDoc(file); const out = [];
+    try {
+      for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+        const page = await doc.getPage(i); const v1 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: Math.min(2.5, 1600 / v1.width) });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        out.push(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85)));
+      }
+    } finally { try { await task.destroy(); } catch (e) { } }
+    return { images: out, total: doc.numPages };
+  }
+  /** Sem abrir o arquivo: o PDF declara criptografia (/Encrypt no trailer)? */
+  async function isEncrypted(file) {
+    const b = new Uint8Array(await file.arrayBuffer()); const dec = x => new TextDecoder('latin1').decode(x);
+    if (/\/Encrypt\b/.test(dec(b.subarray(Math.max(0, b.length - 8192)))) || /\/Encrypt\b/.test(dec(b.subarray(0, Math.min(b.length, 4096))))) return true;
+    const pdfjs = await load(); const task = pdfjs.getDocument({ data: b.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+    try { await task.promise; return false; } catch (e) { return isPwErr(e); } finally { try { await task.destroy(); } catch (x) { } }
+  }
   const NOT = 'Este PDF não é de um modelo que o app conhece. Mande o arquivo ao Claude, que ele gera um pacote de correções.';
   async function handle(file) {
     let pg; const t = UI.toast('Lendo o PDF no aparelho…', 'info', 2000);
-    try { pg = await pages(file); } catch (e) { console.warn(e); return UI.alertBox('Não foi possível ler o PDF', /password/i.test(e.name + e.message) ? 'O PDF tem senha. Abra e salve sem senha, ou mande ao Claude.' : 'O arquivo pode estar danificado. ' + NOT); }
+    try { pg = await pages(file); } catch (e) { if (e.cancelled) return; console.warn(e); return UI.alertBox('Não foi possível ler o PDF', 'O arquivo pode estar danificado. ' + NOT); }
     const kind = P.detect(pg);
     if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
@@ -112,5 +152,7 @@ MF.pdfImport = (() => {
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato de dívida', file, summary: `${d.name}: ${ch.length} campos atualizados`, debtsPrev: [{ id: d.id, fields: prevF }] }); });
     UI.toast(`Dívida atualizada (${ch.length} campos).`, 'ok');
   }
-  return { handle, pages, load, reviewPayslip, reviewDebt };
+  /** O aparelho reconhece este PDF (leitor local, sem IA)? */
+  async function localKind(file) { const k = P.detect(await pages(file)); return ['contracheque', 'itau', 'bb-cdc', 'bb-ddc'].includes(k) ? k : null; }
+  return { handle, pages, load, reviewPayslip, reviewDebt, renderImages, isEncrypted, localKind };
 })();

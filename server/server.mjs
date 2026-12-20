@@ -65,12 +65,13 @@ export function createApp(cfg = {}) {
 
   /* ---------------- IA ---------------- */
   const MIME = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-  async function callModel(model, mime, data, hint) {
-    const block = mime === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: mime, data } } : { type: 'image', source: { type: 'base64', media_type: mime, data } };
+  async function callModel(model, files, hint) {
+    const blocks = files.map(f => f.mime === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: f.mime, data: f.data } } : { type: 'image', source: { type: 'base64', media_type: f.mime, data: f.data } });
+    const multi = files.length > 1 ? `\nAs ${files.length} imagens são páginas do MESMO documento, em ordem: leia como um documento só.` : '';
     const r = await C.fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': C.apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model, max_tokens: 8000, tools: [EXTRACT_TOOL], tool_choice: { type: 'tool', name: EXTRACT_TOOL.name },
-        messages: [{ role: 'user', content: [block, { type: 'text', text: PROMPT + (hint ? `\nDica do usuário sobre o documento: ${String(hint).slice(0, 200)}` : '') }] }] }),
+        messages: [{ role: 'user', content: [...blocks, { type: 'text', text: PROMPT + multi + (hint ? `\nDica do usuário sobre o documento: ${String(hint).slice(0, 200)}` : '') }] }] }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error((j.error && j.error.type) || 'erro_ia_' + r.status); e.status = r.status; throw e; }
@@ -80,16 +81,21 @@ export function createApp(cfg = {}) {
   }
   async function extract(body) {
     if (!C.apiKey) return [503, { error: 'Leitura por IA não configurada no servidor.' }];
-    const mime = String(body.mime || ''); const data = String(body.data || '');
-    if (!MIME.has(mime)) return [415, { error: 'Envie PDF ou imagem (JPG, PNG, WEBP).' }];
-    if (!/^[A-Za-z0-9+/=]+$/.test(data) || data.length < 100) return [400, { error: 'Arquivo inválido.' }];
+    // um arquivo ({ mime, data }) ou várias páginas ({ files: [{ mime, data }, …] }, até 12; PDF só sozinho)
+    const files = Array.isArray(body.files) ? body.files.map(f => ({ mime: String(f && f.mime || ''), data: String(f && f.data || '') })) : [{ mime: String(body.mime || ''), data: String(body.data || '') }];
+    if (!files.length || files.length > 12) return [400, { error: 'Envie de 1 a 12 páginas.' }];
+    for (const f of files) {
+      if (!MIME.has(f.mime)) return [415, { error: 'Envie PDF ou imagem (JPG, PNG, WEBP).' }];
+      if (!/^[A-Za-z0-9+/=]+$/.test(f.data) || f.data.length < 100) return [400, { error: 'Arquivo inválido.' }];
+    }
+    if (files.length > 1 && files.some(f => f.mime === 'application/pdf')) return [400, { error: 'Várias páginas: envie só imagens.' }];
     let used = C.fast, out, usage = [];
     try {
-      out = await callModel(C.fast, mime, data, body.hint); usage.push({ model: C.fast, ...out.usage });
+      out = await callModel(C.fast, files, body.hint); usage.push({ model: C.fast, ...out.usage });
       const chk = checkResult(out.data);
-      if (!chk.ok) { used = C.strong; out = await callModel(C.strong, mime, data, body.hint); usage.push({ model: C.strong, ...out.usage }); }
+      if (!chk.ok) { used = C.strong; out = await callModel(C.strong, files, body.hint); usage.push({ model: C.strong, ...out.usage }); }
     } catch (e) {
-      if (used === C.fast) { try { used = C.strong; out = await callModel(C.strong, mime, data, body.hint); usage.push({ model: C.strong, ...out.usage }); } catch (e2) { e = e2; out = null; } }
+      if (used === C.fast) { try { used = C.strong; out = await callModel(C.strong, files, body.hint); usage.push({ model: C.strong, ...out.usage }); } catch (e2) { e = e2; out = null; } }
       if (!out) return [502, { error: e.status === 429 ? 'Limite de uso da IA atingido. Tente mais tarde.' : e.status === 400 && /credit/i.test(e.message) ? 'Sem créditos na conta da IA.' : 'A IA não conseguiu ler o documento agora.' }];
     }
     const result = sanitize(out.data);

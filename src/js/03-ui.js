@@ -329,8 +329,11 @@ MF.ui = (() => {
     const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
+  function pickFiles(accept) {
+    return new Promise(res => { const i = h('input', { type: 'file', accept, multiple: true, style: { display: 'none' } }); i.addEventListener('change', () => { res([...i.files]); i.remove(); }); document.body.appendChild(i); i.click(); });
+  }
   function pickFile(accept) {
     return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
   }
-  return { put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, hideTip };
+  return { put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, pickFiles, hideTip };
 })();

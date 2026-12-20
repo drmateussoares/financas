@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.12.0';
+MF.APP_VERSION = '1.13.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -415,7 +415,7 @@ MF.server = (() => {
   const health = () => req('/health', { token: '' , timeoutMs: 10000 });
   const pair = (code, name) => req('/v1/pair', { method: 'POST', token: '', body: { code, name } });
   /** Envia o arquivo (base64) para leitura por IA. Nada é gravado no servidor. */
-  const extract = (mime, data, hint) => req('/v1/extract', { method: 'POST', body: { mime, data, hint }, timeoutMs: 180000 });
+  const extract = payload => req('/v1/extract', { method: 'POST', body: payload, timeoutMs: 240000 }); // { mime, data } ou { files: [{ mime, data }, …] }
   async function getVault() { try { return await req('/v1/vault'); } catch (e) { if (e.status === 404) return null; throw e; } }
   async function putVault(env, etag) {
     try { return await req('/v1/vault', { method: 'PUT', body: env, headers: etag ? { 'if-match': etag } : {} }); }

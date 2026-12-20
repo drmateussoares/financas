@@ -8,7 +8,7 @@
 MF.ia = (() => {
   const U = MF.util, UI = MF.ui, { h } = UI;
   const S = () => MF.session.state;
-  const MAX_BYTES = 8 * 1024 * 1024;
+  const MAX_BYTES = 8 * 1024 * 1024, MAX_PAGES = 12;
   const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', outro: 'Outro documento' };
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
@@ -17,14 +17,27 @@ MF.ia = (() => {
 
   /* ------------------------------ entrada ------------------------------ */
   async function open() {
-    const f = await UI.pickFile('application/pdf,.pdf,image/*'); if (!f) return;
-    return read(f);
+    const fs = await UI.pickFiles('application/pdf,.pdf,image/*'); if (!fs || !fs.length) return;
+    return read(fs);
   }
   /** Chamado quando os leitores do aparelho não reconhecem o arquivo. */
   async function offer(file, why) {
     if (!MF.server.paired()) return UI.alertBox('Documento não reconhecido', `${why} Para ler qualquer PDF ou foto, pareie este aparelho com o seu servidor em Configurações → Servidor próprio. Enquanto isso, você pode mandar o arquivo ao Claude, que gera um pacote de correções.`);
     const ok = await UI.confirmBox(`${why} Quer que a IA do seu servidor leia o documento? Você confere tudo antes de gravar.`, { ok: 'Ler com IA' });
-    if (ok) return read(file);
+    if (ok) return read(file, { skipLocal: true });
+  }
+  /** Fotos: um documento pode ter várias páginas — junta todas numa leitura só (até 12). */
+  async function collectPages(imgs) {
+    const list = [...imgs];
+    for (;;) {
+      if (list.length >= MAX_PAGES) return list.slice(0, MAX_PAGES);
+      const ch = await UI.modal('Páginas do documento', h('div', null, h('p', null, `${list.length} ${list.length > 1 ? 'fotos prontas' : 'foto pronta'}: ${list.map(f => U.clean(f.name || 'foto', 24)).join(', ')}.`),
+        h('p', { class: 'muted' }, 'O documento tem mais páginas (fatura, extrato, nota longa)? Adicione as fotos que faltam — elas são lidas juntas, como um documento só.')),
+        [{ label: 'Cancelar', value: false }, { label: 'Adicionar página', value: 'add' }, { label: 'Ler agora', value: 'go', cls: 'primary' }]);
+      if (!ch) return null;
+      if (ch === 'go') return list;
+      const more = await UI.pickFiles('image/*'); if (more && more.length) list.push(...more.filter(isImage));
+    }
   }
 
   /* --------------------------- preparo do arquivo --------------------------- */
@@ -33,21 +46,26 @@ MF.ia = (() => {
   function blobToB64(blob) {
     return new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
   }
-  /** Foto → JPEG de até 2400 px (o iPhone fotografa em HEIC; a IA aceita JPG/PNG/WEBP). */
-  async function toJpeg(file) {
+  /** Foto → JPEG de até 2400 px (o iPhone fotografa em HEIC; a IA aceita JPG/PNG/WEBP). Várias páginas: até 2000 px cada. */
+  async function toJpeg(file, max = 2400) {
     let bmp;
     try { bmp = await createImageBitmap(file); } catch (e) { throw new Error('Não consegui abrir esta imagem. Tire um print da tela ou salve como JPG e tente de novo.'); }
-    const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
     if (!blob) throw new Error('Não consegui converter a imagem.');
     return blob;
   }
-  async function prepare(file) {
-    if (isPdf(file)) { if (file.size > MAX_BYTES) throw new Error('O PDF passa de 8 MB. Envie só as páginas necessárias.'); return { mime: 'application/pdf', data: await blobToB64(file) }; }
-    if (isImage(file)) { const j = await toJpeg(file); if (j.size > MAX_BYTES) throw new Error('A imagem ficou grande demais.'); return { mime: 'image/jpeg', data: await blobToB64(j) }; }
-    throw new Error('Envie um PDF ou uma foto (JPG, PNG, HEIC).');
+  /** Monta o envio: PDF comum vai inteiro; PDF com senha vira imagens das páginas (a senha não sai do aparelho); fotos viram JPEG. */
+  async function prepare(list, encrypted) {
+    if (list.length === 1 && isPdf(list[0]) && !encrypted) { const f = list[0]; if (f.size > MAX_BYTES) throw new Error('O PDF passa de 8 MB. Envie só as páginas necessárias.'); return { mime: 'application/pdf', data: await blobToB64(f) }; }
+    let blobs;
+    if (list.length === 1 && isPdf(list[0])) { const r = await MF.pdfImport.renderImages(list[0], MAX_PAGES); blobs = r.images; if (r.total > MAX_PAGES) UI.toast(`O PDF tem ${r.total} páginas; vão as ${MAX_PAGES} primeiras.`, 'info', 5000); }
+    else blobs = await Promise.all(list.map(f => toJpeg(f, list.length > 1 ? 2000 : 2400)));
+    const files = await Promise.all(blobs.map(async b => ({ mime: 'image/jpeg', data: await blobToB64(b) })));
+    if (files.reduce((a, f) => a + f.data.length, 0) > 11 * 1024 * 1024) throw new Error('As páginas ficaram grandes demais juntas. Envie menos páginas por vez.');
+    return files.length === 1 ? files[0] : { files };
   }
 
   /* ------------------------------ leitura ------------------------------ */
@@ -61,14 +79,29 @@ MF.ia = (() => {
     if (ok) { MF.app.mutate('Leitura por IA autorizada neste aparelho', x => { x.settings.server.aiConsent = true; }, { volatile: true }); await MF.app.flushSave(); }
     return !!ok;
   }
-  async function read(file) {
+  async function read(input, opt = {}) {
     if (!MF.server.paired()) return UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
+    let list = (Array.isArray(input) ? input : [input]).filter(Boolean);
+    const pdfs = list.filter(isPdf), imgs = list.filter(isImage);
+    if (pdfs.length && (pdfs.length > 1 || imgs.length)) return UI.alertBox('Um documento por vez', 'Envie um PDF sozinho, ou as fotos das páginas de um mesmo documento.');
+    if (!pdfs.length && !imgs.length) return UI.alertBox('Arquivo não aceito', 'Envie um PDF ou fotos (JPG, PNG, HEIC).');
+    let encrypted = false;
+    if (pdfs.length) {
+      encrypted = await MF.pdfImport.isEncrypted(pdfs[0]);
+      if (encrypted && !opt.skipLocal) {
+        // abre com a senha aqui; se for um modelo que o aparelho lê (ex.: fatura do Itaú), nem precisa de IA
+        let k; try { k = await MF.pdfImport.localKind(pdfs[0]); } catch (e) { if (e.cancelled) return; return UI.alertBox('Não foi possível abrir o PDF', 'O arquivo pode estar danificado.'); }
+        if (k) { UI.toast('Este documento o aparelho lê sozinho — sem IA e sem custo.', 'ok', 4000); return MF.pdfImport.handle(pdfs[0]); }
+      }
+      list = pdfs;
+    } else { list = await collectPages(imgs); if (!list) return; }
     if (!(await consent())) return;
-    let res; const t = UI.toast('Lendo com IA… pode levar até 1 minuto.', 'info', 180000);
-    try { const { mime, data } = await prepare(file); res = await MF.server.extract(mime, data); }
-    catch (e) { return UI.alertBox('Não foi possível ler com IA', e.message); }
+    let res, payload; const t = UI.toast(list.length > 1 ? `Lendo ${list.length} páginas com IA… pode levar até 2 minutos.` : 'Lendo com IA… pode levar até 1 minuto.', 'info', 240000);
+    try { payload = await prepare(list, encrypted); res = await MF.server.extract(payload); }
+    catch (e) { if (e.cancelled) return; return UI.alertBox('Não foi possível ler com IA', e.message); }
     finally { if (t) t.remove(); }
-    return route(file.name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
+    const name = list.length > 1 ? `${list.length} páginas (${U.clean(list[0].name || 'foto', 30)}…)` : list[0].name;
+    return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
   }
 
   /* ---------------------- resumo da leitura (1ª conferência) ---------------------- */

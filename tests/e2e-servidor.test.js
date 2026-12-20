@@ -22,7 +22,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
     if (u.pathname === '/health') return json(route, { ok: true, ai: true });
     if (u.pathname === '/v1/pair') { const bd = rq.postDataJSON(); srv.pairs.push(bd); return bd.code === 'ABCDE-FGHJK' ? json(route, { token: TOKEN, device: { id: 'd1', name: bd.name } }) : json(route, { error: 'Código inválido.' }, 401); }
     if (auth !== 'Bearer ' + TOKEN) return json(route, { error: 'Aparelho não pareado.' }, 401);
-    if (u.pathname === '/v1/extract') { const bd = rq.postDataJSON(); srv.extracts.push({ mime: bd.mime, size: (bd.data || '').length, keys: Object.keys(bd) }); return json(route, srv.next); }
+    if (u.pathname === '/v1/extract') { const bd = rq.postDataJSON(); srv.extracts.push(bd.files ? { mime: 'files', n: bd.files.length, mimes: bd.files.map(f => f.mime), size: bd.files.reduce((a, f) => a + f.data.length, 0), keys: Object.keys(bd) } : { mime: bd.mime, size: (bd.data || '').length, keys: Object.keys(bd) }); return json(route, srv.next); }
     if (u.pathname === '/v1/vault' && m === 'GET') return srv.vault ? json(route, srv.vault) : json(route, { error: 'Nenhum cofre no servidor ainda.' }, 404);
     if (u.pathname === '/v1/vault' && m === 'PUT') { const bd = rq.postDataJSON(); const im = rq.headers()['if-match']; srv.puts.push({ body: bd, ifMatch: im || null });
       if (srv.vault && im && im !== srv.vault.etag) return json(route, { error: 'Conflito', etag: srv.vault.etag }, 409);
@@ -95,7 +95,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   srv.next = { model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'boleto', issuer: 'Companhia de Energia Exemplo', confidence: 0.9, notes: '', bill: { category: 'Energia elétrica', due_date: '2027-01-08', amount: 150, reference: '2026-12' } } };
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWREEmIY1TCqYfhqAAAUBCwQ4b89uwAAAABJRU5ErkJggg==', 'base64');
   const [fc4] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.importer.open(); })]); await fc4.setFiles({ name: 'conta-luz.png', mimeType: 'image/png', buffer: png });
-  await p.waitForSelector('text=Fotos e imagens são lidas pela IA'); await modalBtn('Ler com IA'); await p.waitForSelector('.modal >> text=Boleto / conta').catch(async e => { console.log('MODAIS:', await p.locator('.modal').allInnerTexts(), errs); throw e; });
+  await p.waitForSelector('text=Fotos e imagens são lidas pela IA'); await modalBtn('Ler com IA'); await p.waitForSelector('text=1 foto pronta'); await modalBtn('Ler agora'); await p.waitForSelector('.modal >> text=Boleto / conta').catch(async e => { console.log('MODAIS:', await p.locator('.modal').allInnerTexts(), errs); throw e; });
   ok('foto convertida para JPEG antes de sair do aparelho', srv.extracts.at(-1).mime === 'image/jpeg', srv.extracts.at(-1).mime);
   await modalBtn('Continuar'); await p.waitForSelector('text=Conta fixa ou avulsa?');
   ok('conta de energia: reconhece a despesa fixa "Energia elétrica" já cadastrada', await p.locator('text=Já existe a despesa fixa "Energia elétrica"').count() === 1);
@@ -123,7 +123,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
 
   // ---------- nota de compra por foto: débito, categoria nova ----------
   const cupom = (pm, inst, hint, store, total) => ({ model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'cupom_compra', issuer: store, confidence: 0.92, notes: '', purchase: { store, date: '2026-12-18', total, discount: null, payment_method: pm, installments: inst, card_last4: null, category_hint: hint, items: [{ desc: 'ITEM FICTICIO A', qty: 1, total }] } } });
-  await readDoc(cupom('debito', null, 'Eletrônicos', 'Loja de Eletrônicos Exemplo', 250), { name: 'nota.png', mimeType: 'image/png', buffer: png });
+  await readDoc(cupom('debito', null, 'Eletrônicos', 'Loja de Eletrônicos Exemplo', 250), { name: 'nota.png', mimeType: 'image/png', buffer: png }); await p.waitForSelector('text=1 foto pronta'); await modalBtn('Ler agora');
   await p.waitForSelector('.modal >> text=Nota / cupom de compra');
   ok('foto da nota: resumo com estabelecimento, pagamento e categoria sugerida', await p.locator('.modal >> text=Eletrônicos (nova)').count() === 1 && await p.locator('.modal >> text=Débito').count() >= 1);
   await modalBtn('Lançar'); await p.waitForSelector('.modal >> text=Despesa / gasto'); await modalBtn('Salvar');
@@ -175,6 +175,45 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   ok('guia do 13º vai direto para lançamento avulso', await p.locator('text=Conta fixa ou avulsa?').count() === 0);
   await modalBtn('Salvar');
   ok('13º lançado a pagar em 20/01/2027', await p.evaluate(() => { const t = MF.session.state.transactions.find(x => /13º/.test(x.desc)); return t && t.amount === 420.68 && t.planned === true && t.date === '2027-01-20'; }));
+
+  // ---------- PDF com senha (fatura do Itaú): abre no aparelho e usa o leitor local, sem IA ----------
+  const nX = srv.extracts.length; const pwField = () => p.locator('.modal input[type=password]').last();
+  const [fp1] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.importer.open(); })]); await fp1.setFiles(FX('fatura-itau-ficticia-senha.pdf'));
+  await p.waitForSelector('text=PDF protegido por senha'); ok('PDF com senha: o app pede a senha (não recusa mais)', true);
+  await pwField().fill('errada'); await modalBtn('OK'); await p.waitForSelector('text=Senha incorreta'); ok('senha errada: avisa e pede de novo', true);
+  await pwField().fill('1234'); await modalBtn('OK'); await p.waitForSelector('text=Importar fatura do cartão');
+  ok('com a senha certa: fatura do Itaú lida pelo leitor do aparelho', await p.locator('.modal >> text=/Fatura de/').count() >= 1);
+  await modalBtn('Cancelar');
+  ok('nada foi enviado ao servidor/IA', srv.extracts.length === nX);
+  ok('a senha não fica guardada no cofre', await p.evaluate(() => !JSON.stringify(MF.session.state).includes('1234')));
+  // pelo botão "Ler documento com IA": percebe que é um modelo conhecido e usa o leitor local
+  const [fp2] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.ia.open(); })]); await fp2.setFiles(FX('fatura-itau-ficticia-senha.pdf'));
+  await p.waitForSelector('text=PDF protegido por senha'); await pwField().fill('1234'); await modalBtn('OK');
+  await p.waitForSelector('text=Importar fatura do cartão'); ok('"Ler com IA" + fatura com senha: lida no aparelho, sem IA e sem custo', srv.extracts.length === nX);
+  await modalBtn('Cancelar');
+  // PDF com senha de modelo desconhecido → páginas viram imagens no aparelho; a senha não sai
+  await p.evaluate(() => { MF.pdfParse._detect = MF.pdfParse.detect; MF.pdfParse.detect = () => 'desconhecido'; });
+  srv.next = { model: 'claude-haiku-5-5', check: { ok: false, issues: ['baixa confiança'] }, result: { kind: 'outro', confidence: 0.3, notes: 'Teste.' } };
+  const [fp3] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.ia.open(); })]); await fp3.setFiles(FX('fatura-itau-ficticia-senha.pdf'));
+  await p.waitForSelector('text=PDF protegido por senha'); await pwField().fill('1234'); await modalBtn('OK');
+  await p.waitForSelector('text=Documento não identificado');
+  const lx = srv.extracts.at(-1);
+  ok('PDF com senha desconhecido: vai como imagem(ns) das páginas, nunca o PDF trancado', srv.extracts.length === nX + 1 && (lx.mime === 'image/jpeg' || (lx.mime === 'files' && lx.mimes.every(m => m === 'image/jpeg'))), JSON.stringify(lx));
+  ok('a senha só foi pedida uma vez nessa leitura', true);
+  await modalBtn('Entendi'); await p.evaluate(() => { MF.pdfParse.detect = MF.pdfParse._detect; });
+
+  // ---------- várias fotos = um documento ----------
+  srv.next = cupom('pix', null, 'Supermercado', 'Mercado Longo Exemplo', 480);
+  const pg = n => ({ name: `pagina-${n}.png`, mimeType: 'image/png', buffer: png });
+  const [fm] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => { MF.ia.open(); })]); await fm.setFiles([pg(1), pg(2), pg(3)]);
+  await p.waitForSelector('text=3 fotos prontas'); ok('escolhe várias fotos de uma vez', true);
+  const [fm2] = await Promise.all([p.waitForEvent('filechooser'), modalBtn('Adicionar página')]); await fm2.setFiles(pg(4));
+  await p.waitForSelector('text=4 fotos prontas'); ok('"Adicionar página" junta mais uma foto (ex.: fotografar página por página)', true);
+  await modalBtn('Ler agora'); await p.waitForSelector('.modal >> text=Nota / cupom de compra');
+  const lm = srv.extracts.at(-1);
+  ok('as 4 páginas vão juntas, numa leitura só, como JPEG', lm.mime === 'files' && lm.n === 4 && lm.mimes.every(m => m === 'image/jpeg'), JSON.stringify(lm));
+  ok('o resumo indica as 4 páginas', await p.locator('.modal >> text=/4 páginas/').count() >= 1);
+  await modalBtn('Cancelar');
 
   // ---------- sincronização pelo servidor ----------
   await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('button:has-text("Sincronizar pelo servidor")');

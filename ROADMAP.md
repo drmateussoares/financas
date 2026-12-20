@@ -54,5 +54,6 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🚀 Sincronização: cotações automáticas não abrem mais "conflito" (v1.10.0)
 - 🚀 Conta fixa × avulsa na leitura por IA, categoria nova na hora, nota/cupom de compra por foto (v1.11.0 + servidor v0.1.4)
 - 🚀 Conta mensal de valor variável; impostos da PJ pelas guias com alíquota efetiva real (v1.12.0 + servidor v0.1.5)
+- 🧪⏳ PDF com senha aberto no aparelho; várias fotos num documento só (v1.13.0 + servidor v0.1.6)
 - 🗓 Primeiro acesso de um aparelho novo direto pelo servidor (hoje: pelo Gist ou backup, depois pareia)
 - 🗓 Revogar aparelho pelo app; painel de uso/custo da IA

@@ -12,7 +12,7 @@ let n = 0, fails = 0; const ok = (name, c, x = '') => { n++; if (!c) fails++; co
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mfin-'));
 const ORIGIN = 'https://drmateussoares.github.io';
 const calls = []; let replies = [];
-const fakeFetch = async (url, opt) => { const body = JSON.parse(opt.body); calls.push({ url, model: body.model, key: opt.headers['x-api-key'], hasDoc: !!body.messages[0].content.find(c => c.type === 'document' || c.type === 'image') });
+const fakeFetch = async (url, opt) => { const body = JSON.parse(opt.body); calls.push({ url, model: body.model, key: opt.headers['x-api-key'], hasDoc: !!body.messages[0].content.find(c => c.type === 'document' || c.type === 'image'), images: body.messages[0].content.filter(c => c.type === 'image').length, text: (body.messages[0].content.find(c => c.type === 'text') || {}).text || '' });
   const r = replies.shift(); return { ok: r.status ? false : true, status: r.status || 200, json: async () => r.status ? { error: { type: r.type || 'x' } } : { content: [{ type: 'tool_use', name: 'dados_do_documento', input: r }], usage: { input_tokens: 1000, output_tokens: 200 } } }; };
 const logs = [];
 const app = createApp({ dataDir: dir, origin: ORIGIN, apiKey: 'sk-teste', fetch: fakeFetch, log: (...a) => logs.push(a.join(' ')) });
@@ -46,6 +46,11 @@ ok('o arquivo enviado NÃO é gravado no servidor', files.every(f => ['devices.j
 ok('log não contém conteúdo do documento', logs.every(l => !l.includes('MERCADO') && !l.includes('PDF')), logs.join(' | '));
 replies = [{ status: 500 }, { status: 500 }];
 ok('IA fora do ar → mensagem clara', (await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'application/pdf', data: pdf } })).j.error.includes('não conseguiu'));
+{ const img = 'A'.repeat(200); calls.length = 0; replies = [{ kind: 'cupom_compra', confidence: 0.9, notes: '', purchase: { total: 10, items: [] } }];
+  const m = await req('/v1/extract', { method: 'POST', token: T, body: { files: [{ mime: 'image/jpeg', data: img }, { mime: 'image/jpeg', data: img }, { mime: 'image/jpeg', data: img }] } });
+  ok('várias fotos: as 3 páginas vão juntas, numa leitura só', m.status === 200 && calls.length === 1 && calls[0].images === 3 && /3 imagens são páginas do MESMO documento/.test(calls[0].text), JSON.stringify(calls));
+  ok('mais de 12 páginas é recusado', (await req('/v1/extract', { method: 'POST', token: T, body: { files: Array(13).fill({ mime: 'image/jpeg', data: img }) } })).status === 400);
+  ok('PDF junto com fotos é recusado', (await req('/v1/extract', { method: 'POST', token: T, body: { files: [{ mime: 'application/pdf', data: img }, { mime: 'image/jpeg', data: img }] } })).status === 400); }
 ok('tipo de arquivo não aceito', (await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'text/html', data: pdf } })).status === 415);
 // cofre
 ok('cofre vazio → 404', (await req('/v1/vault', { token: T })).status === 404);

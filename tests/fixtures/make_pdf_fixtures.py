@@ -75,3 +75,10 @@ for line in pairs:
 rows.append((y - 10, [(40, 'Cronograma de prestações (Valores em R$)')]))
 doc('ddc-ficticio.pdf', [rows])
 print('ok')
+
+# fatura fictícia protegida por senha (como as do Itaú) — senha de teste: 1234
+from pypdf import PdfReader, PdfWriter
+_w = PdfWriter(clone_from=PdfReader(os.path.join(os.path.dirname(__file__), 'fatura-itau-ficticia.pdf')))
+_w.encrypt(user_password='1234', owner_password='dono-teste', algorithm='AES-128')
+with open(os.path.join(os.path.dirname(__file__), 'fatura-itau-ficticia-senha.pdf'), 'wb') as f: _w.write(f)
+print('ok senha')

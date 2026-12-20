@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado — v1.13.0 + servidor v0.1.6 (branch `claude/pdf-senha-varias-fotos`)
+- **PDF com senha** (ex.: fatura do Itaú): o app pede a senha e abre o arquivo **no aparelho** (senha errada → pede de novo). A senha não é guardada no cofre nem enviada ao servidor.
+  - Modelo que o aparelho conhece (fatura Itaú, contracheque JF, extratos BB) → leitor local, sem IA e sem custo — inclusive se você escolher "Ler documento com IA".
+  - Outro modelo → as páginas viram imagens no aparelho (até 12) e só as imagens vão para a IA; o PDF trancado nunca sai.
+- **Várias fotos = um documento**: escolha várias fotos de uma vez ou fotografe página por página ("Adicionar página" / "Ler agora"); a IA lê todas juntas (até 12 páginas).
+- Servidor v0.1.6: `/v1/extract` aceita `files: [{ mime, data }, …]` (até 12 imagens) e avisa a IA que são páginas do mesmo documento.
+- Fixture fictício `tests/fixtures/fatura-itau-ficticia-senha.pdf` (senha de teste 1234). Testes: +3 no servidor, +12 no navegador.
+
 ## v1.12.0 + servidor v0.1.5 — 19/12/2026
 - **Conta mensal de valor variável** (eSocial/encargos de empregado, energia, água…): marque "O valor muda todo mês". O app guarda o valor real de cada mês (`actuals`) e, para os meses seguintes, usa a média das últimas 3 guias (ou a estimativa digitada, se ainda não houver guia). Despesas → Fixas ganhou as colunas "Varia", "Real <mês>" e "Próximos meses". Lendo a guia do mês seguinte, "Atualizar" registra o valor real daquele mês sem criar outra conta.
 - **Impostos da PJ sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não viram despesa**: a receita médica já sai líquida da alíquota. A guia é registrada como imposto pago na competência; Rendas → Medicina → **Impostos da PJ (guias pagas)** mostra impostos ÷ faturamento (alíquota efetiva real) e oferece usar a média como premissa. Em mês completo (guia municipal + federal, ou DAS — ou marcado à mão), o imposto real substitui a porcentagem.
