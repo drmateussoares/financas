@@ -8,8 +8,8 @@
  * ===================================================================== */
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
-MF.APP_NAME = 'Meu Financeiro';
-MF.APP_VERSION = '1.15.0';
+MF.APP_NAME = 'Lobeira';
+MF.APP_VERSION = '1.16.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -379,7 +379,7 @@ MF.session = (() => {
   }
   async function exportBackup() { return makeEnvelope(key, vault.salt, vault.iter); }
   async function openEnvelope(env, password, cachedKey) {
-    if (!env || env.format !== 'mfin-backup' || !env.ct) throw new Error('Arquivo não é um backup do Meu Financeiro.');
+    if (!env || env.format !== 'mfin-backup' || !env.ct) throw new Error(`Arquivo não é um backup do ${MF.APP_NAME}.`);
     const k = cachedKey || await C.deriveKey(password, C.unb64(env.salt), env.iter || C.ITER);
     try { return MF.schema.migrate(await C.decryptJSON(k, { iv: env.iv, ct: env.ct }, AAD_BACKUP)); }
     catch (e) { if (e.message && e.message.includes('versão')) throw e; throw new Error('Senha do backup incorreta ou arquivo corrompido.'); }
@@ -448,7 +448,7 @@ MF.sync = (() => {
   const fetchRemote = sy => viaServer(sy) ? MF.server.getVault() : fetchGist(sy);
   async function pushRemote(sy, env) {
     if (viaServer(sy)) { const r = await MF.server.putVault(env, sy.etag); sy.etag = r.etag || null; return 'servidor'; }
-    const body = JSON.stringify({ description: 'Meu Financeiro — cofre criptografado (AES-256-GCM)', files: { [FILE]: { content: JSON.stringify(env) } }, ...(sy.gistId ? {} : { public: false }) });
+    const body = JSON.stringify({ description: MF.APP_NAME + ' — cofre criptografado (AES-256-GCM)', files: { [FILE]: { content: JSON.stringify(env) } }, ...(sy.gistId ? {} : { public: false }) });
     const r = await fetch(sy.gistId ? `${API}/${encodeURIComponent(sy.gistId)}` : API, { method: sy.gistId ? 'PATCH' : 'POST', headers: { ...hdr(sy.token), 'Content-Type': 'application/json' }, body });
     if (!r.ok) throw new Error('Falha ao enviar (GitHub ' + r.status + '). Confira o token (escopo gist).');
     const g = await r.json(); return g.id;

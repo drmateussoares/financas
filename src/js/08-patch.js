@@ -56,7 +56,7 @@ MF.patch = (() => {
   const short = v => { if (v === undefined) return '(vazio)'; if (v === null) return '— (vazio)'; if (typeof v === 'number') return U.numMax(v, 6); if (typeof v === 'string') return v.length > 90 ? v.slice(0, 90) + '…' : v; const s = JSON.stringify(v); return s.length > 120 ? s.slice(0, 120) + '…' : s; };
   function parse(text) {
     let j; try { j = JSON.parse(String(text).trim().replace(/^```(?:json)?|```$/g, '')); } catch (e) { throw new Error('O texto colado não é um pacote válido (JSON). Copie o bloco inteiro.'); }
-    if (j.format !== 'mfin-patch' || !Array.isArray(j.ops)) throw new Error('Este texto não é um pacote de correções do Meu Financeiro.');
+    if (j.format !== 'mfin-patch' || !Array.isArray(j.ops)) throw new Error(`Este texto não é um pacote de correções do ${MF.APP_NAME}.`);
     if (j.ops.length > 2000) throw new Error('Pacote grande demais.');
     return j;
   }

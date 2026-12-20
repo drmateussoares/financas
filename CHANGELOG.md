@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado — v1.16.0 (branch `claude/marca-lobeira`)
+- **Nova marca: Lobeira.** O lobo-guará, com as cores reais (pelagem ruiva, crina e focinho pretos, gola creme), dentro da lobeira madura — a fruta-do-lobo, com a coroa em estrela do cálice. Lema: *Plante hoje. Viva livre.*
+- Nome do app, título da aba, nome na tela inicial do iPhone (manifest) e mensagens passam a usar "Lobeira".
+- Símbolo e logotipo desenhados em vetor no próprio app (`src/js/03a-marca.js`, montados pelo DOM, sem imagens nem fontes externas). O logotipo é a Lora SemiBold convertida em contornos (licença OFL); o pingo do "i" é a coroa da lobeira.
+- Ícones novos (app, tela inicial e versão adaptável do Android) e favicon (aba do navegador), gerados a partir de `src/brand/`.
+- Pesquisa no INPI (busca exata "LOBEIRA", 20/12/2026): nenhum registro nas classes 09, 36 e 42.
+- Sem mudança de funcionamento nem de dados (o formato do backup é o mesmo; o campo `app` do backup passa a dizer "Lobeira").
+
 ## v1.15.0 — publicado em 20/12/2026
 - **Novo visual de marca**, com os modos que já existiam (claro, escuro e automático, que segue o iPhone):
   - **Diurno — marinho + champanhe**: fundo marfim, menu lateral marinho, botões marinho, destaque champanhe (logo, item ativo do menu, botão "+").

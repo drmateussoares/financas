@@ -1,6 +1,6 @@
 {
- "name": "Meu Financeiro",
- "short_name": "Finanças",
+ "name": "Lobeira",
+ "short_name": "Lobeira",
  "lang": "pt-BR",
  "start_url": "./",
  "scope": "./",
@@ -8,7 +8,7 @@
  "orientation": "any",
  "background_color": "#0e1a2b",
  "theme_color": "#0e1a2b",
- "description": "Sistema financeiro pessoal criptografado",
+ "description": "Organização financeira pessoal, criptografada. Plante hoje. Viva livre.",
  "icons": [
   {
    "src": "icon-192.png",

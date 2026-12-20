@@ -51,7 +51,7 @@ async function setup(ctx) {
   await p.waitForSelector('#page-title'); ok('Enter no login entra', true);
   // Anti-clickjacking
   const fr = await (await b.newContext()).newPage(); await fr.route(/brapi\.dev|api\.bcb\.gov\.br|api\.coingecko\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' })); await fr.setContent(`<iframe src="${URL}" width="600" height="400"></iframe>`); await fr.waitForTimeout(1500);
-  const txt = await fr.frames()[1].evaluate(() => document.body.innerText); ok('não roda dentro de iframe (anti-clickjacking)', txt.includes('não pode ser aberto dentro de outro site'), txt.slice(0, 80));
+  const txt = await fr.frames()[1].evaluate(() => document.body.innerText); ok('não roda dentro de iframe (anti-clickjacking)', /não pode ser abert[oa] dentro de outro site/.test(txt), txt.slice(0, 80));
   // Celular
   const m = await setup(await b.newContext({ ...devices['iPhone 13'] })); await m.p.click('.tabbar [data-r="mes"]'); await m.p.waitForTimeout(300);
   ok('celular: sem rolagem horizontal', !(await m.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));

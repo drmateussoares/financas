@@ -155,7 +155,7 @@ MF.app = (() => {
   /* -------------------------- TELAS DE ACESSO ------------------------ */
   function authShell(...content) {
     const r = UI.clear(root()); r.className = 'auth';
-    r.appendChild(h('div', { class: 'auth-card' }, h('div', { class: 'brand big' }, h('div', { class: 'logo' }, icon('trend', 26)), h('div', null, h('b', null, MF.APP_NAME), h('small', null, 'Seu sistema financeiro pessoal, criptografado'))), ...content));
+    r.appendChild(h('div', { class: 'auth-card' }, h('div', { class: 'brand big' }, h('div', { class: 'logo' }, MF.brand.mark(56)), h('div', null, h('b', null, MF.brand.wordmark(30)), h('small', null, 'Plante hoje. Viva livre.'))), ...content));
   }
   async function showLogin(msg) {
     applyTheme();
@@ -252,7 +252,7 @@ MF.app = (() => {
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
-    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, icon('trend', 20)), h('b', null, MF.APP_NAME)), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
       h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
     const top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
@@ -321,7 +321,7 @@ MF.app = (() => {
     const file = typeof File !== 'undefined' ? new File([text], name, { type: 'application/json' }) : null;
     let shared = false;
     if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-      try { await navigator.share({ files: [file], title: 'Backup Meu Financeiro' }); shared = true; } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], title: 'Backup ' + MF.APP_NAME }); shared = true; } catch (e) { if (e.name === 'AbortError') return; }
     }
     if (!shared) UI.download(name, text);
     mutate('Backup criptografado exportado', s => { s.meta.lastBackupAt = new Date().toISOString(); });
@@ -408,7 +408,7 @@ MF.app = (() => {
   /* ------------------------------ BOOT ------------------------------- */
   async function boot() {
     // Anti-clickjacking: GitHub Pages não permite o cabeçalho frame-ancestors/X-Frame-Options; recusa rodar dentro de outro site.
-    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, o Meu Financeiro não pode ser aberto dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
+    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, a Lobeira não pode ser aberta dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
     applyTheme();
     if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     if (!globalThis.crypto || !crypto.subtle) { authShell(UI.note('Este navegador não oferece criptografia (Web Crypto). Abra o app por https:// (ex.: Netlify/GitHub Pages) ou em um navegador atualizado.', 'warn')); return; }

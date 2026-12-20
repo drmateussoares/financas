@@ -9,7 +9,7 @@ os.makedirs(OUT, exist_ok=True)
 js = '\n'.join(open(os.path.join(SRC, 'js', f), encoding='utf-8').read() for f in sorted(os.listdir(os.path.join(SRC, 'js'))) if f.endswith('.js'))
 js = js.replace("if (typeof module !== 'undefined') module.exports = MF;", '') + "\nMF.app.boot();\n"
 BUILD = hashlib.sha256((js + open(os.path.join(SRC, 'styles.css'), encoding='utf-8').read()).encode()).hexdigest()[:12]
-js = js.replace("MF.APP_NAME = 'Meu Financeiro';", "MF.APP_NAME = 'Meu Financeiro';\nMF.BUILD = '" + BUILD + "';", 1)
+js = js.replace("MF.APP_NAME = 'Lobeira';", "MF.APP_NAME = 'Lobeira';\nMF.BUILD = '" + BUILD + "';", 1)
 css = open(os.path.join(SRC, 'styles.css'), encoding='utf-8').read()
 assert '</script' not in js.lower() and '</style' not in css.lower()
 h = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode('utf-8')).digest()).decode() + "'"
@@ -23,28 +23,18 @@ build_id = BUILD
 ver = re.search(r"MF.APP_VERSION = '([^']+)'", js).group(1)
 json.dump({'build': BUILD, 'version': ver}, open(os.path.join(OUT, 'version.json'), 'w'))
 
-# ---- ícones (marinho + linha de tendência champanhe) ----
-def icon(size, maskable=False):
-    S = 1024; im = Image.new('RGB', (S, S))
-    px = im.load()
-    im = Image.new('RGB', (S, S), (14, 26, 43))  # marinho
-    d = ImageDraw.Draw(im)
-    pad = 0 if maskable else 0
-    pts = [(230, 690), (420, 500), (560, 600), (800, 330)]
-    glow = Image.new('L', (S, S), 0); gd = ImageDraw.Draw(glow); gd.line(pts, fill=255, width=90, joint='curve'); glow = glow.filter(ImageFilter.GaussianBlur(30))
-    im = Image.composite(Image.new('RGB', (S, S), (176, 141, 87)), im, glow.point(lambda v: int(v * .22)))
-    d = ImageDraw.Draw(im)
-    GOLD = (217, 190, 140)
-    d.line(pts, fill=GOLD, width=60, joint='curve')
-    for p in pts: d.ellipse([p[0] - 30, p[1] - 30, p[0] + 30, p[1] + 30], fill=GOLD)
-    d.polygon([(800 - 10, 330 - 120), (800 + 110, 330 - 20 + 10), (800 - 40, 330 + 70)], fill=GOLD)
-    d.rounded_rectangle([230, 760, 794, 796], radius=18, fill=(176, 141, 87))
-    return im.resize((size, size), Image.LANCZOS)
-for name, sz in [('icon-192.png', 192), ('icon-512.png', 512), ('apple-touch-icon.png', 180), ('icon-maskable-512.png', 512)]:
-    icon(sz, 'maskable' in name).save(os.path.join(OUT, name))
+# ---- ícones: marca Lobeira (lobo-guará na lobeira), a partir de src/brand/ ----
+BR = os.path.join(SRC, 'brand')
+base = Image.open(os.path.join(BR, 'icone-1024.png')).convert('RGB')
+mask = Image.open(os.path.join(BR, 'icone-maskable-1024.png')).convert('RGB')
+for name, sz in [('icon-192.png', 192), ('icon-512.png', 512), ('apple-touch-icon.png', 180)]:
+    base.resize((sz, sz), Image.LANCZOS).save(os.path.join(OUT, name))
+mask.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, 'icon-maskable-512.png'))
+for fav in ('favicon-32.png', 'favicon-64.png'):
+    shutil.copyfile(os.path.join(BR, fav), os.path.join(OUT, fav))
 
-manifest = {"name": "Meu Financeiro", "short_name": "Finanças", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone",
-            "orientation": "any", "background_color": "#0e1a2b", "theme_color": "#0e1a2b", "description": "Sistema financeiro pessoal criptografado",
+manifest = {"name": "Lobeira", "short_name": "Lobeira", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone",
+            "orientation": "any", "background_color": "#0e1a2b", "theme_color": "#0e1a2b", "description": "Organização financeira pessoal, criptografada. Plante hoje. Viva livre.",
             "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
                       {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 json.dump(manifest, open(os.path.join(OUT, 'manifest.webmanifest'), 'w'), ensure_ascii=False, indent=1)
@@ -56,7 +46,7 @@ if os.path.isdir(VSRC):
 
 sw = f"""/* Service worker — funciona offline. Não guarda dados financeiros (eles ficam só no IndexedDB, criptografados). */
 const CACHE = 'mfin-{build_id}';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png'];
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png', './favicon-32.png', './favicon-64.png'];
 self.addEventListener('install', e => {{ e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); }});
 self.addEventListener('activate', e => {{ e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); }});
 self.addEventListener('fetch', e => {{

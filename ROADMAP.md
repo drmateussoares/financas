@@ -47,7 +47,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Idiomas (i18n: pt-BR, en, es) e regras por país
 - 🗓 Nome da renda profissional configurável em todas as telas (hoje "medicina" em parte delas)
 - 🚀 Identidade visual: diurno marinho + champanhe, noturno grafite + azul petróleo; aparência à escolha (segue o aparelho, pelo horário, fixa) (v1.15.0)
-- 🗓 Nome comercial e marca (pesquisa INPI/domínios/lojas antes do logotipo)
+- 🚀 Nome e marca: Lobeira — lobo-guará na lobeira (v1.16.0) · 🗓 registro no INPI (marca mista, classes 09, 36 e 42), domínios e perfis
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
