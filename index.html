@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-mt9/iPFsDCBG69LjYAtZUF+2LzD4rKulsRuyno317sw='; style-src 'sha256-o0CIi0B0KspDf6HlB6zocFv/KfNS9pViIlj0nHXAj5s='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Sz/TdoPKQCRoxZS8FxaYU9aK1Ket6EUfufqArMilsxY='; style-src 'sha256-o0CIi0B0KspDf6HlB6zocFv/KfNS9pViIlj0nHXAj5s='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -377,7 +377,7 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '100127174829';
+MF.BUILD = '8cef58c31d16';
 MF.APP_VERSION = '1.15.0';
 
 /* ----------------------------- UTIL -------------------------------- */
@@ -1924,7 +1924,7 @@ MF.app = (() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('mf:theme', t); localStorage.setItem('mf:themeNight', JSON.stringify(night)); } catch (e) { }
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#111418' : '#f6f4ef');
-    const tb = document.querySelector('[data-theme-btn]'); if (tb && changed) { tb.innerHTML = ''; tb.appendChild(icon(dark ? 'sun' : 'moon', 18)); }
+    const tb = document.querySelector('[data-theme-btn]'); if (tb && changed) { tb.replaceChildren(icon(dark ? 'sun' : 'moon', 18)); }
     return dark;
   }
   setInterval(() => { if (themeChoice().t === 'horario') applyTheme(); }, 60000);
