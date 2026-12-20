@@ -98,7 +98,7 @@
     const ms = E.milestones(s).filter(x => x.amount >= 2000 && x.freeFrom <= endYM).map(x => ({ at: x.freeFrom, label: '' }));
     root.appendChild(card('Quanto sobra por mês e quanto acumula', [
       UI.barChart({ labels: months.map(x => x.ym), xFmt: U.ymLabel, series: [{ name: 'Sobra do mês', color: '#2563eb', values: months.map(x => x.result) }] }),
-      UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#7c3aed', values: months.map(x => x.net), dash: '5 4' }] }),
+      UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#b08d57', values: months.map(x => x.net), dash: '5 4' }] }),
       formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Liquidez.`,
         `Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
         `Sobra positiva: mantém ${U.brl(A.emergencyTarget || 0)} de reserva em caixa e investe o resto. Sobra negativa: usa o caixa e depois resgata investimentos.`,

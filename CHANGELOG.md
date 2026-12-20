@@ -1,5 +1,14 @@
 # Changelog
 
+## Não publicado — v1.15.0 (branch `claude/visual-marinho-grafite`)
+- **Novo visual de marca**, com os modos que já existiam (claro, escuro e automático, que segue o iPhone):
+  - **Diurno — marinho + champanhe**: fundo marfim, menu lateral marinho, botões marinho, destaque champanhe (logo, item ativo do menu, botão "+").
+  - **Noturno — grafite + azul petróleo**: fundo grafite, destaque azul petróleo, texto escuro sobre os botões (contraste adequado).
+  - Títulos, nomes dos cartões e números dos indicadores em serifada do sistema (New York no iPhone/Mac; Georgia/Palatino no Windows) — sem baixar fontes; números com algarismos tabulares.
+  - Ganho/perda em verde e vermelho mais sóbrios; fim do roxo e dos gradientes.
+  - Ícone do app: marinho com a linha de tendência champanhe; cor da barra do navegador acompanha o modo.
+- Sem mudança de funcionamento nem de dados.
+
 ## v1.14.0 + servidor v0.2.0 — 20/12/2026 — PILOTO
 - **Bancos — Open Finance (piloto, uso pessoal via Meu Pluggy)**: Configurações → "Bancos — Open Finance (piloto)".
   - 1ª busca: você vincula cada conta, cartão, investimento e empréstimo do banco a um item do app (ou cria novo / ignora). Sugestões por nome, código e final do contrato.

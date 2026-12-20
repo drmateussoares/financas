@@ -23,33 +23,28 @@ build_id = BUILD
 ver = re.search(r"MF.APP_VERSION = '([^']+)'", js).group(1)
 json.dump({'build': BUILD, 'version': ver}, open(os.path.join(OUT, 'version.json'), 'w'))
 
-# ---- ícones (gradiente + linha de tendência) ----
+# ---- ícones (marinho + linha de tendência champanhe) ----
 def icon(size, maskable=False):
     S = 1024; im = Image.new('RGB', (S, S))
     px = im.load()
-    c1, c2, c3 = (79, 70, 229), (124, 58, 237), (14, 165, 233)
-    grad = Image.new('RGB', (S, S)); d = ImageDraw.Draw(grad)
-    for y in range(S):
-        t = y / S
-        col = tuple(int(c1[i] * (1 - t) + c2[i] * t) for i in range(3)) if t < .6 else tuple(int(c2[i] * (1 - (t - .6) / .4) + c3[i] * ((t - .6) / .4)) for i in range(3))
-        d.line([(0, y), (S, y)], fill=col)
-    im = grad
+    im = Image.new('RGB', (S, S), (14, 26, 43))  # marinho
     d = ImageDraw.Draw(im)
     pad = 0 if maskable else 0
     pts = [(230, 690), (420, 500), (560, 600), (800, 330)]
     glow = Image.new('L', (S, S), 0); gd = ImageDraw.Draw(glow); gd.line(pts, fill=255, width=90, joint='curve'); glow = glow.filter(ImageFilter.GaussianBlur(30))
-    im = Image.composite(Image.new('RGB', (S, S), (255, 255, 255)), im, glow.point(lambda v: int(v * .25)))
+    im = Image.composite(Image.new('RGB', (S, S), (176, 141, 87)), im, glow.point(lambda v: int(v * .22)))
     d = ImageDraw.Draw(im)
-    d.line(pts, fill=(255, 255, 255), width=64, joint='curve')
-    for p in pts: d.ellipse([p[0] - 32, p[1] - 32, p[0] + 32, p[1] + 32], fill=(255, 255, 255))
-    d.polygon([(800 - 10, 330 - 120), (800 + 110, 330 - 20 + 10), (800 - 40, 330 + 70)], fill=(255, 255, 255))
-    d.rounded_rectangle([230, 760, 794, 800], radius=20, fill=(255, 255, 255, 180))
+    GOLD = (217, 190, 140)
+    d.line(pts, fill=GOLD, width=60, joint='curve')
+    for p in pts: d.ellipse([p[0] - 30, p[1] - 30, p[0] + 30, p[1] + 30], fill=GOLD)
+    d.polygon([(800 - 10, 330 - 120), (800 + 110, 330 - 20 + 10), (800 - 40, 330 + 70)], fill=GOLD)
+    d.rounded_rectangle([230, 760, 794, 796], radius=18, fill=(176, 141, 87))
     return im.resize((size, size), Image.LANCZOS)
 for name, sz in [('icon-192.png', 192), ('icon-512.png', 512), ('apple-touch-icon.png', 180), ('icon-maskable-512.png', 512)]:
     icon(sz, 'maskable' in name).save(os.path.join(OUT, name))
 
 manifest = {"name": "Meu Financeiro", "short_name": "Finanças", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone",
-            "orientation": "any", "background_color": "#0b1020", "theme_color": "#4f46e5", "description": "Sistema financeiro pessoal criptografado",
+            "orientation": "any", "background_color": "#0e1a2b", "theme_color": "#0e1a2b", "description": "Sistema financeiro pessoal criptografado",
             "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
                       {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
 json.dump(manifest, open(os.path.join(OUT, 'manifest.webmanifest'), 'w'), ensure_ascii=False, indent=1)

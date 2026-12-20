@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-e67asD3qUjoWWYiOyz8XC649bK7FJuC/oNZXCFp+aUw='; style-src 'sha256-vT6uy1qkG8o27fSy/eXnJt68GXcrMoLlCyMKUFUXFOw='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-fOOTVDwzC6M8q3MxoO0DyBW/EfVqPH9OI9cpXAOx0KQ='; style-src 'sha256-SI4N92bh/G6heF9XMiDn+qCZhKbRZL5GWVmbsAjZwW4='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#f6f4ef">
 <meta name="description" content="Sistema financeiro pessoal criptografado (AES-256-GCM), offline-first.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,18 +20,24 @@
 <title>Meu Financeiro</title>
 <style>/* ============================ TEMA ============================ */
 :root{
-  --bg:#f4f6fb;--bg2:#eef1f8;--panel:#ffffff;--panel2:#f8fafc;--line:#e3e8f0;--text:#0f172a;--muted:#5b6476;
-  --brand:#4f46e5;--brand2:#7c3aed;--brand-soft:#eef2ff;
-  --green:#15803d;--green-s:#dcfce7;--red:#c81e1e;--red-s:#fee2e2;--blue:#1d4ed8;--blue-s:#dbeafe;--amber:#b45309;--amber-s:#fef3c7;
-  --shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06);--r:16px;--r2:10px;
+  /* Diurno — marinho + champanhe (direção A · Privado) */
+  --bg:#f6f4ef;--bg2:#efebe3;--panel:#ffffff;--panel2:#faf8f4;--line:#e6e1d7;--text:#111827;--muted:#5a6372;
+  --brand:#0e1a2b;--brand2:#1b2a40;--brand-soft:#f1eadb;--on-brand:#ffffff;--accent:#b08d57;--accent-text:#7a5c2e;
+  --side-bg:#0e1a2b;--side-text:#e7ebf2;--side-muted:#9aa6b8;--side-active:#1b2a40;--side-line:#1b2a40;
+  --green:#2f6b4f;--green-s:#e3efe8;--red:#a3412e;--red-s:#f7e4df;--blue:#1f4e79;--blue-s:#e2ebf4;--amber:#8a5a12;--amber-s:#f6ead2;
+  --shadow:0 1px 2px rgba(14,26,43,.05),0 6px 20px rgba(14,26,43,.06);--r:16px;--r2:10px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --display:ui-serif,"New York","Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
 }
 [data-theme=dark]{
-  --bg:#0b1020;--bg2:#0f172a;--panel:#131b2e;--panel2:#18223a;--line:#25304a;--text:#e6eaf3;--muted:#9aa6bf;
-  --brand:#818cf8;--brand2:#a78bfa;--brand-soft:#1e2346;
-  --green:#4ade80;--green-s:#0f2e1c;--red:#f87171;--red-s:#3a1416;--blue:#60a5fa;--blue-s:#10223f;--amber:#fbbf24;--amber-s:#33270b;
+  /* Noturno — grafite + azul petróleo (direção C · Grafite) */
+  --bg:#111418;--bg2:#0d1013;--panel:#171b20;--panel2:#1d2228;--line:#262c33;--text:#e8ecef;--muted:#9aa3ad;
+  --brand:#3d9db8;--brand2:#2f8099;--brand-soft:#1d2a31;--on-brand:#0b0d10;--accent:#7cc4d8;--accent-text:#7cc4d8;
+  --side-bg:#0b0d10;--side-text:#e8ecef;--side-muted:#8b939c;--side-active:#1a1f25;--side-line:#1a1f25;
+  --green:#5cc79a;--green-s:#12261d;--red:#f08a7a;--red-s:#331a17;--blue:#7cc4d8;--blue-s:#132830;--amber:#e0b55a;--amber-s:#2e2410;
+  --display:var(--font);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }
 *{box-sizing:border-box}
@@ -39,6 +45,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased;min-height:100vh}
 button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3,h4{margin:0;line-height:1.2}
+h1,h2,.card-h h3,.kpi-v,.brand b{font-family:var(--display)}
 .muted{color:var(--muted)}.center{text-align:center}.pos{color:var(--green)}.neg{color:var(--red)}
 .ic{flex:none}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:6px}
@@ -46,7 +53,7 @@ h1,h2,h3,h4{margin:0;line-height:1.2}
 
 /* ============================ ACESSO ============================ */
 .auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px calc(24px + var(--safe-b));
-  background:radial-gradient(1200px 600px at 10% -10%,rgba(124,58,237,.25),transparent 60%),radial-gradient(900px 500px at 110% 110%,rgba(14,165,233,.22),transparent 60%),var(--bg)}
+  background:radial-gradient(1200px 600px at 10% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 60%),radial-gradient(900px 500px at 110% 110%,color-mix(in srgb,var(--brand) 14%,transparent),transparent 60%),var(--bg)}
 .auth-card{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:var(--shadow)}
 .auth-form{display:flex;flex-direction:column;gap:14px;margin-top:18px}
 .auth-form h2{font-size:20px}
@@ -54,7 +61,8 @@ h1,h2,h3,h4{margin:0;line-height:1.2}
 .brand{display:flex;align-items:center;gap:10px}
 .brand b{font-size:17px;letter-spacing:-.01em}.brand small{display:block;color:var(--muted);font-size:13px}
 .brand.big b{font-size:22px}
-.logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2) 60%,#0ea5e9);box-shadow:0 6px 16px rgba(79,70,229,.35)}
+.logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--accent);background:var(--brand);border:1.5px solid var(--accent)}
+.side .logo{background:transparent}
 .brand.big .logo{width:48px;height:48px;border-radius:14px}
 .choice{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);cursor:pointer;transition:.15s}
 .choice:hover{border-color:var(--brand);background:var(--brand-soft)}
@@ -68,13 +76,14 @@ h1,h2,h3,h4{margin:0;line-height:1.2}
 
 /* ============================ SHELL ============================ */
 .shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:14px}
+.side{position:sticky;top:0;height:100vh;overflow:auto;background:var(--side-bg);color:var(--side-text);border-right:1px solid var(--side-line);padding:18px 12px;display:flex;flex-direction:column;gap:14px}
 .side .brand{padding:0 6px 6px}
 .nav-list{display:flex;flex-direction:column;gap:2px}
-.nav-i{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:10px 12px;border-radius:11px;cursor:pointer;color:var(--muted);font-weight:500;text-align:left}
-.nav-i:hover{background:var(--panel2);color:var(--text)}
-.nav-i.on{background:var(--brand-soft);color:var(--brand)}
-.side-foot{margin-top:auto;color:var(--muted);padding:0 8px}
+.nav-i{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:10px 12px;border-radius:11px;cursor:pointer;color:var(--side-muted);font-weight:500;text-align:left}
+.nav-i:hover{background:var(--side-active);color:var(--side-text)}
+.nav-i.on{background:var(--side-active);color:var(--side-text);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.side .brand b{color:#fff}.side .brand small{color:var(--side-muted)}
+.side-foot{margin-top:auto;color:var(--side-muted);padding:0 8px}
 .content{min-width:0;display:flex;flex-direction:column}
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(12px + var(--safe-t)) 24px 12px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .top h1{font-size:21px;letter-spacing:-.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -91,9 +100,10 @@ main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-widt
 /* ============================ COMPONENTES ============================ */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:11px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:550;white-space:nowrap;transition:.12s;min-height:40px}
 .btn:hover{border-color:var(--brand);color:var(--brand)}
-.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(79,70,229,.28)}
-.btn.primary:hover{filter:brightness(1.07);color:#fff}
-.btn.danger{background:var(--red);border-color:var(--red);color:#fff}.btn.danger.ghost{background:transparent;color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
+.btn.primary{background:var(--brand);border-color:transparent;color:var(--on-brand);box-shadow:0 2px 8px rgba(14,26,43,.18)}
+.btn.primary:hover{background:var(--brand2)}
+.btn.primary:hover{filter:brightness(1.07);color:var(--on-brand)}
+.btn.danger{background:var(--red);border-color:var(--red);color:var(--on-brand)}.btn.danger.ghost{background:transparent;color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
 .btn.ghost{background:transparent}
 .btn.sm{padding:6px 11px;font-size:13.5px;min-height:34px;border-radius:9px}
 .btn.block{width:100%;min-height:46px}
@@ -141,7 +151,7 @@ main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-widt
 .tabs{display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .tabs::-webkit-scrollbar{display:none}
 .tab{border:0;background:none;padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:550;color:var(--muted);white-space:nowrap}
-.tab.on{background:var(--brand);color:#fff}
+.tab.on{background:var(--brand);color:var(--on-brand)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:20px;cursor:pointer;font-size:13.5px}
 .chip.on{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
@@ -300,7 +310,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @keyframes slide{from{transform:translateX(-30px);opacity:0}}
 #toasts{position:fixed;z-index:80;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--safe-b));display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(92vw,520px)}
 .toast{background:var(--text);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:var(--shadow);animation:fade .2s;transition:.3s;text-align:center}
-.toast.t-err{background:var(--red);color:#fff}.toast.t-info{background:var(--blue);color:#fff}.toast.out{opacity:0;transform:translateY(8px)}
+.toast.t-err{background:var(--red);color:var(--on-brand)}.toast.t-info{background:var(--blue);color:var(--on-brand)}.toast.out{opacity:0;transform:translateY(8px)}
 
 /* ============================ RESPONSIVO ============================ */
 @media (max-width:1100px){.grid2{grid-template-columns:1fr}}
@@ -319,7 +329,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:30;left:0;right:0;bottom:0;padding:6px 6px calc(6px + var(--safe-b));background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
   .tb-i{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--muted);padding:4px 0;cursor:pointer}
   .tb-i.on{color:var(--brand)}
-  .tb-add{justify-self:center;width:54px;height:54px;margin-top:-18px;border-radius:18px;border:0;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 8px 20px rgba(79,70,229,.45);display:grid;place-items:center;cursor:pointer}
+  .tb-add{justify-self:center;width:54px;height:54px;margin-top:-18px;border-radius:18px;border:0;color:var(--accent);background:var(--brand);box-shadow:0 8px 20px rgba(14,26,43,.35);display:grid;place-items:center;cursor:pointer}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .kpi{padding:12px}.kpi-v{font-size:18px}.kpi-l{font-size:11px}
   .card-h{padding:12px 14px}.card-b{padding:12px 14px}
@@ -347,7 +357,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 .date-wrap{position:relative;display:inline-flex;align-items:center;gap:4px;width:100%;min-width:0}
 .date-wrap .inp{flex:1;min-width:7.5em}
 .date-btn{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--card,#fff);color:var(--muted,#64748b);cursor:pointer}
-.date-btn:hover{color:var(--accent,#4f46e5)}
+.date-btn:hover{color:var(--accent-text)}
 .date-native{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 td .date-wrap .inp{min-width:6.8em}
 </style>
@@ -367,8 +377,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Meu Financeiro';
-MF.BUILD = '9e72d73162f1';
-MF.APP_VERSION = '1.14.0';
+MF.BUILD = '06835c5b3ff3';
+MF.APP_VERSION = '1.15.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1894,7 +1904,7 @@ MF.app = (() => {
     const dark = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('mf:theme', t); } catch (e) { }
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0b1020' : '#4f46e5');
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#111418' : '#f6f4ef');
   }
 
   /* ------------------------- BLOQUEIO -------------------------------- */
@@ -3484,7 +3494,7 @@ MF.patchUI = (() => {
     const ms = E.milestones(s).filter(x => x.amount >= 2000 && x.freeFrom <= endYM).map(x => ({ at: x.freeFrom, label: '' }));
     root.appendChild(card('Quanto sobra por mês e quanto acumula', [
       UI.barChart({ labels: months.map(x => x.ym), xFmt: U.ymLabel, series: [{ name: 'Sobra do mês', color: '#2563eb', values: months.map(x => x.result) }] }),
-      UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#7c3aed', values: months.map(x => x.net), dash: '5 4' }] }),
+      UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#b08d57', values: months.map(x => x.net), dash: '5 4' }] }),
       formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Liquidez.`,
         `Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
         `Sobra positiva: mantém ${U.brl(A.emergencyTarget || 0)} de reserva em caixa e investe o resto. Sobra negativa: usa o caixa e depois resgata investimentos.`,

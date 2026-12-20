@@ -94,7 +94,7 @@ MF.app = (() => {
     const dark = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('mf:theme', t); } catch (e) { }
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0b1020' : '#4f46e5');
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#111418' : '#f6f4ef');
   }
 
   /* ------------------------- BLOQUEIO -------------------------------- */
