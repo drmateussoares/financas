@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.13.0 + servidor v0.1.6 (branch `claude/pdf-senha-varias-fotos`)
+## v1.13.0 + servidor v0.1.6 — 20/12/2026
 - **PDF com senha** (ex.: fatura do Itaú): o app pede a senha e abre o arquivo **no aparelho** (senha errada → pede de novo). A senha não é guardada no cofre nem enviada ao servidor.
   - Modelo que o aparelho conhece (fatura Itaú, contracheque JF, extratos BB) → leitor local, sem IA e sem custo — inclusive se você escolher "Ler documento com IA".
   - Outro modelo → as páginas viram imagens no aparelho (até 12) e só as imagens vão para a IA; o PDF trancado nunca sai.
