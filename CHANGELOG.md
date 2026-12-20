@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.15.0 (branch `claude/visual-marinho-grafite`)
+## v1.15.0 — publicado em 20/12/2026
 - **Novo visual de marca**, com os modos que já existiam (claro, escuro e automático, que segue o iPhone):
   - **Diurno — marinho + champanhe**: fundo marfim, menu lateral marinho, botões marinho, destaque champanhe (logo, item ativo do menu, botão "+").
   - **Noturno — grafite + azul petróleo**: fundo grafite, destaque azul petróleo, texto escuro sobre os botões (contraste adequado).
