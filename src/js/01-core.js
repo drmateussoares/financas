@@ -181,7 +181,7 @@ MF.schema = (() => {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
+      settings: { theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
         server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,

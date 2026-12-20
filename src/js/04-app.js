@@ -89,12 +89,39 @@ MF.app = (() => {
   function toggleHide() { const on = !document.documentElement.classList.contains('hide-values'); try { localStorage.setItem('mf:hide', on ? '1' : '0'); } catch (e) { } applyHide(); toast(on ? 'Valores ocultos (toque no olho para mostrar).' : 'Valores visíveis.', 'info'); }
 
   /* ----------------------------- TEMA -------------------------------- */
+  // Aparência: 'auto' (segue o aparelho), 'horario' (noturno entre night.from e night.to),
+  // 'claro' (sempre diurno) ou 'escuro' (sempre noturno). A escolha é do usuário.
+  const NIGHT_DEFAULT = { from: '18:00', to: '06:00' };
+  const toMin = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? Math.min(23, +m[1]) * 60 + Math.min(59, +m[2]) : null; };
+  function isNightAt(date, night) {
+    const n = night || NIGHT_DEFAULT; let a = toMin(n.from), b = toMin(n.to);
+    if (a == null) a = toMin(NIGHT_DEFAULT.from); if (b == null) b = toMin(NIGHT_DEFAULT.to);
+    const t = date.getHours() * 60 + date.getMinutes();
+    if (a === b) return false;
+    return a < b ? (t >= a && t < b) : (t >= a || t < b);
+  }
+  function themeChoice() {
+    if (S.state) return { t: S.state.settings.theme || 'auto', night: S.state.settings.themeNight || NIGHT_DEFAULT };
+    let t = 'auto', night = NIGHT_DEFAULT;
+    try { t = localStorage.getItem('mf:theme') || 'auto'; night = JSON.parse(localStorage.getItem('mf:themeNight') || 'null') || NIGHT_DEFAULT; } catch (e) { }
+    return { t, night };
+  }
   function applyTheme() {
-    const t = S.state ? S.state.settings.theme : (localStorage.getItem('mf:theme') || 'auto');
-    const dark = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    const { t, night } = themeChoice();
+    const sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    const dark = t === 'escuro' || (t === 'auto' && sysDark) || (t === 'horario' && isNightAt(new Date(), night));
+    const changed = document.documentElement.dataset.theme !== (dark ? 'dark' : 'light');
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    try { localStorage.setItem('mf:theme', t); } catch (e) { }
+    try { localStorage.setItem('mf:theme', t); localStorage.setItem('mf:themeNight', JSON.stringify(night)); } catch (e) { }
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#111418' : '#f6f4ef');
+    const tb = document.querySelector('[data-theme-btn]'); if (tb && changed) { tb.innerHTML = ''; tb.appendChild(icon(dark ? 'sun' : 'moon', 18)); }
+    return dark;
+  }
+  setInterval(() => { if (themeChoice().t === 'horario') applyTheme(); }, 60000);
+  function toggleTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    mutate('Tema alterado', s => { s.settings.theme = dark ? 'claro' : 'escuro'; }, { noAudit: true }); applyTheme();
+    toast(`Modo ${dark ? 'diurno' : 'noturno'} fixado. Para voltar ao automático: Configurações → Aparência.`, 'info');
   }
 
   /* ------------------------- BLOQUEIO -------------------------------- */
@@ -237,7 +264,7 @@ MF.app = (() => {
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
         h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
-        UI.iconBtn(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 'Tema claro/escuro', () => { mutate('Tema alterado', s => { s.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'claro' : 'escuro'; }, { noAudit: true }); applyTheme(); }, 'only-d'),
+        (() => { const b = UI.iconBtn(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 'Modo diurno/noturno', toggleTheme, 'only-d'); b.setAttribute('data-theme-btn', ''); return b; })(),
         UI.iconBtn('lock', 'Bloquear agora (tecla B)', () => lockNow('Bloqueado.'))));
     const main = h('main', { id: 'main', tabindex: '-1' });
     const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Atalhos' }, MOBILE_TABS.map(k => {
@@ -395,5 +422,5 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

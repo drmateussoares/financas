@@ -7,7 +7,10 @@
   - Títulos, nomes dos cartões e números dos indicadores em serifada do sistema (New York no iPhone/Mac; Georgia/Palatino no Windows) — sem baixar fontes; números com algarismos tabulares.
   - Ganho/perda em verde e vermelho mais sóbrios; fim do roxo e dos gradientes.
   - Ícone do app: marinho com a linha de tendência champanhe; cor da barra do navegador acompanha o modo.
-- Sem mudança de funcionamento nem de dados.
+- **Aparência à escolha do usuário** (Configurações → Aparência), com 4 opções: *Automático — segue o aparelho* (padrão; acompanha o claro/escuro do iPhone, iPad ou computador), *Automático — pelo horário* (noturno a partir de 18:00 e diurno a partir de 06:00, ajustáveis), *Sempre diurno* e *Sempre noturno*. O botão de lua/sol no topo fixa um modo na hora e avisa como voltar ao automático. A escolha vale já na tela de senha.
+- Botão de calendário dos campos de data acompanha o modo noturno (antes ficava branco).
+- Novo teste de navegador `tests/e2e-tema.test.js` (19 verificações), incluído no CI.
+- Sem mudança no formato dos dados (campo novo `settings.themeNight`, preenchido com o padrão).
 
 ## v1.14.0 + servidor v0.2.0 — 20/12/2026 — PILOTO
 - **Bancos — Open Finance (piloto, uso pessoal via Meu Pluggy)**: Configurações → "Bancos — Open Finance (piloto)".

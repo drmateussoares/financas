@@ -122,7 +122,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await mp.click('.modal header .icon-btn'); await mp.click('.tabbar .tb-i:has-text("Mais")'); await mp.waitForTimeout(200); await mp.screenshot({ path: `${OUT}/m-menu.png` });
   const overflow = await mp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1); ok('celular sem rolagem horizontal da página', !overflow);
   // dark
-  await page.click('button[title="Tema claro/escuro"]'); await page.click('.side .nav-i[data-r="painel"]'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/d-painel-escuro.png', fullPage: true });
+  await page.click('button[data-theme-btn]'); await page.click('.side .nav-i[data-r="painel"]'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/d-painel-escuro.png', fullPage: true });
   ok('sem erros de JavaScript/CSP no console', errors.length === 0, errors.slice(0, 8).join(' || '));
   await browser.close();
   console.log(fails ? `\n${fails} FALHA(S)` : '\nE2E: TODOS OS TESTES PASSARAM'); process.exit(fails ? 1 : 0);

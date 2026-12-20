@@ -46,6 +46,8 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Bolsas EUA/Europa (provedor global) e conversão de moedas
 - 🗓 Idiomas (i18n: pt-BR, en, es) e regras por país
 - 🗓 Nome da renda profissional configurável em todas as telas (hoje "medicina" em parte delas)
+- 🚀 Identidade visual: diurno marinho + champanhe, noturno grafite + azul petróleo; aparência à escolha (segue o aparelho, pelo horário, fixa) (v1.15.0)
+- 🗓 Nome comercial e marca (pesquisa INPI/domínios/lojas antes do logotipo)
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
