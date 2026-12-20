@@ -16,3 +16,4 @@ __pycache__/
 !tests/fixtures/extrato-ficticio.ofx
 !tests/fixtures/*-ficticio.pdf
 !tests/fixtures/*-ficticia.pdf
+!tests/fixtures/*-ficticia-senha.pdf
