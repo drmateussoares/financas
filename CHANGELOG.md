@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.14.0 + servidor v0.2.0 (branch `claude/open-finance-pluggy`) — PILOTO
+## v1.14.0 + servidor v0.2.0 — 20/12/2026 — PILOTO
 - **Bancos — Open Finance (piloto, uso pessoal via Meu Pluggy)**: Configurações → "Bancos — Open Finance (piloto)".
   - 1ª busca: você vincula cada conta, cartão, investimento e empréstimo do banco a um item do app (ou cria novo / ignora). Sugestões por nome, código e final do contrato.
   - Automático (uma vez por dia ao abrir o app, ou "Buscar agora"): saldo das contas, valor dos investimentos, total das faturas **fechadas** e saldo devedor/parcelas restantes dos empréstimos vinculados (origem "banco").
