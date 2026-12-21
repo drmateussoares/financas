@@ -146,7 +146,7 @@ export function createApp(cfg = {}) {
       cors(res);
       if (req.headers.origin && req.headers.origin !== C.origin) { code = 403; return send(res, 403, { error: 'Origem não permitida.' }); }
       if (req.method === 'OPTIONS') { code = 204; res.writeHead(204); return res.end(); }
-      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured(), login: true, version: VERSION }); }
+      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured(), bankWith: true, login: true, version: VERSION }); }
       if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + (req.socket.remoteAddress || ''), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
       if (url.pathname === '/v1/login' && req.method === 'POST') { if (limited('login:' + (req.socket.remoteAddress || ''), C.loginPerHour)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); } const [c, o] = await account.login(await readBody(req)); code = c; return send(res, c, o); }
       const dev = await auth(req); if (!dev) { code = 401; return send(res, 401, { error: 'Aparelho não pareado.' }); }
@@ -163,6 +163,28 @@ export function createApp(cfg = {}) {
         const today = new Date(); const min = new Date(today.getTime() - 365 * 864e5).toISOString().slice(0, 10); const def = new Date(today.getTime() - 90 * 864e5).toISOString().slice(0, 10);
         let from = url.searchParams.get('from') || def; if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = def; if (from < min) from = min;
         try { code = 200; return send(res, 200, await bank.sync(from)); } catch (e) { code = 502; return send(res, 502, { error: 'Não foi possível buscar os dados dos bancos agora.' }); }
+      }
+      // "Conectar Meu Pluggy": o app manda as credenciais DA PESSOA (guardadas cifradas no cofre dela) a cada pedido.
+      // O servidor usa só durante o pedido — não grava, não registra em log, não guarda em memória depois.
+      if (url.pathname === '/v1/bank/with' && req.method === 'POST') {
+        if (limited('bw:' + dev.id, C.bankPerHour)) { code = 429; return send(res, 429, { error: 'Limite de consultas aos bancos por hora atingido.' }); }
+        const b = await readBody(req) || {}; const cred = v => typeof v === 'string' && /^[A-Za-z0-9._-]{8,200}$/.test(v.trim());
+        if (!cred(b.clientId) || !cred(b.clientSecret)) { code = 400; return send(res, 400, { error: 'Client ID ou Client Secret em formato inválido. Copie de novo no Meu Pluggy ("Acesso via API").' }); }
+        const its = Array.isArray(b.items) ? b.items.filter(i => i && isItemId(i.id)).slice(0, 30).map(i => ({ id: String(i.id).toLowerCase(), label: typeof i.label === 'string' ? i.label.replace(/[\u0000-\u001f<>]/g, '').slice(0, 60) : null })) : [];
+        const own = createBank({ clientId: b.clientId.trim(), clientSecret: b.clientSecret.trim(), items: its, fetch: cfg.bankFetch || C.fetch });
+        const v = await own.verify();
+        if (!v.ok) { code = v.status === 401 ? 401 : 502; return send(res, code === 401 ? 422 : 502, { error: code === 401 ? 'A Pluggy não aceitou o Client ID e o Client Secret. No Meu Pluggy, gere um novo secret e cole os dois de novo.' : 'Não foi possível falar com a Pluggy agora. Tente de novo em instantes.' }); }
+        if (b.action === 'check') {
+          if (!b.itemId) { code = 200; return send(res, 200, { ok: true }); }
+          if (!isItemId(b.itemId)) { code = 400; return send(res, 400, { error: 'Isso não parece um ID de conexão da Pluggy (formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).' }); }
+          const c = await own.check(String(b.itemId).toLowerCase());
+          if (!c.ok) { code = 404; return send(res, 404, { error: 'A Pluggy não encontrou essa conexão para as suas credenciais. No Meu Pluggy, confira se ela está marcada em "Acesso via API" e copie o ID de novo.' }); }
+          code = 200; return send(res, 200, { ok: true, item: { id: c.id, institution: c.institution, business: c.business, status: c.status, consentExpiresAt: c.consentExpiresAt } });
+        }
+        if (b.action === 'list') { code = 200; return send(res, 200, { items: await own.list() }); }
+        const today = new Date(); const min = new Date(today.getTime() - 365 * 864e5).toISOString().slice(0, 10); const def = new Date(today.getTime() - 90 * 864e5).toISOString().slice(0, 10);
+        let from = typeof b.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.from) ? b.from : def; if (from < min) from = min;
+        try { code = 200; return send(res, 200, await own.sync(from)); } catch (e) { code = 502; return send(res, 502, { error: 'Não foi possível buscar os dados dos bancos agora.' }); }
       }
       // conexões com os bancos (Meu Pluggy): o app lista, adiciona (só o ID da conexão, conferido na Pluggy) e remove as que ele adicionou
       if (url.pathname === '/v1/bank/items') {

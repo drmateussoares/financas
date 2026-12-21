@@ -26,6 +26,7 @@ MF.patch = (() => {
   function locate(state, path) {
     const segs = parsePath(path);
     if (FORBIDDEN.includes(segs[0].key)) throw new Error(`"${segs[0].key}" é protegido e não pode ser alterado por correção.`);
+    if (segs[0].key === 'bank' && segs[1] && segs[1].key === 'own') throw new Error('As credenciais do Meu Pluggy são protegidas e não podem ser alteradas por correção.');
     if (!(segs[0].key in MF.schema.defaults())) throw new Error('Área desconhecida: ' + segs[0].key);
     let obj = state;
     for (let i = 0; i < segs.length; i++) {

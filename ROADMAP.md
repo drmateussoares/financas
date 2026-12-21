@@ -51,7 +51,9 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Adicionar banco pelo app + PJ + Saúde dos dados + aparelho só leitura (v1.21.0 / servidor 0.4.0)
+- 🧪 Conectar Meu Pluggy — chaves da própria pessoa no cofre (v1.22.0 / servidor 0.5.0)
+- ⏳ Planos: ligação com os bancos como recurso do plano mais caro
+- 🚀 Adicionar banco pelo app + PJ + Saúde dos dados + aparelho só leitura (v1.21.0 / servidor 0.4.0)
 - ⏳ Conectar banco dentro do app (Pluggy Connect) — depende do plano comercial da Pluggy
 - 🚀 Painel clicável + aparelho antigo entra pela conta + aviso de aparelho no GitHub (v1.20.0)
 - 🚀 Vínculos inteligentes do Open Finance + Repetidos (duplicidades) + faturas antigas do banco (v1.19.0)

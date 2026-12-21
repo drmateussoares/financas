@@ -47,6 +47,6 @@ ok('remove a conexão adicionada pelo app', r.status === 200 && JSON.parse(await
 r = await req('GET', '/v1/bank');
 ok('depois de remover, a busca não traz mais esse banco', !r.j.items.some(i => i.id === I3));
 ok('só leitura na Pluggy (nenhum POST além do /auth)', calls.every(c => c.method === 'GET' || c.path === '/auth'));
-ok('nada dos bancos gravado no servidor além da lista de IDs', (await fs.readdir(dir)).every(x => ['devices.json', 'bank-items.json'].includes(x)), (await fs.readdir(dir)).join());
+await app.flush(); ok('nada dos bancos gravado no servidor além da lista de IDs', (await fs.readdir(dir)).every(x => ['devices.json', 'bank-items.json'].includes(x)), (await fs.readdir(dir)).join());
 srv.close(); await fs.rm(dir, { recursive: true, force: true });
 console.log(`\n${n - fails}/${n} testes das conexões com os bancos passaram`); process.exit(fails ? 1 : 0);

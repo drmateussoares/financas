@@ -96,5 +96,7 @@ export function createBank({ clientId, clientSecret, items = [], extraItems = as
   }
   /** Lista as conexões com o estado de cada uma na Pluggy. */
   async function list() { const all = await allItems(); const out = []; for (const it of all) { const c = await check(it.id); out.push({ id: it.id, label: it.label || null, source: it.source, addedAt: it.addedAt || null, ...(c.ok ? { institution: it.label || c.institution, business: c.business, status: c.status, consentExpiresAt: c.consentExpiresAt } : { institution: it.label || 'Banco', error: c.status === 404 ? 'Conexão não encontrada na Pluggy.' : c.status === 401 ? 'Credenciais da Pluggy recusadas.' : 'Não foi possível consultar agora.' }) }); } return out; }
-  return { configured, sync, check, list, allItems };
+  /** Confere só as credenciais (o /auth da Pluggy aceita?). */
+  async function verify() { try { await apiKey(); return { ok: true }; } catch (e) { return { ok: false, status: e.status || 502 }; } }
+  return { configured, sync, check, list, allItems, verify };
 }

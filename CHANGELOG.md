@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.22.0 + servidor v0.5.0 — aguardando aprovação
+- **Conectar Meu Pluggy** (Configurações → Bancos): cada pessoa usa a **própria conta gratuita** do Meu Pluggy. Assistente em 4 passos (criar a conta, conectar os bancos lá, ativar "Acesso via API", colar Client ID e Client Secret); o app confere na Pluggy antes de aceitar e, em seguida, já abre "Adicionar banco". Sem terminal e sem depender das credenciais do dono do servidor.
+- As duas chaves ficam **só dentro do cofre criptografado** da pessoa (sincronizam cifradas entre os aparelhos dela). A cada busca, o servidor as usa e descarta: não grava, não registra em log, não devolve. Ficam fora do histórico de alterações e protegidas contra pacotes de correção. **Desconectar** apaga as chaves do cofre.
+- Com o Meu Pluggy conectado, "Bancos conectados", "Adicionar banco" e "Remover" usam as conexões **da pessoa** (guardadas no cofre dela, não no servidor). Sem ele, continua valendo a configuração do servidor (`sudo mfin-pluggy`).
+- Buscar os bancos sem nenhuma conexão: em vez de erro técnico, o app explica e oferece "Conectar Meu Pluggy".
+- Servidor 0.5.0: rota `POST /v1/bank/with` (conferir chaves, conferir conexão, listar, buscar) com limite por hora; `/health` informa `bankWith`. Testes: `server/bank-with.test.mjs` (13) e `tests/e2e-meupluggy.test.js` (16). Correção de teste: espera as gravações pendentes antes de conferir os arquivos do servidor.
+
 ## v1.21.0 + servidor v0.4.0 — publicado em 21/12/2026
 - **Adicionar banco pelo app** (Configurações → Bancos → **Bancos conectados** → **Adicionar banco**): assistente em 4 passos — abre o Meu Pluggy, você conecta o banco lá (Open Finance oficial), libera a conexão em "Acesso via API" e cola na Lobeira só o ID da conexão (o app reconhece o ID mesmo no meio de outro texto). O servidor confere na Pluggy antes de gravar; nada de terminal. A lista mostra cada banco, se é pessoa física ou empresa, a situação e até quando vale a autorização; dá para remover o que foi adicionado pelo app.
 - **Contas e cartões da empresa (PJ)**: coluna **Titular** (Pessoal/Empresa) em Contas e Cartões; conexões de empresa criam contas/cartões já como PJ. O caixa e os cartões da PJ ficam à parte dos seus totais pessoais (o Painel mostra "empresa R$ … (à parte)"); em **Patrimônio → Empresa (PJ)** há a opção de somar. Faturas e parcelas de cartão PJ não entram nas saídas pessoais; lançamentos de conta/cartão PJ entram como **Profissional**. Importação de extrato OFX pergunta de qual conta é.

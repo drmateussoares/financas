@@ -35,6 +35,9 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 - `meta.checksOk`: pontos da Saúde dos dados marcados como "Está certo assim" (`{ id: impressão digital }`; volta a aparecer se a situação mudar).
 - `meta.movedToServerAt`: gravado ao trocar o GitHub pelo servidor; um aparelho que ainda está no GitHub e recebe esse aviso fica só para leitura.
 
+## Acréscimos da v1.22.0 (sem mudança de versão do esquema)
+- `bank.own`: `{ clientId, clientSecret, items: [{ id, label, institution, business, addedAt }], connectedAt }` — chaves do **Meu Pluggy da própria pessoa** ("Conectar Meu Pluggy"). Ficam só dentro do cofre cifrado; vão ao servidor a cada busca (`POST /v1/bank/with`), que as usa e descarta. Protegido contra pacotes de correção. Nunca registrar em auditoria, log ou teste com valores reais.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 

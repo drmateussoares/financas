@@ -423,3 +423,4 @@ ol.wiz>li p{margin:4px 0 8px}ol.wiz>li .fld{margin-top:8px}
 .chk-lv{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
 .chk-item.alta .chk-lv{color:var(--red)}
 a.btn{text-decoration:none}
+.linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit}

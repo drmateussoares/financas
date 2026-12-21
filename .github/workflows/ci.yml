@@ -32,6 +32,7 @@ jobs:
           node server/account.test.mjs
           node server/pluggy-cmd.test.mjs
           node server/bank-items.test.mjs
+          node server/bank-with.test.mjs
       - name: Testes de navegador
         run: |
           npm i --no-save playwright@1
@@ -51,3 +52,4 @@ jobs:
           node tests/e2e-dups.test.js
           node tests/e2e-painel.test.js
           node tests/e2e-saude.test.js
+          node tests/e2e-meupluggy.test.js

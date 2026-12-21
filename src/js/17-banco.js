@@ -18,9 +18,46 @@ MF.bank = (() => {
   /* ------------------------------ busca ------------------------------ */
   async function fetchData() {
     const from = cfg().lastSyncAt ? ago(45) : ago(90);
-    last = await MF.server.req('/v1/bank?from=' + from, { timeoutMs: 180000 });
+    // "Conectar Meu Pluggy": usa as credenciais da própria pessoa (no cofre cifrado); senão, as do servidor
+    last = ownOn() ? await withOwn({ action: 'sync', from }) : await MF.server.req('/v1/bank?from=' + from, { timeoutMs: 180000 });
     return last;
   }
+  /* ----------------------- Conectar Meu Pluggy (da pessoa) ----------------------- */
+  const own = () => cfg().own || null;
+  const ownOn = () => { const o = own(); return !!(o && o.clientId && o.clientSecret); };
+  /** Pedido ao servidor com as credenciais da pessoa: o servidor usa só durante o pedido e não grava nada. */
+  const withOwn = (body, o = own()) => MF.server.req('/v1/bank/with', { method: 'POST', timeoutMs: 180000, body: { clientId: o.clientId, clientSecret: o.clientSecret, items: (o.items || []).map(i => ({ id: i.id, label: i.label || null })), ...body } });
+  const credInput = (label, ph) => h('input', { class: 'inp', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label, placeholder: ph });
+  /** Assistente: criar conta no Meu Pluggy → ativar "Acesso via API" → colar Client ID e Client Secret. */
+  async function connectWizard() {
+    if (!MF.server.paired()) return UI.alertBox('Servidor não conectado', 'Primeiro conecte este aparelho ao servidor: Configurações → Servidor próprio → Entrar com minha conta.');
+    const idIn = credInput('Client ID', 'cole o Client ID'), secIn = credInput('Client Secret', 'cole o Client Secret');
+    secIn.type = 'password';
+    const step = (title, ...kids) => h('li', { class: 'wiz-step' }, h('b', null, title), ...kids);
+    const body = h('div', null,
+      h('p', null, 'O Meu Pluggy é um serviço gratuito de Open Finance: você conecta seus bancos lá (com a autorização oficial de cada banco) e a Lobeira lê esses dados — só leitura, nunca pagamentos.'),
+      h('ol', { class: 'wiz' },
+        step('Crie sua conta no Meu Pluggy', h('p', null, 'É gratuita. Use o seu e-mail e confirme o cadastro.'), h('a', { class: 'btn sm', href: 'https://meu.pluggy.ai', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
+        step('Conecte seus bancos lá', h('p', null, 'Escolha conectar uma nova conta, procure o banco e autorize no aplicativo do banco. Repita para cada banco (pessoa física e, se aparecer, a versão empresa/PJ).')),
+        step('Ative o "Acesso via API"', h('p', null, 'Ainda no Meu Pluggy, abra "Acesso via API", ative o acesso e marque as conexões que a Lobeira pode ler. Copie o Client ID. Toque em gerar o secret e copie o Client Secret na hora — ele só aparece uma vez.')),
+        step('Cole os dois aqui', h('label', { class: 'fld' }, h('span', null, 'Client ID'), idIn), h('label', { class: 'fld' }, h('span', null, 'Client Secret'), secIn))),
+      h('p', { class: 'muted' }, 'As duas chaves ficam só dentro do seu cofre criptografado (que só abre com a sua senha). A cada busca, o servidor as usa e descarta — não grava. Nunca peça nem cole a senha do banco aqui.'));
+    const ok = await UI.modal('Conectar Meu Pluggy', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e conectar', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return;
+    const o = { clientId: idIn.value.trim(), clientSecret: secIn.value.trim(), items: (own() || {}).items || [] };
+    if (!o.clientId || !o.clientSecret) { await UI.alertBox('Faltou uma das chaves', 'Cole o Client ID e o Client Secret (os dois aparecem em "Acesso via API" no Meu Pluggy).'); return connectWizard(); }
+    const t = UI.toast('Conferindo na Pluggy…', 'info', 60000);
+    try { await withOwn({ action: 'check' }, o); } catch (e) { t.remove(); await UI.alertBox('A Pluggy não aceitou', e.message); return connectWizard(); }
+    t.remove();
+    MF.app.mutate('Bancos: Meu Pluggy conectado', st => { st.bank = { ...(st.bank || {}), enabled: true, own: { ...o, connectedAt: new Date().toISOString() } }; }, { volatile: true });
+    if (await UI.confirmBox('✓ Meu Pluggy conectado. Agora adicione as conexões (um banco por vez): copie o ID de cada conexão em "Acesso via API" e cole na próxima tela.', { ok: 'Adicionar banco' })) return addWizard();
+  }
+  async function disconnectOwn() {
+    if (!(await UI.confirmBox('Desconectar o Meu Pluggy desta Lobeira? As chaves e a lista de conexões saem do seu cofre; os dados já trazidos continuam. (Para revogar de vez, gere um novo secret no Meu Pluggy.)', { ok: 'Desconectar', danger: true }))) return;
+    MF.app.mutate('Bancos: Meu Pluggy desconectado', st => { if (st.bank) delete st.bank.own; }, { volatile: true });
+    UI.toast('Meu Pluggy desconectado.', 'ok');
+  }
+
   const allAccounts = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.accounts || []).map(a => ({ ...a, institution: i.institution, itemId: i.id })));
   /** Conta/cartão de empresa: conexão marcada como PJ no Meu Pluggy ou nome com PJ/Empresa. */
   const biz = a => !!(((cfg().itemMeta || {})[a.itemId] || {}).business) || /\bPJ\b|empresa/i.test((a.institution || '') + ' ' + (a.name || ''));
@@ -189,7 +226,9 @@ MF.bank = (() => {
       const msg = `Bancos atualizados: ${sum.accounts} saldo(s), ${sum.invest} investimento(s), ${sum.cards} fatura(s), ${sum.loans} empréstimo(s).` + (bad.length ? ` Com problema: ${bad.map(i => i.institution || i.label || 'banco').join(', ')}.` : '');
       if (n) { const go = manual ? true : await UI.confirmBox(`${msg} Há ${n} lançamento(s) novo(s) para conferir. Conferir agora?`, { ok: 'Conferir agora' }); if (go) await review(d); else UI.toast(msg, 'ok', 6000); }
       else UI.toast(msg + ' Nenhum lançamento novo.', 'ok', 6000);
-    } catch (e) { if (t) t.remove(); if (manual) UI.alertBox('Não foi possível buscar os bancos', e.message); else console.warn('bancos:', e.message); }
+    } catch (e) { if (t) t.remove();
+      if (manual && e.status === 503 && !ownOn()) { if (await UI.confirmBox('Para buscar os dados dos bancos, conecte primeiro a sua conta do Meu Pluggy (gratuita). Leva uns 5 minutos.', { ok: 'Conectar Meu Pluggy' })) return connectWizard(); return; }
+      if (manual) UI.alertBox('Não foi possível buscar os bancos', e.message); else console.warn('bancos:', e.message); }
     finally { running = false; }
   }
   /** Uma vez por dia, ao abrir o app (o servidor da Pluggy também atualiza uma vez por dia). */
@@ -207,7 +246,7 @@ MF.bank = (() => {
   async function manage() {
     if (!MF.server.paired()) return UI.alertBox('Servidor não conectado', 'Primeiro conecte este aparelho ao servidor: Configurações → Servidor próprio → Entrar com minha conta.');
     const t = UI.toast('Consultando as conexões…', 'info', 60000); let list;
-    try { list = (await MF.server.req('/v1/bank/items', { timeoutMs: 60000 })).items || []; } catch (e) { t.remove(); return UI.alertBox('Não foi possível consultar as conexões', e.message); }
+    try { list = ownOn() ? ((await withOwn({ action: 'list' })).items || []).map(i => ({ ...i, source: 'app' })) : ((await MF.server.req('/v1/bank/items', { timeoutMs: 60000 })).items || []); } catch (e) { t.remove(); return UI.alertBox('Não foi possível consultar as conexões', e.message); }
     t.remove();
     const body = h('div', null,
       h('p', null, list.length ? 'Bancos conectados à Lobeira (os dados vêm uma vez por dia):' : 'Nenhum banco conectado ainda.'),
@@ -220,7 +259,8 @@ MF.bank = (() => {
   }
   async function remove(r) {
     if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" da Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
-    try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
+    if (ownOn()) { MF.app.mutate('Bancos: conexão removida', st => { st.bank.own.items = (st.bank.own.items || []).filter(i => i.id !== r.id); }, { volatile: true }); UI.toast('Conexão removida.', 'ok'); }
+    else try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
     return manage();
   }
   /** Assistente: conectar no Meu Pluggy → copiar o ID da conexão → colar aqui. O servidor confere na Pluggy antes de gravar. */
@@ -242,9 +282,11 @@ MF.bank = (() => {
     const id = pickId(idIn.value);
     if (!id) { await UI.alertBox('ID não reconhecido', 'Copie de novo o ID da conexão no Meu Pluggy ("Acesso via API"). Ele tem o formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.'); return addWizard(idIn.value); }
     const t = UI.toast('Conferindo na Pluggy…', 'info', 60000); let r;
-    try { r = await MF.server.req('/v1/bank/items', { method: 'POST', body: { itemId: id, label: nameIn.value.trim() || undefined }, timeoutMs: 60000 }); }
+    if (ownOn() && (own().items || []).some(i => i.id === id)) { t.remove(); return UI.alertBox('Já adicionada', 'Essa conexão já está na sua lista.'); }
+    try { r = ownOn() ? await withOwn({ action: 'check', itemId: id }) : await MF.server.req('/v1/bank/items', { method: 'POST', body: { itemId: id, label: nameIn.value.trim() || undefined }, timeoutMs: 60000 }); }
     catch (e) { t.remove(); await UI.alertBox('Não foi possível adicionar', e.message); return addWizard(idIn.value); }
     t.remove(); const it = r.item || {};
+    if (ownOn()) MF.app.mutate('Bancos: conexão do Meu Pluggy adicionada', st => { st.bank.own.items = [...(st.bank.own.items || []), { id: it.id, label: nameIn.value.trim() || null, institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() }]; }, { volatile: true });
     MF.app.mutate('Bancos: conexão adicionada', st => { st.bank = { ...(st.bank || {}), enabled: true }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}), [it.id]: { institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() } }; }, { volatile: true });
     const go = await UI.confirmBox(`✓ ${it.institution}${it.business ? ' (empresa)' : ''} conectado. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' });
     if (go) await syncNow(true);
@@ -258,5 +300,5 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();
