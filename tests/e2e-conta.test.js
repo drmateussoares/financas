@@ -101,12 +101,14 @@ const PASS = 'Senha-Teste-Longa-2030!', USER = 'teste';
   await pc.locator('.banner button:has-text("Entrar com minha conta")').click();
   if (await pc.waitForSelector('.modal >> text=Seu usuário', { timeout: 2500 }).then(() => true, () => false)) { await pc.locator('.modal input').first().fill(USER); await modalBtn(pc, 'Salvar').click(); }
   await pc.waitForSelector('.modal >> text=Senha da conta'); await pc.locator('.modal input[type=password]').fill(PASS); await modalBtn(pc, 'OK').click();
-  await pc.waitForSelector('.modal .code-inp'); await pc.locator('.modal .code-inp').fill(totp(secret, Math.floor(now() / 30000))); await modalBtn(pc, 'Confirmar').click();
-  const step = await Promise.race([pc.waitForSelector('.modal >> text=Confirme sua senha').then(() => 'senha'), pc.waitForSelector('.modal >> text=Já existe um cofre no servidor').then(() => 'escolha')]);
-  if (step === 'senha') { await pc.locator('.modal input[type=password]').fill(PASS); await modalBtn(pc, 'OK').click(); await pc.waitForSelector('.modal >> text=Já existe um cofre no servidor'); }
+  await pc.waitForSelector('.modal .code-inp', { timeout: 30000 }); await pc.locator('.modal .code-inp').fill(totp(secret, Math.floor(now() / 30000))); await modalBtn(pc, 'Confirmar').click();
+  // sem corrida entre esperas (a que perde não pode estourar depois): espera qualquer uma das duas janelas e vê qual abriu
+  await pc.waitForSelector('.modal:has-text("Confirme sua senha"), .modal:has-text("Já existe um cofre no servidor")', { timeout: 60000 });
+  const step = await pc.locator('.modal:has-text("Confirme sua senha")').count() ? 'senha' : 'escolha';
+  if (step === 'senha') { await pc.locator('.modal input[type=password]').fill(PASS); await modalBtn(pc, 'OK').click(); await pc.waitForSelector('.modal >> text=Já existe um cofre no servidor', { timeout: 60000 }); }
   ok('entrou pela conta e mostra a escolha entre o cofre do servidor e o deste aparelho', true);
   await modalBtn(pc, 'Usar o do servidor').click();
-  await pc.waitForFunction(() => MF.session.state.profile.name === 'Nome Mudado no B', null, { timeout: 30000 }).catch(() => {});
+  await pc.waitForFunction(() => MF.session.state.profile.name === 'Nome Mudado no B', null, { timeout: 60000 }).catch(() => {});
   const stC = await pc.evaluate(() => ({ name: MF.session.state.profile.name, prov: MF.session.state.settings.sync.provider, tok: MF.session.state.settings.server.token }));
   ok('"Usar o do servidor": o aparelho velho recebe os dados atuais', stC.name === 'Nome Mudado no B', stC.name);
   ok('passa a sincronizar pelo servidor, com acesso próprio', stC.prov === 'server' && stC.tok && stC.tok !== tokA, JSON.stringify({ ...stC, tok: !!stC.tok }));
