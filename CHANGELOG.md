@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — v1.17.0 (branch `claude/menu-usuario`)
+## v1.17.0 — publicado em 20/12/2026
 - **Menu do usuário** no canto superior direito: um círculo com as iniciais (do nome do Perfil ou do usuário) abre um menu com a aparência (Aparelho, Horário, Dia, Noite), Meu perfil, Ocultar/mostrar valores, Fazer backup agora, Sincronização e servidor, Segurança e bloqueio automático, Todas as configurações, Verificar atualização e **Bloquear agora** (a tecla B continua funcionando).
 - A barra de cima ficou mais limpa: o botão de lua/sol e o cadeado foram para o menu.
 - Acessível: abre e fecha pelo teclado (setas, Home/End, Esc devolve o foco ao botão), fecha ao clicar fora e respeita "reduzir movimento".
