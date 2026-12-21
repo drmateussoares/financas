@@ -137,8 +137,8 @@ MF.app = (() => {
   /** auto = bloqueio automático (mantém o 'lembrar' para reabrir sem senha só se ainda válido? não: auto também exige senha). */
   async function lockNow(msg, auto) {
     closeUserMenu(false);
+    if (!auto) { await S.forget(); rememberExp = null; } // primeiro esquece o "manter conectado" (recarregar logo em seguida não reabre sem senha)
     try { await flushSave(); } catch (e) { }
-    if (!auto) { await S.forget(); rememberExp = null; }
     clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     showLogin(msg);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I+4gGOCvkVoxkp56gX022wWXq9/pFGil/kcFq4GNnQ4='; style-src 'sha256-Sx4T/DJtS+QeSTMjE7FYy9VAaD3TDZ8tioxxamqXKzo='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Om8rcmhasGcjupwVkdPBElLRczIqsQkQasQ0qNksPyI='; style-src 'sha256-Sx4T/DJtS+QeSTMjE7FYy9VAaD3TDZ8tioxxamqXKzo='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -462,7 +462,7 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'c77387ef1e9c';
+MF.BUILD = '032c5dacb4d5';
 MF.APP_VERSION = '1.21.0';
 
 /* ----------------------------- UTIL -------------------------------- */
@@ -2203,8 +2203,8 @@ MF.app = (() => {
   /** auto = bloqueio automático (mantém o 'lembrar' para reabrir sem senha só se ainda válido? não: auto também exige senha). */
   async function lockNow(msg, auto) {
     closeUserMenu(false);
+    if (!auto) { await S.forget(); rememberExp = null; } // primeiro esquece o "manter conectado" (recarregar logo em seguida não reabre sem senha)
     try { await flushSave(); } catch (e) { }
-    if (!auto) { await S.forget(); rememberExp = null; }
     clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     showLogin(msg);

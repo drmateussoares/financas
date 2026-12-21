@@ -82,7 +82,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   const v2 = await page.evaluate(() => new Promise(res => { const r = indexedDB.open('meu-financeiro'); r.onsuccess = () => { const t = r.result.transaction('kv').objectStore('kv').get('vault'); t.onsuccess = () => res(t.result); }; }));
   ok('IV novo a cada gravação', v2.box.iv !== iv1);
   // bloqueio + persistência após recarregar
-  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('text=Entrar');
+  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('.auth-form button[type=submit]:has-text("Entrar")'); // a tela de entrada de fato (não um botão "Entrar com minha conta" de outra tela)
   ok('bloquear agora → tela de login', true);
   await page.reload();
   try { await page.waitForSelector('button:has-text("Entrar")'); }
