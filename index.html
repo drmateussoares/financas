@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-1Ml7IJWp0Bspg3xhf+nH955vAvMOn4BOFmCN2+IaomM='; style-src 'sha256-Zwz8EawRW72AIdOoIBCeEAtZNxVIXJpv/wbGKzl/m3w='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-M9NtuE3SjOvFJghHsbZI18CQhyp6B1YPJliQ77570cE='; style-src 'sha256-VjdDtGuscDuvvVGleFPqF+es2Mt76JXUSmJFSOBrB+c='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -399,6 +399,19 @@ td .date-wrap .inp{min-width:6.8em}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
 @media (max-width:860px){.user-menu{left:8px;right:8px!important;width:auto}.avatar{width:32px;height:32px;font-size:12.5px}}
+
+/* ---- conta com Authenticator ---- */
+.acc-login{border:1.5px solid var(--accent);color:var(--text);background:var(--panel);white-space:normal;text-align:center;height:auto;min-height:44px;line-height:1.3;padding-top:10px;padding-bottom:10px}
+.acc-login:hover{background:var(--brand-soft)}
+.or-sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin:6px 0 2px}
+.or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--line)}
+
+.code-inp{font-variant-numeric:tabular-nums;letter-spacing:.35em;font-size:20px;text-align:center}
+.adv summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0}
+.acc-setup{display:flex;flex-direction:column;gap:10px}
+.qr-box{align-self:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);line-height:0}
+.qr-box svg{display:block;width:220px;height:220px}
+.acc-setup code.secret{display:block;font-family:ui-monospace,monospace;font-size:15px;letter-spacing:.06em;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;word-break:break-all;user-select:all}
 </style>
 </head>
 <body>
@@ -416,8 +429,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '9061116dbbfd';
-MF.APP_VERSION = '1.17.0';
+MF.BUILD = 'dc18e0821ade';
+MF.APP_VERSION = '1.18.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -542,7 +555,13 @@ MF.crypto = (() => {
     const score = bits < 40 ? 0 : bits < 55 ? 1 : bits < 70 ? 2 : bits < 90 ? 3 : 4;
     return { score, bits: Math.round(bits), label: ['muito fraca', 'fraca', 'razoável', 'forte', 'muito forte'][score] };
   }
-  return { ITER, rand, b64, unb64, deriveKey, encryptJSON, decryptJSON, sha256hex, strength };
+  /** Chave de ACESSO à conta do servidor (≠ chave do cofre): PBKDF2 com sal fixo por usuário. O servidor só vê isto, nunca a senha. */
+  async function deriveAuth(password, user) {
+    const base = await subtle().importKey('raw', enc.encode(String(password).normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+    const bits = await subtle().deriveBits({ name: 'PBKDF2', salt: enc.encode('lobeira-auth:v1:' + String(user || '').trim().toLowerCase()), iterations: ITER, hash: 'SHA-256' }, base, 256);
+    return b64(bits).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  return { ITER, rand, b64, unb64, deriveKey, deriveAuth, encryptJSON, decryptJSON, sha256hex, strength };
 })();
 
 /* ---------------------------- STORAGE ------------------------------ */
@@ -809,8 +828,8 @@ MF.session = (() => {
 MF.server = (() => {
   const cfg = () => (MF.session.state && MF.session.state.settings.server) || {};
   const paired = () => !!(cfg().url && cfg().token);
-  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000 } = {}) {
-    const c = cfg(); if (!c.url) throw new Error('Servidor não configurado.');
+  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000, base } = {}) {
+    const c = { ...cfg(), ...(base ? { url: base } : {}) }; if (!c.url) throw new Error('Servidor não configurado.');
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ctl && setTimeout(() => ctl.abort(), timeoutMs);
     let r;
     try {
@@ -830,7 +849,17 @@ MF.server = (() => {
     try { return await req('/v1/vault', { method: 'PUT', body: env, headers: etag ? { 'if-match': etag } : {} }); }
     catch (e) { if (e.status === 409) { const c = new Error('O cofre mudou em outro aparelho. Sincronize de novo.'); c.conflict = true; throw c; } throw e; }
   }
-  return { req, health, pair, extract, getVault, putVault, paired, cfg };
+  /* Conta (usuário + senha + Authenticator). A senha nunca sai do aparelho: vai só a chave de acesso derivada. */
+  const account = {
+    status: () => req('/v1/account'),
+    setup: (user, authKey, code) => req('/v1/account/setup', { method: 'POST', body: { user, authKey, code } }),
+    confirm: code => req('/v1/account/confirm', { method: 'POST', body: { code } }),
+    disable: code => req('/v1/account/disable', { method: 'POST', body: { code } }),
+  };
+  /** Aparelho novo: entra pela conta e recebe um token de aparelho (ainda sem cofre aberto). */
+  const login = (base, user, authKey, code, name) => req('/v1/login', { method: 'POST', base, token: '', body: { user, authKey, code, name } });
+  async function vaultWith(base, token) { try { return await req('/v1/vault', { base, token }); } catch (e) { if (e.status === 404) return null; throw e; } }
+  return { req, health, pair, extract, getVault, putVault, paired, cfg, account, login, vaultWith };
 })();
 
 /* ------------------------------ SYNC -------------------------------
@@ -1905,6 +1934,90 @@ MF.brand = (() => {
   return { mark, wordmark, colors: C };
 })();
 
+/* QR code (modelo 2, modo byte, correção M, versões 1 a 10) — sem bibliotecas de terceiros.
+   Usado para cadastrar a conta no app Authenticator (link otpauth://). Baseado no algoritmo de referência
+   da norma ISO/IEC 18004 (mesma organização do gerador de Project Nayuki, MIT). */
+MF.qr = (() => {
+  'use strict';
+  const RAW = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346];          // códigos totais por versão
+  const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];                // correção por bloco (nível M)
+  const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];                       // blocos (nível M)
+  const ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 255; };
+  function rsDivisor(deg) { const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1; for (let i = 0; i < deg; i++) { for (let j = 0; j < deg; j++) { r[j] = mul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; }
+  function rsRemainder(data, div) { const r = new Array(div.length).fill(0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; }
+
+  function matrix(text) {
+    const bytes = Array.from(new TextEncoder().encode(String(text)));
+    let ver = 0;
+    for (let v = 1; v <= 10; v++) { const cap = (RAW[v] - BLOCKS[v] * ECC[v]) * 8; if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= cap) { ver = v; break; } }
+    if (!ver) throw new Error('Texto longo demais para o QR code.');
+    const capBytes = RAW[ver] - BLOCKS[ver] * ECC[ver];
+    // bits: modo byte (0100) + tamanho + dados + terminador + preenchimento
+    const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    put(0, Math.min(4, capBytes * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    for (let pad = 0xec; data.length < capBytes; pad ^= 0xec ^ 0x11) data.push(pad);
+    // blocos + correção + entrelaçamento
+    const nb = BLOCKS[ver], ecl = ECC[ver], raw = RAW[ver], nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), div = rsDivisor(ecl);
+    const blocks = []; for (let i = 0, k = 0; i < nb; i++) { const dat = data.slice(k, k + shortLen - ecl + (i < nShort ? 0 : 1)); k += dat.length; const ec = rsRemainder(dat, div); if (i < nShort) dat.push(0); blocks.push(dat.concat(ec)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - ecl || j >= nShort) cw.push(b[i]); });
+    // desenho
+    const size = ver * 4 + 17, m = [...Array(size)].map(() => new Array(size).fill(false)), fn = [...Array(size)].map(() => new Array(size).fill(false));
+    const set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy; if (x >= 0 && x < size && y >= 0 && y < size) { const d = Math.max(Math.abs(dx), Math.abs(dy)); set(x, y, d !== 2 && d !== 4); } }
+    const al = ALIGN[ver], last = al.length - 1;
+    al.forEach((ax, i) => al.forEach((ay, j) => { if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }));
+    const format = mask => {
+      const d = (0 << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, bit = i => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i)); set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+      set(8, size - 8, true);
+    };
+    format(0);
+    if (ver >= 7) { let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25); const b = (ver << 12) | r; for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) === 1, a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); } }
+    let i = 0; const total = cw.length * 8;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let v = 0; v < size; v++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - v : v;
+        if (!fn[y][x] && i < total) { m[y][x] = ((cw[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; }
+      }
+    }
+    const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0, (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+    const applyMask = k => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[k](x, y)) m[y][x] = !m[y][x]; };
+    const penalty = () => {
+      let p = 0; const lines = [];
+      for (let y = 0; y < size; y++) { lines.push(m[y]); lines.push(m.map(r => r[y])); }
+      for (const ln of lines) {
+        let run = 1; for (let x = 1; x <= size; x++) { if (x < size && ln[x] === ln[x - 1]) run++; else { if (run >= 5) p += run - 2; run = 1; } }
+        const s = ln.map(v => v ? '1' : '0').join('');
+        for (const pat of ['10111010000', '00001011101']) { let k = s.indexOf(pat); while (k !== -1) { p += 40; k = s.indexOf(pat, k + 1); } }
+      }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) { const c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) p += 3; }
+      let dark = 0; m.forEach(r => r.forEach(v => { if (v) dark++; })); p += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let k = 0; k < 8; k++) { applyMask(k); format(k); const pv = penalty(); if (pv < bestP) { bestP = pv; best = k; } applyMask(k); }
+    applyMask(best); format(best);
+    return m;
+  }
+  /** SVG (preto sobre branco, com margem de 4 módulos — o padrão que os leitores esperam). */
+  function svg(text, px = 220, label = 'QR code') {
+    const { s } = MF.ui, m = matrix(text), n = m.length, q = 4;
+    let d = ''; m.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+    return s('svg', { viewBox: `0 0 ${n + 2 * q} ${n + 2 * q}`, width: px, height: px, role: 'img', 'aria-label': label, 'shape-rendering': 'crispEdges', class: 'qr' },
+      s('rect', { width: n + 2 * q, height: n + 2 * q, fill: '#ffffff' }), s('path', { d, fill: '#000000' }));
+  }
+  return { matrix, svg };
+})();
+
 /* =====================================================================
  * APP — telas de acesso, onboarding, navegação, salvamento automático,
  * desfazer, bloqueio por inatividade, backup, sincronização e atalhos.
@@ -2106,6 +2219,9 @@ MF.app = (() => {
     const ack = h('input', { type: 'checkbox' });
     const err = h('div', { class: 'auth-err', role: 'alert' });
     const step1 = h('form', { class: 'auth-form' },
+      h('button', { type: 'button', class: 'btn block acc-login', on: { click: accountLogin } }, icon('lock', 18), h('span', null, 'Já uso a Lobeira: entrar com minha conta')),
+      h('small', { class: 'muted center d-block' }, 'Usuário, senha e o código do Authenticator — seus dados chegam atualizados.'),
+      h('div', { class: 'or-sep', role: 'separator' }, h('span', null, 'ou crie um cofre novo')),
       h('h2', null, 'Bem-vindo! Vamos criar seu cofre'),
       h('p', { class: 'muted' }, 'Tudo fica criptografado neste aparelho (AES-256-GCM). A senha nunca é guardada; sem ela os dados são ilegíveis — inclusive para mim.'),
       h('label', { class: 'fld' }, h('span', null, 'Usuário'), u),
@@ -2123,6 +2239,44 @@ MF.app = (() => {
       step2(u.value.trim(), p1.value);
     });
     authShell(step1); u.focus();
+  }
+  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  /** Aparelho novo: usuário + senha + código do Authenticator → token de aparelho → cofre cifrado → abre aqui com a senha. */
+  function accountLogin() {
+    const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Usuário' });
+    const p = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': 'Senha' });
+    const c = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', placeholder: '000000', 'aria-label': 'Código do Authenticator' });
+    const url = h('input', { class: 'inp', value: MF.schema.defaults().settings.server.url, autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Endereço do servidor' });
+    try { u.value = localStorage.getItem('mf:lastUser') || ''; } catch (e) { }
+    const err = h('div', { class: 'auth-err', role: 'alert' });
+    const go = h('button', { class: 'btn primary block', type: 'submit' }, icon('lock', 18), h('span', null, 'Entrar'));
+    const f = h('form', { class: 'auth-form' }, h('h2', null, 'Entrar com minha conta'),
+      h('p', { class: 'muted' }, 'Use o mesmo usuário e senha dos outros aparelhos e o código que aparece agora no app Authenticator.'),
+      h('label', { class: 'fld' }, h('span', null, 'Usuário'), u), h('label', { class: 'fld' }, h('span', null, 'Senha'), p),
+      h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos do Authenticator'), c),
+      h('details', { class: 'adv' }, h('summary', null, 'Avançado'), h('label', { class: 'fld' }, h('span', null, 'Servidor'), url)),
+      err, go, h('button', { type: 'button', class: 'linkish', on: { click: onboarding } }, '← Voltar e criar um cofre novo'));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); err.className = 'auth-err'; err.textContent = '';
+      const user = u.value.trim(), pass = p.value, code = c.value.replace(/\D/g, ''), base = url.value.trim().replace(/\/+$/, '');
+      if (!user || !pass) return err.textContent = 'Informe usuário e senha.';
+      if (code.length !== 6) return err.textContent = 'O código do Authenticator tem 6 dígitos.';
+      go.disabled = true; err.className = 'auth-info'; err.textContent = 'Conferindo (derivando a chave, alguns segundos)…';
+      try {
+        const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pass, user), code, guessDevice());
+        err.textContent = 'Baixando seu cofre criptografado…';
+        const env = await MF.server.vaultWith(base, r.token);
+        if (!env) throw new Error('Você entrou, mas ainda não há cofre no servidor. No aparelho principal, ative "Sincronizar pelo servidor".');
+        let state; try { state = await S.openEnvelope(env, pass); } catch (x) { throw new Error('A conta conferiu, mas esta senha não abre o cofre do servidor (ele foi criptografado com outra senha?).'); }
+        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() };
+        state.settings.sync = { ...(state.settings.sync || {}), enabled: true, provider: 'server', auto: true, salt: env.salt, etag: env.etag || null, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
+        err.textContent = 'Abrindo o cofre neste aparelho…';
+        await S.create(user, pass, state); p.value = '';
+        try { localStorage.setItem('mf:lastUser', user); } catch (x) { }
+        enter(); toast('Pronto: você entrou e seus dados estão atualizados.', 'ok', 6000);
+      } catch (x) { err.className = 'auth-err'; err.textContent = x.message; go.disabled = false; c.value = ''; }
+    });
+    authShell(f); (u.value ? p : u).focus();
   }
   function step2(user, pass) {
     const err = h('div', { class: 'auth-err', role: 'alert' });
@@ -3332,6 +3486,7 @@ MF.app = (() => {
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
+    root.appendChild(accountCard(s));
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
@@ -3359,7 +3514,7 @@ MF.app = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Nome do(a) parceiro(a)'), UI.input('text', s.profile.partnerName, v => M('Perfil: parceiro', x => { x.profile.partnerName = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
-    root.appendChild(card('Usar no iPhone como app', h('ol', { class: 'steps' }, ['Abra o endereço do site no Safari do iPhone (ex.: https://seu-site.netlify.app).', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone "Finanças". Ele roda em tela cheia e funciona offline.', 'Importante: o app da Tela de Início tem armazenamento separado do Safari. Faça o primeiro acesso (criar conta / conectar sincronização) já pelo ícone.', 'Ative a sincronização acima para ver no iPhone o que lançou no computador e vice-versa.'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Usar no iPhone ou iPad como app', h('ol', { class: 'steps' }, ['Abra drmateussoares.github.io/financas no Safari.', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone da Lobeira. Se a entrada com Authenticator estiver ativa, toque em "Entrar com minha conta" e use usuário, senha e o código: seus dados chegam atualizados.', 'Atenção: apagar o ícone da Tela de Início apaga os dados guardados naquele aparelho. Com a conta ativa, basta entrar de novo; sem ela, faça um backup antes.'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
   };
@@ -3368,7 +3523,7 @@ MF.app = (() => {
     const ok = await UI.modal('Trocar senha', h('div', null, h('label', { class: 'fld' }, h('span', null, 'Senha atual'), a), h('label', { class: 'fld' }, h('span', null, 'Nova senha (mín. 10)'), b), h('label', { class: 'fld' }, h('span', null, 'Confirme'), c),
       note('Tudo é recriptografado com a nova senha. Backups antigos continuam com a senha antiga. Com sincronização, use a nova senha também no outro aparelho.')), [{ label: 'Cancelar', value: false }, { label: 'Trocar', cls: 'primary', value: true, validate: () => { if (b.value !== c.value) { UI.toast('As senhas novas não conferem.', 'err'); return false; } if (MF.crypto.strength(b.value).score < 2) { UI.toast('Nova senha fraca.', 'err'); return false; } return true; } }]);
     if (!ok) return;
-    try { await MF.app.flushSave(); await MF.session.changePassword(a.value, b.value); M('Senha alterada (dados recriptografados)', () => { }); UI.toast('Senha alterada e dados recriptografados.'); if (S().settings.sync.enabled) MF.app.syncNow(false); }
+    try { await MF.app.flushSave(); await MF.session.changePassword(a.value, b.value); M('Senha alterada (dados recriptografados)', () => { }); UI.toast('Senha alterada e dados recriptografados.'); if (S().settings.sync.enabled) MF.app.syncNow(false); if ((S().settings.server || {}).token) UI.alertBox('Senha alterada', 'Se você usa a entrada com Authenticator, vá em Configurações → Conta e acesso com Authenticator → "Refazer" para cadastrar a senha nova.'); }
     catch (e) { UI.alertBox('Não foi possível trocar', e.message); }
   }
   async function wipeAll() {
@@ -3387,7 +3542,7 @@ MF.app = (() => {
       h('p', { class: 'muted' }, `Endereço: ${sv.url || '—'}`), status,
       h('div', { class: 'btns' }, btn('Testar conexão', test, '', 'refresh'),
         paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
-          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', useServerSync, '', 'cloud'),
+          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', () => useServerSync(), '', 'cloud'),
           btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
           : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
       formula('Como funciona e é seguro?', [
@@ -3395,6 +3550,68 @@ MF.app = (() => {
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
         'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  /* -------------- CONTA: entrar em aparelho novo com usuário + senha + Authenticator -------------- */
+  const lastUser = () => { try { return localStorage.getItem('mf:lastUser') || ''; } catch (e) { return ''; } };
+  function accountCard(s) {
+    const paired = !!(s.settings.server || {}).token;
+    const box = h('div', null, h('p', { class: 'muted' }, paired ? 'Consultando o servidor…' : 'Pareie este aparelho com o servidor (cartão acima) para ativar.'));
+    if (paired) MF.server.account.status().then(r => UI.put(UI.clear(box), r.enabled
+      ? [h('p', null, `✓ Ativa desde ${new Date(r.since).toLocaleString('pt-BR')}. Em qualquer aparelho novo: abra o site no Safari, adicione à Tela de Início e toque em "Entrar com minha conta".`),
+        h('div', { class: 'btns' }, btn('Refazer (novo celular ou nova senha)', () => setupAccount(true), '', 'refresh'), btn('Desativar', disableAccount, 'ghost danger', 'trash'))]
+      : [h('p', null, 'Ainda não ativada. Ativando, um aparelho novo entra só com usuário, senha e o código do app Authenticator — e já chega com tudo atualizado, sem backup nem arquivo.'),
+        h('div', { class: 'btns' }, btn('Ativar entrada com Authenticator', () => setupAccount(false), 'primary', 'lock'))]))
+      .catch(e => UI.put(UI.clear(box), h('p', { class: 'muted' }, e.status === 404 ? 'O servidor ainda não tem essa função: atualize-o (sudo mfin-atualizar no terminal do Lightsail).' : 'Não foi possível consultar o servidor: ' + e.message)));
+    return card('Conta e acesso com Authenticator', [box, formula('Como funciona e é seguro?', [
+      'Para entrar num aparelho novo são precisos três fatores juntos: o usuário, a senha e o código de 6 dígitos que muda a cada 30 segundos no app Authenticator do seu celular.',
+      'A senha nunca sai do aparelho. Dela o aparelho deriva uma "chave de acesso" (PBKDF2, 600 mil iterações) diferente da chave que abre o cofre; o servidor guarda só uma impressão (hash) dessa chave de acesso.',
+      'Conferidos os três, o servidor entrega o cofre AINDA CRIPTOGRAFADO; ele só abre no aparelho, com a sua senha. Quem invadisse o servidor não leria nada.',
+      'Cinco erros seguidos bloqueiam a entrada por 15 minutos (o tempo dobra a cada nova série de erros). Cada código vale uma vez só.',
+      'Trocou a senha ou o celular do Authenticator? Use "Refazer" (pede o código atual).'])], { icon: 'lock' });
+  }
+  async function askCode(title, text) {
+    const i = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', 'aria-label': 'Código de 6 dígitos', placeholder: '000000' });
+    const ok = await UI.modal(title, h('div', null, h('p', null, text), h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos do Authenticator'), i)), [{ label: 'Cancelar', value: false }, { label: 'Confirmar', value: true, cls: 'primary' }]);
+    return ok ? i.value.replace(/\D/g, '') : null;
+  }
+  async function setupAccount(redo) {
+    try {
+      const S0 = MF.session; let sy = S().settings.sync;
+      if (!(sy.enabled && sy.provider === 'server')) {
+        if (!(await UI.confirmBox('Para entrar de outro aparelho, o cofre precisa estar no servidor. Este aparelho vai passar a sincronizar pelo servidor (cofre sempre criptografado). Continuar?', { ok: 'Continuar' }))) return;
+        await useServerSync(true); sy = S().settings.sync; if (!(sy.enabled && sy.provider === 'server')) return;
+      }
+      const user = lastUser() || (await UI.form('Seu usuário', [{ key: 'u', label: 'Usuário (o mesmo do login)', required: true }]) || {}).u; if (!user) return;
+      const pw = await UI.askPassword('Confirme sua senha', `A entrada pela conta usa o usuário "${user}" e a mesma senha do cofre. A senha não sai deste aparelho.`); if (!pw) return;
+      await S0.verifyPassword(pw);
+      const code = redo ? await askCode('Código atual', 'Para refazer, informe o código que aparece agora no Authenticator (o cadastro atual).') : undefined; if (redo && !code) return;
+      const r = await MF.server.account.setup(user, await MF.crypto.deriveAuth(pw, user), code);
+      const pretty = r.secret.match(/.{1,4}/g).join(' ');
+      for (;;) {
+        const i = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', 'aria-label': 'Código de 6 dígitos', placeholder: '000000' });
+        const ok = await UI.modal('Cadastrar no app Authenticator', h('div', { class: 'acc-setup' },
+          h('div', { class: 'qr-box' }, MF.qr.svg(r.uri, 220, 'QR code para o app Authenticator')),
+          h('ol', { class: 'steps' },
+            h('li', null, 'No celular, abra o app Authenticator (o mesmo que você usa no Metabolic).'),
+            h('li', null, 'Toque em ', h('b', null, '+'), ' e escolha ', h('b', null, 'Ler código QR'), '. Aponte a câmera para o quadrado acima.'),
+            h('li', null, 'Vai aparecer ', h('b', null, 'Lobeira (' + user + ')'), ' com um número de 6 dígitos. Digite-o abaixo.')),
+          h('small', { class: 'muted d-block' }, 'Sem câmera? No Authenticator, escolha "Inserir chave de configuração" e digite: '), h('code', { class: 'secret' }, pretty),
+          h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos'), i)),
+          [{ label: 'Cancelar', value: false }, { label: 'Confirmar', value: true, cls: 'primary' }]);
+        if (!ok) return UI.toast(redo ? 'Nada mudou: o cadastro anterior continua valendo.' : 'Cadastro cancelado.', 'info');
+        try { await MF.server.account.confirm(i.value.replace(/\D/g, '')); break; }
+        catch (e) { await UI.alertBox('Código não confere', e.message + ' Espere o número trocar no Authenticator e tente o novo.'); }
+      }
+      MF.app.render();
+      UI.alertBox('Pronto! Entrada com Authenticator ativada', h('div', null,
+        h('p', null, 'Num aparelho novo (ou depois de apagar e reinstalar o ícone):'),
+        h('ol', { class: 'steps' }, h('li', null, 'Abra o site no Safari e adicione à Tela de Início.'), h('li', null, 'Abra pelo ícone e toque em "Entrar com minha conta".'), h('li', null, `Digite o usuário (${user}), a senha e o código do Authenticator.`)),
+        h('p', { class: 'muted' }, 'Seus dados chegam atualizados. O backup em arquivo continua disponível, mas passa a ser opcional.')));
+    } catch (e) { UI.alertBox('Não foi possível ativar', e.message); }
+  }
+  async function disableAccount() {
+    const code = await askCode('Desativar a entrada com Authenticator', 'Aparelhos que já estão conectados continuam funcionando; só deixa de ser possível entrar em aparelhos novos pela conta.'); if (!code) return;
+    try { await MF.server.account.disable(code); UI.toast('Entrada com Authenticator desativada.'); MF.app.render(); } catch (e) { UI.alertBox('Não foi possível desativar', e.message); }
   }
   /* -------------------- BANCOS (Open Finance — piloto) -------------------- */
   function bankCard(s) {
@@ -3432,7 +3649,7 @@ MF.app = (() => {
     UI.toast('Aparelho despareado.');
   }
   /** Passa a sincronizar pelo servidor. Se já houver cofre lá (outro aparelho), oferece recebê-lo; nunca sobrescreve sem perguntar. */
-  async function useServerSync() {
+  async function useServerSync(quiet) {
     const S0 = MF.session; let pw = null;
     try {
       await MF.app.flushSave();
@@ -3453,7 +3670,7 @@ MF.app = (() => {
       if (!S0.syncKey || !S().settings.sync.salt) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
       M('Sincronização pelo servidor ativada', x => { x.settings.sync = { ...x.settings.sync, enabled: true, provider: 'server', salt, auto: true, etag: null, lastSyncAt: null, lastRemoteUpdatedAt: null }; }, { volatile: true });
       await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render();
-      UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
+      if (!quiet) UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
     } catch (e) { UI.alertBox('Erro na sincronização pelo servidor', e.message); }
   }
   async function useGistSync() {

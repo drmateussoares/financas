@@ -377,3 +377,16 @@ td .date-wrap .inp{min-width:6.8em}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
 @media (max-width:860px){.user-menu{left:8px;right:8px!important;width:auto}.avatar{width:32px;height:32px;font-size:12.5px}}
+
+/* ---- conta com Authenticator ---- */
+.acc-login{border:1.5px solid var(--accent);color:var(--text);background:var(--panel);white-space:normal;text-align:center;height:auto;min-height:44px;line-height:1.3;padding-top:10px;padding-bottom:10px}
+.acc-login:hover{background:var(--brand-soft)}
+.or-sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin:6px 0 2px}
+.or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--line)}
+
+.code-inp{font-variant-numeric:tabular-nums;letter-spacing:.35em;font-size:20px;text-align:center}
+.adv summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0}
+.acc-setup{display:flex;flex-direction:column;gap:10px}
+.qr-box{align-self:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);line-height:0}
+.qr-box svg{display:block;width:220px;height:220px}
+.acc-setup code.secret{display:block;font-family:ui-monospace,monospace;font-size:15px;letter-spacing:.06em;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;word-break:break-all;user-select:all}

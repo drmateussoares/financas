@@ -29,6 +29,7 @@ jobs:
           node tests/pdf.test.mjs
           node server/test.mjs
           node server/bank.test.mjs
+          node server/account.test.mjs
       - name: Testes de navegador
         run: |
           npm i --no-save playwright@1
@@ -41,6 +42,7 @@ jobs:
           node tests/e2e-simulador.test.js
           node tests/e2e-datas.test.js
           node tests/e2e-tema.test.js
+          node tests/e2e-conta.test.js
           node tests/e2e-mercado.test.js
           node tests/e2e-servidor.test.js
           node tests/e2e-bancos.test.js

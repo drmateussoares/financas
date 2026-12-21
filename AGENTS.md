@@ -23,3 +23,4 @@ Correções de dados do usuário **não** passam pelo repositório: o agente ger
 - Nunca grave no repositório a chave da IA nem tokens de aparelho. A chave fica em `/etc/mfin/env` (600) no servidor, gravada pelo dono com `sudo mfin-chave`.
 - Open Finance (piloto): credenciais da Pluggy só em `/etc/mfin/env` (gravadas pelo dono com `sudo mfin-pluggy`). Só leitura — nunca usar rotas de pagamento/transferência. Remover dados pessoais no servidor (`server/bank.mjs` → `scrub`) e não gravar dados bancários em disco.
 - O servidor nunca recebe a senha do cofre: só o cofre já cifrado e, para leitura por IA, o arquivo enviado (não é gravado).
+- Conta com Authenticator (`server/account.mjs`): o aparelho envia só a chave de ACESSO derivada da senha (PBKDF2, sal `lobeira-auth:v1:<usuário>`), nunca a senha; o servidor guarda hash scrypt + segredo TOTP em `account.json` (600). Não reduzir iterações, tolerância do TOTP (±1 passo), uso único do código nem o bloqueio progressivo.

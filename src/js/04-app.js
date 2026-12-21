@@ -199,6 +199,9 @@ MF.app = (() => {
     const ack = h('input', { type: 'checkbox' });
     const err = h('div', { class: 'auth-err', role: 'alert' });
     const step1 = h('form', { class: 'auth-form' },
+      h('button', { type: 'button', class: 'btn block acc-login', on: { click: accountLogin } }, icon('lock', 18), h('span', null, 'Já uso a Lobeira: entrar com minha conta')),
+      h('small', { class: 'muted center d-block' }, 'Usuário, senha e o código do Authenticator — seus dados chegam atualizados.'),
+      h('div', { class: 'or-sep', role: 'separator' }, h('span', null, 'ou crie um cofre novo')),
       h('h2', null, 'Bem-vindo! Vamos criar seu cofre'),
       h('p', { class: 'muted' }, 'Tudo fica criptografado neste aparelho (AES-256-GCM). A senha nunca é guardada; sem ela os dados são ilegíveis — inclusive para mim.'),
       h('label', { class: 'fld' }, h('span', null, 'Usuário'), u),
@@ -216,6 +219,44 @@ MF.app = (() => {
       step2(u.value.trim(), p1.value);
     });
     authShell(step1); u.focus();
+  }
+  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  /** Aparelho novo: usuário + senha + código do Authenticator → token de aparelho → cofre cifrado → abre aqui com a senha. */
+  function accountLogin() {
+    const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Usuário' });
+    const p = h('input', { class: 'inp', type: 'password', autocomplete: 'current-password', 'aria-label': 'Senha' });
+    const c = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', placeholder: '000000', 'aria-label': 'Código do Authenticator' });
+    const url = h('input', { class: 'inp', value: MF.schema.defaults().settings.server.url, autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Endereço do servidor' });
+    try { u.value = localStorage.getItem('mf:lastUser') || ''; } catch (e) { }
+    const err = h('div', { class: 'auth-err', role: 'alert' });
+    const go = h('button', { class: 'btn primary block', type: 'submit' }, icon('lock', 18), h('span', null, 'Entrar'));
+    const f = h('form', { class: 'auth-form' }, h('h2', null, 'Entrar com minha conta'),
+      h('p', { class: 'muted' }, 'Use o mesmo usuário e senha dos outros aparelhos e o código que aparece agora no app Authenticator.'),
+      h('label', { class: 'fld' }, h('span', null, 'Usuário'), u), h('label', { class: 'fld' }, h('span', null, 'Senha'), p),
+      h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos do Authenticator'), c),
+      h('details', { class: 'adv' }, h('summary', null, 'Avançado'), h('label', { class: 'fld' }, h('span', null, 'Servidor'), url)),
+      err, go, h('button', { type: 'button', class: 'linkish', on: { click: onboarding } }, '← Voltar e criar um cofre novo'));
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); err.className = 'auth-err'; err.textContent = '';
+      const user = u.value.trim(), pass = p.value, code = c.value.replace(/\D/g, ''), base = url.value.trim().replace(/\/+$/, '');
+      if (!user || !pass) return err.textContent = 'Informe usuário e senha.';
+      if (code.length !== 6) return err.textContent = 'O código do Authenticator tem 6 dígitos.';
+      go.disabled = true; err.className = 'auth-info'; err.textContent = 'Conferindo (derivando a chave, alguns segundos)…';
+      try {
+        const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pass, user), code, guessDevice());
+        err.textContent = 'Baixando seu cofre criptografado…';
+        const env = await MF.server.vaultWith(base, r.token);
+        if (!env) throw new Error('Você entrou, mas ainda não há cofre no servidor. No aparelho principal, ative "Sincronizar pelo servidor".');
+        let state; try { state = await S.openEnvelope(env, pass); } catch (x) { throw new Error('A conta conferiu, mas esta senha não abre o cofre do servidor (ele foi criptografado com outra senha?).'); }
+        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() };
+        state.settings.sync = { ...(state.settings.sync || {}), enabled: true, provider: 'server', auto: true, salt: env.salt, etag: env.etag || null, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
+        err.textContent = 'Abrindo o cofre neste aparelho…';
+        await S.create(user, pass, state); p.value = '';
+        try { localStorage.setItem('mf:lastUser', user); } catch (x) { }
+        enter(); toast('Pronto: você entrou e seus dados estão atualizados.', 'ok', 6000);
+      } catch (x) { err.className = 'auth-err'; err.textContent = x.message; go.disabled = false; c.value = ''; }
+    });
+    authShell(f); (u.value ? p : u).focus();
   }
   function step2(user, pass) {
     const err = h('div', { class: 'auth-err', role: 'alert' });

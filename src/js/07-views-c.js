@@ -221,6 +221,7 @@
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Lembrar de fazer backup a cada (dias)'), UI.input('int', st.backupReminderDays, setS('backupReminderDays', 'lembrete de backup')))),
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
+    root.appendChild(accountCard(s));
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
@@ -248,7 +249,7 @@
       h('label', { class: 'fld' }, h('span', null, 'Nome do(a) parceiro(a)'), UI.input('text', s.profile.partnerName, v => M('Perfil: parceiro', x => { x.profile.partnerName = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
-    root.appendChild(card('Usar no iPhone como app', h('ol', { class: 'steps' }, ['Abra o endereço do site no Safari do iPhone (ex.: https://seu-site.netlify.app).', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone "Finanças". Ele roda em tela cheia e funciona offline.', 'Importante: o app da Tela de Início tem armazenamento separado do Safari. Faça o primeiro acesso (criar conta / conectar sincronização) já pelo ícone.', 'Ative a sincronização acima para ver no iPhone o que lançou no computador e vice-versa.'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Usar no iPhone ou iPad como app', h('ol', { class: 'steps' }, ['Abra drmateussoares.github.io/financas no Safari.', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone da Lobeira. Se a entrada com Authenticator estiver ativa, toque em "Entrar com minha conta" e use usuário, senha e o código: seus dados chegam atualizados.', 'Atenção: apagar o ícone da Tela de Início apaga os dados guardados naquele aparelho. Com a conta ativa, basta entrar de novo; sem ela, faça um backup antes.'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
   };
@@ -257,7 +258,7 @@
     const ok = await UI.modal('Trocar senha', h('div', null, h('label', { class: 'fld' }, h('span', null, 'Senha atual'), a), h('label', { class: 'fld' }, h('span', null, 'Nova senha (mín. 10)'), b), h('label', { class: 'fld' }, h('span', null, 'Confirme'), c),
       note('Tudo é recriptografado com a nova senha. Backups antigos continuam com a senha antiga. Com sincronização, use a nova senha também no outro aparelho.')), [{ label: 'Cancelar', value: false }, { label: 'Trocar', cls: 'primary', value: true, validate: () => { if (b.value !== c.value) { UI.toast('As senhas novas não conferem.', 'err'); return false; } if (MF.crypto.strength(b.value).score < 2) { UI.toast('Nova senha fraca.', 'err'); return false; } return true; } }]);
     if (!ok) return;
-    try { await MF.app.flushSave(); await MF.session.changePassword(a.value, b.value); M('Senha alterada (dados recriptografados)', () => { }); UI.toast('Senha alterada e dados recriptografados.'); if (S().settings.sync.enabled) MF.app.syncNow(false); }
+    try { await MF.app.flushSave(); await MF.session.changePassword(a.value, b.value); M('Senha alterada (dados recriptografados)', () => { }); UI.toast('Senha alterada e dados recriptografados.'); if (S().settings.sync.enabled) MF.app.syncNow(false); if ((S().settings.server || {}).token) UI.alertBox('Senha alterada', 'Se você usa a entrada com Authenticator, vá em Configurações → Conta e acesso com Authenticator → "Refazer" para cadastrar a senha nova.'); }
     catch (e) { UI.alertBox('Não foi possível trocar', e.message); }
   }
   async function wipeAll() {
@@ -276,7 +277,7 @@
       h('p', { class: 'muted' }, `Endereço: ${sv.url || '—'}`), status,
       h('div', { class: 'btns' }, btn('Testar conexão', test, '', 'refresh'),
         paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
-          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', useServerSync, '', 'cloud'),
+          sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', () => useServerSync(), '', 'cloud'),
           btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
           : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
       formula('Como funciona e é seguro?', [
@@ -284,6 +285,68 @@
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
         'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+  }
+  /* -------------- CONTA: entrar em aparelho novo com usuário + senha + Authenticator -------------- */
+  const lastUser = () => { try { return localStorage.getItem('mf:lastUser') || ''; } catch (e) { return ''; } };
+  function accountCard(s) {
+    const paired = !!(s.settings.server || {}).token;
+    const box = h('div', null, h('p', { class: 'muted' }, paired ? 'Consultando o servidor…' : 'Pareie este aparelho com o servidor (cartão acima) para ativar.'));
+    if (paired) MF.server.account.status().then(r => UI.put(UI.clear(box), r.enabled
+      ? [h('p', null, `✓ Ativa desde ${new Date(r.since).toLocaleString('pt-BR')}. Em qualquer aparelho novo: abra o site no Safari, adicione à Tela de Início e toque em "Entrar com minha conta".`),
+        h('div', { class: 'btns' }, btn('Refazer (novo celular ou nova senha)', () => setupAccount(true), '', 'refresh'), btn('Desativar', disableAccount, 'ghost danger', 'trash'))]
+      : [h('p', null, 'Ainda não ativada. Ativando, um aparelho novo entra só com usuário, senha e o código do app Authenticator — e já chega com tudo atualizado, sem backup nem arquivo.'),
+        h('div', { class: 'btns' }, btn('Ativar entrada com Authenticator', () => setupAccount(false), 'primary', 'lock'))]))
+      .catch(e => UI.put(UI.clear(box), h('p', { class: 'muted' }, e.status === 404 ? 'O servidor ainda não tem essa função: atualize-o (sudo mfin-atualizar no terminal do Lightsail).' : 'Não foi possível consultar o servidor: ' + e.message)));
+    return card('Conta e acesso com Authenticator', [box, formula('Como funciona e é seguro?', [
+      'Para entrar num aparelho novo são precisos três fatores juntos: o usuário, a senha e o código de 6 dígitos que muda a cada 30 segundos no app Authenticator do seu celular.',
+      'A senha nunca sai do aparelho. Dela o aparelho deriva uma "chave de acesso" (PBKDF2, 600 mil iterações) diferente da chave que abre o cofre; o servidor guarda só uma impressão (hash) dessa chave de acesso.',
+      'Conferidos os três, o servidor entrega o cofre AINDA CRIPTOGRAFADO; ele só abre no aparelho, com a sua senha. Quem invadisse o servidor não leria nada.',
+      'Cinco erros seguidos bloqueiam a entrada por 15 minutos (o tempo dobra a cada nova série de erros). Cada código vale uma vez só.',
+      'Trocou a senha ou o celular do Authenticator? Use "Refazer" (pede o código atual).'])], { icon: 'lock' });
+  }
+  async function askCode(title, text) {
+    const i = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', 'aria-label': 'Código de 6 dígitos', placeholder: '000000' });
+    const ok = await UI.modal(title, h('div', null, h('p', null, text), h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos do Authenticator'), i)), [{ label: 'Cancelar', value: false }, { label: 'Confirmar', value: true, cls: 'primary' }]);
+    return ok ? i.value.replace(/\D/g, '') : null;
+  }
+  async function setupAccount(redo) {
+    try {
+      const S0 = MF.session; let sy = S().settings.sync;
+      if (!(sy.enabled && sy.provider === 'server')) {
+        if (!(await UI.confirmBox('Para entrar de outro aparelho, o cofre precisa estar no servidor. Este aparelho vai passar a sincronizar pelo servidor (cofre sempre criptografado). Continuar?', { ok: 'Continuar' }))) return;
+        await useServerSync(true); sy = S().settings.sync; if (!(sy.enabled && sy.provider === 'server')) return;
+      }
+      const user = lastUser() || (await UI.form('Seu usuário', [{ key: 'u', label: 'Usuário (o mesmo do login)', required: true }]) || {}).u; if (!user) return;
+      const pw = await UI.askPassword('Confirme sua senha', `A entrada pela conta usa o usuário "${user}" e a mesma senha do cofre. A senha não sai deste aparelho.`); if (!pw) return;
+      await S0.verifyPassword(pw);
+      const code = redo ? await askCode('Código atual', 'Para refazer, informe o código que aparece agora no Authenticator (o cadastro atual).') : undefined; if (redo && !code) return;
+      const r = await MF.server.account.setup(user, await MF.crypto.deriveAuth(pw, user), code);
+      const pretty = r.secret.match(/.{1,4}/g).join(' ');
+      for (;;) {
+        const i = h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', 'aria-label': 'Código de 6 dígitos', placeholder: '000000' });
+        const ok = await UI.modal('Cadastrar no app Authenticator', h('div', { class: 'acc-setup' },
+          h('div', { class: 'qr-box' }, MF.qr.svg(r.uri, 220, 'QR code para o app Authenticator')),
+          h('ol', { class: 'steps' },
+            h('li', null, 'No celular, abra o app Authenticator (o mesmo que você usa no Metabolic).'),
+            h('li', null, 'Toque em ', h('b', null, '+'), ' e escolha ', h('b', null, 'Ler código QR'), '. Aponte a câmera para o quadrado acima.'),
+            h('li', null, 'Vai aparecer ', h('b', null, 'Lobeira (' + user + ')'), ' com um número de 6 dígitos. Digite-o abaixo.')),
+          h('small', { class: 'muted d-block' }, 'Sem câmera? No Authenticator, escolha "Inserir chave de configuração" e digite: '), h('code', { class: 'secret' }, pretty),
+          h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos'), i)),
+          [{ label: 'Cancelar', value: false }, { label: 'Confirmar', value: true, cls: 'primary' }]);
+        if (!ok) return UI.toast(redo ? 'Nada mudou: o cadastro anterior continua valendo.' : 'Cadastro cancelado.', 'info');
+        try { await MF.server.account.confirm(i.value.replace(/\D/g, '')); break; }
+        catch (e) { await UI.alertBox('Código não confere', e.message + ' Espere o número trocar no Authenticator e tente o novo.'); }
+      }
+      MF.app.render();
+      UI.alertBox('Pronto! Entrada com Authenticator ativada', h('div', null,
+        h('p', null, 'Num aparelho novo (ou depois de apagar e reinstalar o ícone):'),
+        h('ol', { class: 'steps' }, h('li', null, 'Abra o site no Safari e adicione à Tela de Início.'), h('li', null, 'Abra pelo ícone e toque em "Entrar com minha conta".'), h('li', null, `Digite o usuário (${user}), a senha e o código do Authenticator.`)),
+        h('p', { class: 'muted' }, 'Seus dados chegam atualizados. O backup em arquivo continua disponível, mas passa a ser opcional.')));
+    } catch (e) { UI.alertBox('Não foi possível ativar', e.message); }
+  }
+  async function disableAccount() {
+    const code = await askCode('Desativar a entrada com Authenticator', 'Aparelhos que já estão conectados continuam funcionando; só deixa de ser possível entrar em aparelhos novos pela conta.'); if (!code) return;
+    try { await MF.server.account.disable(code); UI.toast('Entrada com Authenticator desativada.'); MF.app.render(); } catch (e) { UI.alertBox('Não foi possível desativar', e.message); }
   }
   /* -------------------- BANCOS (Open Finance — piloto) -------------------- */
   function bankCard(s) {
@@ -321,7 +384,7 @@
     UI.toast('Aparelho despareado.');
   }
   /** Passa a sincronizar pelo servidor. Se já houver cofre lá (outro aparelho), oferece recebê-lo; nunca sobrescreve sem perguntar. */
-  async function useServerSync() {
+  async function useServerSync(quiet) {
     const S0 = MF.session; let pw = null;
     try {
       await MF.app.flushSave();
@@ -342,7 +405,7 @@
       if (!S0.syncKey || !S().settings.sync.salt) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
       M('Sincronização pelo servidor ativada', x => { x.settings.sync = { ...x.settings.sync, enabled: true, provider: 'server', salt, auto: true, etag: null, lastSyncAt: null, lastRemoteUpdatedAt: null }; }, { volatile: true });
       await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render();
-      UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
+      if (!quiet) UI.toast('Cofre enviado ao servidor (criptografado). Nos outros aparelhos: pareie e toque em "Sincronizar pelo servidor".', 'ok', 9000);
     } catch (e) { UI.alertBox('Erro na sincronização pelo servidor', e.message); }
   }
   async function useGistSync() {

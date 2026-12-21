@@ -6,6 +6,8 @@
 //   • POST /v1/extract   — recebe um PDF/imagem, pede à IA os dados estruturados e devolve o JSON.
 //                          O arquivo NÃO é gravado em disco; o log não guarda conteúdo.
 //   • GET/PUT /v1/vault  — guarda o cofre JÁ CRIPTOGRAFADO no aparelho (o servidor não tem a senha)
+//   • /v1/account (status), /v1/account/setup, /v1/account/confirm, /v1/account/disable — conta com Authenticator
+//   • POST /v1/login     — aparelho novo entra com usuário + chave de acesso (derivada da senha) + código do Authenticator
 //   • GET /health
 //
 // Configuração por variáveis de ambiente (arquivo /etc/mfin/env, permissão 600):
@@ -17,6 +19,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EXTRACT_TOOL, PROMPT, sanitize, checkResult } from './extract-schema.mjs';
 import { createBank, parseItems } from './bank.mjs';
+import { createAccount } from './account.mjs';
+
+let VERSION = '0.3.0'; try { VERSION = (await fs.readFile(new URL('./VERSION', import.meta.url), 'utf8')).trim(); } catch {}
 
 export function createApp(cfg = {}) {
   const C = {
@@ -29,6 +34,7 @@ export function createApp(cfg = {}) {
     maxBytes: cfg.maxBytes || 12 * 1024 * 1024, // corpo JSON com o arquivo em base64
     extractPerHour: cfg.extractPerHour || 60,
     bankPerHour: cfg.bankPerHour || 20,
+    loginPerHour: cfg.loginPerHour || 20,
     log: cfg.log || ((...a) => console.log(new Date().toISOString(), ...a)),
   };
   // Open Finance (piloto): credenciais da Pluggy só no /etc/mfin/env
@@ -55,13 +61,22 @@ export function createApp(cfg = {}) {
     if ((db.setupTries || 0) >= 10) return [429, { error: 'Muitas tentativas. Gere um novo código no servidor (mfin-codigo).' }];
     const code = String(body.code || '').replace(/\s|-/g, '').toUpperCase();
     if (!code || sha(code) !== db.setupHash) { db.setupTries = (db.setupTries || 0) + 1; await writeJSON('devices.json', db); return [401, { error: 'Código inválido.' }]; }
-    const token = crypto.randomBytes(32).toString('base64url');
-    const dev = { id: crypto.randomUUID(), name: String(body.name || 'aparelho').slice(0, 60), tokenHash: sha(token), createdAt: new Date().toISOString() };
-    db.devices = [...(db.devices || []), dev].slice(-10); db.setupTries = 0;
+    const { token, dev } = newDevice(db, body.name); db.setupTries = 0;
     if (db.devices.length >= (db.maxDevices || 5)) delete db.setupHash; // fecha o pareamento ao atingir o limite
     await writeJSON('devices.json', db);
     return [200, { token, device: { id: dev.id, name: dev.name } }];
   }
+  function newDevice(db, name) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    const dev = { id: crypto.randomUUID(), name: String(name || 'aparelho').slice(0, 60), tokenHash: sha(token), createdAt: new Date().toISOString() };
+    db.devices = [...(db.devices || []), dev].slice(-10); return { token, dev };
+  }
+  /* ---------------- conta (usuário + senha + Authenticator) ---------------- */
+  const account = createAccount({
+    store: { read: () => readJSON('account.json', null), write: v => writeJSON('account.json', v) },
+    issueDevice: async name => { const db = await readJSON('devices.json', { devices: [] }); const { token, dev } = newDevice(db, name); await writeJSON('devices.json', db); return { token, device: { id: dev.id, name: dev.name } }; },
+    now: cfg.now,
+  });
 
   /* ---------------- limite de uso por aparelho ---------------- */
   const hits = new Map();
@@ -131,9 +146,16 @@ export function createApp(cfg = {}) {
       cors(res);
       if (req.headers.origin && req.headers.origin !== C.origin) { code = 403; return send(res, 403, { error: 'Origem não permitida.' }); }
       if (req.method === 'OPTIONS') { code = 204; res.writeHead(204); return res.end(); }
-      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured() }); }
+      if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured(), login: true, version: VERSION }); }
       if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + (req.socket.remoteAddress || ''), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/login' && req.method === 'POST') { if (limited('login:' + (req.socket.remoteAddress || ''), C.loginPerHour)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); } const [c, o] = await account.login(await readBody(req)); code = c; return send(res, c, o); }
       const dev = await auth(req); if (!dev) { code = 401; return send(res, 401, { error: 'Aparelho não pareado.' }); }
+      if (url.pathname === '/v1/account' && req.method === 'GET') { code = 200; return send(res, 200, await account.status()); }
+      if (url.pathname.startsWith('/v1/account/') && req.method === 'POST') {
+        if (limited('acc:' + dev.id, 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); }
+        const fn = { '/v1/account/setup': account.setup, '/v1/account/confirm': account.confirm, '/v1/account/disable': account.disable }[url.pathname];
+        if (fn) { const [c, o] = await fn(await readBody(req)); code = c; return send(res, c, o); }
+      }
       if (url.pathname === '/v1/extract' && req.method === 'POST') { if (limited('x:' + dev.id, C.extractPerHour)) { code = 429; return send(res, 429, { error: 'Limite de leituras por hora atingido.' }); } const [c, o] = await extract(await readBody(req)); code = c; return send(res, c, o); }
       if (url.pathname === '/v1/bank' && req.method === 'GET') {
         if (!bank.configured()) { code = 503; return send(res, 503, { error: 'Open Finance não configurado no servidor (sudo mfin-pluggy).' }); }

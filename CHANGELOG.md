@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado — v1.18.0 + servidor v0.3.0 (branch `claude/conta-authenticator`)
+- **Entrar com minha conta** (aparelho novo ou reinstalado): usuário + senha + código de 6 dígitos do app Authenticator. O aparelho recebe um acesso próprio, baixa o cofre ainda criptografado e o abre com a senha — os dados chegam atualizados, sem backup em arquivo. Já entra sincronizando pelo servidor.
+- **Configurações → Conta e acesso com Authenticator**: ativar (mostra QR code e a chave para digitar sem câmera; confirma com o primeiro código), refazer (novo celular ou nova senha; pede o código atual) e desativar. Ativar passa este aparelho a sincronizar pelo servidor.
+- Segurança: a senha nunca sai do aparelho. Dela se deriva uma chave de ACESSO (PBKDF2-SHA256, 600 mil iterações, sal "lobeira-auth:v1:<usuário>") diferente da chave do cofre; o servidor guarda só um hash scrypt dela e o segredo TOTP (RFC 6238). Códigos aceitos com tolerância de ±30 s e uso único; 5 erros bloqueiam por 15 min (dobra a cada série); limite de 20 tentativas por hora por endereço.
+- QR code gerado no próprio app (`src/js/03b-qr.js`, sem bibliotecas), conferido com leitor de QR.
+- Servidor 0.3.0: `server/account.mjs`, rotas `/v1/login` e `/v1/account*`; `/health` informa `login` e a versão. Testes: `server/account.test.mjs` (34, incluindo vetores da RFC 6238) e `tests/e2e-conta.test.js` (20, com o servidor real: notebook ativa, aparelho novo entra, mudança volta ao notebook, senha nunca enviada).
+- Cartão "Usar no iPhone ou iPad como app" atualizado (Lobeira, Entrar com minha conta, aviso sobre apagar o ícone).
+
 ## v1.17.0 — publicado em 20/12/2026
 - **Menu do usuário** no canto superior direito: um círculo com as iniciais (do nome do Perfil ou do usuário) abre um menu com a aparência (Aparelho, Horário, Dia, Noite), Meu perfil, Ocultar/mostrar valores, Fazer backup agora, Sincronização e servidor, Segurança e bloqueio automático, Todas as configurações, Verificar atualização e **Bloquear agora** (a tecla B continua funcionando).
 - A barra de cima ficou mais limpa: o botão de lua/sol e o cadeado foram para o menu.

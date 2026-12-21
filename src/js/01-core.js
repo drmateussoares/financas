@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.17.0';
+MF.APP_VERSION = '1.18.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -134,7 +134,13 @@ MF.crypto = (() => {
     const score = bits < 40 ? 0 : bits < 55 ? 1 : bits < 70 ? 2 : bits < 90 ? 3 : 4;
     return { score, bits: Math.round(bits), label: ['muito fraca', 'fraca', 'razoável', 'forte', 'muito forte'][score] };
   }
-  return { ITER, rand, b64, unb64, deriveKey, encryptJSON, decryptJSON, sha256hex, strength };
+  /** Chave de ACESSO à conta do servidor (≠ chave do cofre): PBKDF2 com sal fixo por usuário. O servidor só vê isto, nunca a senha. */
+  async function deriveAuth(password, user) {
+    const base = await subtle().importKey('raw', enc.encode(String(password).normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+    const bits = await subtle().deriveBits({ name: 'PBKDF2', salt: enc.encode('lobeira-auth:v1:' + String(user || '').trim().toLowerCase()), iterations: ITER, hash: 'SHA-256' }, base, 256);
+    return b64(bits).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  return { ITER, rand, b64, unb64, deriveKey, deriveAuth, encryptJSON, decryptJSON, sha256hex, strength };
 })();
 
 /* ---------------------------- STORAGE ------------------------------ */
@@ -401,8 +407,8 @@ MF.session = (() => {
 MF.server = (() => {
   const cfg = () => (MF.session.state && MF.session.state.settings.server) || {};
   const paired = () => !!(cfg().url && cfg().token);
-  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000 } = {}) {
-    const c = cfg(); if (!c.url) throw new Error('Servidor não configurado.');
+  async function req(path, { method = 'GET', body, token, headers = {}, timeoutMs = 30000, base } = {}) {
+    const c = { ...cfg(), ...(base ? { url: base } : {}) }; if (!c.url) throw new Error('Servidor não configurado.');
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ctl && setTimeout(() => ctl.abort(), timeoutMs);
     let r;
     try {
@@ -422,7 +428,17 @@ MF.server = (() => {
     try { return await req('/v1/vault', { method: 'PUT', body: env, headers: etag ? { 'if-match': etag } : {} }); }
     catch (e) { if (e.status === 409) { const c = new Error('O cofre mudou em outro aparelho. Sincronize de novo.'); c.conflict = true; throw c; } throw e; }
   }
-  return { req, health, pair, extract, getVault, putVault, paired, cfg };
+  /* Conta (usuário + senha + Authenticator). A senha nunca sai do aparelho: vai só a chave de acesso derivada. */
+  const account = {
+    status: () => req('/v1/account'),
+    setup: (user, authKey, code) => req('/v1/account/setup', { method: 'POST', body: { user, authKey, code } }),
+    confirm: code => req('/v1/account/confirm', { method: 'POST', body: { code } }),
+    disable: code => req('/v1/account/disable', { method: 'POST', body: { code } }),
+  };
+  /** Aparelho novo: entra pela conta e recebe um token de aparelho (ainda sem cofre aberto). */
+  const login = (base, user, authKey, code, name) => req('/v1/login', { method: 'POST', base, token: '', body: { user, authKey, code, name } });
+  async function vaultWith(base, token) { try { return await req('/v1/vault', { base, token }); } catch (e) { if (e.status === 404) return null; throw e; } }
+  return { req, health, pair, extract, getVault, putVault, paired, cfg, account, login, vaultWith };
 })();
 
 /* ------------------------------ SYNC -------------------------------
