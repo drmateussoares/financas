@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.20.0 — aguardando aprovação
+## v1.20.0 — publicado em 21/12/2026
 - **Painel clicável**: cada quadro abre a tela que explica o número — Patrimônio líquido → Patrimônio; Entradas → Rendas; Saídas, Saldo livre e Taxa de poupança → Mês a mês; Endividamento → Dívidas; Em contas → Liquidez diária, já rolando até a lista de contas (que pisca para mostrar onde está). Funciona com mouse, toque e teclado (Enter), com uma seta discreta "›" no canto e descrição para leitor de tela. Os quadros das outras telas continuam como estavam.
 - **Aparelho que já tem a Lobeira entra pela conta**: em Configurações → Servidor próprio, o botão **Entrar com minha conta (Authenticator)** conecta o aparelho com usuário, senha e código — sem código de terminal e sem apagar o app. Em seguida o app pergunta qual cofre fica (o do servidor ou o deste aparelho); a versão anterior fica guardada.
 - **Aviso em todas as telas** quando o aparelho ainda sincroniza pelo GitHub (os dados podem estar desatualizados se os outros já usam o servidor), com o botão **Passar para o servidor**.
