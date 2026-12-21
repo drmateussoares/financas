@@ -30,6 +30,7 @@ jobs:
           node server/test.mjs
           node server/bank.test.mjs
           node server/account.test.mjs
+          node server/pluggy-cmd.test.mjs
       - name: Testes de navegador
         run: |
           npm i --no-save playwright@1

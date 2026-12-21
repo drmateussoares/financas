@@ -36,23 +36,6 @@ if node server/test.mjs >/tmp/mfin-test.log 2>&1 && node server/bank.test.mjs >>
 else git -c advice.detachedHead=false checkout --quiet "$CUR"; echo "Testes falharam; mantida a versão anterior"; fi
 EOF
 
-cat > /usr/local/bin/mfin-pluggy <<'EOF'
-#!/usr/bin/env bash
-# Open Finance (piloto, Meu Pluggy): grava Client ID, Client Secret e os IDs dos bancos (Item IDs)
-# sem mostrar o segredo na tela nem no histórico. Nada disso vai para o GitHub.
-set -e
-echo "Dados do Dashboard da Pluggy (dashboard.pluggy.ai → sua aplicação de desenvolvimento)."
-read -r -p "Client ID: " CID
-read -r -s -p "Client Secret (não aparece na tela): " CS; echo
-echo "IDs dos bancos (Item IDs da aplicação Demo), separados por vírgula."
-echo "Opcional: um nome depois de '=' — ex.: 1111aaaa-...=Itau,2222bbbb-...=BB"
-read -r -p "Item IDs: " ITEMS
-CID=$(printf '%s' "$CID" | tr -d '[:space:]'); CS=$(printf '%s' "$CS" | tr -d '[:space:]'); ITEMS=$(printf '%s' "$ITEMS" | tr -d '\r\n\t')
-if [ -z "$CID" ] || [ -z "$CS" ] || [ -z "$ITEMS" ]; then echo "Faltou algum dado; nada foi alterado."; exit 1; fi
-sudo sed -i '/^PLUGGY_CLIENT_ID=/d;/^PLUGGY_CLIENT_SECRET=/d;/^PLUGGY_ITEMS=/d' /etc/mfin/env
-printf 'PLUGGY_CLIENT_ID=%s\nPLUGGY_CLIENT_SECRET=%s\nPLUGGY_ITEMS=%s\n' "$CID" "$CS" "$ITEMS" | sudo tee -a /etc/mfin/env >/dev/null
-sudo chmod 600 /etc/mfin/env; unset CS
-sudo systemctl restart mfin && sleep 2 && echo "Pluggy configurada e servidor reiniciado. No app: Configurações → Bancos → Buscar agora."
-EOF
+install -m 755 "$(cd "$(dirname "$0")" && pwd)/mfin-pluggy.sh" /usr/local/bin/mfin-pluggy
 
 chmod 755 /usr/local/bin/mfin-codigo /usr/local/bin/mfin-chave /usr/local/bin/mfin-atualizar /usr/local/bin/mfin-pluggy
