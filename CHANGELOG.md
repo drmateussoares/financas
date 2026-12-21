@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado — servidor v0.3.1 (branch `claude/mfin-pluggy-melhor`)
+## Servidor v0.3.1 — publicado em 21/12/2026
 - **`sudo mfin-pluggy` mais à prova de erro**: pede cada dado separadamente e repete o que chegar vazio ou incompleto; remove espaços e marcas invisíveis de colagem; mostra o que recebeu (Client ID mascarado, só o tamanho e o fim do secret, cada banco com nome); pede os bancos um por vez (não precisa montar a linha no Bloco de Notas); **confere na Pluggy** se Client ID + Client Secret são aceitos antes de gravar (se não forem, nada é gravado).
 - O comando agora mora em `server/mfin-pluggy.sh` (instalado pelo `helpers.sh`) e tem teste próprio (`server/pluggy-cmd.test.mjs`, 12 verificações com uma Pluggy simulada).
 
