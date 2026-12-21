@@ -1,5 +1,6 @@
 // Open Finance (piloto) via Pluggy — uso pessoal pela Meu Pluggy.
-// • As credenciais (client id/secret) e os IDs dos bancos (items) ficam só em /etc/mfin/env (600).
+// • As credenciais (client id/secret) ficam só em /etc/mfin/env (600). Os IDs das conexões (items) vêm do env
+//   (PLUGGY_ITEMS, gravado pelo mfin-pluggy) e/ou do arquivo bank-items.json (600), editado pelo app (só id, rótulo e data).
 // • O servidor busca os dados na Pluggy quando um aparelho pareado pede, normaliza, REMOVE dados pessoais
 //   (CPF/CNPJ, titular, número completo de conta/cartão) e devolve. Nada é gravado em disco.
 // • Só leitura: nenhuma rota de pagamento/transferência é usada.
@@ -10,9 +11,11 @@ const PERSONAL = /^(taxNumber|owner|document|cpf|cnpj|email|phoneNumbers?|birthD
 export const last4 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : null; };
 
 /** Remove campos pessoais em qualquer profundidade e mascara números longos em textos. */
-export function scrub(x) {
-  if (Array.isArray(x)) return x.map(scrub);
-  if (x && typeof x === 'object') { const o = {}; for (const [k, v] of Object.entries(x)) if (!PERSONAL.test(k)) o[k] = scrub(v); return o; }
+const ID_KEY = /^(id|itemId|accountId|billId|connectorId)$/; // identificadores técnicos (UUID) — não são documentos nem cartões
+export function scrub(x, key = '') {
+  if (Array.isArray(x)) return x.map(v => scrub(v, key));
+  if (x && typeof x === 'object') { const o = {}; for (const [k, v] of Object.entries(x)) if (!PERSONAL.test(k)) o[k] = scrub(v, k); return o; }
+  if (typeof x === 'string' && ID_KEY.test(key) && /^[0-9a-f-]{8,64}$/i.test(x)) return x; // um UUID com muitos dígitos seguidos não é número de cartão
   if (typeof x === 'string') return x.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[removido]').replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[removido]').replace(/\b(?:\d[ -]?){13,19}\b/g, '[removido]');
   return x;
 }
@@ -22,9 +25,12 @@ export function parseItems(s) {
   return String(s || '').split(',').map(t => t.trim()).filter(Boolean).map(t => { const [id, ...l] = t.split('='); return { id: id.trim(), label: l.join('=').trim() || null }; }).filter(i => /^[0-9a-f-]{36}$/i.test(i.id));
 }
 
-export function createBank({ clientId, clientSecret, items, fetch, now = () => Date.now() }) {
+export const isItemId = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
+export function createBank({ clientId, clientSecret, items = [], extraItems = async () => [], fetch, now = () => Date.now() }) {
   let key = null, keyAt = 0;
-  const configured = () => !!(clientId && clientSecret && items.length);
+  const configured = () => !!(clientId && clientSecret);
+  /** Todas as conexões: as do env (fixas) + as adicionadas pelo app, sem repetir. */
+  async function allItems() { const extra = await extraItems(); const seen = new Set(items.map(i => i.id.toLowerCase())); return [...items.map(i => ({ ...i, source: 'servidor' })), ...extra.filter(i => isItemId(i.id) && !seen.has(i.id.toLowerCase()) && seen.add(i.id.toLowerCase())).map(i => ({ ...i, source: 'app' }))]; }
   async function apiKey() {
     if (key && now() - keyAt < 90 * 60e3) return key; // a chave da Pluggy vale ~2 h; renova antes
     const r = await fetch(API + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clientId, clientSecret }) });
@@ -53,11 +59,11 @@ export function createBank({ clientId, clientSecret, items, fetch, now = () => D
   /** Busca e normaliza tudo dos bancos configurados. from = AAAA-MM-DD (lançamentos desde). */
   async function sync(from) {
     const out = { fetchedAt: new Date(now()).toISOString(), from, items: [] };
-    for (const it of items) {
+    for (const it of await allItems()) {
       const item = { id: it.id, label: it.label, ok: true, error: null };
       try {
         const meta = await get('/items/' + encodeURIComponent(it.id));
-        Object.assign(item, { institution: it.label || (meta.connector && meta.connector.name) || 'Banco', connectorId: meta.connector && meta.connector.id, status: meta.status || null, executionStatus: meta.executionStatus || null, lastUpdatedAt: meta.lastUpdatedAt || null, products: meta.statusDetail ? Object.keys(meta.statusDetail).filter(k => meta.statusDetail[k] && meta.statusDetail[k].isUpdated === false) : [] });
+        Object.assign(item, { institution: it.label || (meta.connector && meta.connector.name) || 'Banco', connectorId: meta.connector && meta.connector.id, status: meta.status || null, executionStatus: meta.executionStatus || null, consentExpiresAt: meta.consentExpiresAt || null, lastUpdatedAt: meta.lastUpdatedAt || null, products: meta.statusDetail ? Object.keys(meta.statusDetail).filter(k => meta.statusDetail[k] && meta.statusDetail[k].isUpdated === false) : [] });
         const accs = await pages('/accounts?itemId=' + encodeURIComponent(it.id));
         item.accounts = [];
         for (const a of accs) {
@@ -81,5 +87,14 @@ export function createBank({ clientId, clientSecret, items, fetch, now = () => D
     }
     return scrub(out);
   }
-  return { configured, sync };
+  /** Confere uma conexão na Pluggy (antes de adicionar) — devolve só o necessário para mostrar ao usuário. */
+  async function check(id) {
+    try {
+      const m = await get('/items/' + encodeURIComponent(id)); const c = m.connector || {};
+      return { ok: true, id, institution: c.name || 'Banco', connectorId: c.id ?? null, business: /BUSINESS/i.test(c.type || '') || /\bPJ\b|empresa/i.test(c.name || ''), status: m.status || null, consentExpiresAt: m.consentExpiresAt || null };
+    } catch (e) { return { ok: false, status: e.status || 502 }; }
+  }
+  /** Lista as conexões com o estado de cada uma na Pluggy. */
+  async function list() { const all = await allItems(); const out = []; for (const it of all) { const c = await check(it.id); out.push({ id: it.id, label: it.label || null, source: it.source, addedAt: it.addedAt || null, ...(c.ok ? { institution: it.label || c.institution, business: c.business, status: c.status, consentExpiresAt: c.consentExpiresAt } : { institution: it.label || 'Banco', error: c.status === 404 ? 'Conexão não encontrada na Pluggy.' : c.status === 401 ? 'Credenciais da Pluggy recusadas.' : 'Não foi possível consultar agora.' }) }); } return out; }
+  return { configured, sync, check, list, allItems };
 }

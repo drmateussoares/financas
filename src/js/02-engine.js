@@ -248,7 +248,7 @@ MF.engine = (() => {
     return { amount: itemsSum, source: items.length ? 'parcelas' : 'nada', items, itemsSum };
   }
   function cardsFor(s, ym) {
-    const by = s.cards.map(c => ({ card: c, ...cardMonth(s, c, ym) }));
+    const by = pfCards(s).map(c => ({ card: c, ...cardMonth(s, c, ym) })); // fatura do cartão da empresa é paga pela PJ
     return { total: U.sum(by, x => x.amount), by };
   }
   function cardReconcile(s, card, fromYM = U.ymNow()) {
@@ -285,9 +285,14 @@ MF.engine = (() => {
     if (U.isNum(c.priceUSD) && U.isNum(s.fx.usdbrl)) return c.qty * c.priceUSD * s.fx.usdbrl;
     return null;
   }
+  /** Contas/cartões pessoais (PF). Os da empresa (PJ) ficam fora das contas pessoais, a menos que você peça para somar. */
+  const isPJ = x => !!x && x.holder === 'pj';
+  const pfCards = s => s.cards.filter(c => !isPJ(c));
   function balances(s) {
-    const bank = U.sum(s.accounts.filter(a => a.kind !== 'corretora'), a => a.balance);
-    const broker = U.sum(s.accounts.filter(a => a.kind === 'corretora'), a => a.balance);
+    const withPJ = !!(s.settings && s.settings.pjInNetWorth), mine = s.accounts.filter(a => withPJ || !isPJ(a));
+    const bank = U.sum(mine.filter(a => a.kind !== 'corretora'), a => a.balance);
+    const broker = U.sum(mine.filter(a => a.kind === 'corretora'), a => a.balance);
+    const pjCash = U.sum(s.accounts.filter(isPJ), a => a.balance), pjCardsOpen = U.sum(s.cards.filter(isPJ), c => U.isNum(c.used) ? c.used : 0);
     const invest = U.sum(s.investments, invValue);
     const cryptoVals = s.crypto.map(c => cryptoValueBRL(c, s));
     const crypto = U.sum(cryptoVals.filter(U.isNum)); const cryptoUnknown = cryptoVals.some(v => v === null);
@@ -300,10 +305,10 @@ MF.engine = (() => {
       return { d, pv, nominal, informed, used, basis: pv !== null ? 'valor presente estimado' : informed !== null ? 'saldo informado' : 'soma nominal das parcelas' };
     });
     const debt = U.sum(debtRows, r => r.used || 0);
-    const cardsOpen = U.sum(s.cards, c => U.isNum(c.used) ? c.used : 0);
+    const cardsOpen = U.sum(s.cards.filter(c => withPJ || !isPJ(c)), c => U.isNum(c.used) ? c.used : 0);
     const assets = bank + broker + invest + crypto + funpresp + physical;
     const liabilities = debt + cardsOpen;
-    return { bank, broker, cash: bank + broker, invest, crypto, cryptoUnknown, funpresp, physical, debt, debtRows, cardsOpen, assets, liabilities, net: assets - liabilities };
+    return { pjCash, pjCardsOpen, pjIncluded: withPJ, bank, broker, cash: bank + broker, invest, crypto, cryptoUnknown, funpresp, physical, debt, debtRows, cardsOpen, assets, liabilities, net: assets - liabilities };
   }
 
   /* --------------------------- LIQUIDEZ ------------------------------ */
@@ -325,7 +330,7 @@ MF.engine = (() => {
       if (partner > 0) add(U.dateOf(ym, s.assumptions.partnerSettlementDay || 22), `partner:${ym}`, `Acerto ${s.profile.partnerName || 'parceiro(a)'} — parte fixa`, partner, 'reembolso');
       for (const d of s.debts) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
-      for (const c of s.cards) {
+      for (const c of pfCards(s)) {
         const m = cardMonth(s, c, ym); if (!m.amount) continue;
         const due = m.invoice && m.invoice.dueDate ? m.invoice.dueDate : (c.dueDay ? U.dateOf(ym, c.dueDay) : last);
         add(due, `card:${c.id}:${ym}`, `Fatura ${c.name}`, -m.amount, 'cartao', { nodate: !(m.invoice && m.invoice.dueDate) && !c.dueDay });
@@ -442,7 +447,7 @@ MF.engine = (() => {
     const L = [];
     for (const d of s.debts) { const e = debtEndYM(d); if (e && d.active !== false) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${d.name}`, amount: d.payment, kind: d.payroll ? 'folha' : 'divida', estimated: !!d.endEstimated }); }
     for (const c of s.consortia) { const e = consEndYM(c); if (e) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${c.name}`, amount: c.payment, kind: 'consorcio', estimated: true }); }
-    for (const it of s.cardItems) if (!it.recurring && (it.total || 1) > 1) { const card = s.cards.find(c => c.id === it.cardId); L.push({ ym: itemLastYM(it), freeFrom: U.addM(itemLastYM(it), 1), label: `Fim parcelamento: ${it.desc} (${card ? card.name : 'cartão'})`, amount: it.amount, kind: 'cartao' }); }
+    for (const it of s.cardItems) if (!it.recurring && (it.total || 1) > 1 && !isPJ(s.cards.find(c => c.id === it.cardId))) { const card = s.cards.find(c => c.id === it.cardId); L.push({ ym: itemLastYM(it), freeFrom: U.addM(itemLastYM(it), 1), label: `Fim parcelamento: ${it.desc} (${card ? card.name : 'cartão'})`, amount: it.amount, kind: 'cartao' }); }
     return L.filter(x => x.ym >= U.ymNow()).sort((a, b) => a.ym < b.ym ? -1 : 1);
   }
 
@@ -452,7 +457,7 @@ MF.engine = (() => {
     const grossIncome = m.sal.gross + m.med.gross + m.extras;
     const debtService = m.sal.loans + m.debts.own + m.cons.total;
     const essentials = m.exp.net + m.debts.total + m.cons.total;
-    const limit = U.sum(s.cards, c => c.limit || 0), used = U.sum(s.cards, c => c.used || 0);
+    const limit = U.sum(pfCards(s), c => c.limit || 0), used = U.sum(pfCards(s), c => c.used || 0);
     const invTotal = U.sum(s.investments, invValue) + B.crypto;
     const byClass = {}; for (const i of s.investments) byClass[i.cls] = (byClass[i.cls] || 0) + invValue(i);
     if (B.crypto) byClass.cripto = B.crypto;
@@ -572,5 +577,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

@@ -408,3 +408,18 @@ button.kpi.link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .card.flash{animation:mf-flash 1.6s ease}
 @keyframes mf-flash{0%,40%{box-shadow:0 0 0 3px var(--brand)}100%{box-shadow:var(--shadow)}}
 @media (prefers-reduced-motion:reduce){button.kpi.link,button.kpi.link::after{transition:none}.card.flash{animation:none}}
+/* assistente passo a passo (Adicionar banco) */
+ol.wiz{list-style:none;counter-reset:wz;padding:0;margin:0 0 8px;display:grid;gap:12px}
+ol.wiz>li{counter-increment:wz;position:relative;padding:12px 14px 12px 50px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+ol.wiz>li::before{content:counter(wz);position:absolute;left:14px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+ol.wiz>li p{margin:4px 0 8px}ol.wiz>li .fld{margin-top:8px}
+.pill.bad{background:var(--red-s);color:var(--red)}
+/* Saúde dos dados */
+.chk-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}
+.chk-item{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:12px;padding:10px 14px;background:var(--panel)}
+.chk-item.alta{border-left-color:var(--red)}
+.chk-item p{margin:6px 0 8px;font-size:14px}
+.chk-t{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.chk-lv{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.chk-item.alta .chk-lv{color:var(--red)}
+a.btn{text-decoration:none}

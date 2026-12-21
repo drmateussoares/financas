@@ -110,6 +110,10 @@
   V.patrimonio = root => {
     const s = S(), B = E.balances(s);
     root.appendChild(h('div', { class: 'kpis' }, kpi('Ativos', money(B.assets), { tone: 'blue' }), kpi('Passivos', money(B.liabilities), { tone: 'red', sub: `dívidas ${U.brlShort(B.debt)} · cartões ${U.brlShort(B.cardsOpen)}` }), kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'green' : 'red' })));
+    if (s.accounts.some(E.isPJ) || s.cards.some(E.isPJ)) root.appendChild(card('Empresa (PJ)', [
+      h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
+      h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
+      h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.')], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -173,11 +177,7 @@
     if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
     else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
     root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Importe arquivos direto no app (fatura Itaú XLSX, notas fiscais XLSX, extrato OFX) ou aplique correções que o Claude te enviar.'), btn('Importar arquivo', () => MF.importer.open(), 'sm primary', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), 'sm', 'check')));
-    { const n = MF.dups.scan(s).length;
-      root.appendChild(card('Repetidos (duplicidades)', [h('p', null, n ? `Encontrei ${n} possível(is) item(ns) repetido(s) entre investimentos, contas, cartões, dívidas e lançamentos. Confira e junte só o que for de fato repetido.` : 'Nenhum item repetido encontrado entre investimentos, contas, cartões, dívidas e lançamentos dos últimos 13 meses.'),
-        h('div', { class: 'btns' }, btn(n ? `Conferir ${n} repetido(s)` : 'Procurar de novo', () => MF.dups.review(), n ? 'primary' : '', 'check'))], { icon: 'alert' })); }
-    { const old = MF.bank.staleInvoices(s); if (old.length) root.appendChild(card('Faturas antigas vindas do banco', [h('p', null, `${old.length} fatura(s) já vencida(s) foram registradas pelo banco como "abertas" (${old.map(v => U.ymLabel(v.ym)).slice(0, 6).join(', ')}${old.length > 6 ? '…' : ''}). Se já foram pagas, marque-as como pagas para não pesarem no Mês a mês.`),
-      h('div', { class: 'btns' }, btn('Marcar como pagas', () => MF.bank.closeStale(), 'primary', 'check'))], { icon: 'card' })); }
+    root.appendChild(MF.checks.card(s));
     if ((s.imports || []).length) root.appendChild(card('Importações feitas', table({ rows: [...s.imports].reverse(), search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'kind', label: 'Tipo' }, { key: 'file', label: 'Arquivo' }, { key: 'summary', label: 'Resumo' }], actions: r => btn('Desfazer', () => MF.importer.undo(r.id), 'sm ghost', 'undo') }), { icon: 'upload' }));
     const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
     const ps = E.latestPayslip(s);
@@ -368,12 +368,14 @@
       h('p', null, !paired ? 'Pareie este aparelho com o servidor (cartão acima) para usar.' : b.lastSyncAt ? `Última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')}.` : 'Ainda não buscou dados dos bancos.'),
       items.length ? h('ul', { class: 'plain' }, items.map(i => h('li', null, `${i.ok ? '✓' : '⚠'} ${i.institution}` + (i.ok ? (i.lastUpdatedAt ? ` — dados do banco de ${new Date(i.lastUpdatedAt).toLocaleString('pt-BR')}` : '') : ` — ${i.error}`)))) : null,
       paired ? h('div', { class: 'btns' }, btn('Buscar dos bancos agora', async () => { if (!S().bank || !S().bank.enabled) M('Bancos (Open Finance) ativado', st => { st.bank = { ...(st.bank || {}), enabled: true }; }, { volatile: true }); await MF.bank.syncNow(true); }, 'primary', 'refresh'),
+        btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
         b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados na Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
         'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
+        'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
         'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
   }
   /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
@@ -410,6 +412,8 @@
     const S0 = MF.session; let pw = null;
     try {
       await MF.app.flushSave();
+      // saindo do GitHub: deixa um aviso no cofre do GitHub para que aparelhos esquecidos lá fiquem só para leitura
+      { const sy0 = S().settings.sync; if (sy0.enabled && sy0.provider !== 'server' && sy0.token && S0.syncKey) { M('Aviso aos aparelhos no GitHub: dados agora no servidor', x => { x.meta.movedToServerAt = new Date().toISOString(); }, { volatile: true, noAudit: true }); try { await MF.app.flushSave(); await MF.sync.push(); } catch (e) { console.warn('aviso no GitHub não enviado:', e.message); } } }
       if (!S0.syncKey || !S().settings.sync.salt) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
       const remote = await MF.server.getVault();
       if (remote) {

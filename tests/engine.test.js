@@ -235,5 +235,22 @@ console.log('— Categoria sugerida pela IA');
   ok('valor igual + mesmo nome parcial também acha', MF.ia.similarFixed('Contabilidade Exemplo', 400, null) === null || MF.ia.similarFixed('Contabilidade Exemplo', 400, null).id === 'x1');
   ok('conta diferente não é confundida', MF.ia.similarFixed('Internet fibra', 99, 10) === null);
   ok('mesma conta com outro valor (energia) é reconhecida', MF.ia.similarFixed('Energia elétrica', 180, 15)?.name === 'Energia elétrica'); }
+console.log('— Empresa (PJ) à parte');
+{ const t = fresh();
+  ok('migração 1→2: contas e cartões existentes ficam como pessoais (PF), sem apagar nada', t.schemaVersion === 2 && t.accounts.every(a => a.holder === 'pf') && t.cards.every(c => c.holder === 'pf') && t.settings.pjInNetWorth === false);
+  const B0 = E.balances(t), cards0 = E.cardsFor(t, '2027-01').total, m0 = E.monthCalc(t, '2027-01');
+  t.accounts.push({ id: 'pj1', name: 'Conta da empresa', kind: 'conta', holder: 'pj', balance: 40000 });
+  t.cards.push({ id: 'pjc', name: 'Cartão da empresa', holder: 'pj', limit: 20000, used: 3000, dueDay: 10, closingDay: 3 });
+  t.cardInvoices.push({ id: 'pji', cardId: 'pjc', ym: '2027-01', amount: 3000, status: 'aberta' });
+  t.cardItems.push({ id: 'pjit', cardId: 'pjc', desc: 'Equipamento', amount: 500, n: 1, total: 10, ym: '2027-01' });
+  const B1 = E.balances(t);
+  eq('caixa da empresa NÃO entra nas suas contas', B1.cash, B0.cash, 0); eq('…e aparece à parte (pjCash)', B1.pjCash, 40000, 0);
+  eq('cartão da empresa NÃO entra nos seus passivos', B1.liabilities, B0.liabilities, 0); eq('patrimônio pessoal igual', B1.net, B0.net, 0);
+  eq('fatura do cartão da empresa NÃO entra nas suas saídas do mês', E.cardsFor(t, '2027-01').total, cards0, 0);
+  eq('saldo livre do mês não muda', E.monthCalc(t, '2027-01').result, m0.result, 0);
+  ok('parcelas do cartão da empresa fora dos "fins de parcela" pessoais', !E.milestones(t).some(x => /Equipamento/.test(x.label || '')));
+  t.settings.pjInNetWorth = true; const B2 = E.balances(t);
+  eq('opção "somar a empresa": caixa entra nas contas', B2.cash, B0.cash + 40000, 0); eq('…e o cartão nos passivos', B2.liabilities, B0.liabilities + 3000, 0);
+}
 console.log(`\n${n - fails}/${n} testes passaram` + (fails ? ` — ${fails} FALHA(S)` : '')); process.exit(fails ? 1 : 0);
 }

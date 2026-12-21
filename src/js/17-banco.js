@@ -22,6 +22,8 @@ MF.bank = (() => {
     return last;
   }
   const allAccounts = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.accounts || []).map(a => ({ ...a, institution: i.institution, itemId: i.id })));
+  /** Conta/cartão de empresa: conexão marcada como PJ no Meu Pluggy ou nome com PJ/Empresa. */
+  const biz = a => !!(((cfg().itemMeta || {})[a.itemId] || {}).business) || /\bPJ\b|empresa/i.test((a.institution || '') + ' ' + (a.name || ''));
   const allInvest = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.investments || []).map(v => ({ ...v, institution: i.institution })));
   const allLoans = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.loans || []).map(l => ({ ...l, institution: i.institution })));
   const label = a => `${a.institution} · ${a.name || (a.type === 'CREDIT' ? 'Cartão' : 'Conta')}${a.last4 ? ' ••' + a.last4 : ''}`;
@@ -86,8 +88,8 @@ MF.bank = (() => {
     MF.app.mutate('Bancos: vínculos salvos', st => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
-        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
-        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
+        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
+        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', holder: biz(a) ? 'pj' : 'pf', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
         st.bank.links[a.id] = v; }
       for (const x of invs) { let v = sel['inv:' + x.id];
         if (v === 'new') { const id = U.uid(); const tk = MF.dups.ticker(x.code, x.name); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }); v = 'inv:' + id; }
@@ -117,7 +119,11 @@ MF.bank = (() => {
         if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
         if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
         x.prov = 'banco'; sum.loans++; }
-      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, lastUpdatedAt: i.lastUpdatedAt || null }));
+      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
+        // resumo do que o banco informou (para a conferência "banco × app"): só nome, valor e o id técnico do item
+        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, name: label({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
+          ...(i.investments || []).map(v => ({ kind: 'inv', id: v.id, name: v.name || v.subtype || 'Investimento', value: v.balance })),
+          ...(i.loans || []).map(l => ({ kind: 'loan', id: l.id, name: l.product || 'Empréstimo', value: l.outstanding, noInstallments: !l.total }))] : [] }));
     }, { noUndo: true });
     return sum;
   }
@@ -132,7 +138,7 @@ MF.bank = (() => {
       const v = L[a.id] || '';
       if (v.startsWith('account:')) {
         const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
-        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh });
+        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh, accountId: (L[a.id] || '').startsWith('account:') ? L[a.id].slice(8) : null });
       }
       if (v.startsWith('card:')) {
         const cardId = v.slice(5); const bills = new Map((a.bills || []).map(b => [b.id, b]));
@@ -164,7 +170,7 @@ MF.bank = (() => {
     if (!go) return;
     for (const [i, g] of list.entries()) {
       const tag = `${i + 1} de ${list.length} · `;
-      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, tag + `Lançamentos novos do banco — ${g.name}`, { loose: true });
+      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, tag + `Lançamentos novos do banco — ${g.name}`, { loose: true, accountId: g.accountId });
       else await MF.importer.reviewItau(tag + g.name, g.p);
     }
     MF.app.render();
@@ -192,6 +198,58 @@ MF.bank = (() => {
     const lastAt = b.lastSyncAt ? Date.parse(b.lastSyncAt) : 0; if (Date.now() - lastAt < 20 * 3600e3) return;
     setTimeout(() => syncNow(false), 4000);
   }
+  /* ------------------------- conexões (Meu Pluggy) ------------------------- */
+  const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  /** Tira o ID da conexão de qualquer texto colado (ex.: "itemId: 8f3e…"). */
+  const pickId = t => { const m = String(t || '').match(UUID); return m ? m[0].toLowerCase() : null; };
+  const statusText = i => i.error ? '⚠ ' + i.error : i.status === 'UPDATED' ? '✓ atualizado' : i.status === 'LOGIN_ERROR' ? '⚠ precisa reconectar no Meu Pluggy' : i.status === 'OUTDATED' ? '⚠ desatualizado' : i.status === 'UPDATING' ? '… atualizando' : (i.status || '—');
+  /** Lista as conexões do servidor e permite adicionar/remover — sem terminal. */
+  async function manage() {
+    if (!MF.server.paired()) return UI.alertBox('Servidor não conectado', 'Primeiro conecte este aparelho ao servidor: Configurações → Servidor próprio → Entrar com minha conta.');
+    const t = UI.toast('Consultando as conexões…', 'info', 60000); let list;
+    try { list = (await MF.server.req('/v1/bank/items', { timeoutMs: 60000 })).items || []; } catch (e) { t.remove(); return UI.alertBox('Não foi possível consultar as conexões', e.message); }
+    t.remove();
+    const body = h('div', null,
+      h('p', null, list.length ? 'Bancos conectados à Lobeira (os dados vêm uma vez por dia):' : 'Nenhum banco conectado ainda.'),
+      list.length ? UI.table({ rows: list.map(i => ({ ...i, st: statusText(i), kind: i.business ? 'Empresa (PJ)' : 'Pessoa física', exp: i.consentExpiresAt ? U.fmtDate(i.consentExpiresAt.slice(0, 10)) : '—' })), search: false, compact: true,
+        columns: [{ key: 'institution', label: 'Banco' }, { key: 'kind', label: 'Titular' }, { key: 'st', label: 'Situação' }, { key: 'exp', label: 'Autorização até' }],
+        actions: r => r.source === 'app' ? UI.btn('Remover', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); remove(r); }, 'sm ghost danger', 'trash') : h('small', { class: 'muted' }, 'cadastrado no servidor') }) : null,
+      h('p', { class: 'muted' }, 'A autorização do Open Finance vale 12 meses. Perto do fim, renove no Meu Pluggy — o app avisa.'));
+    const r = await UI.modal('Bancos conectados', body, [{ label: 'Fechar', value: false }, { label: 'Adicionar banco', value: 'add', cls: 'primary' }], { wide: true });
+    if (r === 'add') return addWizard();
+  }
+  async function remove(r) {
+    if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" da Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
+    try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
+    return manage();
+  }
+  /** Assistente: conectar no Meu Pluggy → copiar o ID da conexão → colar aqui. O servidor confere na Pluggy antes de gravar. */
+  async function addWizard(prefill) {
+    const idIn = h('input', { class: 'inp', type: 'text', inputmode: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'aria-label': 'ID da conexão', value: prefill || '' });
+    const nameIn = h('input', { class: 'inp', type: 'text', placeholder: 'ex.: Itaú PJ, Nubank', 'aria-label': 'Nome para mostrar (opcional)', maxlength: '60' });
+    const hint = h('small', { class: 'muted d-block' }, '');
+    idIn.addEventListener('input', () => { const id = pickId(idIn.value); hint.textContent = idIn.value.trim() ? (id ? '✓ ID reconhecido: ' + id : 'Ainda não parece um ID da conexão (8-4-4-4-12 letras e números).') : ''; });
+    const step = (n, title, ...kids) => h('li', { class: 'wiz-step' }, h('b', null, title), ...kids);
+    const body = h('div', null,
+      h('ol', { class: 'wiz' },
+        step(1, 'Abra o Meu Pluggy', h('p', null, 'Entre com a mesma conta que você já usa no Meu Pluggy.'), h('a', { class: 'btn sm', href: 'https://meu.pluggy.ai', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
+        step(2, 'Conecte o banco lá', h('p', null, 'Escolha "conectar" uma nova conta, procure o banco e autorize no aplicativo do banco (é o Open Finance oficial: você confirma no banco o que pode ser compartilhado). Para a empresa, escolha a versão "Empresas"/"PJ" do banco, se aparecer.')),
+        step(3, 'Libere a conexão para a Lobeira', h('p', null, 'Ainda no Meu Pluggy, abra "Acesso via API", marque a conexão nova e copie o ID dela (um código no formato 8-4-4-4-12).')),
+        step(4, 'Cole o ID aqui', h('label', { class: 'fld' }, h('span', null, 'ID da conexão'), idIn, hint), h('label', { class: 'fld' }, h('span', null, 'Nome para mostrar (opcional)'), nameIn))),
+      h('p', { class: 'muted' }, 'O ID não é senha: ele só identifica a conexão. A Lobeira nunca vê a senha do banco.'));
+    const ok = await UI.modal('Adicionar banco', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e adicionar', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return;
+    const id = pickId(idIn.value);
+    if (!id) { await UI.alertBox('ID não reconhecido', 'Copie de novo o ID da conexão no Meu Pluggy ("Acesso via API"). Ele tem o formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.'); return addWizard(idIn.value); }
+    const t = UI.toast('Conferindo na Pluggy…', 'info', 60000); let r;
+    try { r = await MF.server.req('/v1/bank/items', { method: 'POST', body: { itemId: id, label: nameIn.value.trim() || undefined }, timeoutMs: 60000 }); }
+    catch (e) { t.remove(); await UI.alertBox('Não foi possível adicionar', e.message); return addWizard(idIn.value); }
+    t.remove(); const it = r.item || {};
+    MF.app.mutate('Bancos: conexão adicionada', st => { st.bank = { ...(st.bank || {}), enabled: true }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}), [it.id]: { institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() } }; }, { volatile: true });
+    const go = await UI.confirmBox(`✓ ${it.institution}${it.business ? ' (empresa)' : ''} conectado. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' });
+    if (go) await syncNow(true);
+  }
+
   /** Faturas antigas registradas pelo banco (versões até 1.18) que ficaram "abertas" depois de vencidas há mais de 10 dias. */
   const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate && v.dueDate < U.addDays(today(), -10));
   async function closeStale() {
@@ -200,5 +258,5 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();

@@ -49,7 +49,8 @@ ok('cartão: limite, vencimento e fatura', card.credit.limit === 10000 && card.c
 ok('cartão: parcela 2/3, data da compra e fatura do lançamento', card.transactions[0].card.k === 2 && card.transactions[0].card.N === 3 && card.transactions[0].card.purchaseDate === '2026-11-10' && card.transactions[0].card.billId === 'b1');
 ok('investimento: tipo, nome, saldo', it.investments[0].subtype === 'CDB' && it.investments[0].balance === 5000.1);
 ok('empréstimo: parcelas pagas/total, saldo devedor, contrato só com 4 dígitos', it.loans[0].total === 60 && it.loans[0].paid === 20 && it.loans[0].outstanding === 35000 && it.loans[0].contractLast4 === '6655');
-ok('dados pessoais removidos (CPF, titular, número completo de conta/cartão, CNPJ, dados do pagador)', !/123\.456\.789|PESSOA EXEMPLO|4111|12345-6|00000000000191|documentNumber|taxNumber|cardNumber|owner|ipocCode/.test(raw), raw.slice(0, 400));
+ok('dados pessoais removidos (CPF, titular, número completo de conta/cartão, CNPJ, dados do pagador)', !/123\.456\.789|PESSOA EXEMPLO|4111|12345-6|00000000000191|documentNumber|taxNumber|cardNumber|owner|ipocCode/.test(raw.replace(/"(id|itemId|accountId|billId)":"[0-9a-f-]+"/g, '')), raw.slice(0, 400));
+ok('IDs técnicos (UUID cheio de dígitos) chegam intactos — não confundidos com cartão', it.id === I1 && r.j.items[1].id === I2, it.id);
 ok('banco 2 com erro não derruba o banco 1', r.j.items[1].ok === false && /não encontrado/.test(r.j.items[1].error));
 ok('só leitura: nenhuma chamada além de /auth é POST; nenhuma rota de pagamento', calls.every(c => c.method === 'GET' || c.path === '/auth') && !calls.some(c => /payment|transfer|pix/i.test(c.path)));
 ok('lançamentos pela rota nova (/v2/transactions), nunca a antiga', calls.some(c => c.path.startsWith('/v2/transactions')) && !calls.some(c => c.path.startsWith('/transactions')));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zUP3P7SMIKSFg2YcT6dYi3oh6HF4chRaBTM2xhuSbKg='; style-src 'sha256-SefvRDWgy5hSjvoAX4FW+Ug5Y5a4IW4y3KyifrHDtUM='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-I+4gGOCvkVoxkp56gX022wWXq9/pFGil/kcFq4GNnQ4='; style-src 'sha256-Sx4T/DJtS+QeSTMjE7FYy9VAaD3TDZ8tioxxamqXKzo='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -430,6 +430,21 @@ button.kpi.link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .card.flash{animation:mf-flash 1.6s ease}
 @keyframes mf-flash{0%,40%{box-shadow:0 0 0 3px var(--brand)}100%{box-shadow:var(--shadow)}}
 @media (prefers-reduced-motion:reduce){button.kpi.link,button.kpi.link::after{transition:none}.card.flash{animation:none}}
+/* assistente passo a passo (Adicionar banco) */
+ol.wiz{list-style:none;counter-reset:wz;padding:0;margin:0 0 8px;display:grid;gap:12px}
+ol.wiz>li{counter-increment:wz;position:relative;padding:12px 14px 12px 50px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+ol.wiz>li::before{content:counter(wz);position:absolute;left:14px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+ol.wiz>li p{margin:4px 0 8px}ol.wiz>li .fld{margin-top:8px}
+.pill.bad{background:var(--red-s);color:var(--red)}
+/* Saúde dos dados */
+.chk-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}
+.chk-item{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:12px;padding:10px 14px;background:var(--panel)}
+.chk-item.alta{border-left-color:var(--red)}
+.chk-item p{margin:6px 0 8px;font-size:14px}
+.chk-t{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.chk-lv{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.chk-item.alta .chk-lv{color:var(--red)}
+a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -447,8 +462,8 @@ button.kpi.link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'd386c6c12e8e';
-MF.APP_VERSION = '1.20.0';
+MF.BUILD = 'c77387ef1e9c';
+MF.APP_VERSION = '1.21.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -619,14 +634,14 @@ MF.idb = (() => {
 
 /* ----------------------------- SCHEMA ------------------------------ */
 MF.schema = (() => {
-  const VERSION = 1;
+  const VERSION = 2;
   const CAT = (id, name, color, group, kind = 'saida') => ({ id, name, color, group, kind });
   function defaults() {
     return {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
+      settings: { pjInNetWorth: false, theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
         server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
@@ -665,7 +680,8 @@ MF.schema = (() => {
   }
   /** Migrações: cada função leva o estado da versão N para N+1. Nunca apaga dados do usuário. */
   const MIGRATIONS = {
-    // 1: s => { ...; s.schemaVersion = 2; return s; },
+    // 1 → 2 (v1.21): titular de cada conta e cartão — 'pf' (você) ou 'pj' (sua empresa). Tudo o que já existe é pessoal.
+    1: s => { for (const a of s.accounts || []) if (!a.holder) a.holder = 'pf'; for (const c of s.cards || []) if (!c.holder) c.holder = 'pf'; s.schemaVersion = 2; return s; },
   };
   function migrate(s) {
     if (!s || typeof s !== 'object') throw new Error('Dados inválidos');
@@ -1227,7 +1243,7 @@ MF.engine = (() => {
     return { amount: itemsSum, source: items.length ? 'parcelas' : 'nada', items, itemsSum };
   }
   function cardsFor(s, ym) {
-    const by = s.cards.map(c => ({ card: c, ...cardMonth(s, c, ym) }));
+    const by = pfCards(s).map(c => ({ card: c, ...cardMonth(s, c, ym) })); // fatura do cartão da empresa é paga pela PJ
     return { total: U.sum(by, x => x.amount), by };
   }
   function cardReconcile(s, card, fromYM = U.ymNow()) {
@@ -1264,9 +1280,14 @@ MF.engine = (() => {
     if (U.isNum(c.priceUSD) && U.isNum(s.fx.usdbrl)) return c.qty * c.priceUSD * s.fx.usdbrl;
     return null;
   }
+  /** Contas/cartões pessoais (PF). Os da empresa (PJ) ficam fora das contas pessoais, a menos que você peça para somar. */
+  const isPJ = x => !!x && x.holder === 'pj';
+  const pfCards = s => s.cards.filter(c => !isPJ(c));
   function balances(s) {
-    const bank = U.sum(s.accounts.filter(a => a.kind !== 'corretora'), a => a.balance);
-    const broker = U.sum(s.accounts.filter(a => a.kind === 'corretora'), a => a.balance);
+    const withPJ = !!(s.settings && s.settings.pjInNetWorth), mine = s.accounts.filter(a => withPJ || !isPJ(a));
+    const bank = U.sum(mine.filter(a => a.kind !== 'corretora'), a => a.balance);
+    const broker = U.sum(mine.filter(a => a.kind === 'corretora'), a => a.balance);
+    const pjCash = U.sum(s.accounts.filter(isPJ), a => a.balance), pjCardsOpen = U.sum(s.cards.filter(isPJ), c => U.isNum(c.used) ? c.used : 0);
     const invest = U.sum(s.investments, invValue);
     const cryptoVals = s.crypto.map(c => cryptoValueBRL(c, s));
     const crypto = U.sum(cryptoVals.filter(U.isNum)); const cryptoUnknown = cryptoVals.some(v => v === null);
@@ -1279,10 +1300,10 @@ MF.engine = (() => {
       return { d, pv, nominal, informed, used, basis: pv !== null ? 'valor presente estimado' : informed !== null ? 'saldo informado' : 'soma nominal das parcelas' };
     });
     const debt = U.sum(debtRows, r => r.used || 0);
-    const cardsOpen = U.sum(s.cards, c => U.isNum(c.used) ? c.used : 0);
+    const cardsOpen = U.sum(s.cards.filter(c => withPJ || !isPJ(c)), c => U.isNum(c.used) ? c.used : 0);
     const assets = bank + broker + invest + crypto + funpresp + physical;
     const liabilities = debt + cardsOpen;
-    return { bank, broker, cash: bank + broker, invest, crypto, cryptoUnknown, funpresp, physical, debt, debtRows, cardsOpen, assets, liabilities, net: assets - liabilities };
+    return { pjCash, pjCardsOpen, pjIncluded: withPJ, bank, broker, cash: bank + broker, invest, crypto, cryptoUnknown, funpresp, physical, debt, debtRows, cardsOpen, assets, liabilities, net: assets - liabilities };
   }
 
   /* --------------------------- LIQUIDEZ ------------------------------ */
@@ -1304,7 +1325,7 @@ MF.engine = (() => {
       if (partner > 0) add(U.dateOf(ym, s.assumptions.partnerSettlementDay || 22), `partner:${ym}`, `Acerto ${s.profile.partnerName || 'parceiro(a)'} — parte fixa`, partner, 'reembolso');
       for (const d of s.debts) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
-      for (const c of s.cards) {
+      for (const c of pfCards(s)) {
         const m = cardMonth(s, c, ym); if (!m.amount) continue;
         const due = m.invoice && m.invoice.dueDate ? m.invoice.dueDate : (c.dueDay ? U.dateOf(ym, c.dueDay) : last);
         add(due, `card:${c.id}:${ym}`, `Fatura ${c.name}`, -m.amount, 'cartao', { nodate: !(m.invoice && m.invoice.dueDate) && !c.dueDay });
@@ -1421,7 +1442,7 @@ MF.engine = (() => {
     const L = [];
     for (const d of s.debts) { const e = debtEndYM(d); if (e && d.active !== false) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${d.name}`, amount: d.payment, kind: d.payroll ? 'folha' : 'divida', estimated: !!d.endEstimated }); }
     for (const c of s.consortia) { const e = consEndYM(c); if (e) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${c.name}`, amount: c.payment, kind: 'consorcio', estimated: true }); }
-    for (const it of s.cardItems) if (!it.recurring && (it.total || 1) > 1) { const card = s.cards.find(c => c.id === it.cardId); L.push({ ym: itemLastYM(it), freeFrom: U.addM(itemLastYM(it), 1), label: `Fim parcelamento: ${it.desc} (${card ? card.name : 'cartão'})`, amount: it.amount, kind: 'cartao' }); }
+    for (const it of s.cardItems) if (!it.recurring && (it.total || 1) > 1 && !isPJ(s.cards.find(c => c.id === it.cardId))) { const card = s.cards.find(c => c.id === it.cardId); L.push({ ym: itemLastYM(it), freeFrom: U.addM(itemLastYM(it), 1), label: `Fim parcelamento: ${it.desc} (${card ? card.name : 'cartão'})`, amount: it.amount, kind: 'cartao' }); }
     return L.filter(x => x.ym >= U.ymNow()).sort((a, b) => a.ym < b.ym ? -1 : 1);
   }
 
@@ -1431,7 +1452,7 @@ MF.engine = (() => {
     const grossIncome = m.sal.gross + m.med.gross + m.extras;
     const debtService = m.sal.loans + m.debts.own + m.cons.total;
     const essentials = m.exp.net + m.debts.total + m.cons.total;
-    const limit = U.sum(s.cards, c => c.limit || 0), used = U.sum(s.cards, c => c.used || 0);
+    const limit = U.sum(pfCards(s), c => c.limit || 0), used = U.sum(pfCards(s), c => c.used || 0);
     const invTotal = U.sum(s.investments, invValue) + B.crypto;
     const byClass = {}; for (const i of s.investments) byClass[i.cls] = (byClass[i.cls] || 0) + invValue(i);
     if (B.crypto) byClass.cripto = B.crypto;
@@ -1551,7 +1572,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* =====================================================================
@@ -2066,6 +2087,8 @@ MF.app = (() => {
   /** Toda alteração passa por aqui: guarda desfazer, registra auditoria, salva e redesenha. */
   function mutate(desc, fn, opts = {}) {
     if (!S.state) return;
+    // aparelho desatualizado (os outros já estão no servidor): só leitura para dados — ajustes técnicos (volatile) continuam
+    if (!opts.volatile && MF.checks && MF.checks.readOnly(S.state)) { toast('Este aparelho está desatualizado e só para leitura. Passe para o servidor em Configurações → Servidor próprio → Entrar com minha conta.', 'warn', 8000); return; }
     if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
@@ -2449,7 +2472,7 @@ MF.app = (() => {
     UI.clear(main); UI.hideTip();
     { const sv = st().settings.server || {}, sy = st().settings.sync || {};
       // aparelho que ainda sincroniza pelo GitHub: se os outros já passaram ao servidor, os dados aqui podem estar velhos
-      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
+      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
     window.scrollTo(0, y);
@@ -2707,7 +2730,8 @@ MF.app = (() => {
     const picker = h('div', { class: 'month-pick' }, btn('◀', () => setOff(ui.dashMonth - 1), 'sm ghost'), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), btn('▶', () => setOff(ui.dashMonth + 1), 'sm ghost'),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
     root.appendChild(h('div', { class: 'row-between' }, picker,
-      miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null));
+      h('div', { class: 'btns' }, (() => { const c = MF.checks.run(s); const hi = c.filter(f => f.level === 'alta').length; return c.length ? h('button', { type: 'button', class: 'pill ' + (hi ? 'bad' : 'warn'), on: { click: () => MF.app.go('conferencia') } }, icon('check', 16), `${c.length} ponto(s) para conferir`) : null; })(),
+        miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null)));
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
@@ -2716,7 +2740,7 @@ MF.app = (() => {
       kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
       kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
       kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
-      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}` })));
+      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${B.pjCash && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
@@ -3030,8 +3054,8 @@ MF.app = (() => {
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'),
-      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { anchor: 'contas', icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', balance: 0 })), 'sm ghost', 'plus') }));
+      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
+      { anchor: 'contas', icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus') }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),
@@ -3164,7 +3188,7 @@ MF.app = (() => {
         c.notes ? h('small', { class: 'muted' }, c.notes) : null);
     })));
     root.appendChild(card('Cartões', table({ rows: s.cards, search: false, onEdit: editRow('cards', 'Cartão'), onDelete: delRow('cards', 'Cartão'),
-      columns: [{ key: 'name', label: 'Cartão', editable: true }, { key: 'limit', label: 'Limite', type: 'money', editable: true, sum: true }, { key: 'used', label: 'Utilizado', type: 'money', editable: true, sum: true }, { key: 'avail', label: 'Disponível', type: 'money', get: r => (r.limit || 0) - (r.used || 0), sum: true },
+      columns: [{ key: 'name', label: 'Cartão', editable: true }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'limit', label: 'Limite', type: 'money', editable: true, sum: true }, { key: 'used', label: 'Utilizado', type: 'money', editable: true, sum: true }, { key: 'avail', label: 'Disponível', type: 'money', get: r => (r.limit || 0) - (r.used || 0), sum: true },
       { key: 'closingDay', label: 'Fechamento', type: 'day', editable: true, size: 3 }, { key: 'dueDay', label: 'Vencimento', type: 'day', editable: true, size: 3 }, { key: 'color', label: 'Cor', fmt: r => { const i = h('input', { type: 'color', value: r.color || '#4f46e5', 'aria-label': 'Cor' }); i.addEventListener('change', () => editRow('cards', 'Cartão')(r, 'color', i.value)); return i; } }] }),
       { icon: 'card', actions: btn('Novo cartão', () => M('Cartão criado', st => st.cards.push({ id: U.uid(), name: 'Novo cartão', limit: 0, used: 0, closingDay: null, dueDay: null, color: '#6366f1' })), 'sm ghost', 'plus') }));
     root.appendChild(note('Nunca guarde número completo do cartão, CVV ou senhas aqui. O app só precisa do nome, limite e datas.'));
@@ -3405,6 +3429,10 @@ MF.app = (() => {
   V.patrimonio = root => {
     const s = S(), B = E.balances(s);
     root.appendChild(h('div', { class: 'kpis' }, kpi('Ativos', money(B.assets), { tone: 'blue' }), kpi('Passivos', money(B.liabilities), { tone: 'red', sub: `dívidas ${U.brlShort(B.debt)} · cartões ${U.brlShort(B.cardsOpen)}` }), kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'green' : 'red' })));
+    if (s.accounts.some(E.isPJ) || s.cards.some(E.isPJ)) root.appendChild(card('Empresa (PJ)', [
+      h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
+      h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
+      h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.')], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -3468,11 +3496,7 @@ MF.app = (() => {
     if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
     else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
     root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Importe arquivos direto no app (fatura Itaú XLSX, notas fiscais XLSX, extrato OFX) ou aplique correções que o Claude te enviar.'), btn('Importar arquivo', () => MF.importer.open(), 'sm primary', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), 'sm', 'check')));
-    { const n = MF.dups.scan(s).length;
-      root.appendChild(card('Repetidos (duplicidades)', [h('p', null, n ? `Encontrei ${n} possível(is) item(ns) repetido(s) entre investimentos, contas, cartões, dívidas e lançamentos. Confira e junte só o que for de fato repetido.` : 'Nenhum item repetido encontrado entre investimentos, contas, cartões, dívidas e lançamentos dos últimos 13 meses.'),
-        h('div', { class: 'btns' }, btn(n ? `Conferir ${n} repetido(s)` : 'Procurar de novo', () => MF.dups.review(), n ? 'primary' : '', 'check'))], { icon: 'alert' })); }
-    { const old = MF.bank.staleInvoices(s); if (old.length) root.appendChild(card('Faturas antigas vindas do banco', [h('p', null, `${old.length} fatura(s) já vencida(s) foram registradas pelo banco como "abertas" (${old.map(v => U.ymLabel(v.ym)).slice(0, 6).join(', ')}${old.length > 6 ? '…' : ''}). Se já foram pagas, marque-as como pagas para não pesarem no Mês a mês.`),
-      h('div', { class: 'btns' }, btn('Marcar como pagas', () => MF.bank.closeStale(), 'primary', 'check'))], { icon: 'card' })); }
+    root.appendChild(MF.checks.card(s));
     if ((s.imports || []).length) root.appendChild(card('Importações feitas', table({ rows: [...s.imports].reverse(), search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'kind', label: 'Tipo' }, { key: 'file', label: 'Arquivo' }, { key: 'summary', label: 'Resumo' }], actions: r => btn('Desfazer', () => MF.importer.undo(r.id), 'sm ghost', 'undo') }), { icon: 'upload' }));
     const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
     const ps = E.latestPayslip(s);
@@ -3663,12 +3687,14 @@ MF.app = (() => {
       h('p', null, !paired ? 'Pareie este aparelho com o servidor (cartão acima) para usar.' : b.lastSyncAt ? `Última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')}.` : 'Ainda não buscou dados dos bancos.'),
       items.length ? h('ul', { class: 'plain' }, items.map(i => h('li', null, `${i.ok ? '✓' : '⚠'} ${i.institution}` + (i.ok ? (i.lastUpdatedAt ? ` — dados do banco de ${new Date(i.lastUpdatedAt).toLocaleString('pt-BR')}` : '') : ` — ${i.error}`)))) : null,
       paired ? h('div', { class: 'btns' }, btn('Buscar dos bancos agora', async () => { if (!S().bank || !S().bank.enabled) M('Bancos (Open Finance) ativado', st => { st.bank = { ...(st.bank || {}), enabled: true }; }, { volatile: true }); await MF.bank.syncNow(true); }, 'primary', 'refresh'),
+        btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
         b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados na Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
         'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
+        'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
         'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
   }
   /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
@@ -3705,6 +3731,8 @@ MF.app = (() => {
     const S0 = MF.session; let pw = null;
     try {
       await MF.app.flushSave();
+      // saindo do GitHub: deixa um aviso no cofre do GitHub para que aparelhos esquecidos lá fiquem só para leitura
+      { const sy0 = S().settings.sync; if (sy0.enabled && sy0.provider !== 'server' && sy0.token && S0.syncKey) { M('Aviso aos aparelhos no GitHub: dados agora no servidor', x => { x.meta.movedToServerAt = new Date().toISOString(); }, { volatile: true, noAudit: true }); try { await MF.app.flushSave(); await MF.sync.push(); } catch (e) { console.warn('aviso no GitHub não enviado:', e.message); } } }
       if (!S0.syncKey || !S().settings.sync.salt) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
       const remote = await MF.server.getVault();
       if (remote) {
@@ -4048,6 +4076,9 @@ MF.importer = (() => {
   const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI;
   const S = () => MF.session.state;
   const norm = s => U.norm(s).replace(/[^a-z0-9]/g, '');
+  /** Escopo pelo titular: conta/cartão da empresa (PJ) → profissional. */
+  const scopeOf = (st, x) => (x && x.holder === 'pj') ? 'profissional' : 'pessoal';
+  const scopeCard = (st, cardId) => scopeOf(st, st.cards.find(c => c.id === cardId));
   /* ------------------------ categorização por palavras ------------------------ */
   const RULES = [
     ['impostos', /\biof\b|imposto|darf|tribut/], ['mercado', /hortifruti|supermerc|big box|sendas|carrefour|assai|atacad|pao de acucar|mercado|padaria|acougue|oba /],
@@ -4100,7 +4131,7 @@ MF.importer = (() => {
       let fut = null;
       if (it.k && it.N && it.k < it.N) {
         const ex = s.cardItems.find(ci => ci.cardId === cardId && !ci.recurring && Math.abs(ci.amount - it.amount) < 0.011 && (ci.total || 1) === it.N && E.itemNumberAt(ci, ym) === it.k);
-        fut = ex ? { exists: true, desc: ex.desc } : { exists: false, item: { cardId, desc: it.desc, amount: it.amount, n: it.k + 1, total: it.N, ym: U.addM(ym, 1), scope: 'pessoal', category: guessCategory(it.desc), prov: 'doc' } };
+        fut = ex ? { exists: true, desc: ex.desc } : { exists: false, item: { cardId, desc: it.desc, amount: it.amount, n: it.k + 1, total: it.N, ym: U.addM(ym, 1), scope: scopeCard(s, cardId), category: guessCategory(it.desc), prov: 'doc' } };
       }
       // compra já lançada pela foto da nota (cupom) → usa a categoria escolhida lá
       const rc = !pay && s.cardItems.find(ci => ci.fromReceipt && ci.cardId === cardId && Math.abs(ci.amount - it.amount) < 0.011 && ci.purchaseDate && Math.abs(U.daysBetween(ci.purchaseDate, it.date)) <= 4);
@@ -4183,7 +4214,7 @@ MF.importer = (() => {
       const pv = p.source === 'banco' ? 'banco' : 'doc';
       if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: pv, importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: pv, importId: id }); }
       for (const r of plan.rows) {
-        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
+        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: scopeCard(st, cardId), extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
         if (r.inc !== false && r.fut && !r.fut.exists) { st.cardItems.push({ id: U.uid(), ...r.fut.item, category: r.category, importId: id }); nFut++; }
       }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Fatura de cartão', file, summary: `${nTx} compras, ${nFut} parcelamentos novos, fatura ${U.ymLabel(plan.ym)}`, prevInvoice: prevInv, cardId, ym: plan.ym });
@@ -4217,11 +4248,14 @@ MF.importer = (() => {
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
       const dup = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup, inc: !dup, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada', kind: out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(t.desc) ? 'transferencia' : 'receita'), category: out ? guessCategory(t.desc) : 'outros' }; });
-    const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
+    const acc = { v: opt.accountId && s.accounts.some(a => a.id === opt.accountId) ? opt.accountId : '' };
+    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
+      h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos entram como Profissional e não somam nos seus gastos pessoais.')) : null;
+    const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, accSel, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
       UI.note('Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.')), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
     if (!ok) return;
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let n = 0;
-    MF.app.mutate(`Importação: extrato OFX (${file})`, st => { for (const r of rows) if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', category: r.category, scope: 'pessoal', extId: r.extId, importId: id, prov: 'doc' }); n++; }
+    MF.app.mutate(`Importação: extrato OFX (${file})`, st => { for (const r of rows) if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope: scopeOf(st, st.accounts.find(a => a.id === acc.v)), extId: r.extId, importId: id, prov: 'doc' }); n++; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato OFX', file, summary: `${n} lançamentos` }); });
     UI.toast(`Importados ${n} lançamentos.`, 'ok');
   }
@@ -5282,6 +5316,8 @@ MF.bank = (() => {
     return last;
   }
   const allAccounts = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.accounts || []).map(a => ({ ...a, institution: i.institution, itemId: i.id })));
+  /** Conta/cartão de empresa: conexão marcada como PJ no Meu Pluggy ou nome com PJ/Empresa. */
+  const biz = a => !!(((cfg().itemMeta || {})[a.itemId] || {}).business) || /\bPJ\b|empresa/i.test((a.institution || '') + ' ' + (a.name || ''));
   const allInvest = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.investments || []).map(v => ({ ...v, institution: i.institution })));
   const allLoans = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.loans || []).map(l => ({ ...l, institution: i.institution })));
   const label = a => `${a.institution} · ${a.name || (a.type === 'CREDIT' ? 'Cartão' : 'Conta')}${a.last4 ? ' ••' + a.last4 : ''}`;
@@ -5346,8 +5382,8 @@ MF.bank = (() => {
     MF.app.mutate('Bancos: vínculos salvos', st => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
-        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
-        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
+        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
+        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', holder: biz(a) ? 'pj' : 'pf', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
         st.bank.links[a.id] = v; }
       for (const x of invs) { let v = sel['inv:' + x.id];
         if (v === 'new') { const id = U.uid(); const tk = MF.dups.ticker(x.code, x.name); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }); v = 'inv:' + id; }
@@ -5377,7 +5413,11 @@ MF.bank = (() => {
         if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
         if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
         x.prov = 'banco'; sum.loans++; }
-      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, lastUpdatedAt: i.lastUpdatedAt || null }));
+      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
+        // resumo do que o banco informou (para a conferência "banco × app"): só nome, valor e o id técnico do item
+        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, name: label({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
+          ...(i.investments || []).map(v => ({ kind: 'inv', id: v.id, name: v.name || v.subtype || 'Investimento', value: v.balance })),
+          ...(i.loans || []).map(l => ({ kind: 'loan', id: l.id, name: l.product || 'Empréstimo', value: l.outstanding, noInstallments: !l.total }))] : [] }));
     }, { noUndo: true });
     return sum;
   }
@@ -5392,7 +5432,7 @@ MF.bank = (() => {
       const v = L[a.id] || '';
       if (v.startsWith('account:')) {
         const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
-        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh });
+        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh, accountId: (L[a.id] || '').startsWith('account:') ? L[a.id].slice(8) : null });
       }
       if (v.startsWith('card:')) {
         const cardId = v.slice(5); const bills = new Map((a.bills || []).map(b => [b.id, b]));
@@ -5424,7 +5464,7 @@ MF.bank = (() => {
     if (!go) return;
     for (const [i, g] of list.entries()) {
       const tag = `${i + 1} de ${list.length} · `;
-      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, tag + `Lançamentos novos do banco — ${g.name}`, { loose: true });
+      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, tag + `Lançamentos novos do banco — ${g.name}`, { loose: true, accountId: g.accountId });
       else await MF.importer.reviewItau(tag + g.name, g.p);
     }
     MF.app.render();
@@ -5452,6 +5492,58 @@ MF.bank = (() => {
     const lastAt = b.lastSyncAt ? Date.parse(b.lastSyncAt) : 0; if (Date.now() - lastAt < 20 * 3600e3) return;
     setTimeout(() => syncNow(false), 4000);
   }
+  /* ------------------------- conexões (Meu Pluggy) ------------------------- */
+  const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  /** Tira o ID da conexão de qualquer texto colado (ex.: "itemId: 8f3e…"). */
+  const pickId = t => { const m = String(t || '').match(UUID); return m ? m[0].toLowerCase() : null; };
+  const statusText = i => i.error ? '⚠ ' + i.error : i.status === 'UPDATED' ? '✓ atualizado' : i.status === 'LOGIN_ERROR' ? '⚠ precisa reconectar no Meu Pluggy' : i.status === 'OUTDATED' ? '⚠ desatualizado' : i.status === 'UPDATING' ? '… atualizando' : (i.status || '—');
+  /** Lista as conexões do servidor e permite adicionar/remover — sem terminal. */
+  async function manage() {
+    if (!MF.server.paired()) return UI.alertBox('Servidor não conectado', 'Primeiro conecte este aparelho ao servidor: Configurações → Servidor próprio → Entrar com minha conta.');
+    const t = UI.toast('Consultando as conexões…', 'info', 60000); let list;
+    try { list = (await MF.server.req('/v1/bank/items', { timeoutMs: 60000 })).items || []; } catch (e) { t.remove(); return UI.alertBox('Não foi possível consultar as conexões', e.message); }
+    t.remove();
+    const body = h('div', null,
+      h('p', null, list.length ? 'Bancos conectados à Lobeira (os dados vêm uma vez por dia):' : 'Nenhum banco conectado ainda.'),
+      list.length ? UI.table({ rows: list.map(i => ({ ...i, st: statusText(i), kind: i.business ? 'Empresa (PJ)' : 'Pessoa física', exp: i.consentExpiresAt ? U.fmtDate(i.consentExpiresAt.slice(0, 10)) : '—' })), search: false, compact: true,
+        columns: [{ key: 'institution', label: 'Banco' }, { key: 'kind', label: 'Titular' }, { key: 'st', label: 'Situação' }, { key: 'exp', label: 'Autorização até' }],
+        actions: r => r.source === 'app' ? UI.btn('Remover', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); remove(r); }, 'sm ghost danger', 'trash') : h('small', { class: 'muted' }, 'cadastrado no servidor') }) : null,
+      h('p', { class: 'muted' }, 'A autorização do Open Finance vale 12 meses. Perto do fim, renove no Meu Pluggy — o app avisa.'));
+    const r = await UI.modal('Bancos conectados', body, [{ label: 'Fechar', value: false }, { label: 'Adicionar banco', value: 'add', cls: 'primary' }], { wide: true });
+    if (r === 'add') return addWizard();
+  }
+  async function remove(r) {
+    if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" da Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
+    try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
+    return manage();
+  }
+  /** Assistente: conectar no Meu Pluggy → copiar o ID da conexão → colar aqui. O servidor confere na Pluggy antes de gravar. */
+  async function addWizard(prefill) {
+    const idIn = h('input', { class: 'inp', type: 'text', inputmode: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'aria-label': 'ID da conexão', value: prefill || '' });
+    const nameIn = h('input', { class: 'inp', type: 'text', placeholder: 'ex.: Itaú PJ, Nubank', 'aria-label': 'Nome para mostrar (opcional)', maxlength: '60' });
+    const hint = h('small', { class: 'muted d-block' }, '');
+    idIn.addEventListener('input', () => { const id = pickId(idIn.value); hint.textContent = idIn.value.trim() ? (id ? '✓ ID reconhecido: ' + id : 'Ainda não parece um ID da conexão (8-4-4-4-12 letras e números).') : ''; });
+    const step = (n, title, ...kids) => h('li', { class: 'wiz-step' }, h('b', null, title), ...kids);
+    const body = h('div', null,
+      h('ol', { class: 'wiz' },
+        step(1, 'Abra o Meu Pluggy', h('p', null, 'Entre com a mesma conta que você já usa no Meu Pluggy.'), h('a', { class: 'btn sm', href: 'https://meu.pluggy.ai', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
+        step(2, 'Conecte o banco lá', h('p', null, 'Escolha "conectar" uma nova conta, procure o banco e autorize no aplicativo do banco (é o Open Finance oficial: você confirma no banco o que pode ser compartilhado). Para a empresa, escolha a versão "Empresas"/"PJ" do banco, se aparecer.')),
+        step(3, 'Libere a conexão para a Lobeira', h('p', null, 'Ainda no Meu Pluggy, abra "Acesso via API", marque a conexão nova e copie o ID dela (um código no formato 8-4-4-4-12).')),
+        step(4, 'Cole o ID aqui', h('label', { class: 'fld' }, h('span', null, 'ID da conexão'), idIn, hint), h('label', { class: 'fld' }, h('span', null, 'Nome para mostrar (opcional)'), nameIn))),
+      h('p', { class: 'muted' }, 'O ID não é senha: ele só identifica a conexão. A Lobeira nunca vê a senha do banco.'));
+    const ok = await UI.modal('Adicionar banco', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e adicionar', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return;
+    const id = pickId(idIn.value);
+    if (!id) { await UI.alertBox('ID não reconhecido', 'Copie de novo o ID da conexão no Meu Pluggy ("Acesso via API"). Ele tem o formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.'); return addWizard(idIn.value); }
+    const t = UI.toast('Conferindo na Pluggy…', 'info', 60000); let r;
+    try { r = await MF.server.req('/v1/bank/items', { method: 'POST', body: { itemId: id, label: nameIn.value.trim() || undefined }, timeoutMs: 60000 }); }
+    catch (e) { t.remove(); await UI.alertBox('Não foi possível adicionar', e.message); return addWizard(idIn.value); }
+    t.remove(); const it = r.item || {};
+    MF.app.mutate('Bancos: conexão adicionada', st => { st.bank = { ...(st.bank || {}), enabled: true }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}), [it.id]: { institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() } }; }, { volatile: true });
+    const go = await UI.confirmBox(`✓ ${it.institution}${it.business ? ' (empresa)' : ''} conectado. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' });
+    if (go) await syncNow(true);
+  }
+
   /** Faturas antigas registradas pelo banco (versões até 1.18) que ficaram "abertas" depois de vencidas há mais de 10 dias. */
   const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate && v.dueDate < U.addDays(today(), -10));
   async function closeStale() {
@@ -5460,7 +5552,7 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();
 
 /* =====================================================================
@@ -5577,6 +5669,106 @@ MF.dups = (() => {
     MF.app.render(); return chosen.length;
   }
   return { scan, merge, review, ticker, treasury, year, invKey };
+})();
+
+/* =====================================================================
+ * SAÚDE DOS DADOS — o app se confere sozinho e explica em linguagem simples.
+ * • Cada ponto diz o que aconteceu, por que importa e traz o botão que resolve.
+ * • "Está certo assim": o app lembra e não pergunta de novo — a menos que a
+ *   situação mude (a chave inclui os itens e valores envolvidos).
+ * • Conferência banco × app: o que cada banco informou e onde isso está no app.
+ * ===================================================================== */
+MF.checks = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI;
+  const S = () => MF.session.state;
+  const DAY = 864e5;
+  const ageDays = iso => iso ? Math.floor((Date.now() - new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso)) / DAY) : null;
+  const fp = (...parts) => parts.map(p => typeof p === 'number' ? U.r2(p) : String(p ?? '')).join('|'); // impressão digital da situação
+
+  /** Aparelho que ficou no GitHub depois que outro aparelho passou para o servidor: só leitura. */
+  function readOnly(s = S()) {
+    if (!s) return false; const sv = s.settings.server || {}, sy = s.settings.sync || {};
+    return !!(s.meta && s.meta.movedToServerAt) && !(sv.token && sy.enabled && sy.provider === 'server');
+  }
+
+  /** Banco × app: para cada banco, o que ele informou e se está ligado a algo no app. */
+  function bankRecon(s = S()) {
+    const b = s.bank || {}, L = b.links || {}, IL = b.invLinks || {}, LL = b.loanLinks || {};
+    const target = (e) => { const v = e.kind === 'inv' ? IL[e.id] : e.kind === 'loan' ? LL[e.id] : L[e.id]; return v && v !== 'ignore' ? v : null; };
+    return (b.lastItems || []).filter(i => i.ok && (i.entries || []).length).map(i => {
+      const rows = i.entries.map(e => ({ ...e, link: target(e) }));
+      const vals = rows.filter(e => U.isNum(e.value) && e.kind !== 'loan');
+      const linked = U.sum(vals.filter(e => e.link), e => e.value), loose = vals.filter(e => !e.link && Math.abs(e.value) >= 1);
+      return { institution: i.institution, at: i.lastUpdatedAt, total: U.sum(vals, e => e.value), linked, loose, rows };
+    });
+  }
+
+  /** Investimentos e contas que NÃO recebem atualização de banco nenhum (valor digitado). */
+  function manualItems(s = S()) {
+    const b = s.bank || {}, linkedInv = new Set(Object.values(b.invLinks || {}).filter(v => v && v.startsWith('inv:')).map(v => v.slice(4)));
+    const linkedAcc = new Set(Object.values(b.links || {}).filter(v => v && v.startsWith('account:')).map(v => v.slice(8)));
+    const inv = s.investments.filter(i => i.cls !== 'proventos' && !linkedInv.has(i.id) && !(i.ticker && /brapi|B3/.test(i.priceSource || '')) && E.invValue(i) > 0);
+    const acc = s.accounts.filter(a => !linkedAcc.has(a.id) && U.isNum(a.balance) && a.balance !== 0);
+    return { inv, acc };
+  }
+
+  /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
+  function run(s = S()) {
+    if (!s) return [];
+    const out = [], ok = (s.meta && s.meta.checksOk) || {};
+    const add = f => { if (ok[f.id] === f.key) return; out.push(f); };
+    const bankOn = !!((s.settings.server || {}).token && s.bank && s.bank.lastSyncAt);
+
+    if (readOnly(s)) add({ id: 'device', key: fp(s.meta.movedToServerAt), level: 'alta', title: 'Este aparelho está desatualizado', text: 'Seus outros aparelhos já sincronizam pelo servidor. Enquanto este não passar para o servidor, ele fica só para leitura (para não criar dados conflitantes).', fix: ['Passar para o servidor', () => MF.app.go('config')], noOk: true });
+
+    const dups = MF.dups ? MF.dups.scan(s) : [];
+    if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()] });
+
+    if (bankOn) for (const r of bankRecon(s)) if (r.loose.length) add({ id: 'bank-loose:' + r.institution, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: `${r.institution} informa ${r.loose.length} item(ns) que não estão no app`, text: `${r.loose.slice(0, 4).map(e => `${e.name} (${U.brl(e.value)})`).join(', ')}${r.loose.length > 4 ? '…' : ''}. Se você ainda tem isso, ligue ao item certo do app (ou crie um novo); se já vendeu/encerrou, marque "Está certo assim".`, fix: ['Vincular', () => MF.bank.link()] });
+
+    if (bankOn) { const m = manualItems(s), old = [...m.inv.map(i => ({ n: i.name, d: i.priceDate || i.valueDate || null, v: E.invValue(i) })), ...m.acc.map(a => ({ n: a.name, d: a.balanceDate || null, v: a.balance }))].filter(x => x.d === null || ageDays(x.d) > 30);
+      if (old.length) add({ id: 'manual', key: fp(...old.map(x => x.n + ':' + x.v)), level: 'media', title: `${old.length} valor(es) digitado(s) que nenhum banco atualiza`, text: `${old.slice(0, 5).map(x => `${x.n} (${x.d ? 'há ' + ageDays(x.d) + ' dias' : 'sem data'})`).join(', ')}${old.length > 5 ? '…' : ''}. Alguns títulos (ex.: um segundo Tesouro do mesmo tipo) não vêm pelo Open Finance: atualize o valor de vez em quando.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] }); }
+
+    const noAvg = s.investments.filter(i => i.ticker && U.isNum(i.qty) && i.qty > 0 && !(U.isNum(i.avgPrice) && i.avgPrice > 0));
+    if (noAvg.length) add({ id: 'avg', key: fp(...noAvg.map(i => i.id)), level: 'media', title: `${noAvg.length} ação(ões)/fundo(s) sem preço médio`, text: `${noAvg.map(i => i.ticker).join(', ')}: sem o preço médio o app não calcula seu ganho ou perda. Ele aparece na sua corretora (tela do ativo → "Preço médio").`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
+
+    const qtyOff = s.investments.filter(i => i.ticker && U.isNum(i.qty) && U.isNum(i.price) && U.isNum(i.value) && i.value > 0 && Math.abs(i.qty * i.price - i.value) / i.value > 0.03);
+    if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
+
+    const inv = MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [];
+    if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()] });
+
+    for (const i of ((s.bank || {}).lastItems || [])) {
+      const left = i.consentExpiresAt ? Math.ceil((new Date(i.consentExpiresAt) - Date.now()) / DAY) : null;
+      if (!i.ok || i.status === 'LOGIN_ERROR') add({ id: 'conn:' + i.institution, key: fp(i.error || i.status), level: 'alta', title: `${i.institution}: a conexão precisa de atenção`, text: (i.error || 'O banco pediu nova autorização.') + ' Os dados desse banco pararam de chegar. Reconecte no Meu Pluggy (o assistente mostra o caminho).', fix: ['Bancos conectados', () => MF.bank.manage()] });
+      else if (left !== null && left <= 30) add({ id: 'consent:' + i.institution, key: fp(i.consentExpiresAt), level: left <= 7 ? 'alta' : 'media', title: `${i.institution}: autorização vence em ${Math.max(0, left)} dia(s)`, text: 'A autorização do Open Finance vale 12 meses. Renove no Meu Pluggy antes de vencer para os dados não pararem de chegar.', fix: ['Bancos conectados', () => MF.bank.manage()] });
+    }
+
+    const loans = ((s.bank || {}).lastItems || []).flatMap(i => (i.entries || []).filter(e => e.kind === 'loan' && e.noInstallments && U.isNum(e.value) && e.value > 0).map(e => ({ ...e, institution: i.institution })));
+    if (loans.length) add({ id: 'overdraft', key: fp(...loans.map(e => e.id + ':' + U.r2(e.value))), level: 'media', title: `Uso de limite/cheque especial: ${U.brl(U.sum(loans, e => e.value))}`, text: `${loans.map(e => `${e.institution} — ${e.name}`).join(', ')}. Não é uma dívida com parcelas, mas costuma ter juros altos: vale cobrir o quanto antes.`, fix: null });
+    return out.sort((a, b) => (a.level === 'alta' ? 0 : 1) - (b.level === 'alta' ? 0 : 1));
+  }
+
+  function markOk(f) { MF.app.mutate(`Saúde dos dados: "${f.title}" — está certo assim`, st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), [f.id]: f.key }; }, { volatile: true }); }
+  function resetOk() { MF.app.mutate('Saúde dos dados: voltar a perguntar tudo', st => { st.meta.checksOk = {}; }, { volatile: true }); }
+
+  /** Quadro da Conferência: lista com o botão que resolve e o "Está certo assim". */
+  function card(s = S()) {
+    const list = run(s), dismissed = Object.keys((s.meta && s.meta.checksOk) || {}).length;
+    const body = list.length ? h('ul', { class: 'chk-list' }, list.map(f => h('li', { class: 'chk-item ' + f.level },
+      h('div', { class: 'chk-t' }, h('b', null, f.title), h('span', { class: 'chk-lv' }, f.level === 'alta' ? 'mexe nos números' : 'conferir')),
+      h('p', null, f.text),
+      h('div', { class: 'btns' }, f.fix ? UI.btn(f.fix[0], f.fix[1], 'sm primary') : null, f.noOk ? null : UI.btn('Está certo assim', () => markOk(f), 'sm ghost', 'check')))))
+      : h('p', null, '✓ Tudo conferido: nenhum ponto pendente.');
+    const recon = bankRecon(s);
+    return UI.card('Saúde dos dados', [
+      h('p', { class: 'muted' }, 'O app confere sozinho repetidos, valores desatualizados, faturas antigas e se o que cada banco informa está no app.'),
+      body,
+      recon.length ? UI.formula('Conferência banco × app', recon.map(r => `${r.institution}${r.at ? ` (dados de ${new Date(r.at).toLocaleDateString('pt-BR')})` : ''}: o banco informa ${U.brl(r.total)}; ${U.brl(r.linked)} estão ligados a itens do app${r.loose.length ? `; ${U.brl(U.sum(r.loose, e => e.value))} não estão (${r.loose.map(e => e.name).join(', ')})` : ' — tudo bate'}.`)) : null,
+      dismissed ? h('div', { class: 'btns' }, UI.btn(`Voltar a perguntar ${dismissed} ponto(s) marcados como "certo assim"`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude' });
+  }
+  return { run, card, readOnly, bankRecon, manualItems, markOk };
 })();
 
 MF.app.boot();

@@ -88,9 +88,9 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   const q = found.find(f => f[1] === 'q1' && f[2] === 'q2');
   ok('dois pagamentos que o BANCO lista separados (ex.: duas cotas): aparece, mas desmarcado', q && q[3] === false, JSON.stringify(q));
   ok('não confunde compras diferentes de mesmo valor (farmácia ≠ mercado)', !found.some(f => f[2] === 't3' || f[1] === 't3'));
-  await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('text=Repetidos (duplicidades)');
-  ok('Conferência mostra o cartão de repetidos com a contagem', await p.locator('button:has-text("Conferir 4 repetido(s)")').count() === 1, await p.locator('.card', { hasText: 'Repetidos' }).textContent());
-  await p.click('button:has-text("Conferir 4 repetido(s)")'); await p.waitForSelector('text=Possíveis repetidos (4)');
+  await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('text=Saúde dos dados');
+  ok('Saúde dos dados mostra os repetidos com a contagem', await p.locator('.chk-item', { hasText: '4 possível(is) item(ns) repetido(s)' }).count() === 1, await p.locator('.card.saude').textContent());
+  await p.locator('.chk-item', { hasText: 'repetido' }).locator('button:has-text("Conferir repetidos")').click(); await p.waitForSelector('text=Possíveis repetidos (4)');
   const checks = await p.locator('.dup-row input').evaluateAll(xs => xs.map(x => x.checked));
   ok('alta confiança já vem marcada; o "confira" vem desmarcado', checks.filter(Boolean).length === 2 && checks.length === 4, JSON.stringify(checks));
   ok('o par das duas cotas explica que o banco mostra dois lançamentos', await p.locator('.dup-row', { hasText: 'o banco mostra como dois lançamentos' }).count() === 1);
@@ -104,8 +104,8 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   ok('Desfazer volta tudo', await p.evaluate(() => MF.session.state.investments.some(x => x.id === 'cp1') && MF.session.state.transactions.some(t => t.id === 't2')));
   // faturas antigas do banco que ficaram "abertas" (versões até 1.18)
   await p.evaluate(d => MF.app.mutate('faturas antigas', st => { st.cardInvoices.push({ id: 'fa1', cardId: 'c1', ym: d.slice(0, 7), amount: 999, status: 'aberta', dueDate: d, prov: 'banco' }); }), addD(-70));
-  await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('text=Faturas antigas vindas do banco');
-  await p.click('button:has-text("Marcar como pagas")'); await modalBtn('Marcar como pagas'); await p.waitForTimeout(400);
+  await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('.chk-item:has-text("fatura(s) antiga(s)")');
+  await p.locator('.chk-item', { hasText: 'fatura(s) antiga(s)' }).locator('button:has-text("Marcar como pagas")').click(); await modalBtn('Marcar como pagas'); await p.waitForTimeout(400);
   ok('fatura antiga do banco: um clique marca como paga', await p.evaluate(() => MF.session.state.cardInvoices.find(v => v.id === 'fa1').status === 'paga'));
   ok('nenhuma fatura antiga do banco continua "aberta"', await p.evaluate(() => !MF.session.state.cardInvoices.some(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate < MF.util.addDays(MF.util.today(), -40))));
   ok('sem erros no console', errs.length === 0, errs.join(' | '));

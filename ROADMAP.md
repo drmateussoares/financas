@@ -51,7 +51,9 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Painel clicável + aparelho antigo entra pela conta + aviso de aparelho no GitHub (v1.20.0)
+- 🧪 Adicionar banco pelo app + PJ + Saúde dos dados + aparelho só leitura (v1.21.0 / servidor 0.4.0)
+- ⏳ Conectar banco dentro do app (Pluggy Connect) — depende do plano comercial da Pluggy
+- 🚀 Painel clicável + aparelho antigo entra pela conta + aviso de aparelho no GitHub (v1.20.0)
 - 🚀 Vínculos inteligentes do Open Finance + Repetidos (duplicidades) + faturas antigas do banco (v1.19.0)
 - 🚀 Entrar com minha conta: usuário + senha + Authenticator, cofre chega criptografado e abre no aparelho (v1.18.0 / servidor 0.3.0) · 🗓 revogar aparelho pelo app, lista de aparelhos conectados
 - 🚀 Servidor: pareamento por código, leitura por IA (Haiku → Sonnet), cofre cifrado com etag/histórico, HTTPS (servidor v0.1.0–0.1.2)

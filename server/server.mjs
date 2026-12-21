@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EXTRACT_TOOL, PROMPT, sanitize, checkResult } from './extract-schema.mjs';
-import { createBank, parseItems } from './bank.mjs';
+import { createBank, parseItems, isItemId } from './bank.mjs';
 import { createAccount } from './account.mjs';
 
 let VERSION = '0.3.0'; try { VERSION = (await fs.readFile(new URL('./VERSION', import.meta.url), 'utf8')).trim(); } catch {}
@@ -38,7 +38,7 @@ export function createApp(cfg = {}) {
     log: cfg.log || ((...a) => console.log(new Date().toISOString(), ...a)),
   };
   // Open Finance (piloto): credenciais da Pluggy só no /etc/mfin/env
-  const bank = createBank({ clientId: cfg.pluggyClientId ?? process.env.PLUGGY_CLIENT_ID ?? '', clientSecret: cfg.pluggyClientSecret ?? process.env.PLUGGY_CLIENT_SECRET ?? '', items: parseItems(cfg.pluggyItems ?? process.env.PLUGGY_ITEMS ?? ''), fetch: cfg.bankFetch || C.fetch });
+  const bank = createBank({ clientId: cfg.pluggyClientId ?? process.env.PLUGGY_CLIENT_ID ?? '', clientSecret: cfg.pluggyClientSecret ?? process.env.PLUGGY_CLIENT_SECRET ?? '', items: parseItems(cfg.pluggyItems ?? process.env.PLUGGY_ITEMS ?? ''), extraItems: async () => (await readJSON('bank-items.json', { items: [] })).items || [], fetch: cfg.bankFetch || C.fetch });
   const file = n => path.join(C.dataDir, n);
   const sha = s => crypto.createHash('sha256').update(s).digest('hex');
   const readJSON = async (n, d) => { try { return JSON.parse(await fs.readFile(file(n), 'utf8')); } catch { return d; } };
@@ -136,7 +136,7 @@ export function createApp(cfg = {}) {
   }
 
   /* ---------------- HTTP ---------------- */
-  const cors = (res) => { res.setHeader('access-control-allow-origin', C.origin); res.setHeader('vary', 'origin'); res.setHeader('access-control-allow-headers', 'authorization, content-type, if-match'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, OPTIONS'); res.setHeader('access-control-max-age', '600'); };
+  const cors = (res) => { res.setHeader('access-control-allow-origin', C.origin); res.setHeader('vary', 'origin'); res.setHeader('access-control-allow-headers', 'authorization, content-type, if-match'); res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS'); res.setHeader('access-control-max-age', '600'); };
   const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }); res.end(JSON.stringify(obj)); };
   const readBody = req => new Promise((ok, fail) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > C.maxBytes) { fail(Object.assign(new Error('grande'), { status: 413 })); req.destroy(); } else parts.push(c); }); req.on('end', () => { try { ok(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}); } catch { fail(Object.assign(new Error('json'), { status: 400 })); } }); req.on('error', fail); });
 
@@ -163,6 +163,29 @@ export function createApp(cfg = {}) {
         const today = new Date(); const min = new Date(today.getTime() - 365 * 864e5).toISOString().slice(0, 10); const def = new Date(today.getTime() - 90 * 864e5).toISOString().slice(0, 10);
         let from = url.searchParams.get('from') || def; if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = def; if (from < min) from = min;
         try { code = 200; return send(res, 200, await bank.sync(from)); } catch (e) { code = 502; return send(res, 502, { error: 'Não foi possível buscar os dados dos bancos agora.' }); }
+      }
+      // conexões com os bancos (Meu Pluggy): o app lista, adiciona (só o ID da conexão, conferido na Pluggy) e remove as que ele adicionou
+      if (url.pathname === '/v1/bank/items') {
+        if (!bank.configured()) { code = 503; return send(res, 503, { error: 'Open Finance não configurado no servidor (sudo mfin-pluggy).' }); }
+        if (limited('bi:' + dev.id, 60)) { code = 429; return send(res, 429, { error: 'Muitas consultas. Tente mais tarde.' }); }
+        if (req.method === 'GET') { code = 200; return send(res, 200, { items: await bank.list() }); }
+        if (req.method === 'POST') {
+          const b = await readBody(req); const id = String((b && b.itemId) || '').trim().toLowerCase(); const label = String((b && b.label) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60) || null;
+          if (!isItemId(id)) { code = 400; return send(res, 400, { error: 'Isso não parece um ID de conexão da Pluggy (formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).' }); }
+          if ((await bank.allItems()).some(i => i.id.toLowerCase() === id)) { code = 409; return send(res, 409, { error: 'Essa conexão já está cadastrada.' }); }
+          const c = await bank.check(id);
+          if (!c.ok) { code = c.status === 404 || c.status === 403 ? 404 : 502; return send(res, code, { error: code === 404 ? 'A Pluggy não encontrou essa conexão para as suas credenciais. No Meu Pluggy, confira se ela está marcada em "Acesso à API" e copie o ID de novo.' : 'Não foi possível conferir na Pluggy agora. Tente de novo em instantes.' }); }
+          const db = await readJSON('bank-items.json', { items: [] }); db.items = (db.items || []).filter(i => i.id !== id);
+          if (db.items.length >= 30) { code = 400; return send(res, 400, { error: 'Limite de 30 conexões.' }); }
+          db.items.push({ id, label, addedAt: new Date().toISOString() }); await writeJSON('bank-items.json', db);
+          code = 200; return send(res, 200, { item: { id, label, source: 'app', institution: label || c.institution, business: c.business, status: c.status, consentExpiresAt: c.consentExpiresAt } });
+        }
+      }
+      if (url.pathname.startsWith('/v1/bank/items/') && req.method === 'DELETE') {
+        const id = decodeURIComponent(url.pathname.slice('/v1/bank/items/'.length)).toLowerCase();
+        const db = await readJSON('bank-items.json', { items: [] }); const before = (db.items || []).length; db.items = (db.items || []).filter(i => i.id !== id);
+        if (db.items.length === before) { code = (await bank.allItems()).some(i => i.id.toLowerCase() === id) ? 409 : 404; return send(res, code, { error: code === 409 ? 'Essa conexão foi cadastrada no terminal (sudo mfin-pluggy); remova por lá.' : 'Conexão não encontrada.' }); }
+        await writeJSON('bank-items.json', db); code = 200; return send(res, 200, { ok: true });
       }
       if (url.pathname === '/v1/vault' && req.method === 'GET') { const [c, o] = await getVault(); code = c; return send(res, c, o); }
       if (url.pathname === '/v1/vault' && req.method === 'PUT') { const [c, o] = await putVault(await readBody(req), req); code = c; return send(res, c, o); }

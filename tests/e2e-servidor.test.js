@@ -238,6 +238,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   ok('servidor pareado e forma de sincronizar continuam deste aparelho', await p.evaluate(() => MF.session.state.settings.server.token) === TOKEN && await p.evaluate(() => MF.session.state.settings.sync.provider === 'server'));
 
   // aparelho que ainda sincroniza pelo GitHub, com cofre já existente no servidor → pode ENVIAR os seus dados
+  const gh = []; await p.route('https://api.github.com/**', r => { gh.push({ m: r.request().method(), body: r.request().postData() || '' }); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'g1' }) }); });
   await p.evaluate(() => MF.app.mutate('teste: volta ao GitHub', st => { st.settings.sync = { ...st.settings.sync, provider: 'gist', token: 'x', gistId: 'g1', auto: false, enabled: true }; }, { volatile: true }));
   srv.vault = { ...remote2, etag: 'e77' }; const nPuts = srv.puts.length;
   await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('config'));
@@ -248,6 +249,8 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   await modalBtn('Enviar os deste aparelho');
   await p.waitForFunction(() => MF.session.state.settings.sync.provider === 'server', null, { timeout: 15000 }); await p.waitForTimeout(500);
   ok('"Enviar os deste aparelho": substitui o do servidor (com If-Match do cofre que estava lá)', srv.puts.length === nPuts + 1 && srv.puts.at(-1).ifMatch === 'e77' && await p.evaluate(() => MF.session.state.settings.sync.etag) === srv.vault.etag, JSON.stringify(srv.puts.slice(nPuts).map(x => x.ifMatch)));
+  ok('ao sair do GitHub: deixa lá o aviso (cofre cifrado) para aparelhos esquecidos ficarem só para leitura', gh.some(x => x.m === 'PATCH') && gh.every(x => !/Consignado Exemplo|MERCADO FICTICIO/.test(x.body)) && await p.evaluate(() => !!MF.session.state.meta.movedToServerAt), JSON.stringify(gh.map(x => x.m)));
+  ok('este aparelho (já no servidor) continua editável', await p.evaluate(() => !MF.checks.readOnly()));
   ok('o aviso some depois da troca', await p.locator('text=ainda sincroniza pelo GitHub').count() === 0);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do servidor no navegador passaram'); process.exit(fails ? 1 : 0);

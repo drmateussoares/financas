@@ -26,6 +26,15 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 ## Migrações
 `MF.schema.VERSION` + `MF.schema.MIGRATIONS[n] = s => { …; s.schemaVersion = n+1; return s; }`. Regras: nunca apagar dados; testar a migração com a fixture antiga; dados de versão mais nova são recusados com mensagem.
 
+## Esquema 2 (v1.21.0)
+- `accounts[].holder` e `cards[].holder`: `'pf'` (pessoal) ou `'pj'` (empresa). Migração 1→2 marca tudo o que já existia como `'pf'`.
+- `settings.pjInNetWorth` (padrão `false`): somar o caixa e os cartões da PJ às contas e ao patrimônio pessoais. Por padrão a PJ fica à parte; as faturas e parcelas dos cartões PJ não entram nas saídas pessoais; lançamentos de conta/cartão PJ entram com `scope: 'profissional'`.
+- `transactions[].accountId` (opcional): conta de origem de um extrato (OFX ou banco).
+- `bank.itemMeta[itemId]`: `{ institution, business, addedAt }` das conexões adicionadas pelo app.
+- `bank.lastItems[]` ganhou `id`, `status`, `consentExpiresAt` e `entries[]` (resumo do que o banco informou: `kind`, `id` técnico, `name`, `value`) para a conferência banco × app.
+- `meta.checksOk`: pontos da Saúde dos dados marcados como "Está certo assim" (`{ id: impressão digital }`; volta a aparecer se a situação mudar).
+- `meta.movedToServerAt`: gravado ao trocar o GitHub pelo servidor; um aparelho que ainda está no GitHub e recebe esse aviso fica só para leitura.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 

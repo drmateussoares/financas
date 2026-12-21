@@ -21,6 +21,8 @@ MF.app = (() => {
   /** Toda alteração passa por aqui: guarda desfazer, registra auditoria, salva e redesenha. */
   function mutate(desc, fn, opts = {}) {
     if (!S.state) return;
+    // aparelho desatualizado (os outros já estão no servidor): só leitura para dados — ajustes técnicos (volatile) continuam
+    if (!opts.volatile && MF.checks && MF.checks.readOnly(S.state)) { toast('Este aparelho está desatualizado e só para leitura. Passe para o servidor em Configurações → Servidor próprio → Entrar com minha conta.', 'warn', 8000); return; }
     if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
@@ -404,7 +406,7 @@ MF.app = (() => {
     UI.clear(main); UI.hideTip();
     { const sv = st().settings.server || {}, sy = st().settings.sync || {};
       // aparelho que ainda sincroniza pelo GitHub: se os outros já passaram ao servidor, os dados aqui podem estar velhos
-      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
+      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
     window.scrollTo(0, y);

@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.20.0';
+MF.APP_VERSION = '1.21.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -180,14 +180,14 @@ MF.idb = (() => {
 
 /* ----------------------------- SCHEMA ------------------------------ */
 MF.schema = (() => {
-  const VERSION = 1;
+  const VERSION = 2;
   const CAT = (id, name, color, group, kind = 'saida') => ({ id, name, color, group, kind });
   function defaults() {
     return {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
       profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
-      settings: { theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
+      settings: { pjInNetWorth: false, theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
         server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
         salaryGrowthPct: 5, salaryGrowthStartYM: '2027-01', irMarginalPct: 27.5,
@@ -226,7 +226,8 @@ MF.schema = (() => {
   }
   /** Migrações: cada função leva o estado da versão N para N+1. Nunca apaga dados do usuário. */
   const MIGRATIONS = {
-    // 1: s => { ...; s.schemaVersion = 2; return s; },
+    // 1 → 2 (v1.21): titular de cada conta e cartão — 'pf' (você) ou 'pj' (sua empresa). Tudo o que já existe é pessoal.
+    1: s => { for (const a of s.accounts || []) if (!a.holder) a.holder = 'pf'; for (const c of s.cards || []) if (!c.holder) c.holder = 'pf'; s.schemaVersion = 2; return s; },
   };
   function migrate(s) {
     if (!s || typeof s !== 'object') throw new Error('Dados inválidos');
