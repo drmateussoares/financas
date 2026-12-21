@@ -114,7 +114,9 @@
   V.painel = root => {
     const s = S(); const ym = U.addM(U.ymNow(), ui.dashMonth); const m = E.monthCalc(s, ym); const B = E.balances(s); const H = E.health(s, m, B);
     const days = s.meta.lastBackupAt ? (Date.now() - new Date(s.meta.lastBackupAt)) / 864e5 : Infinity;
-    if (days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
+    // sincronizando pelo servidor (que guarda as 30 versões anteriores) há menos de 3 dias: o backup em arquivo é opcional, sem lembrete
+    const sy = s.settings.sync || {}, onServer = sy.enabled && sy.provider === 'server' && sy.lastSyncAt && (Date.now() - new Date(sy.lastSyncAt)) < 3 * 864e5;
+    if (!onServer && days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
     const miss = E.missing(s);
     // seletor de mês: do mês atual até o mês seguinte ao último parcelamento
     let lastYM = U.ymNow(); for (const d of s.debts) { const e = E.debtEndYM(d); if (d.active !== false && e && e > lastYM) lastYM = e; }
@@ -128,13 +130,13 @@
       miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null));
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
-      kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
-      kpi('Saídas do mês', money(m.outflow), { tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
-      kpi('Saldo livre', money(m.result), { tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
-      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
-      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
-      kpi('Em contas', money(B.cash), { tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}` })));
+      kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
+      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
+      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
+      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
+      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
+      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}` })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
@@ -449,7 +451,7 @@
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'),
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', balance: 0 })), 'sm ghost', 'plus') }));
+      { anchor: 'contas', icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', balance: 0 })), 'sm ghost', 'plus') }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),

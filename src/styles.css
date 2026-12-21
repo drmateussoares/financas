@@ -398,3 +398,13 @@ td .date-wrap .inp{min-width:6.8em}
 .dup-row input{margin-top:3px;width:18px;height:18px;flex:none}
 .dup-pair{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:13.5px}
 .dup-pair .keep{color:var(--green)}.dup-pair .drop{color:var(--muted)}
+
+/* quadros clicáveis do Painel */
+button.kpi.link{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;padding-right:30px;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+button.kpi.link::after{content:"›";position:absolute;top:10px;right:14px;font-size:20px;line-height:1;color:var(--muted);opacity:.55;transition:opacity .15s,transform .15s}
+button.kpi.link:hover{border-color:var(--brand)}button.kpi.link:hover::after{opacity:1;transform:translateX(2px)}
+button.kpi.link:active{transform:scale(.985)}
+button.kpi.link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.card.flash{animation:mf-flash 1.6s ease}
+@keyframes mf-flash{0%,40%{box-shadow:0 0 0 3px var(--brand)}100%{box-shadow:var(--shadow)}}
+@media (prefers-reduced-motion:reduce){button.kpi.link,button.kpi.link::after{transition:none}.card.flash{animation:none}}

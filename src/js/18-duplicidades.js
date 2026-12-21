@@ -62,7 +62,9 @@ MF.dups = (() => {
       for (const d of [0, -1]) {
         const k = base + '|' + U.addDays(t.date, d), prev = seen.get(k);
         if (prev && prev !== t && (dk(prev) === dk(t) || dk(prev).includes(dk(t)) || dk(t).includes(dk(prev)) || (prev.extId && t.extId && prev.extId === t.extId))) {
-          out.push({ kind: 'transactions', keep: prev, drop: t, why: prev.extId && prev.extId === t.extId ? 'mesma importação' : 'mesmo valor, dia e descrição', sure: !!(prev.extId && prev.extId === t.extId) || dk(prev) === dk(t) });
+          const same = !!(prev.extId && prev.extId === t.extId), twoInBank = !same && !!(prev.extId && t.extId) && String(prev.extId).split(':')[0] === String(t.extId).split(':')[0];
+          // o banco listou como DOIS lançamentos (ex.: duas cotas de consórcio pagas no mesmo dia) → pode ser real: vem desmarcado
+          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t)) });
           break;
         }
       }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-enjTOROUcRjjhBw/LSlyVhDYxckb2sr9uDWl7q636NI='; style-src 'sha256-u4E5DUNF4GmGI/4jdHdn/rBoJM7mcoykkwcKkkjXCKU='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zUP3P7SMIKSFg2YcT6dYi3oh6HF4chRaBTM2xhuSbKg='; style-src 'sha256-SefvRDWgy5hSjvoAX4FW+Ug5Y5a4IW4y3KyifrHDtUM='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -420,6 +420,16 @@ td .date-wrap .inp{min-width:6.8em}
 .dup-row input{margin-top:3px;width:18px;height:18px;flex:none}
 .dup-pair{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:13.5px}
 .dup-pair .keep{color:var(--green)}.dup-pair .drop{color:var(--muted)}
+
+/* quadros clicáveis do Painel */
+button.kpi.link{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;padding-right:30px;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
+button.kpi.link::after{content:"›";position:absolute;top:10px;right:14px;font-size:20px;line-height:1;color:var(--muted);opacity:.55;transition:opacity .15s,transform .15s}
+button.kpi.link:hover{border-color:var(--brand)}button.kpi.link:hover::after{opacity:1;transform:translateX(2px)}
+button.kpi.link:active{transform:scale(.985)}
+button.kpi.link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.card.flash{animation:mf-flash 1.6s ease}
+@keyframes mf-flash{0%,40%{box-shadow:0 0 0 3px var(--brand)}100%{box-shadow:var(--shadow)}}
+@media (prefers-reduced-motion:reduce){button.kpi.link,button.kpi.link::after{transition:none}.card.flash{animation:none}}
 </style>
 </head>
 <body>
@@ -437,8 +447,8 @@ td .date-wrap .inp{min-width:6.8em}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '9c54ef34d652';
-MF.APP_VERSION = '1.19.0';
+MF.BUILD = 'd386c6c12e8e';
+MF.APP_VERSION = '1.20.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1600,10 +1610,17 @@ MF.ui = (() => {
   const badge = (text, kind = '') => h('span', { class: 'badge ' + kind }, text);
   const btn = (label, onClick, cls = '', ic) => h('button', { type: 'button', class: 'btn ' + cls, on: { click: onClick } }, ic ? icon(ic, 18) : null, label ? h('span', null, label) : null);
   const iconBtn = (ic, title, onClick, cls = '') => h('button', { type: 'button', class: 'icon-btn ' + cls, title, 'aria-label': title, on: { click: onClick } }, icon(ic, 18));
-  const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || '') },
+  const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || ''), ...(opts.anchor ? { 'data-anchor': opts.anchor } : {}) },
     title ? h('header', { class: 'card-h' }, h('h3', null, opts.icon ? icon(opts.icon, 18) : null, title), opts.actions ? h('div', { class: 'card-actions' }, opts.actions) : null) : null,
     h('div', { class: 'card-b' }, body));
-  const kpi = (label, value, opts = {}) => h('div', { class: 'kpi ' + (opts.tone || '') }, h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null);
+  /** Quadro de número. opts.go = 'tela' ou 'tela#âncora' → o quadro vira um botão que abre a tela (e rola até a âncora). */
+  const kpi = (label, value, opts = {}) => {
+    const kids = [h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null];
+    if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
+    const [route, anchor] = String(opts.go).split('#');
+    return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
+      on: { click: () => { MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
+  };
   const progress = (frac, tone = '') => h('div', { class: 'progress ' + tone }, h('div', { style: { width: (U.clamp(frac || 0, 0, 1) * 100).toFixed(1) + '%' } }));
   const note = (text, kind = 'info') => h('div', { class: 'note note-' + kind }, icon(kind === 'warn' ? 'alert' : 'info', 18), h('div', null, text));
   /** Bloco "Como calculamos" — transparência das fórmulas */
@@ -2430,6 +2447,9 @@ MF.app = (() => {
     const n = NAV.find(x => x[0] === route); document.getElementById('page-title').textContent = n ? n[1] : '';
     document.title = (n ? n[1] + ' · ' : '') + MF.APP_NAME;
     UI.clear(main); UI.hideTip();
+    { const sv = st().settings.server || {}, sy = st().settings.sync || {};
+      // aparelho que ainda sincroniza pelo GitHub: se os outros já passaram ao servidor, os dados aqui podem estar velhos
+      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
     window.scrollTo(0, y);
@@ -2674,7 +2694,9 @@ MF.app = (() => {
   V.painel = root => {
     const s = S(); const ym = U.addM(U.ymNow(), ui.dashMonth); const m = E.monthCalc(s, ym); const B = E.balances(s); const H = E.health(s, m, B);
     const days = s.meta.lastBackupAt ? (Date.now() - new Date(s.meta.lastBackupAt)) / 864e5 : Infinity;
-    if (days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
+    // sincronizando pelo servidor (que guarda as 30 versões anteriores) há menos de 3 dias: o backup em arquivo é opcional, sem lembrete
+    const sy = s.settings.sync || {}, onServer = sy.enabled && sy.provider === 'server' && sy.lastSyncAt && (Date.now() - new Date(sy.lastSyncAt)) < 3 * 864e5;
+    if (!onServer && days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
     const miss = E.missing(s);
     // seletor de mês: do mês atual até o mês seguinte ao último parcelamento
     let lastYM = U.ymNow(); for (const d of s.debts) { const e = E.debtEndYM(d); if (d.active !== false && e && e > lastYM) lastYM = e; }
@@ -2688,13 +2710,13 @@ MF.app = (() => {
       miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null));
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
-      kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
-      kpi('Saídas do mês', money(m.outflow), { tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
-      kpi('Saldo livre', money(m.result), { tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
-      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
-      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
-      kpi('Em contas', money(B.cash), { tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}` })));
+      kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
+      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
+      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
+      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
+      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
+      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}` })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
@@ -3009,7 +3031,7 @@ MF.app = (() => {
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'),
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', balance: 0 })), 'sm ghost', 'plus') }));
+      { anchor: 'contas', icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', balance: 0 })), 'sm ghost', 'plus') }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),
@@ -3503,6 +3525,7 @@ MF.app = (() => {
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
+      !(st.server || {}).token && sy.enabled && sy.provider !== 'server' ? h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados: entre com a sua conta para passar este também para o servidor.'), btn('Entrar com minha conta', pairByAccount, 'sm primary', 'lock')) : null,
       (st.server || {}).token && sy.enabled && sy.provider !== 'server' ? h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, 'Este aparelho ainda sincroniza pelo GitHub, mas já está pareado com o servidor próprio. Se outro aparelho usa o servidor, os dados dos dois deixam de se encontrar. Recomendado: passar este também para o servidor.'), btn('Sincronizar pelo servidor', () => useServerSync(), 'sm primary', 'cloud')) : null,
       h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
@@ -3558,7 +3581,7 @@ MF.app = (() => {
         paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
           sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', () => useServerSync(), '', 'cloud'),
           btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
-          : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
+          : [btn('Entrar com minha conta (Authenticator)', pairByAccount, 'primary', 'lock'), btn('Parear com código do terminal', pairDevice, 'ghost', 'lock')]),
       formula('Como funciona e é seguro?', [
         'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
@@ -3647,6 +3670,21 @@ MF.app = (() => {
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
         'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
         'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
+  }
+  /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
+   *  recebe o acesso próprio e passa a sincronizar pelo servidor — sem código de terminal e sem apagar o app. */
+  async function pairByAccount() {
+    try {
+      const user = lastUser() || (await UI.form('Seu usuário', [{ key: 'u', label: 'Usuário (o mesmo do login)', required: true }]) || {}).u; if (!user) return;
+      const pw = await UI.askPassword('Senha da conta', `Usuário "${user}" — a mesma senha da Lobeira. A senha não sai deste aparelho.`); if (!pw) return;
+      const code = await askCode('Código do Authenticator', 'Abra o app Authenticator no celular e digite os 6 dígitos da linha Lobeira.'); if (!code) return;
+      const base = (S().settings.server || {}).url || MF.schema.defaults().settings.server.url;
+      UI.toast('Conferindo (alguns segundos)…');
+      const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pw, user), code, guessDevice());
+      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() }; }, { volatile: true });
+      await MF.app.flushSave();
+      await useServerSync();
+    } catch (e) { UI.alertBox('Não foi possível entrar pela conta', e.status === 401 || e.status === 403 ? 'Usuário, senha ou código não conferem. Espere o próximo código do Authenticator e tente de novo.' : e.message); }
   }
   async function pairDevice() {
     const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });
@@ -5489,7 +5527,9 @@ MF.dups = (() => {
       for (const d of [0, -1]) {
         const k = base + '|' + U.addDays(t.date, d), prev = seen.get(k);
         if (prev && prev !== t && (dk(prev) === dk(t) || dk(prev).includes(dk(t)) || dk(t).includes(dk(prev)) || (prev.extId && t.extId && prev.extId === t.extId))) {
-          out.push({ kind: 'transactions', keep: prev, drop: t, why: prev.extId && prev.extId === t.extId ? 'mesma importação' : 'mesmo valor, dia e descrição', sure: !!(prev.extId && prev.extId === t.extId) || dk(prev) === dk(t) });
+          const same = !!(prev.extId && prev.extId === t.extId), twoInBank = !same && !!(prev.extId && t.extId) && String(prev.extId).split(':')[0] === String(t.extId).split(':')[0];
+          // o banco listou como DOIS lançamentos (ex.: duas cotas de consórcio pagas no mesmo dia) → pode ser real: vem desmarcado
+          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t)) });
           break;
         }
       }

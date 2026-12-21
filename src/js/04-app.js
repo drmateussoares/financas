@@ -402,6 +402,9 @@ MF.app = (() => {
     const n = NAV.find(x => x[0] === route); document.getElementById('page-title').textContent = n ? n[1] : '';
     document.title = (n ? n[1] + ' · ' : '') + MF.APP_NAME;
     UI.clear(main); UI.hideTip();
+    { const sv = st().settings.server || {}, sy = st().settings.sync || {};
+      // aparelho que ainda sincroniza pelo GitHub: se os outros já passaram ao servidor, os dados aqui podem estar velhos
+      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
     window.scrollTo(0, y);

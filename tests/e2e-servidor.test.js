@@ -41,12 +41,12 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   ok('cartão do servidor mostra "não pareado"', await p.locator('text=ainda não está pareado').count() === 1);
   await p.click('button:has-text("Testar conexão")'); await p.waitForSelector('text=leitura por IA ativa');
   ok('testar conexão: servidor no ar e IA ativa', true);
-  await p.click('button:has-text("Parear este aparelho")');
+  await p.click('button:has-text("Parear com código do terminal")');
   const fld = l => p.locator(`.modal label.fld:has(span:has-text("${l}")) input`);
   await fld('Código de pareamento').fill('ERRAD-OOOOO'); await modalBtn('Salvar');
   ok('código errado: mensagem clara e nada salvo', await p.locator('text=Código inválido').count() >= 1 && !(await p.evaluate(() => MF.session.state.settings.server.token)));
   await modalBtn('Entendi');
-  await p.click('button:has-text("Parear este aparelho")'); await fld('Código de pareamento').fill('ABCDE-FGHJK'); await fld('Nome deste aparelho').fill('Computador de teste'); await modalBtn('Salvar');
+  await p.click('button:has-text("Parear com código do terminal")'); await fld('Código de pareamento').fill('ABCDE-FGHJK'); await fld('Nome deste aparelho').fill('Computador de teste'); await modalBtn('Salvar');
   await p.waitForSelector('text=pareado como "Computador de teste"');
   const sv = await p.evaluate(() => MF.session.state.settings.server);
   ok('pareado: token guardado no cofre (estado cifrado), nome do aparelho', sv.token === TOKEN && sv.deviceName === 'Computador de teste' && sv.pairedAt);

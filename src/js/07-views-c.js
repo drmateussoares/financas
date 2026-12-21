@@ -230,6 +230,7 @@
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
+      !(st.server || {}).token && sy.enabled && sy.provider !== 'server' ? h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados: entre com a sua conta para passar este também para o servidor.'), btn('Entrar com minha conta', pairByAccount, 'sm primary', 'lock')) : null,
       (st.server || {}).token && sy.enabled && sy.provider !== 'server' ? h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, 'Este aparelho ainda sincroniza pelo GitHub, mas já está pareado com o servidor próprio. Se outro aparelho usa o servidor, os dados dos dois deixam de se encontrar. Recomendado: passar este também para o servidor.'), btn('Sincronizar pelo servidor', () => useServerSync(), 'sm primary', 'cloud')) : null,
       h('p', null, sy.enabled ? `Ativa ${sy.provider === 'server' ? 'pelo servidor próprio' : 'pelo GitHub (Gist ' + (sy.gistId || 'criado no 1º envio') + ')'} · última sincronização: ${sy.lastSyncAt ? new Date(sy.lastSyncAt).toLocaleString('pt-BR') : '—'}` : 'Desativada. Sem ela, cada aparelho tem seus próprios dados (use backup para levar de um para o outro).'),
       h('div', { class: 'btns' }, sy.enabled ? [btn('Sincronizar agora', () => MF.app.syncNow(true), 'primary', 'refresh'), h('label', { class: 'fld chk inline' }, UI.input('bool', sy.auto, v => M('Sincronização automática', x => { x.settings.sync.auto = v; })), h('span', null, 'Automática')), btn('Desativar', () => M('Sincronização desativada', x => { x.settings.sync.enabled = false; MF.app.setSyncState('off'); }), 'ghost')] : btn('Ativar sincronização', enableSync, 'primary', 'cloud')),
@@ -285,7 +286,7 @@
         paired ? [btn('Ler documento com IA', () => MF.ia.open(), 'primary', 'upload'),
           sy.provider === 'server' && sy.enabled ? btn('Voltar a sincronizar pelo GitHub', useGistSync, 'ghost', 'cloud') : btn('Sincronizar pelo servidor', () => useServerSync(), '', 'cloud'),
           btn('Desparear este aparelho', unpair, 'ghost danger', 'trash')]
-          : btn('Parear este aparelho', pairDevice, 'primary', 'lock')),
+          : [btn('Entrar com minha conta (Authenticator)', pairByAccount, 'primary', 'lock'), btn('Parear com código do terminal', pairDevice, 'ghost', 'lock')]),
       formula('Como funciona e é seguro?', [
         'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
@@ -374,6 +375,21 @@
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
         'A Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
         'Credenciais da Pluggy: só no servidor (sudo mfin-pluggy). Nunca no app, no GitHub ou no chat.'])], { icon: 'bank' });
+  }
+  /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
+   *  recebe o acesso próprio e passa a sincronizar pelo servidor — sem código de terminal e sem apagar o app. */
+  async function pairByAccount() {
+    try {
+      const user = lastUser() || (await UI.form('Seu usuário', [{ key: 'u', label: 'Usuário (o mesmo do login)', required: true }]) || {}).u; if (!user) return;
+      const pw = await UI.askPassword('Senha da conta', `Usuário "${user}" — a mesma senha da Lobeira. A senha não sai deste aparelho.`); if (!pw) return;
+      const code = await askCode('Código do Authenticator', 'Abra o app Authenticator no celular e digite os 6 dígitos da linha Lobeira.'); if (!code) return;
+      const base = (S().settings.server || {}).url || MF.schema.defaults().settings.server.url;
+      UI.toast('Conferindo (alguns segundos)…');
+      const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pw, user), code, guessDevice());
+      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() }; }, { volatile: true });
+      await MF.app.flushSave();
+      await useServerSync();
+    } catch (e) { UI.alertBox('Não foi possível entrar pela conta', e.status === 401 || e.status === 403 ? 'Usuário, senha ou código não conferem. Espere o próximo código do Authenticator e tente de novo.' : e.message); }
   }
   async function pairDevice() {
     const v = await UI.form('Parear este aparelho com o servidor', [{ key: 'code', label: 'Código de pareamento (XXXXX-XXXXX)', required: true, full: true, help: 'No terminal do Lightsail: sudo mfin-codigo' }, { key: 'name', label: 'Nome deste aparelho', required: true, full: true }], { name: guessDevice() });

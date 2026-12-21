@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.20.0 — aguardando aprovação
+- **Painel clicável**: cada quadro abre a tela que explica o número — Patrimônio líquido → Patrimônio; Entradas → Rendas; Saídas, Saldo livre e Taxa de poupança → Mês a mês; Endividamento → Dívidas; Em contas → Liquidez diária, já rolando até a lista de contas (que pisca para mostrar onde está). Funciona com mouse, toque e teclado (Enter), com uma seta discreta "›" no canto e descrição para leitor de tela. Os quadros das outras telas continuam como estavam.
+- **Aparelho que já tem a Lobeira entra pela conta**: em Configurações → Servidor próprio, o botão **Entrar com minha conta (Authenticator)** conecta o aparelho com usuário, senha e código — sem código de terminal e sem apagar o app. Em seguida o app pergunta qual cofre fica (o do servidor ou o deste aparelho); a versão anterior fica guardada.
+- **Aviso em todas as telas** quando o aparelho ainda sincroniza pelo GitHub (os dados podem estar desatualizados se os outros já usam o servidor), com o botão **Passar para o servidor**.
+- **Repetidos**: dois lançamentos que o próprio banco (ou o mesmo extrato/PDF) lista separados — como duas cotas de consórcio pagas no mesmo dia — aparecem desmarcados, com a explicação "o banco mostra como dois lançamentos — confira".
+- Lembrete de backup some enquanto o aparelho sincroniza pelo servidor (que guarda as 30 versões anteriores); volta se a sincronização parar por mais de 3 dias.
+- Testes: `tests/e2e-painel.test.js` novo (computador e celular), `e2e-conta` com o aparelho antigo entrando pela conta no servidor de verdade, `e2e-dups` com o caso das duas cotas.
+
 ## v1.19.0 — publicado em 21/12/2026
 - **Vínculos do Open Finance mais seguros** (o que gerou cópias na 1ª busca real):
   - sem correspondência clara, o padrão agora é **Ignorar** — o app nunca cria conta, cartão ou investimento novo sozinho;

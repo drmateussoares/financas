@@ -54,10 +54,17 @@ MF.ui = (() => {
   const badge = (text, kind = '') => h('span', { class: 'badge ' + kind }, text);
   const btn = (label, onClick, cls = '', ic) => h('button', { type: 'button', class: 'btn ' + cls, on: { click: onClick } }, ic ? icon(ic, 18) : null, label ? h('span', null, label) : null);
   const iconBtn = (ic, title, onClick, cls = '') => h('button', { type: 'button', class: 'icon-btn ' + cls, title, 'aria-label': title, on: { click: onClick } }, icon(ic, 18));
-  const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || '') },
+  const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || ''), ...(opts.anchor ? { 'data-anchor': opts.anchor } : {}) },
     title ? h('header', { class: 'card-h' }, h('h3', null, opts.icon ? icon(opts.icon, 18) : null, title), opts.actions ? h('div', { class: 'card-actions' }, opts.actions) : null) : null,
     h('div', { class: 'card-b' }, body));
-  const kpi = (label, value, opts = {}) => h('div', { class: 'kpi ' + (opts.tone || '') }, h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null);
+  /** Quadro de número. opts.go = 'tela' ou 'tela#âncora' → o quadro vira um botão que abre a tela (e rola até a âncora). */
+  const kpi = (label, value, opts = {}) => {
+    const kids = [h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null];
+    if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
+    const [route, anchor] = String(opts.go).split('#');
+    return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
+      on: { click: () => { MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
+  };
   const progress = (frac, tone = '') => h('div', { class: 'progress ' + tone }, h('div', { style: { width: (U.clamp(frac || 0, 0, 1) * 100).toFixed(1) + '%' } }));
   const note = (text, kind = 'info') => h('div', { class: 'note note-' + kind }, icon(kind === 'warn' ? 'alert' : 'info', 18), h('div', null, text));
   /** Bloco "Como calculamos" — transparência das fórmulas */

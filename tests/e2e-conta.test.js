@@ -86,11 +86,39 @@ const PASS = 'Senha-Teste-Longa-2030!', USER = 'teste';
   await pb.evaluate(() => MF.app.mutate('nome B', s => { s.profile.name = 'Nome Mudado no B'; })); await pb.evaluate(() => MF.app.syncNow(true)); await pb.waitForTimeout(1500);
   await pa.evaluate(() => MF.app.syncNow(true)); await pa.waitForTimeout(2500);
   ok('mudança feita no aparelho novo chega ao notebook', await pa.evaluate(() => MF.session.state.profile.name) === 'Nome Mudado no B');
+  // ---------- aparelho C: já tem a Lobeira, ainda pelo GitHub, dados velhos (como um Mac esquecido) ----------
+  const C = await device('C'), pc = C.p;
+  await pc.goto(APP); await pc.waitForSelector('text=Vamos criar seu cofre');
+  i = pc.locator('.auth-form input'); await i.nth(0).fill(USER); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await pc.click('button:has-text("Continuar")');
+  const [fcC] = await Promise.all([pc.waitForEvent('filechooser'), pc.click('text=Carregar a base inicial')]); await fcC.setFiles(FX('sintetico.json'));
+  await pc.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  await pc.evaluate(() => MF.app.mutate('velho', s => { s.profile.name = 'Dados Velhos do Mac'; s.settings.sync = { ...s.settings.sync, enabled: true, provider: 'gist', token: 'x', gistId: 'g1', auto: false }; }, { volatile: true }));
+  await pc.evaluate(() => MF.app.go('painel')); await pc.waitForSelector('text=Este aparelho sincroniza pelo GitHub');
+  ok('aparelho ainda no GitHub: aviso em todas as telas para não editar', await pc.locator('.banner.warn:has-text("podem estar desatualizados")').count() === 1);
+  await pc.click('.banner button:has-text("Passar para o servidor")'); await pc.waitForSelector('#page-title:has-text("Configurações")');
+  ok('cartão do servidor oferece "Entrar com minha conta (Authenticator)" (sem código de terminal)', await pc.locator('button:has-text("Entrar com minha conta (Authenticator)")').count() === 1);
+  shift += 60000;
+  await pc.locator('.banner button:has-text("Entrar com minha conta")').click();
+  if (await pc.waitForSelector('.modal >> text=Seu usuário', { timeout: 2500 }).then(() => true, () => false)) { await pc.locator('.modal input').first().fill(USER); await modalBtn(pc, 'Salvar').click(); }
+  await pc.waitForSelector('.modal >> text=Senha da conta'); await pc.locator('.modal input[type=password]').fill(PASS); await modalBtn(pc, 'OK').click();
+  await pc.waitForSelector('.modal .code-inp'); await pc.locator('.modal .code-inp').fill(totp(secret, Math.floor(now() / 30000))); await modalBtn(pc, 'Confirmar').click();
+  const step = await Promise.race([pc.waitForSelector('.modal >> text=Confirme sua senha').then(() => 'senha'), pc.waitForSelector('.modal >> text=Já existe um cofre no servidor').then(() => 'escolha')]);
+  if (step === 'senha') { await pc.locator('.modal input[type=password]').fill(PASS); await modalBtn(pc, 'OK').click(); await pc.waitForSelector('.modal >> text=Já existe um cofre no servidor'); }
+  ok('entrou pela conta e mostra a escolha entre o cofre do servidor e o deste aparelho', true);
+  await modalBtn(pc, 'Usar o do servidor').click();
+  await pc.waitForFunction(() => MF.session.state.profile.name === 'Nome Mudado no B', null, { timeout: 30000 }).catch(() => {});
+  const stC = await pc.evaluate(() => ({ name: MF.session.state.profile.name, prov: MF.session.state.settings.sync.provider, tok: MF.session.state.settings.server.token }));
+  ok('"Usar o do servidor": o aparelho velho recebe os dados atuais', stC.name === 'Nome Mudado no B', stC.name);
+  ok('passa a sincronizar pelo servidor, com acesso próprio', stC.prov === 'server' && stC.tok && stC.tok !== tokA, JSON.stringify({ ...stC, tok: !!stC.tok }));
+  await pc.evaluate(() => MF.app.go('painel')); await pc.waitForTimeout(300);
+  ok('o aviso some depois de passar para o servidor', await pc.locator('text=Este aparelho sincroniza pelo GitHub').count() === 0);
+  ok('versão antiga deste aparelho guardada em "Versões anteriores"', (await pc.evaluate(async () => (await MF.session.listSnapshots()).map(x => x.reason))).some(r => /servidor/.test(r)));
   // a senha nunca saiu de nenhum aparelho
   ok('a senha nunca foi enviada ao servidor', sent.length > 3 && sent.every(x => !x.body.includes(PASS)), String(sent.length));
   ok('o servidor recebeu só a chave de acesso derivada no login', sent.some(x => x.path === '/v1/login' && /"authKey":"[A-Za-z0-9_-]{43}"/.test(x.body)));
   ok('sem erros de JavaScript/CSP (notebook)', A.errs.length === 0, A.errs.join(' | ').slice(0, 300));
   ok('sem erros de JavaScript/CSP (aparelho novo)', B.errs.length === 0, B.errs.join(' | ').slice(0, 300));
+  ok('sem erros de JavaScript/CSP (aparelho antigo)', C.errs.length === 0, C.errs.join(' | ').slice(0, 300));
   await b.close(); srv.close();
   console.log(fails ? fails + ' FALHA(S)' : 'E2E CONTA: OK'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('ERRO', e.message); process.exit(2); });
