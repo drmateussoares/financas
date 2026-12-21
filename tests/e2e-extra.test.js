@@ -46,7 +46,7 @@ async function setup(ctx) {
   } finally { fs.writeFileSync(vf, orig); }
   await Promise.all([p.waitForNavigation(), p.click('#upd-btn')]); await p.waitForSelector('#page-title');
   ok('após atualizar: continua conectado e dados preservados', await p.evaluate(() => MF.session.state.extraIncomes.some(x => x.desc === 'Teste Enter')));
-  await p.click('button[title^="Bloquear agora"]'); await p.waitForSelector('button:has-text("Entrar")');
+  await p.click('[data-user-btn]'); await p.click('button[title^="Bloquear agora"]'); await p.waitForSelector('button:has-text("Entrar")');
   await p.locator('.auth-form input').nth(0).fill('teste'); await p.locator('.auth-form input').nth(1).fill(PASS); await p.locator('.auth-form input').nth(1).press('Enter');
   await p.waitForSelector('#page-title'); ok('Enter no login entra', true);
   // Anti-clickjacking

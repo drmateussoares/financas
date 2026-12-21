@@ -134,6 +134,7 @@ MF.app = (() => {
   }
   /** auto = bloqueio automático (mantém o 'lembrar' para reabrir sem senha só se ainda válido? não: auto também exige senha). */
   async function lockNow(msg, auto) {
+    closeUserMenu(false);
     try { await flushSave(); } catch (e) { }
     if (!auto) { await S.forget(); rememberExp = null; }
     clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
@@ -264,8 +265,7 @@ MF.app = (() => {
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
         h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
-        (() => { const b = UI.iconBtn(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 'Modo diurno/noturno', toggleTheme, 'only-d'); b.setAttribute('data-theme-btn', ''); return b; })(),
-        UI.iconBtn('lock', 'Bloquear agora (tecla B)', () => lockNow('Bloqueado.'))));
+        (() => { const b = h('button', { type: 'button', class: 'avatar-btn', title: 'Sua conta e preferências', 'aria-label': 'Menu do usuário', 'aria-haspopup': 'menu', 'aria-expanded': 'false', on: { click: e => openUserMenu(e.currentTarget) } }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, initials())); b.setAttribute('data-user-btn', ''); return b; })()));
     const main = h('main', { id: 'main', tabindex: '-1' });
     const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Atalhos' }, MOBILE_TABS.map(k => {
       if (k === '__add') return h('button', { type: 'button', class: 'tb-add', 'aria-label': 'Novo lançamento', on: { click: quickAdd } }, icon('plus', 26));
@@ -279,6 +279,70 @@ MF.app = (() => {
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
     if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
     checkUpdate(false);
+  }
+  /* ------------------------- MENU DO USUÁRIO ------------------------- */
+  // O círculo com as iniciais (canto superior direito) reúne o que é pessoal: perfil, aparência,
+  // valores ocultos, backup, sincronização, segurança, configurações e bloquear.
+  function userName() { let u = ''; try { u = localStorage.getItem('mf:lastUser') || ''; } catch (e) { } return { name: ((st() && st().profile && st().profile.name) || '').trim(), user: u }; }
+  function initials() {
+    const { name, user } = userName(); const w = (name || user || '?').split(/\s+/).filter(Boolean);
+    return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+  }
+  let userMenu = null;
+  function closeUserMenu(focusBtn) {
+    if (!userMenu) return; userMenu.remove(); userMenu = null;
+    document.removeEventListener('pointerdown', onMenuOutside, true); document.removeEventListener('keydown', onMenuKey, true);
+    const b = document.querySelector('[data-user-btn]'); if (b) { b.setAttribute('aria-expanded', 'false'); if (focusBtn) b.focus(); }
+  }
+  function onMenuOutside(e) { if (userMenu && !userMenu.contains(e.target) && !(e.target.closest && e.target.closest('[data-user-btn]'))) closeUserMenu(false); }
+  function onMenuKey(e) {
+    if (!userMenu) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeUserMenu(true); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      const items = [...userMenu.querySelectorAll('[role=menuitem],[role=menuitemradio]')]; if (!items.length) return;
+      const i = items.indexOf(document.activeElement);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      e.preventDefault(); items[n].focus();
+    }
+  }
+  function goSection(title) {
+    go('config');
+    requestAnimationFrame(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim().startsWith(title)); if (t) t.closest('.card').scrollIntoView({ block: 'start' }); });
+  }
+  function openUserMenu(btn) {
+    if (userMenu) { closeUserMenu(true); return; }
+    const s = st(), t = s.settings.theme || 'auto', { name, user } = userName();
+    const hidden = document.documentElement.classList.contains('hide-values');
+    const item = (ic, label, fn, o = {}) => h('button', { type: 'button', role: 'menuitem', class: 'um-i' + (o.cls ? ' ' + o.cls : ''), title: o.title || null, on: { click: () => { closeUserMenu(false); fn(); } } }, icon(ic, 18), h('span', null, label));
+    const setTheme = v => {
+      mutate('Aparência', x => { x.settings.theme = v; if (v === 'horario' && !x.settings.themeNight) x.settings.themeNight = { from: '18:00', to: '06:00' }; }, { noAudit: true }); applyTheme();
+      if (userMenu) userMenu.querySelectorAll('[data-theme-opt]').forEach(b => { const on = b.dataset.themeOpt === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    };
+    const opt = (v, label, tip) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(t === v), title: tip, class: 'um-seg' + (t === v ? ' on' : ''), dataset: { themeOpt: v }, on: { click: () => setTheme(v) } }, label);
+    userMenu = h('div', { class: 'user-menu', role: 'menu', 'aria-label': 'Menu do usuário' },
+      h('div', { class: 'um-head' }, h('span', { class: 'avatar lg', 'aria-hidden': 'true' }, initials()),
+        h('div', null, h('b', null, name || user || 'Você'), user ? h('small', null, 'Usuário: ' + user) : null)),
+      h('div', { class: 'um-sec' }, h('span', { class: 'um-lab', id: 'um-ap' }, 'Aparência'),
+        h('div', { class: 'um-segs', role: 'group', 'aria-labelledby': 'um-ap' },
+          opt('auto', 'Aparelho', 'Segue o claro/escuro do aparelho'), opt('horario', 'Horário', 'Troca sozinho nos horários escolhidos'),
+          opt('claro', 'Dia', 'Sempre diurno (marinho)'), opt('escuro', 'Noite', 'Sempre noturno (grafite)'))),
+      h('div', { class: 'um-list' },
+        item('users', 'Meu perfil', () => goSection('Perfil')),
+        item('eye', hidden ? 'Mostrar valores' : 'Ocultar valores', toggleHide),
+        item('download', 'Fazer backup agora', () => exportBackup()),
+        item('cloud', 'Sincronização e servidor', () => goSection('Sincronização')),
+        item('lock', 'Segurança e bloqueio automático', () => goSection('Segurança')),
+        item('settings', 'Todas as configurações', () => go('config')),
+        item('refresh', 'Verificar atualização', async () => { if (await checkUpdate(true)) applyUpdate(); })),
+      h('div', { class: 'um-foot' },
+        item('lock', 'Bloquear agora', () => lockNow('Bloqueado.'), { title: 'Bloquear agora (tecla B)', cls: 'danger' }),
+        h('small', { class: 'um-ver' }, `${MF.APP_NAME} v${MF.APP_VERSION}`)));
+    document.body.appendChild(userMenu);
+    const r = btn.getBoundingClientRect();
+    userMenu.style.top = Math.round(r.bottom + 8) + 'px'; userMenu.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', onMenuOutside, true); document.addEventListener('keydown', onMenuKey, true);
+    const first = userMenu.querySelector('.um-seg.on') || userMenu.querySelector('[role=menuitem]'); if (first) first.focus();
   }
   function openDrawer() {
     const d = h('div', { class: 'drawer' }, NAV.map(([k, label, ic]) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), on: { click: () => { ov.remove(); go(k); } } }, icon(ic, 20), h('span', null, label))),
@@ -391,7 +455,7 @@ MF.app = (() => {
   let lastFieldBlur = 0;
   document.addEventListener('focusout', e => { if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) lastFieldBlur = Date.now(); }, true);
   document.addEventListener('keydown', e => {
-    if (!S.unlocked || document.querySelector('.overlay')) return;
+    if (!S.unlocked || document.querySelector('.overlay') || document.querySelector('.user-menu')) return;
     const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
     // Trocar de aba: Alt/Option + número (sozinho, um número digitado fora de um campo mudava de página)

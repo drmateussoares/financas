@@ -1,5 +1,12 @@
 # Changelog
 
+## Não publicado — v1.17.0 (branch `claude/menu-usuario`)
+- **Menu do usuário** no canto superior direito: um círculo com as iniciais (do nome do Perfil ou do usuário) abre um menu com a aparência (Aparelho, Horário, Dia, Noite), Meu perfil, Ocultar/mostrar valores, Fazer backup agora, Sincronização e servidor, Segurança e bloqueio automático, Todas as configurações, Verificar atualização e **Bloquear agora** (a tecla B continua funcionando).
+- A barra de cima ficou mais limpa: o botão de lua/sol e o cadeado foram para o menu.
+- Acessível: abre e fecha pelo teclado (setas, Home/End, Esc devolve o foco ao botão), fecha ao clicar fora e respeita "reduzir movimento".
+- **Barras de rolagem finas e discretas**, que acompanham o modo diurno, o noturno e o menu lateral escuro (antes, a barra padrão do Windows destoava).
+- Teste `e2e-tema` ampliado (27 verificações) e testes antigos ajustados para bloquear pelo menu.
+
 ## v1.16.0 — publicado em 20/12/2026
 - **Nova marca: Lobeira.** O lobo-guará, com as cores reais (pelagem ruiva, crina e focinho pretos, gola creme), dentro da lobeira madura — a fruta-do-lobo, com a coroa em estrela do cálice. Lema: *Plante hoje. Viva livre.*
 - Nome do app, título da aba, nome na tela inicial do iPhone (manifest) e mensagens passam a usar "Lobeira".

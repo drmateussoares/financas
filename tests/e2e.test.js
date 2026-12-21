@@ -82,7 +82,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   const v2 = await page.evaluate(() => new Promise(res => { const r = indexedDB.open('meu-financeiro'); r.onsuccess = () => { const t = r.result.transaction('kv').objectStore('kv').get('vault'); t.onsuccess = () => res(t.result); }; }));
   ok('IV novo a cada gravação', v2.box.iv !== iv1);
   // bloqueio + persistência após recarregar
-  await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('text=Entrar');
+  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('text=Entrar');
   ok('bloquear agora → tela de login', true);
   await page.reload(); await page.waitForSelector('button:has-text("Entrar")');
   const li = page.locator('.auth-form input');
@@ -102,7 +102,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await pw.nth(0).fill(PASS); await pw.nth(1).fill(NEW); await pw.nth(2).fill(NEW); await page.click('.modal footer button:has-text("Trocar")');
   await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Senha alterada')) || document.querySelector('.modal h2') && /Não foi possível/.test(document.querySelector('.modal h2').textContent), null, { timeout: 20000 });
   const errModal = await page.locator('.modal').allInnerTexts(); ok('troca de senha', !errModal.join().includes('Não foi possível'), errModal.join(' ').slice(0, 200));
-  await page.click('button[title^="Bloquear agora"]'); await li.nth(1).fill(NEW); await page.click('button:has-text("Entrar")');
+  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await li.nth(1).fill(NEW); await page.click('button:has-text("Entrar")');
   await page.waitForSelector('#page-title', { timeout: 20000 }); ok('entra com a nova senha', true);
   // import do backup antigo (senha antiga)
   await page.click('.side .nav-i[data-r="config"]');
@@ -122,7 +122,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await mp.click('.modal header .icon-btn'); await mp.click('.tabbar .tb-i:has-text("Mais")'); await mp.waitForTimeout(200); await mp.screenshot({ path: `${OUT}/m-menu.png` });
   const overflow = await mp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1); ok('celular sem rolagem horizontal da página', !overflow);
   // dark
-  await page.click('button[data-theme-btn]'); await page.click('.side .nav-i[data-r="painel"]'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/d-painel-escuro.png', fullPage: true });
+  await page.click('[data-user-btn]'); await page.click('[data-theme-opt="escuro"]'); await page.keyboard.press('Escape'); await page.click('.side .nav-i[data-r="painel"]'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + '/d-painel-escuro.png', fullPage: true });
   ok('sem erros de JavaScript/CSP no console', errors.length === 0, errors.slice(0, 8).join(' || '));
   await browser.close();
   console.log(fails ? `\n${fails} FALHA(S)` : '\nE2E: TODOS OS TESTES PASSARAM'); process.exit(fails ? 1 : 0);

@@ -54,15 +54,31 @@ const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinu
   ok('regra do horário atravessa a meia-noite (18:00–06:00)', await p.evaluate(() => { const n = { from: '18:00', to: '06:00' }, d = h => new Date(2026, 0, 1, h, 0); return MF.app.isNightAt(d(23), n) && MF.app.isNightAt(d(2), n) && !MF.app.isNightAt(d(6), n) && !MF.app.isNightAt(d(12), n) && MF.app.isNightAt(d(18), n); }));
   ok('regra do horário no mesmo dia (13:00–15:00)', await p.evaluate(() => { const n = { from: '13:00', to: '15:00' }, d = h => new Date(2026, 0, 1, h, 30); return MF.app.isNightAt(d(13), n) && MF.app.isNightAt(d(14), n) && !MF.app.isNightAt(d(15), n) && !MF.app.isNightAt(d(9), n); }));
 
-  // 4) botão lua/sol fixa e avisa como voltar
-  const tb = p.locator('[data-theme-btn]');
-  await tb.click(); await p.waitForTimeout(250);
-  ok('botão lua/sol fixa o modo oposto ("Sempre noturno")', await theme() === 'dark' && await p.evaluate(() => MF.session.state.settings.theme) === 'escuro');
-  ok('avisa como voltar ao automático', await p.locator('text=Para voltar ao automático').count() >= 1);
-  ok('ícone do botão vira sol no noturno', await p.evaluate(() => document.querySelector('[data-theme-btn] path').getAttribute('d')) !== null);
+  // 4) menu do usuário (iniciais no canto superior direito)
+  const ub = p.locator('[data-user-btn]');
+  ok('botão do usuário mostra as iniciais', /^[A-Z?]{1,2}$/.test((await ub.textContent()).trim()), (await ub.textContent()).trim());
+  await ub.click();
+  ok('abre o menu do usuário', await p.locator('.user-menu[role=menu]').count() === 1 && await ub.getAttribute('aria-expanded') === 'true');
+  ok('menu tem as 4 opções de aparência', (await p.locator('.user-menu [data-theme-opt]').allTextContents()).join('|') === 'Aparelho|Horário|Dia|Noite');
+  ok('menu tem perfil, ocultar, backup, sincronização, segurança, configurações e bloquear', (await p.locator('.user-menu .um-i').allTextContents()).join('|').match(/Meu perfil.*Ocultar valores.*Fazer backup.*Sincronização.*Segurança.*Todas as configurações.*Bloquear agora/) !== null);
+  await p.click('.user-menu [data-theme-opt="escuro"]'); await p.waitForTimeout(200);
+  ok('"Noite" fixa o noturno e o menu marca a opção', await theme() === 'dark' && await p.evaluate(() => MF.session.state.settings.theme) === 'escuro' && await p.locator('.user-menu [data-theme-opt="escuro"]').getAttribute('aria-checked') === 'true');
+  await p.click('.user-menu [data-theme-opt="auto"]'); await p.waitForTimeout(200);
+  ok('"Aparelho" volta ao automático', await p.evaluate(() => MF.session.state.settings.theme) === 'auto' && await theme() === 'light');
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  ok('Esc fecha o menu e devolve o foco ao botão', await p.locator('.user-menu').count() === 0 && await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-user-btn')));
+  await ub.click(); await p.mouse.click(400, 600); await p.waitForTimeout(100);
+  ok('clicar fora fecha o menu', await p.locator('.user-menu').count() === 0);
+  await ub.click(); await p.click('.user-menu .um-i:has-text("Meu perfil")'); await p.waitForTimeout(300);
+  ok('"Meu perfil" abre Configurações no cartão Perfil', (await p.locator('#page-title').textContent()) === 'Configurações' && await p.evaluate(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim() === 'Perfil'); const r = t.getBoundingClientRect(); return r.top >= 0 && r.top < 260; }));
+  await ub.click(); await p.click('.user-menu .um-i:has-text("Ocultar valores")'); await p.waitForTimeout(150);
+  ok('"Ocultar valores" funciona pelo menu', await p.evaluate(() => document.documentElement.classList.contains('hide-values')));
+  await p.evaluate(() => { document.documentElement.classList.remove('hide-values'); localStorage.setItem('mf:hide', '0'); });
+  ok('barra de rolagem fina e discreta', await p.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth === 'thin'));
+  await ub.click(); await p.click('.user-menu [data-theme-opt="escuro"]'); await p.keyboard.press('Escape');
 
   // 5) escolha lembrada antes de destravar (tela de entrada já no modo certo)
-  await sel.selectOption('escuro'); await p.waitForTimeout(300);
+  await p.waitForTimeout(300);
   await p.evaluate(() => MF.app.flushSave && MF.app.flushSave()); await p.waitForTimeout(300);
   await p.reload(); await p.waitForSelector('button:has-text("Entrar"), #page-title', { timeout: 20000 });
   ok('ao reabrir, já começa no modo escolhido (noturno)', await theme() === 'dark');

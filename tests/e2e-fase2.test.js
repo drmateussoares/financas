@@ -19,7 +19,7 @@ const pick = async (p, label, file) => { const [fc] = await Promise.all([p.waitF
   const leaked = await p.evaluate(async () => { const r = await MF.idb.get('remember'); return { type: r.key.constructor.name, extractable: r.key.extractable, json: JSON.stringify(r) }; });
   ok('chave lembrada é CryptoKey não exportável', leaked.type === 'CryptoKey' && leaked.extractable === false);
   ok('senha não é guardada', !leaked.json.includes(PASS));
-  await p.click('button[title^="Bloquear agora"]'); await p.waitForSelector('button:has-text("Entrar")');
+  await p.click('[data-user-btn]'); await p.click('button[title^="Bloquear agora"]'); await p.waitForSelector('button:has-text("Entrar")');
   await p.reload(); await p.waitForSelector('button:has-text("Entrar")'); ok('"Bloquear agora" desconecta (recarregar pede senha)', true);
   await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(1).press('Enter'); await p.waitForSelector('#page-title');
   await p.evaluate(() => MF.app.setRemember(0)); await p.reload(); await p.waitForSelector('button:has-text("Entrar")'); ok('"Manter conectado" desligado: pede senha', true);
