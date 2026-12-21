@@ -237,6 +237,18 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   ok('só cotações aqui + mudança no outro aparelho: recebe sem abrir conflito', await p.locator('text=Conflito de sincronização').count() === 0 && await p.evaluate(() => MF.session.state.notes.some(n => n.text === 'nota do outro aparelho')));
   ok('servidor pareado e forma de sincronizar continuam deste aparelho', await p.evaluate(() => MF.session.state.settings.server.token) === TOKEN && await p.evaluate(() => MF.session.state.settings.sync.provider === 'server'));
 
+  // aparelho que ainda sincroniza pelo GitHub, com cofre já existente no servidor → pode ENVIAR os seus dados
+  await p.evaluate(() => MF.app.mutate('teste: volta ao GitHub', st => { st.settings.sync = { ...st.settings.sync, provider: 'gist', token: 'x', gistId: 'g1', auto: false, enabled: true }; }, { volatile: true }));
+  srv.vault = { ...remote2, etag: 'e77' }; const nPuts = srv.puts.length;
+  await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('config'));
+  await p.waitForSelector('text=ainda sincroniza pelo GitHub');
+  ok('aviso: pareado com o servidor, mas sincronizando pelo GitHub', true);
+  await p.locator('.banner button:has-text("Sincronizar pelo servidor")').click(); await p.waitForSelector('text=Já existe um cofre no servidor');
+  ok('mostra as datas do servidor e deste aparelho para escolher', await p.locator('.modal >> text=/Dados deste aparelho: alterados em/').count() === 1);
+  await modalBtn('Enviar os deste aparelho');
+  await p.waitForFunction(() => MF.session.state.settings.sync.provider === 'server', null, { timeout: 15000 }); await p.waitForTimeout(500);
+  ok('"Enviar os deste aparelho": substitui o do servidor (com If-Match do cofre que estava lá)', srv.puts.length === nPuts + 1 && srv.puts.at(-1).ifMatch === 'e77' && await p.evaluate(() => MF.session.state.settings.sync.etag) === srv.vault.etag, JSON.stringify(srv.puts.slice(nPuts).map(x => x.ifMatch)));
+  ok('o aviso some depois da troca', await p.locator('text=ainda sincroniza pelo GitHub').count() === 0);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do servidor no navegador passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

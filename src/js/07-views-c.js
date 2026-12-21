@@ -397,8 +397,20 @@
       if (!S0.syncKey || !S().settings.sync.salt) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
       const remote = await MF.server.getVault();
       if (remote) {
-        const use = await UI.confirmBox(`Já existe um cofre no servidor (enviado por outro aparelho em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Usar os dados do servidor neste aparelho? Os dados atuais deste aparelho ficam guardados em "Versões anteriores".`, { ok: 'Usar o do servidor' });
+        const when = new Date(remote.updatedAt).toLocaleString('pt-BR'), mine = S().meta.updatedAt ? new Date(S().meta.updatedAt).toLocaleString('pt-BR') : '—';
+        const use = await UI.modal('Já existe um cofre no servidor', h('div', null,
+          h('p', null, `Cofre no servidor: alterado em ${when}.`), h('p', null, `Dados deste aparelho: alterados em ${mine}.`),
+          h('p', null, 'Escolha qual fica valendo. Fique com o aparelho onde você fez as alterações mais recentes. Nada se perde: o servidor guarda as 30 versões anteriores e este aparelho guarda os dados atuais em "Versões anteriores".')),
+          [{ label: 'Cancelar', value: false }, { label: 'Enviar os deste aparelho', value: 'push' }, { label: 'Usar o do servidor', value: 'pull', cls: 'primary' }]);
         if (!use) return;
+        if (use === 'push') {
+          if (!pw && !S0.syncKey) { pw = await UI.askPassword('Confirme sua senha', 'A chave da sincronização é derivada da sua senha.'); if (!pw) return; await S0.verifyPassword(pw); }
+          const salt = S().settings.sync.salt || MF.crypto.b64(MF.crypto.rand(16));
+          if (!S0.syncKey || !S().settings.sync.salt) S0.syncKey = await MF.crypto.deriveKey(pw, MF.crypto.unb64(salt));
+          M('Sincronização pelo servidor ativada (dados deste aparelho)', x => { x.settings.sync = { ...x.settings.sync, enabled: true, provider: 'server', salt, auto: true, etag: remote.etag || null, lastSyncAt: null, lastRemoteUpdatedAt: null }; }, { volatile: true });
+          await MF.app.flushSave(); await MF.sync.push(); MF.app.setSyncState('idle'); MF.app.render();
+          return UI.toast('Dados deste aparelho enviados ao servidor (criptografados). A versão anterior do servidor ficou guardada.', 'ok', 9000);
+        }
         const k = remote.salt === S().settings.sync.salt && S0.syncKey ? S0.syncKey : null;
         if (!k && !pw) { pw = await UI.askPassword('Senha da nuvem', 'O cofre do servidor foi criado com outra chave. Informe a senha usada lá:'); if (!pw) return; }
         const ns = await S0.openEnvelope(remote, pw, k);

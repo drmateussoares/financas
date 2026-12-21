@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.19.0 — aguardando aprovação
+## v1.19.0 — publicado em 21/12/2026
 - **Vínculos do Open Finance mais seguros** (o que gerou cópias na 1ª busca real):
   - sem correspondência clara, o padrão agora é **Ignorar** — o app nunca cria conta, cartão ou investimento novo sozinho;
   - posição **zerada** (ex.: ação vendida) vem como Ignorar, com o motivo;
@@ -13,6 +13,7 @@
 - Faturas: o banco registra só a fatura fechada mais recente (o histórico já pago não é mais regravado como "aberta"). As que ficaram abertas nas versões anteriores aparecem na Conferência com o botão **Marcar como pagas**.
 - Lançamentos novos do banco: resumo antes de conferir (grupos e quantos já estavam no app), títulos "1 de N" e grupos de cartão sem compras (só o pagamento) deixam de aparecer.
 - Sincronização: aviso quando o aparelho está pareado com o servidor mas ainda sincroniza pelo GitHub (os aparelhos deixariam de se encontrar), com botão para passar ao servidor.
+- Ao passar para o servidor com um cofre já existente lá: mostra a data de cada um e deixa escolher **Usar o do servidor** ou **Enviar os deste aparelho** (antes só havia a primeira opção). Nada se perde: o servidor guarda as 30 versões anteriores. `e2e-servidor` ampliado (69 verificações).
 - Teste novo `tests/e2e-dups.test.js` (26 verificações, dados fictícios) no CI; `e2e-bancos` ajustado.
 
 ## Servidor v0.3.1 — publicado em 21/12/2026
