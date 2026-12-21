@@ -51,6 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
+- 🧪 Vínculos inteligentes do Open Finance + Repetidos (duplicidades) + faturas antigas do banco (v1.19.0)
 - 🚀 Entrar com minha conta: usuário + senha + Authenticator, cofre chega criptografado e abre no aparelho (v1.18.0 / servidor 0.3.0) · 🗓 revogar aparelho pelo app, lista de aparelhos conectados
 - 🚀 Servidor: pareamento por código, leitura por IA (Haiku → Sonnet), cofre cifrado com etag/histórico, HTTPS (servidor v0.1.0–0.1.2)
 - 🚀 App ↔ servidor: Configurações → Servidor próprio (pareamento), "Ler documento com IA" (PDF e foto) com conferência por tipo, oferta automática para PDFs não reconhecidos, sincronização pelo servidor (v1.10.0 + servidor v0.1.3)

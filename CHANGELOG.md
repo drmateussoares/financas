@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.19.0 — aguardando aprovação
+- **Vínculos do Open Finance mais seguros** (o que gerou cópias na 1ª busca real):
+  - sem correspondência clara, o padrão agora é **Ignorar** — o app nunca cria conta, cartão ou investimento novo sozinho;
+  - posição **zerada** (ex.: ação vendida) vem como Ignorar, com o motivo;
+  - **cheque especial/limite** (empréstimo sem parcelas) vem como Ignorar e não vira dívida;
+  - investimentos pelo **código** (ITUB4) e Tesouro pelo **tipo + vencimento** (NTN-B → IPCA+, LFT → Selic, LTN → Prefixado);
+  - contas e cartões pelo **final do número** e pelo **nome do produto** antes do nome do banco (Itaú LATAM ≠ Itaú Azul); contas de mesmo nome (duas da XP) desempatam pelo saldo mais próximo e **nunca** recebem o mesmo destino;
+  - cada opção mostra o valor atual do item no app; aviso antes de salvar se dois itens do banco apontarem para o mesmo destino;
+  - ações: **quantidade e preço** vêm do banco, para a cotação não recalcular com a quantidade antiga.
+- **Conferência → Repetidos (duplicidades)**: procura investimentos, contas, cartões, dívidas e lançamentos repetidos; mostra lado a lado, marca só os de alta confiança e junta tudo numa alteração (Desfazer volta). Ao juntar, lançamentos, faturas e vínculos dos bancos passam para o item que fica. Não junta itens que recebem dados de itens diferentes do banco, nem títulos do Tesouro diferentes.
+- Faturas: o banco registra só a fatura fechada mais recente (o histórico já pago não é mais regravado como "aberta"). As que ficaram abertas nas versões anteriores aparecem na Conferência com o botão **Marcar como pagas**.
+- Lançamentos novos do banco: resumo antes de conferir (grupos e quantos já estavam no app), títulos "1 de N" e grupos de cartão sem compras (só o pagamento) deixam de aparecer.
+- Sincronização: aviso quando o aparelho está pareado com o servidor mas ainda sincroniza pelo GitHub (os aparelhos deixariam de se encontrar), com botão para passar ao servidor.
+- Teste novo `tests/e2e-dups.test.js` (26 verificações, dados fictícios) no CI; `e2e-bancos` ajustado.
+
 ## Servidor v0.3.1 — publicado em 21/12/2026
 - **`sudo mfin-pluggy` mais à prova de erro**: pede cada dado separadamente e repete o que chegar vazio ou incompleto; remove espaços e marcas invisíveis de colagem; mostra o que recebeu (Client ID mascarado, só o tamanho e o fim do secret, cada banco com nome); pede os bancos um por vez (não precisa montar a linha no Bloco de Notas); **confere na Pluggy** se Client ID + Client Secret são aceitos antes de gravar (se não forem, nada é gravado).
 - O comando agora mora em `server/mfin-pluggy.sh` (instalado pelo `helpers.sh`) e tem teste próprio (`server/pluggy-cmd.test.mjs`, 12 verificações com uma Pluggy simulada).

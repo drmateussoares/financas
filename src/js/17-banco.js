@@ -27,41 +27,74 @@ MF.bank = (() => {
   const label = a => `${a.institution} · ${a.name || (a.type === 'CREDIT' ? 'Cartão' : 'Conta')}${a.last4 ? ' ••' + a.last4 : ''}`;
 
   /* ------------------------------ vínculos ------------------------------ */
-  function guess(a, s) {
-    const n = U.norm(a.name || '') + ' ' + U.norm(a.institution || '');
-    const words = n.split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(conta|corrente|cartao|credito|banco|meupluggy)$/.test(w));
-    const hit = list => list.find(x => words.some(w => U.norm(x.name).includes(w)));
-    if (a.type === 'CREDIT') { const c = hit(s.cards); return c ? 'card:' + c.id : 'new'; }
-    const c = hit(s.accounts); return c ? 'account:' + c.id : 'new';
+  /* Palpites de vínculo. Regra: sem correspondência clara → "Ignorar" (nunca criar novo sozinho);
+     o mesmo destino não é sugerido para dois itens do banco; empate → saldo/valor mais próximo. */
+  function guess(a, s, used = new Set()) {
+    const skip = /^(de|da|do|das|dos|sa|ltda|conta|corrente|cartao|credito|banco|meupluggy|visa|mastercard|master|black|infinite|platinum|gold|internacional|nacional)$/;
+    const ws = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !skip.test(w));
+    const own = ws(a.name), inst = ws(a.institution).filter(w => !own.includes(w));
+    const list = a.type === 'CREDIT' ? s.cards : s.accounts, pre = a.type === 'CREDIT' ? 'card:' : 'account:';
+    // pontos: final do número (10) > palavra do nome do produto (3 cada, ex.: "azul", "latam") > palavra do banco (1, ex.: "itau")
+    const score = x => { const n = ws(x.name), raw = String(x.name || '') + ' ' + String(x.last4 || '');
+      return (a.last4 && raw.includes(a.last4) ? 10 : 0) + 3 * own.filter(w => n.includes(w)).length + inst.filter(w => n.includes(w)).length; };
+    const c = list.filter(x => !used.has(pre + x.id)).map(x => ({ x, p: score(x) })).filter(o => o.p > 0);
+    if (!c.length) return 'ignore';
+    const bal = o => a.type !== 'CREDIT' && U.isNum(a.balance) ? Math.abs((o.x.balance || 0) - a.balance) : 0;
+    c.sort((m, n) => n.p - m.p || bal(m) - bal(n));
+    return pre + c[0].x.id;
+  }
+  const invValue = i => U.isNum(i.value) ? i.value : (U.isNum(i.qty) && U.isNum(i.price) ? i.qty * i.price : 0);
+  /** Investimento do banco → investimento do app: código (ITUB4) no código ou no nome; Tesouro pelo tipo (NTN-B=IPCA+, LFT=Selic, LTN=Prefixado) e vencimento; nome igual. Zerado → Ignorar. */
+  function guessInv(v, s, used = new Set()) {
+    if (!(U.isNum(v.balance) && v.balance > 0)) return { sel: 'ignore', why: 'valor zero — posição encerrada (vendida ou vencida)' };
+    const D = MF.dups, free = s.investments.filter(x => !used.has('inv:' + x.id));
+    const t = D.ticker(v.code, v.name);
+    if (t) { const c = free.filter(x => D.ticker(x.ticker, x.name) === t); if (c.length) return { sel: 'inv:' + c[0].id, why: 'mesmo código ' + t }; }
+    const k = D.treasury(v.name, v.subtype, v.code);
+    if (k) { let c = free.filter(x => D.treasury(x.name) === k); const y = v.dueDate ? v.dueDate.slice(0, 4) : null;
+      if (c.length > 1 && y) { const cy = c.filter(x => D.year(x.name, x.maturity) === y); if (cy.length) c = cy; }
+      if (c.length > 1) c.sort((x, z) => Math.abs(invValue(x) - v.balance) - Math.abs(invValue(z) - v.balance));
+      if (c.length) return { sel: 'inv:' + c[0].id, why: 'Tesouro ' + k + (y ? ' ' + y : '') }; }
+    const c = free.find(x => U.norm(x.name) === U.norm(v.name || '')); if (c) return { sel: 'inv:' + c.id, why: 'mesmo nome' };
+    return { sel: 'ignore', why: 'sem correspondente claro no app — escolha um ou "Criar investimento novo"' };
+  }
+  /** Empréstimo: cheque especial/limite (sem parcelas) não é dívida a vincular. */
+  function guessLoan(l, s) {
+    if (!l.total && /cheque|especial|dias sem juros|limite|rotativo|adiantamento/i.test(l.product || '')) return { sel: 'ignore', why: 'parece cheque especial ou limite (sem parcelas) — não é uma dívida contratada' };
+    const g = s.debts.find(x => l.contractLast4 && String(x.contractRef || '').endsWith(l.contractLast4));
+    return g ? { sel: 'debt:' + g.id, why: 'mesmo final de contrato' } : { sel: 'ignore', why: '' };
   }
   async function link(d, onlyNew) {
     const s = S(); const L = { ...(cfg().links || {}) }, IL = { ...(cfg().invLinks || {}) }, LL = { ...(cfg().loanLinks || {}) };
     const accs = allAccounts(d).filter(a => !onlyNew || !L[a.id]), invs = allInvest(d).filter(v => !onlyNew || !IL[v.id]), loans = allLoans(d).filter(l => !onlyNew || !LL[l.id]);
     if (!accs.length && !invs.length && !loans.length) return true;
-    const sel = {}, row = (id, text, opts, val) => { sel[id] = val; return h('label', { class: 'fld' }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts })); };
+    const sel = {}, used = new Set(), row = (id, text, opts, val, why) => { sel[id] = val; if (val && val !== 'ignore') used.add(val); return h('label', { class: 'fld' }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts }), why ? h('small', { class: 'muted' }, why) : null); };
     const body = h('div', null,
       h('p', null, 'Escolha onde cada item dos bancos entra no app. O que ficar como "Ignorar" não é usado. Dá para mudar depois em Configurações → Bancos → Vincular de novo.'),
       accs.length ? h('h4', null, 'Contas e cartões') : null,
       ...accs.map(a => a.type === 'CREDIT'
-        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name])], L[a.id] || guess(a, s))
-        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova'], ...s.accounts.map(c => ['account:' + c.id, 'Conta: ' + c.name])], L[a.id] || guess(a, s))),
+        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name])], L[a.id] || guess(a, s, used))
+        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova'], ...s.accounts.map(c => ['account:' + c.id, `Conta: ${c.name} (${U.brl(c.balance)})`])], L[a.id] || guess(a, s, used))),
       invs.length ? h('h4', null, 'Investimentos') : null,
-      ...invs.map(v => { const g = s.investments.find(x => (v.code && U.norm(x.ticker || '') === U.norm(v.code)) || U.norm(x.name) === U.norm(v.name || '')); return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, x.name])], IL[v.id] || (g ? 'inv:' + g.id : 'new')); }),
+      ...invs.map(v => { const g = IL[v.id] ? { sel: IL[v.id], why: '' } : guessInv(v, s, used); return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'}${v.code && v.code !== v.name ? ' (' + v.code + ')' : ''} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, `${x.name}${x.ticker ? ' (' + x.ticker + ')' : ''} — ${U.brl(invValue(x))}`])], g.sel, g.why); }),
       loans.length ? h('h4', null, 'Empréstimos') : null,
-      ...loans.map(l => { const g = s.debts.find(x => l.contractLast4 && String(x.contractRef || '').endsWith(l.contractLast4)); return row('loan:' + l.id, `${l.institution} · ${l.product || 'Empréstimo'}${l.contractLast4 ? ' ••' + l.contractLast4 : ''} — saldo ${U.brl(l.outstanding)}`, [['ignore', 'Ignorar'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], LL[l.id] || (g ? 'debt:' + g.id : 'ignore')); }));
+      ...loans.map(l => { const g = LL[l.id] ? { sel: LL[l.id], why: '' } : guessLoan(l, s); return row('loan:' + l.id, `${l.institution} · ${l.product || 'Empréstimo'}${l.contractLast4 ? ' ••' + l.contractLast4 : ''} — saldo ${U.brl(l.outstanding)}${l.total ? ` · ${l.paid || 0}/${l.total} parcelas` : ' · sem parcelas'}`, [['ignore', 'Ignorar'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], g.sel, g.why); }));
     const ok = await UI.modal('Vincular bancos ao app', body, [{ label: 'Cancelar', value: false }, { label: 'Salvar vínculos', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return false;
+    const dest = Object.values(sel).filter(v => v && v !== 'ignore' && v !== 'new'), twice = dest.filter((v, i) => dest.indexOf(v) !== i);
+    if (twice.length && !(await UI.confirmBox(`${twice.length} destino(s) do app foram escolhidos para mais de um item do banco. Cada busca vai sobrescrever o valor de um com o do outro. Salvar mesmo assim?`, { ok: 'Salvar mesmo assim' }))) return link(d, onlyNew);
     MF.app.mutate('Bancos: vínculos salvos', st => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
-        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco' }); v = 'card:' + id; }
-        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', balance: a.balance, prov: 'banco' }); v = 'account:' + id; }
+        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
+        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
         st.bank.links[a.id] = v; }
       for (const x of invs) { let v = sel['inv:' + x.id];
-        if (v === 'new') { const id = U.uid(); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco' }); v = 'inv:' + id; }
+        if (v === 'new') { const id = U.uid(); const tk = MF.dups.ticker(x.code, x.name); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }); v = 'inv:' + id; }
         st.bank.invLinks[x.id] = v; }
       for (const l of loans) st.bank.loanLinks[l.id] = sel['loan:' + l.id];
     });
+    await MF.dups.review({ only: ['investments', 'accounts', 'cards'], quiet: true }); // pega cópias criadas sem querer
     return true;
   }
 
@@ -74,12 +107,12 @@ MF.bank = (() => {
         const v = L[a.id] || ''; const when = (a.updatedAt || d.fetchedAt || '').slice(0, 10) || today();
         if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { x.balance = a.balance; x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
         if (v.startsWith('card:')) { const cardId = v.slice(5);
-          for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today())) continue; const ym = b.dueDate.slice(0, 7);
+          for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today()) || b.dueDate < U.addDays(today(), -40)) continue; /* só a fatura fechada mais recente: o histórico já pago não é reescrito */ const ym = b.dueDate.slice(0, 7);
             const inv = st.cardInvoices.find(z => z.cardId === cardId && z.ym === ym);
             if (inv) { if (inv.amount !== b.total || inv.prov !== 'banco') { Object.assign(inv, { amount: b.total, dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } }
             else { st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym, amount: b.total, status: 'aberta', dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } } }
       }
-      for (const x of allInvest(d)) { const v = IL[x.id] || ''; if (!v.startsWith('inv:') || !U.isNum(x.balance)) continue; const i = st.investments.find(z => z.id === v.slice(4)); if (i) { i.value = x.balance; i.priceDate = (x.date || today()); i.priceSource = 'banco'; i.prov = 'banco'; sum.invest++; } }
+      for (const x of allInvest(d)) { const v = IL[x.id] || ''; if (!v.startsWith('inv:') || !U.isNum(x.balance)) continue; const i = st.investments.find(z => z.id === v.slice(4)); if (i) { i.value = x.balance; if (i.ticker && U.isNum(x.quantity)) { i.qty = x.quantity; if (x.quantity > 0) i.price = U.r2(x.balance / x.quantity); } i.priceDate = (x.date || today()); i.priceSource = 'banco'; i.prov = 'banco'; sum.invest++; } }
       for (const l of allLoans(d)) { const v = LL[l.id] || ''; if (!v.startsWith('debt:')) continue; const x = st.debts.find(z => z.id === v.slice(5)); if (!x) continue;
         if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
         if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
@@ -93,12 +126,13 @@ MF.bank = (() => {
   function pending(d) {
     const s = S(), L = cfg().links || {}, ext = new Set(s.transactions.map(t => t.extId)); const out = [];
     // já lançado por PDF/extrato/digitação com outra descrição? (mesmo valor, data ±2 dias, mesmo cartão/conta)
+    let already = 0;
     const near = (pred, amount, date) => s.transactions.some(t => pred(t) && Math.abs(t.amount - Math.abs(amount)) < 0.005 && Math.abs(U.daysBetween(t.date, date)) <= 2);
     for (const a of allAccounts(d)) {
       const v = L[a.id] || '';
       if (v.startsWith('account:')) {
         const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
-        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh });
+        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh });
       }
       if (v.startsWith('card:')) {
         const cardId = v.slice(5); const bills = new Map((a.bills || []).map(b => [b.id, b]));
@@ -108,24 +142,30 @@ MF.bank = (() => {
           const b = t.card && t.card.billId ? bills.get(t.card.billId) : null; const key = b ? b.id : 'aberta';
           const amount = t.type === 'CREDIT' ? -Math.abs(t.amount) : Math.abs(t.amount);
           const it = { date: (t.card && t.card.purchaseDate) || t.date, desc: t.desc || 'Compra', amount, k: t.card && t.card.k, N: t.card && t.card.N, extId: 'pluggy:' + t.id };
-          if (ext.has(it.extId) || (it.amount > 0 && near(x => x.method === 'cartao' && x.cardId === cardId, it.amount, it.date))) continue;
+          if (ext.has(it.extId) || (it.amount > 0 && near(x => x.method === 'cartao' && x.cardId === cardId, it.amount, it.date))) { already++; continue; }
           if (!groups.has(key)) groups.set(key, { bill: b, items: [] }); groups.get(key).items.push(it);
         }
         for (const [, g] of groups) {
           const closed = g.bill && (!g.bill.closeDate || g.bill.closeDate <= today());
-          const charges = g.items.filter(i => i.amount > 0);
+          const charges = g.items.filter(i => i.amount > 0); if (!charges.length) continue; // só pagamento/estorno: nada a conferir
           out.push({ kind: 'cartao', name: label(a) + (g.bill && g.bill.dueDate ? ' · fatura ' + U.ymLabel(g.bill.dueDate.slice(0, 7)) : ' · fatura em aberto'),
             p: { due: g.bill ? g.bill.dueDate : (a.credit && a.credit.dueDate) || null, total: closed ? g.bill.total : null, current: null, items: g.items, sum: U.r2(U.sum(charges, i => i.amount)), ok: null, cardId, extPrefix: 'pluggy-cartao', loose: true, source: 'banco' } });
         }
       }
     }
-    return out;
+    out.already = already; return out;
   }
   async function review(d) {
-    const list = pending(d || last); if (!list.length) return UI.toast('Nenhum lançamento novo dos bancos.', 'ok');
-    for (const g of list) {
-      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, `Lançamentos novos do banco — ${g.name}`, { loose: true });
-      else await MF.importer.reviewItau(g.name, g.p);
+    const list = pending(d || last), dup = list.already ? ` ${list.already} lançamento(s) dos bancos já estavam no app (por PDF, extrato ou digitação) e foram deixados de fora.` : '';
+    if (!list.length) return UI.toast('Nenhum lançamento novo dos bancos.' + dup, 'ok', 8000);
+    const go = await UI.modal('Lançamentos novos dos bancos', h('div', null, h('p', null, `Há ${list.length} grupo(s) para conferir, um por vez:` + dup),
+      h('ul', null, list.map(g => h('li', null, g.name + (g.kind === 'conta' ? ` — ${g.list.length} lançamento(s)` : ` — ${g.p.items.filter(i => i.amount > 0).length} compra(s)`)))),
+      h('small', { class: 'muted' }, 'O que você deixar de importar volta a aparecer na próxima conferência.')), [{ label: 'Agora não', value: false }, { label: 'Conferir', value: true, cls: 'primary' }]);
+    if (!go) return;
+    for (const [i, g] of list.entries()) {
+      const tag = `${i + 1} de ${list.length} · `;
+      if (g.kind === 'conta') await MF.importer.reviewOFX(g.name, g.list, tag + `Lançamentos novos do banco — ${g.name}`, { loose: true });
+      else await MF.importer.reviewItau(tag + g.name, g.p);
     }
     MF.app.render();
   }
@@ -152,5 +192,13 @@ MF.bank = (() => {
     const lastAt = b.lastSyncAt ? Date.parse(b.lastSyncAt) : 0; if (Date.now() - lastAt < 20 * 3600e3) return;
     setTimeout(() => syncNow(false), 4000);
   }
-  return { syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  /** Faturas antigas registradas pelo banco (versões até 1.18) que ficaram "abertas" depois de vencidas há mais de 10 dias. */
+  const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate && v.dueDate < U.addDays(today(), -10));
+  async function closeStale() {
+    const l = staleInvoices(); if (!l.length) return;
+    if (!(await UI.confirmBox(`Marcar ${l.length} fatura(s) antiga(s) do banco como pagas? Elas já venceram e o app passa a usar só os lançamentos daqueles meses. Dá para desfazer.`, { ok: 'Marcar como pagas' }))) return;
+    const ids = new Set(l.map(v => v.id));
+    MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
+  }
+  return { staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();

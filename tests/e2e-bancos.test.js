@@ -54,8 +54,12 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('sugestões: investimento "Renda fixa" existente e empréstimo pelo final do contrato', sels.find(s => /Renda fixa/.test(s[0]))[1] === 'inv:inv1' && sels.find(s => /CONSIGNADO/.test(s[0]))[1] === 'debt:cons1', JSON.stringify(sels));
   await pick('Cartão Platinum', 'card:c1'); await pick('Conta Corrente', 'account:a1');
   await modalBtn('Salvar vínculos');
+  // resumo antes de conferir: grupos e o que já estava no app
+  await p.waitForSelector('text=grupo(s) para conferir');
+  ok('resumo: mostra quantos grupos há e quantos já estavam no app', await p.locator('.modal', { hasText: 'já estavam no app' }).count() === 1);
+  await modalBtn('Conferir');
   // lançamentos novos: conta (2, sem o pendente) e cartão (fatura fechada e aberta)
-  await p.waitForSelector('text=Lançamentos novos do banco');
+  await p.waitForSelector('text=1 de 3');
   ok('lançamentos da conta: 2 novos (o pendente fica de fora)', await p.locator('.modal tbody tr').count() === 2, String(await p.locator('.modal tbody tr').count()));
   await modalBtn('Importar');
   await p.waitForSelector('text=Importar fatura do cartão');

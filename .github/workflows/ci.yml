@@ -47,3 +47,4 @@ jobs:
           node tests/e2e-mercado.test.js
           node tests/e2e-servidor.test.js
           node tests/e2e-bancos.test.js
+          node tests/e2e-dups.test.js

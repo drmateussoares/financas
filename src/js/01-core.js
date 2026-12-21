@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.18.0';
+MF.APP_VERSION = '1.19.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {

@@ -390,3 +390,11 @@ td .date-wrap .inp{min-width:6.8em}
 .qr-box{align-self:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);line-height:0}
 .qr-box svg{display:block;width:220px;height:220px}
 .acc-setup code.secret{display:block;font-family:ui-monospace,monospace;font-size:15px;letter-spacing:.06em;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;word-break:break-all;user-select:all}
+
+/* ---- duplicidades ---- */
+.dup-list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow:auto;margin:10px 0}
+.dup-row{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.dup-row.sure{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.dup-row input{margin-top:3px;width:18px;height:18px;flex:none}
+.dup-pair{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:13.5px}
+.dup-pair .keep{color:var(--green)}.dup-pair .drop{color:var(--muted)}
