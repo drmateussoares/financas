@@ -84,7 +84,9 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   // bloqueio + persistência após recarregar
   await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('text=Entrar');
   ok('bloquear agora → tela de login', true);
-  await page.reload(); await page.waitForSelector('button:has-text("Entrar")');
+  await page.reload();
+  try { await page.waitForSelector('button:has-text("Entrar")'); }
+  catch (e) { console.log('DIAGNÓSTICO após recarregar:', JSON.stringify({ url: page.url(), body: (await page.evaluate(() => document.body ? document.body.innerText.slice(0, 600) : '(sem body)').catch(x => 'falhou: ' + x.message)), erros: errors.slice(-8) })); throw e; }
   const li = page.locator('.auth-form input');
   for (let i = 0; i < 3; i++) { await li.nth(1).fill('senha-errada-123'); await page.click('button:has-text("Entrar")'); await page.waitForFunction(() => /incorretos|Aguarde/.test(document.querySelector('.auth-err').textContent), null, { timeout: 15000 }); }
   const msg = await page.locator('.auth-err').innerText(); ok('atraso progressivo após 3 erros', /Aguarde|Nova tentativa/.test(msg), msg);
