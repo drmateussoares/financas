@@ -51,7 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Conta da empresa (PJ) guiada + extrato em planilha CSV/Excel (v1.24.0)
+- 🚀 Conta da empresa (PJ) guiada + extrato em planilha CSV/Excel (v1.24.0)
 - 🚀 Vínculos repetidos corrigidos + assistente com as telas reais e botão Colar (v1.23.0)
 - ⏳ Botão "Conectar com Meu Pluggy" (app parceiro) — depende de resposta da Pluggy
 - 🚀 Conectar Meu Pluggy — chaves da própria pessoa no cofre (v1.22.0 / servidor 0.5.0)

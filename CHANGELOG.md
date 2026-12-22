@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.24.0 — aguardando aprovação
+## v1.24.0 — 2026-12-22
 - **Conta da empresa (PJ) guiada**: botão "Conta da empresa (PJ)" em Liquidez diária → Contas, em Configurações → Bancos e em Patrimônio (que agora convida "Tem empresa (CNPJ)?"). O assistente explica por que a PJ não vem pelo Meu Pluggy, deixa escolher o banco (Mercado Pago, PagBank ou outro), cria a conta já como Empresa (PJ) com o saldo informado e mostra, passo a passo, onde baixar o extrato naquele banco — com o botão "Escolher o arquivo do extrato", que abre a importação já ligada à conta.
 - Cada conta PJ ganha o botão **Importar extrato** (na tabela de contas e em Patrimônio → Empresa). A Saúde dos dados lembra quando uma conta da empresa está sem extrato no mês.
 - **Extrato em planilha (CSV/Excel)**: novo leitor genérico (Mercado Pago, PagBank e outros) — acha o cabeçalho mesmo depois de um bloco de saldos, aceita `;` ou `,`, números `1.234,56` ou `1,234.56`, datas `dd/mm/aaaa`, `dd-mm-aaaa`, `aaaa-mm-dd` e datas do Excel, coluna única de valor ou Crédito/Débito, e usa o identificador da transação para não duplicar. Planilhas sem data/valor são recusadas (nada é inventado).
