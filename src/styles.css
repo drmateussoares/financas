@@ -117,6 +117,8 @@ main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-widt
 .note{display:flex;gap:10px;padding:11px 14px;border-radius:12px;background:var(--blue-s);color:var(--text);font-size:13.5px;align-items:flex-start}
 .note .ic{color:var(--blue);margin-top:1px}
 .note-warn{background:var(--amber-s)}.note-warn .ic{color:var(--amber)}
+.note-ok{background:var(--green-s)}.note-ok .ic{color:var(--green)}
+.rev-body{display:flex;flex-direction:column;gap:10px}
 .banner{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;flex-wrap:wrap;font-weight:550}
 .banner span{flex:1;min-width:200px}
 .banner.warn{background:var(--amber-s);color:var(--amber)}.banner.bad{background:var(--red-s);color:var(--red)}.banner.info{background:var(--blue-s);color:var(--blue)}

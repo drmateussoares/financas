@@ -54,3 +54,4 @@ jobs:
           node tests/e2e-saude.test.js
           node tests/e2e-meupluggy.test.js
           node tests/e2e-pj.test.js
+          node tests/e2e-extrato.test.js

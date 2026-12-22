@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.25.0 + servidor 0.5.1 — aguardando aprovação
+- **Extrato conferido antes de importar**: o app confere saldo inicial + entradas − saídas = saldo final (e os totais do resumo, quando o extrato tem). Se a leitura deixou lançamentos de fora (ex.: a IA trouxe só as entradas), aparece "A conta do extrato NÃO fecha", com a diferença, e o app pede confirmação antes de importar — sugerindo a planilha (.csv/.xlsx), lida no aparelho, sem IA.
+- **Saldo da conta pelo extrato**: opção "Atualizar o saldo de <conta> para R$ X (saldo final do extrato)", marcada por padrão. A planilha do Mercado Pago traz o saldo no resumo do topo; outras planilhas, pela coluna de saldo. Desfazer a importação devolve o saldo anterior.
+- **Conta da empresa × Rendas → Medicina (sem renda nem imposto em dobro)**: no extrato de uma conta PJ, cada recebimento é comparado com Medicina (mesmo valor bruto, ou bruto menos a taxa da maquininha, em até 7 dias). Os que já estão lá ficam "Já está em Medicina" (não somam de novo) e mostram a qual lançamento correspondem; os novos viram lançamentos em Medicina (bruto, recebido, forma de pagamento pela descrição), onde o imposto continua pela porcentagem ou pelas guias, como antes. Nas saídas: "Imposto" e "Taxa da maquininha" não são descontados outra vez; "Transferência para você" não é despesa.
+- O que entra e sai numa conta da empresa não conta como renda nem gasto pessoal (relatórios do mês e gasto por categoria).
+- O PDF mandado pelo botão "Importar extrato" de uma conta já chega à revisão com a conta escolhida.
+- Servidor 0.5.1: a IA é instruída a listar todas as entradas E saídas, o saldo inicial e final e os totais; a conferência automática checa saldo e totais (se não fecha, o modelo mais forte relê). Limite de resposta 16 mil tokens (extratos longos).
+- Testes: `tests/e2e-extrato.test.js` (17); `server/test.mjs` +3.
+
 ## v1.24.0 — 2026-12-22
 - **Conta da empresa (PJ) guiada**: botão "Conta da empresa (PJ)" em Liquidez diária → Contas, em Configurações → Bancos e em Patrimônio (que agora convida "Tem empresa (CNPJ)?"). O assistente explica por que a PJ não vem pelo Meu Pluggy, deixa escolher o banco (Mercado Pago, PagBank ou outro), cria a conta já como Empresa (PJ) com o saldo informado e mostra, passo a passo, onde baixar o extrato naquele banco — com o botão "Escolher o arquivo do extrato", que abre a importação já ligada à conta.
 - Cada conta PJ ganha o botão **Importar extrato** (na tabela de contas e em Patrimônio → Empresa). A Saúde dos dados lembra quando uma conta da empresa está sem extrato no mês.

@@ -186,39 +186,63 @@ MF.importer = (() => {
   const stmtNum = v => { if (typeof v === 'number') return v; let x = String(v ?? '').trim().replace(/R\$\s?/g, '').replace(/\s/g, ''); if (!x) return null;
     if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, ''); else if (/^-?\d+\.\d{1,2}$/.test(x)) { /* já é decimal com ponto */ } else return U.parseNum(x);
     const n = Number(x); return isFinite(n) ? n : null; };
+  /** Bloco de resumo antes da tabela (ex.: INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE do Mercado Pago). */
+  function statementSummary(rows) {
+    const K = { opening: /^(initial_balance|initial balance|saldo inicial|saldo anterior)$/, closing: /^(final_balance|final balance|saldo final|saldo atual)$/, totalIn: /^(credits|creditos|entradas|total de entradas)$/, totalOut: /^(debits|debitos|saidas|total de saidas)$/ };
+    for (let i = 0; i < Math.min(rows.length - 1, 40); i++) {
+      const r = (rows[i] || []).map(HN); const ci = Object.fromEntries(Object.entries(K).map(([k, re]) => [k, r.findIndex(x => re.test(x))]));
+      if (ci.opening < 0 && ci.closing < 0) continue;
+      const v = rows[i + 1] || []; const o = {};
+      for (const [k, j] of Object.entries(ci)) if (j >= 0) { const n = stmtNum(v[j]); if (n !== null) o[k] = k === 'totalOut' ? Math.abs(n) : n; }
+      if (U.isNum(o.opening) || U.isNum(o.closing)) return o;
+    }
+    return {};
+  }
   /** Acha a linha de cabeçalho e as colunas (data, descrição, valor ou crédito/débito, identificador). */
   function parseStatement(rows) {
     const is = (h, re) => re.test(HN(h));
     const RE = { date: /^(data|date|release date|release_date|dt|data (da |de )?(transacao|movimentacao|lancamento|operacao)|data e hora)$/, desc: /(descricao|historico|detalhe|description|estabelecimento|title|identificacao)/, type: /(transaction_type|transaction type|tipo|natureza|operacao)$/,
-      amount: /^(valor|amount|transaction_net_amount|transaction net amount|net_amount|valor liquido|valor da transacao|valor \(r\)|valor r)$/, credit: /^(credito|creditos|entrada|entradas|valor credito)$/, debit: /^(debito|debitos|saida|saidas|valor debito)$/, id: /^(reference_id|reference id|id|identificador|codigo|id da transacao|id da operacao)$/ };
+      amount: /^(valor|amount|transaction_net_amount|transaction net amount|net_amount|valor liquido|valor da transacao|valor \(r\)|valor r)$/, credit: /^(credito|creditos|entrada|entradas|valor credito)$/, debit: /^(debito|debitos|saida|saidas|valor debito)$/, id: /^(reference_id|reference id|id|identificador|codigo|id da transacao|id da operacao)$/, bal: /^(saldo|partial_balance|partial balance|saldo parcial|saldo apos|saldo do dia|balance)$/ };
+    const summary = statementSummary(rows);
     for (let i = 0; i < Math.min(rows.length, 40); i++) {
       const r = rows[i] || []; const col = k => r.findIndex(h => is(h, RE[k]));
-      const c = { date: col('date'), desc: col('desc'), type: col('type'), amount: col('amount'), credit: col('credit'), debit: col('debit'), id: col('id') };
+      const c = { date: col('date'), desc: col('desc'), type: col('type'), amount: col('amount'), credit: col('credit'), debit: col('debit'), id: col('id'), bal: col('bal') };
       if (c.date < 0 || (c.amount < 0 && (c.credit < 0 || c.debit < 0))) continue;
       const out = [];
       for (const row of rows.slice(i + 1)) { if (!row) continue; const date = stmtDate(row[c.date]); if (!date) continue;
         let amt = c.amount >= 0 ? stmtNum(row[c.amount]) : (stmtNum(row[c.credit]) || 0) - Math.abs(stmtNum(row[c.debit]) || 0); if (amt === null || amt === 0) continue;
         const desc = [c.desc >= 0 ? row[c.desc] : '', c.type >= 0 && c.type !== c.desc ? row[c.type] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' · ') || 'Lançamento';
-        out.push({ date, amount: amt, desc: desc.slice(0, 140), fitid: c.id >= 0 ? String(row[c.id] ?? '').trim() : '' }); }
-      if (out.length) return out;
+        out.push({ date, amount: amt, desc: desc.slice(0, 140), fitid: c.id >= 0 ? String(row[c.id] ?? '').trim() : '', bal: c.bal >= 0 ? stmtNum(row[c.bal]) : null }); }
+      if (out.length) {
+        // saldos: o resumo do topo (Mercado Pago) ou o saldo depois de cada lançamento
+        const first = out[0], last = out[out.length - 1], end = out.reduce((m, t) => t.date > m ? t.date : m, first.date);
+        const byRow = U.isNum(first.bal) && U.isNum(last.bal) ? { opening: U.r2(first.bal - first.amount), closing: last.bal } : {};
+        out.meta = { opening: summary.opening ?? byRow.opening ?? null, closing: summary.closing ?? byRow.closing ?? null, totalIn: summary.totalIn ?? null, totalOut: summary.totalOut ?? null, periodEnd: end, source: 'planilha' };
+        for (const t of out) delete t.bal;
+        return out;
+      }
     }
     return null;
   }
 
   /* ------------------------------- interface ------------------------------- */
+  let ctx = null;
+  /** Conta escolhida antes de um PDF seguir para a leitura por IA (vale por 20 minutos, uma vez). */
+  const takeAccount = () => { const c = ctx; ctx = null; return c && Date.now() - c.at < 20 * 60e3 ? c.accountId : null; };
   /** opts.accountId: extrato de uma conta já escolhida (ex.: conta da empresa). */
   async function open(opts = {}) {
+    ctx = opts.accountId ? { accountId: opts.accountId, at: Date.now() } : null; // o PDF pode seguir para a IA: guarda a conta escolhida
     const f = await UI.pickFile('.pdf,.xlsx,.csv,.ofx,.qfx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
     const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
       if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()), null, { accountId: opts.accountId });
-      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
+      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId, statement: l.meta }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
       if (d.kind === 'itau') return reviewItau(f.name, parseItau(d));
       if (d.kind === 'nfse') return reviewNfse(f.name, parseNfse(d));
-      for (const sh of sheets) { const l = parseStatement(sh.rows); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); }
+      for (const sh of sheets) { const l = parseStatement(sh.rows); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId, statement: l.meta }); }
       UI.alertBox('Formato não reconhecido', 'Consigo importar: extrato de conta em OFX ou em planilha CSV/Excel (Mercado Pago, PagBank e outros bancos), contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
     } catch (e) { console.error(e); UI.alertBox('Não foi possível ler o arquivo', e.message + ' — você pode mandar o arquivo ao Claude, que gera um pacote de correções.'); }
   }
@@ -280,22 +304,105 @@ MF.importer = (() => {
     UI.toast(`Importado: ${p.months.length} meses${nE ? ` e ${nE} receitas` : ''}.`, 'ok', 5000);
   }
 
+  /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
+  const NAT_PF = [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
+  const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
+  const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
+  const payMethod = d => { const n = U.norm(d || ''); return /\bpix\b/.test(n) ? 'pix' : /debito/.test(n) ? 'debito' : /credito|cartao|visa|master|elo\b|amex|hiper/.test(n) ? 'credito' : null; };
+  /** Recebimento já lançado em Medicina? Mesmo valor bruto (ou o bruto menos a taxa da maquininha) em até 7 dias. */
+  function medMatch(st, r, used) {
+    const E = MF.engine; let best = null;
+    for (const e of st.medEntries) {
+      if (used.has(e.id) || e.status === 'cancelado' || !U.isNum(e.gross)) continue;
+      const dd = Math.abs(U.daysBetween(e.date, r.date)); if (dd > 7) continue;
+      const fee = E && E.entryFeePct ? E.entryFeePct(st, e) / 100 : 0;
+      const hit = Math.abs(e.gross - r.amount) < 0.01 || Math.abs(e.gross * (1 - fee) - r.amount) <= Math.max(0.05, e.gross * 0.01);
+      if (hit && (!best || dd < best.dd)) best = { e, dd };
+    }
+    return best && best.e;
+  }
+  function classify(st, rows, accId) {
+    const A = st.accounts.find(a => a.id === accId), pj = !!(A && A.holder === 'pj');
+    const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = new Set(linked);
+    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [];
+    for (const r of rows) {
+      const out = r.dir === 'saida', n = U.norm(r.desc || '');
+      r.dup = r.dup0 || mine.some(x => x.dir === r.dir && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
+      r.inc = !r.dup; r.medId = null; r.medHint = '';
+      if (!pj) { r.kind = out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(r.desc) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros'; continue; }
+      r.category = out ? guessCategory(r.desc) : 'outros';
+      if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; continue; }
+      if (/rendimento|transfer|aporte|deposito|\bted\b|\bdoc\b|estorno|devolu/.test(n)) { r.kind = /rendimento/.test(n) ? 'receita' : 'transferencia'; continue; }
+      const m = r.dup ? null : medMatch(st, r, used);
+      if (m) { used.add(m.id); r.kind = 'ja_medicina'; r.medId = m.id; r.medHint = `✓ ${U.fmtDate(m.date)} · ${U.brl(m.gross)}`; }
+      else { r.kind = 'medicina'; r.method = payMethod(r.desc); r.medHint = 'novo'; }
+    }
+    return pj;
+  }
+  /** Conferência do extrato: saldo inicial + entradas − saídas = saldo final (ou os totais do resumo). */
+  function reconcile(list, stm) {
+    if (!stm) return null;
+    const tin = U.r2(U.sum(list.filter(t => t.amount > 0), t => t.amount)), tout = U.r2(U.sum(list.filter(t => t.amount < 0), t => -t.amount));
+    const has = U.isNum(stm.opening) && U.isNum(stm.closing);
+    const calc = has ? U.r2(stm.opening + tin - tout) : null; const diff = has ? U.r2(stm.closing - calc) : null;
+    const inOk = !U.isNum(stm.totalIn) || Math.abs(stm.totalIn - tin) <= 0.05, outOk = !U.isNum(stm.totalOut) || Math.abs(stm.totalOut - tout) <= 0.05;
+    const ok = has ? Math.abs(diff) <= 0.05 && inOk && outOk : (U.isNum(stm.totalIn) || U.isNum(stm.totalOut)) ? inOk && outOk : null;
+    return { tin, tout, calc, diff, ok, has, inOk, outOk, stm };
+  }
+  function reconBox(rc) {
+    if (!rc) return null; const { stm } = rc;
+    if (rc.ok === null) return UI.note(`O extrato não informa saldo inicial e final: não dá para conferir se todos os lançamentos foram lidos. Lidos: entradas ${U.brl(rc.tin)} · saídas ${U.brl(rc.tout)}.`, 'warn');
+    if (rc.ok) return UI.note(rc.has ? `Conferido: saldo inicial ${U.brl(stm.opening)} + entradas ${U.brl(rc.tin)} − saídas ${U.brl(rc.tout)} = saldo final ${U.brl(stm.closing)}. Todos os lançamentos foram lidos.` : `Conferido com o resumo do extrato: entradas ${U.brl(rc.tin)} · saídas ${U.brl(rc.tout)}.`, 'ok');
+    const parts = [];
+    if (rc.has) parts.push(`saldo inicial ${U.brl(stm.opening)} + entradas ${U.brl(rc.tin)} − saídas ${U.brl(rc.tout)} = ${U.brl(rc.calc)}, mas o extrato diz saldo final ${U.brl(stm.closing)} (diferença de ${U.brl(Math.abs(rc.diff))})`);
+    if (!rc.inOk) parts.push(`entradas lidas ${U.brl(rc.tin)} × ${U.brl(stm.totalIn)} no resumo`);
+    if (!rc.outOk) parts.push(`saídas lidas ${U.brl(rc.tout)} × ${U.brl(stm.totalOut)} no resumo`);
+    return UI.note(`A conta do extrato NÃO fecha: ${parts.join('; ')}. Faltaram lançamentos na leitura. Não importe assim: baixe o extrato em planilha (.csv ou .xlsx), que é lido no aparelho, linha por linha, sem IA.`, 'warn');
+  }
+
   async function reviewOFX(file, list, title, opt = {}) {
-    if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo OFX não tem lançamentos reconhecíveis.');
+    if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
-      const dup = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
-      return { ...t, extId, dup, inc: !dup, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada', kind: out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(t.desc) ? 'transferencia' : 'receita'), category: out ? guessCategory(t.desc) : 'outros' }; });
-    const acc = { v: opt.accountId && s.accounts.some(a => a.id === opt.accountId) ? opt.accountId : '' };
-    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
-      h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos entram como Profissional e não somam nos seus gastos pessoais.')) : null;
-    const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, accSel, UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; }, columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' }, { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']] }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }] }),
-      UI.note('Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.')), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
-    if (!ok) return;
-    const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let n = 0;
-    MF.app.mutate(`Importação: extrato OFX (${file})`, st => { for (const r of rows) if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope: scopeOf(st, st.accounts.find(a => a.id === acc.v)), extId: r.extId, importId: id, prov: 'doc' }); n++; }
-      (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato OFX', file, summary: `${n} lançamentos` }); });
-    UI.toast(`Importados ${n} lançamentos.`, 'ok');
+      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
+      return { ...t, extId, dup0, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada' }; });
+    const stm = opt.statement && (U.isNum(opt.statement.closing) || U.isNum(opt.statement.opening) || U.isNum(opt.statement.totalIn) || U.isNum(opt.statement.totalOut)) ? opt.statement : null;
+    const rc = reconcile(list, stm);
+    const acc = { v: opt.accountId && s.accounts.some(a => a.id === opt.accountId) ? opt.accountId : '' }; const bal = { v: true }; let pj = false;
+    const box = h('div', { class: 'rev-body' });
+    const draw = () => {
+      pj = classify(s, rows, acc.v); const A = s.accounts.find(a => a.id === acc.v);
+      const natOpts = r => !pj ? NAT_PF : r.dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN;
+      const cols = [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' },
+        { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: natOpts }];
+      if (pj) cols.push({ key: 'medHint', label: 'Em Medicina', fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
+      cols.push({ key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true });
+      const balRow = A && stm && U.isNum(stm.closing) ? h('label', { class: 'chk' }, UI.input('bool', bal.v, v => { bal.v = v; }), ` Atualizar o saldo de "${A.name}" para ${U.brl(stm.closing)} (saldo final do extrato${stm.periodEnd ? ' em ' + U.fmtDate(stm.periodEnd) : ''}; hoje no app: ${U.isNum(A.balance) ? U.brl(A.balance) : 'não informado'})`) : null;
+      const nMed = rows.filter(r => r.dir === 'entrada' && r.kind === 'ja_medicina').length;
+      box.replaceChildren(reconBox(rc) || '', balRow || '',
+        pj ? UI.note(`Recebimentos de pacientes contam uma vez só, em Rendas → Medicina (com o imposto e a taxa da maquininha). ${nMed ? `Os já lançados (${nMed}) não somam de novo; ` : ''}os novos entram lá. Impostos e taxas pagos pela conta não são descontados outra vez.`) : '',
+        UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; if (k === 'kind' && v === 'medicina' && !r.method) r.method = payMethod(r.desc); }, columns: cols }),
+        UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.'));
+    };
+    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
+      h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.')) : null;
+    draw();
+    for (;;) {
+      const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, accSel, box), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
+      if (!ok) return;
+      if (rc && rc.ok === false && !(await UI.confirmBox('A conta deste extrato não fecha: faltaram lançamentos na leitura. Importar mesmo assim só o que foi lido?', { ok: 'Importar mesmo assim', cancel: 'Voltar' }))) continue;
+      break;
+    }
+    const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let n = 0, nMed = 0, prev = null;
+    MF.app.mutate(`Importação: extrato (${file})`, st => {
+      const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
+      for (const r of rows) if (r.inc) {
+        let medId = r.kind === 'ja_medicina' ? r.medId : null;
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(medId ? { medEntryId: medId } : {}) }); n++; }
+      if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
+      (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? `, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
+    UI.toast(`Importados ${n} lançamentos${nMed ? ` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
   }
 
   /** Desfaz uma importação inteira (remove o que ela criou e restaura o que ela alterou). */
@@ -308,10 +415,11 @@ MF.importer = (() => {
       st.cardInvoices = st.cardInvoices.filter(v => !(v.importId === id && !imp.prevInvoice));
       if (imp.prevInvoice) { const i = st.cardInvoices.findIndex(v => v.cardId === imp.cardId && v.ym === imp.ym); if (i >= 0) st.cardInvoices[i] = imp.prevInvoice; }
       if (imp.prevFiscal) st.medFiscal = imp.prevFiscal;
+      if (imp.accountPrev) { const p = imp.accountPrev, a = st.accounts.find(x => x.id === p.id); if (a) for (const k of ['balance', 'balanceDate', 'prov']) { if (p.had.includes(k)) a[k] = p[k]; else delete a[k]; } }
       if (imp.payslip) { st.payslips = st.payslips.filter(x => x.importId !== id); if (imp.payslip.prev) st.payslips.push(imp.payslip.prev); }
       for (const dp of imp.debtsPrev || []) { const d = st.debts.find(x => x.id === dp.id); if (d) for (const [k, v] of Object.entries(dp.fields)) { if (v === undefined) delete d[k]; else d[k] = v; } }
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

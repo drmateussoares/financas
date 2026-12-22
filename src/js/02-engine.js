@@ -528,8 +528,12 @@ MF.engine = (() => {
     for (const c of s.cards) if (c.limit && c.used / c.limit > 0.5) push('warn', `Cartão ${c.name} com ${U.pct(c.used / c.limit)} do limite em uso.`, 'Limite utilizado ÷ limite total.');
     return out;
   }
+  /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'imposto', 'taxa']);
+  /** Contas da empresa: o que entra e sai nelas não é renda nem gasto pessoal (a renda fica em Medicina). */
+  const pjAccountIds = s => new Set(s.accounts.filter(isPJ).map(a => a.id));
   function spentByCategory(s, ym) {
-    const out = {}; for (const t of s.transactions) if (!t.planned && t.dir === 'saida' && U.ymOf(t.date) === ym && t.kind !== 'transferencia' && t.kind !== 'pagamento_fatura') out[t.category] = (out[t.category] || 0) + t.amount * (U.isNum(t.myPct) ? t.myPct / 100 : 1);
+    const out = {}, pj = pjAccountIds(s); for (const t of s.transactions) if (!t.planned && t.dir === 'saida' && U.ymOf(t.date) === ym && !NEUTRAL.has(t.kind) && !pj.has(t.accountId)) out[t.category] = (out[t.category] || 0) + t.amount * (U.isNum(t.myPct) ? t.myPct / 100 : 1);
     return out;
   }
   function medMonthly(s, field = 'gross', statuses = ['recebido']) {
@@ -577,5 +581,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

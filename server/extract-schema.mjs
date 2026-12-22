@@ -33,8 +33,12 @@ export const EXTRACT_TOOL = {
       income_report: { type: ['object', 'null'], properties: {
         year: { type: ['integer', 'null'] }, payer_type: str, taxable_income: num, withheld_tax: num, social_security: num, thirteenth_salary: num, thirteenth_tax: num, exempt_income: num, exclusive_taxation: num } },
       bank_statement: { type: ['object', 'null'], properties: {
-        period_start: date, period_end: date, opening_balance: num, closing_balance: num,
-        transactions: { type: 'array', items: { type: 'object', properties: { date, desc: str, amount: num, dir: { type: 'string', enum: ['entrada', 'saida'] } } } } } },
+        period_start: date, period_end: date,
+        opening_balance: { ...num, description: 'Saldo inicial do período (antes do primeiro lançamento).' },
+        closing_balance: { ...num, description: 'Saldo final do período (depois do último lançamento).' },
+        total_in: { ...num, description: 'Total de entradas do período, se o extrato mostrar (resumo).' },
+        total_out: { ...num, description: 'Total de saídas do período, se o extrato mostrar (resumo), como número positivo.' },
+        transactions: { type: 'array', description: 'TODAS as movimentações do período, entradas E saídas, uma por linha. Linhas de saldo e resumos não entram.', items: { type: 'object', properties: { date, desc: str, amount: { ...num, description: 'Valor sempre positivo; o sentido vai em dir.' }, dir: { type: 'string', enum: ['entrada', 'saida'] } } } } } },
       invoice: { type: ['object', 'null'], description: 'NFS-e (nota de SERVIÇO)', properties: { number: str, issue_date: date, gross: num, net: num, iss: num, status: str, service: { ...str, description: 'O serviço descrito na nota, em poucas palavras (ex.: consulta médica, honorários contábeis).' }, category_hint: str } },
       purchase: { type: ['object', 'null'], description: 'Nota/cupom de COMPRA (NFC-e, cupom fiscal, DANFE de loja, recibo de compra)', properties: {
         store: { ...str, description: 'Nome fantasia do estabelecimento (empresa). Nunca nome de pessoa física.' }, date, total: num, discount: num,
@@ -56,7 +60,8 @@ Regras:
 7. NFS-e de serviço → nota_fiscal. Nota ou cupom de COMPRA de produtos/serviços em loja, mercado, farmácia, restaurante, site (NFC-e, cupom fiscal, DANFE, recibo) → cupom_compra; liste os itens (desc, qty, total) e a forma de pagamento se estiver escrita.
 8. category_hint: uma categoria curta em português que o PRÓPRIO documento deixe clara pelo tipo de estabelecimento, serviço ou itens (ex.: Supermercado, Farmácia, Eletrônicos, Restaurante, Presentes, Combustível, Contabilidade, Educação, Vestuário). Se não estiver claro, null — não chute.
 9. Em guias de imposto (DARF, DAE do eSocial, DAR/ISS, DAS): preencha items com cada código e valor da composição, nature conforme o tipo e period_kind ("13º salário" nas observações → 13_salario). competence = período de apuração (AAAA-MM).
-10. Em notes, diga em português o que ficou ilegível ou duvidoso.
+10. Em extratos de conta (extrato_bancario): liste TODAS as movimentações do período — entradas E saídas (Pix enviados e recebidos, transferências, pagamentos, boletos, tarifas, impostos, saques, rendimentos, liberações de dinheiro, estornos) —, uma por linha, com o sentido certo em dir. Se o extrato mostra o saldo depois de cada lançamento, use-o para conferir o sentido. Preencha opening_balance e closing_balance (saldo inicial e final do período) e, se houver resumo, total_in e total_out. Linhas de saldo ou de resumo não são transações.
+11. Em notes, diga em português o que ficou ilegível ou duvidoso.
 Use a ferramenta dados_do_documento para responder.`;
 
 /* ---- remove qualquer dado pessoal que tenha escapado ---- */
@@ -85,6 +90,13 @@ export function checkResult(r) {
   if (r.kind === 'cupom_compra' && r.purchase) { const pu = r.purchase; const it = (pu.items || []).filter(i => typeof i.total === 'number'); if (typeof pu.total !== 'number') issues.push('cupom sem total'); else if (it.length && !close(it.reduce((a, i) => a + i.total, 0) - (pu.discount || 0), pu.total)) issues.push('soma dos itens − desconto ≠ total'); }
   if (r.kind === 'guia_imposto' && r.tax) { const t = r.tax; const ti = (t.items || []).filter(i => typeof i.total === 'number'); if (ti.length && typeof t.total === 'number' && !close(ti.reduce((a, i) => a + i.total, 0), t.total)) issues.push('soma da composição ≠ total da guia'); if ([t.principal, t.total].every(x => typeof x === 'number') && !close((t.principal || 0) + (t.fine || 0) + (t.interest || 0), t.total)) issues.push('principal + multa + juros ≠ total'); }
   if (r.kind === 'extrato_emprestimo' && r.loan) { const l = r.loan; if (l.next_due && l.last_due && l.remaining) { const [y1, m1] = l.next_due.split('-').map(Number), [y2, m2] = l.last_due.split('-').map(Number); if ((y2 - y1) * 12 + (m2 - m1) + 1 !== l.remaining) issues.push('parcelas a vencer não batem com as datas'); } }
+  if (r.kind === 'extrato_bancario' && r.bank_statement) {
+    const b = r.bank_statement, tx = (b.transactions || []).filter(t => typeof t.amount === 'number');
+    const tin = tx.filter(t => t.dir !== 'saida').reduce((a, t) => a + Math.abs(t.amount), 0), tout = tx.filter(t => t.dir === 'saida').reduce((a, t) => a + Math.abs(t.amount), 0);
+    if (typeof b.opening_balance === 'number' && typeof b.closing_balance === 'number' && !close(b.opening_balance + tin - tout, b.closing_balance)) issues.push('saldo inicial + entradas − saídas ≠ saldo final');
+    if (typeof b.total_in === 'number' && !close(tin, b.total_in)) issues.push('soma das entradas ≠ total de entradas');
+    if (typeof b.total_out === 'number' && !close(tout, Math.abs(b.total_out))) issues.push('soma das saídas ≠ total de saídas');
+  }
   if (typeof r.confidence === 'number' && r.confidence < 0.6) issues.push('baixa confiança');
   return { ok: issues.length === 0, issues };
 }

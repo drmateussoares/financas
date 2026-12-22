@@ -41,6 +41,11 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 ## Acréscimos da v1.24.0 (sem mudança de versão do esquema)
 - `accounts[].pjBank` (opcional): `'mercadopago' | 'pagbank' | 'outro'` — banco da conta da empresa, usado só para mostrar o passo a passo do extrato.
 
+## Acréscimos da v1.25.0 (sem mudança de versão do esquema)
+- `transactions[].kind` ganha, nas contas da empresa: `medicina` (recebimento lançado em Medicina por esta importação), `ja_medicina` (já estava em Medicina), `imposto`, `taxa`. Nenhum deles conta como renda ou gasto pessoal.
+- `transactions[].medEntryId` (opcional): o lançamento de Medicina correspondente.
+- `imports[].accountPrev` (opcional): `{ id, had, balance, balanceDate, prov }` — saldo da conta antes da importação, para desfazer.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 

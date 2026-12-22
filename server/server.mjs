@@ -89,7 +89,7 @@ export function createApp(cfg = {}) {
     const multi = files.length > 1 ? `\nAs ${files.length} imagens são páginas do MESMO documento, em ordem: leia como um documento só.` : '';
     const r = await C.fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': C.apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model, max_tokens: 8000, tools: [EXTRACT_TOOL], tool_choice: { type: 'tool', name: EXTRACT_TOOL.name },
+      body: JSON.stringify({ model, max_tokens: 16000, tools: [EXTRACT_TOOL], tool_choice: { type: 'tool', name: EXTRACT_TOOL.name },
         messages: [{ role: 'user', content: [...blocks, { type: 'text', text: PROMPT + multi + (hint ? `\nDica do usuário sobre o documento: ${String(hint).slice(0, 200)}` : '') }] }] }),
     });
     const j = await r.json().catch(() => ({}));

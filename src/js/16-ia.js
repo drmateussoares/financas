@@ -243,9 +243,11 @@ MF.ia = (() => {
     if (r.kind === 'extrato_bancario') {
       const list = map.extrato_bancario(r);
       if (!list.length) return UI.alertBox('Extrato sem lançamentos', 'A IA não encontrou lançamentos neste extrato. ' + (txt(r.notes) || ''));
-      const b = r.bank_statement || {};
-      if (!(await summary(name, r, chk, model, [['Período', iso(b.period_start) && iso(b.period_end) ? `${U.fmtDate(b.period_start)} a ${U.fmtDate(b.period_end)}` : null], ['Saldo final', brl(b.closing_balance)], ['Lançamentos', String(list.length)]]))) return;
-      return MF.importer.reviewOFX(name, list, 'Importar extrato bancário (lido por IA)');
+      const b = r.bank_statement || {}; const accountId = MF.importer.takeAccount();
+      const statement = { opening: num(b.opening_balance), closing: num(b.closing_balance), totalIn: num(b.total_in), totalOut: num(b.total_out) === null ? null : Math.abs(num(b.total_out)), periodEnd: iso(b.period_end), source: 'ia' };
+      const nIn = list.filter(t => t.amount > 0).length, nOut = list.length - nIn;
+      if (!(await summary(name, r, chk, model, [['Período', iso(b.period_start) && iso(b.period_end) ? `${U.fmtDate(b.period_start)} a ${U.fmtDate(b.period_end)}` : null], ['Saldo inicial', brl(b.opening_balance)], ['Saldo final', brl(b.closing_balance)], ['Lançamentos', `${list.length} (${nIn} entradas, ${nOut} saídas)`]]))) return;
+      return MF.importer.reviewOFX(name, list, 'Importar extrato bancário (lido por IA)', { accountId, statement });
     }
     if (r.kind === 'guia_imposto') {
       const t = r.tax || {}; const total = num(t.total) ?? num(t.principal);

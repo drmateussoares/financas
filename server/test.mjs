@@ -69,6 +69,10 @@ ok('lê o cofre', (await req('/v1/vault', { token: T })).j.box === 'CCCC');
 // funções puras
 { const out = JSON.stringify(sanitize({ a: 'CNPJ ' + FAKE_CNPJ, b: 'cartão ' + FAKE_CARD })); ok('sanitize remove CNPJ e cartão', !out.includes(FAKE_CNPJ) && !out.includes(FAKE_CARD)); }
 ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 103 } }).ok && !checkResult({ kind: 'guia_imposto', confidence: 0.9, tax: { principal: 100, fine: 2, interest: 1, total: 110 } }).ok);
+{ const T = [{ date: '2026-12-01', desc: 'Pix recebido', amount: 1500, dir: 'entrada' }, { date: '2026-12-03', desc: 'Boleto', amount: 300, dir: 'saida' }];
+  ok('checkResult: extrato que fecha (saldo inicial + entradas − saídas = final)', checkResult({ kind: 'extrato_bancario', confidence: 0.9, bank_statement: { opening_balance: 1000, closing_balance: 2200, total_in: 1500, total_out: 300, transactions: T } }).ok);
+  ok('checkResult: extrato sem as saídas não fecha (vai para o modelo mais forte)', !checkResult({ kind: 'extrato_bancario', confidence: 0.9, bank_statement: { opening_balance: 1000, closing_balance: 2200, transactions: [T[0]] } }).ok);
+  ok('checkResult: soma das saídas confere com o resumo', !checkResult({ kind: 'extrato_bancario', confidence: 0.9, bank_statement: { total_out: 500, transactions: T } }).ok); }
 ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
 { const ck = (await import('./extract-schema.mjs')).checkResult;
   ok('checkResult: cupom de compra confere itens − desconto = total', ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 95, discount: 5, items: [{ desc: 'A', total: 60 }, { desc: 'B', total: 40 }] } }).ok);
