@@ -41,6 +41,14 @@ MF.checks = (() => {
   }
 
   /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
+  /** O que fazer quando um banco para de chegar, conforme o motivo que a Pluggy deu. */
+  function connHelp(i) {
+    const B = i.institution, when = s => `${s} Depois, toque em "Buscar agora" em Configurações → Bancos.`;
+    if (i.errorCode === 'not_shared' || i.errorCode === 'not_found') return when(`As suas chaves funcionam, mas a Pluggy não liberou ${B} para elas. No Meu Pluggy (passport.pluggy.ai) → aba "Passaporte" → "Gerenciar credenciais" → "Conexões na API", marque ${B}. Se você reconectou ${B} na Carteira, ele pode ter ganhado um código novo: copie o código e adicione em "Bancos conectados" (e remova o antigo).`);
+    if (i.errorCode === 'auth') return when('As chaves do Meu Pluggy foram recusadas: o Client Secret foi trocado ou revogado. No Meu Pluggy, gere um novo secret e cole em Configurações → Bancos → "Conectar Meu Pluggy".');
+    if (i.status === 'LOGIN_ERROR') return when(`O banco pediu nova autorização. No Meu Pluggy → aba "Carteira", reconecte ${B} (a autorização é feita no app do banco).`);
+    return when((i.error || 'O banco não respondeu.') + ' Os dados desse banco pararam de chegar. Se continuar, confira ' + B + ' no Meu Pluggy (aba "Carteira").');
+  }
   function run(s = S()) {
     if (!s) return [];
     const out = [], ok = (s.meta && s.meta.checksOk) || {};
@@ -73,7 +81,7 @@ MF.checks = (() => {
 
     for (const i of ((s.bank || {}).lastItems || [])) {
       const left = i.consentExpiresAt ? Math.ceil((new Date(i.consentExpiresAt) - Date.now()) / DAY) : null;
-      if (!i.ok || i.status === 'LOGIN_ERROR') add({ id: 'conn:' + i.institution, key: fp(i.error || i.status), level: 'alta', title: `${i.institution}: a conexão precisa de atenção`, text: (i.error || 'O banco pediu nova autorização.') + ' Os dados desse banco pararam de chegar. Reconecte no Meu Pluggy (o assistente mostra o caminho).', fix: ['Bancos conectados', () => MF.bank.manage()] });
+      if (!i.ok || i.status === 'LOGIN_ERROR') add({ id: 'conn:' + i.institution, key: fp(i.error || i.status), level: 'alta', title: `${i.institution}: a conexão precisa de atenção`, text: connHelp(i), fix: ['Bancos conectados', () => MF.bank.manage()] });
       else if (left !== null && left <= 30) add({ id: 'consent:' + i.institution, key: fp(i.consentExpiresAt), level: left <= 7 ? 'alta' : 'media', title: `${i.institution}: autorização vence em ${Math.max(0, left)} dia(s)`, text: 'A autorização do Open Finance vale 12 meses. Renove no Meu Pluggy antes de vencer para os dados não pararem de chegar.', fix: ['Bancos conectados', () => MF.bank.manage()] });
     }
 

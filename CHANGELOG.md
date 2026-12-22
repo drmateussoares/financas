@@ -1,6 +1,8 @@
 # Changelog
 
-## v1.26.0 — aguardando aprovação
+## v1.26.0 + servidor 0.5.2 — aguardando aprovação
+- **Bancos: motivo certo quando um banco para de chegar.** Antes, qualquer recusa num banco aparecia como "Credenciais da Pluggy recusadas", mesmo com as chaves funcionando. Agora o servidor separa: chaves recusadas no login da Pluggy (gerar novo secret) × banco não liberado para as chaves ("Conexões na API" desmarcada ou banco reconectado com código novo) × banco não encontrado × indisponível. A Saúde dos dados mostra o passo a passo de cada caso.
+- Servidor 0.5.2: se a chave temporária da Pluggy vencer no meio da busca, renova e tenta de novo uma vez (antes, o banco aparecia como recusado).
 - **Casal editável**: em "Partes fixas", Total, "Eu" e a parte do(a) parceiro(a) se corrigem tocando no valor (mudar uma parte ajusta a outra; a parte dele(a) nunca passa do total). Despesa de valor variável: o Total corrige o valor real do mês. O lápis abre a ficha completa (nome, total, parte, vencimento, "dividir até"); a lixeira oferece "Parar de dividir" (a despesa continua em Despesas) ou "Excluir a despesa". Botão "Registrar acerto de R$ X" já com o saldo pendente.
 - No celular, as tabelas do Casal viram cartões (rótulo à esquerda, valor à direita, lápis e lixeira visíveis), em vez de esconder colunas à direita (nova opção `stack` da tabela).
 - **Ajuda e suporte** (menu ☰, ícone "?" no computador, tecla ?): 18 assuntos em passos simples — primeiros passos, aparelhos e Authenticator, segurança, lançar, rendas e impostos, despesas, casal, importar documentos, bancos (Meu Pluggy), conta PJ, cartões, dívidas, investimentos, planejamento, conferência, backup, problemas comuns e atalhos —, com busca e botão para abrir a tela de cada assunto. A ajuda abre no assunto da tela em que a pessoa está.

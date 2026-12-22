@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XlZOvsGqjRfEQQV9nw7LG0zjHptYpn7QC/FrYq5Nck8='; style-src 'sha256-rrGXf+IrcJ+nFhHNR1UTcCXqpie08S6anUMvs4k2bd8='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-FybMpC8XnMwIio0My31SDnzWNxpU72SucE9658JMYZo='; style-src 'sha256-rrGXf+IrcJ+nFhHNR1UTcCXqpie08S6anUMvs4k2bd8='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -492,7 +492,7 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'ab8e607081c0';
+MF.BUILD = '0d5a789d353c';
 MF.APP_VERSION = '1.26.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -5726,7 +5726,7 @@ MF.bank = (() => {
         if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
         if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
         x.prov = 'banco'; sum.loans++; }
-      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
+      st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, ...(i.errorCode ? { errorCode: i.errorCode } : {}), status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
         // resumo do que o banco informou (para a conferência "banco × app"): só nome, valor e o id técnico do item
         entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, name: label({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
           ...(i.investments || []).map(v => ({ kind: 'inv', id: v.id, name: v.name || v.subtype || 'Investimento', value: v.balance })),
@@ -6034,6 +6034,14 @@ MF.checks = (() => {
   }
 
   /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
+  /** O que fazer quando um banco para de chegar, conforme o motivo que a Pluggy deu. */
+  function connHelp(i) {
+    const B = i.institution, when = s => `${s} Depois, toque em "Buscar agora" em Configurações → Bancos.`;
+    if (i.errorCode === 'not_shared' || i.errorCode === 'not_found') return when(`As suas chaves funcionam, mas a Pluggy não liberou ${B} para elas. No Meu Pluggy (passport.pluggy.ai) → aba "Passaporte" → "Gerenciar credenciais" → "Conexões na API", marque ${B}. Se você reconectou ${B} na Carteira, ele pode ter ganhado um código novo: copie o código e adicione em "Bancos conectados" (e remova o antigo).`);
+    if (i.errorCode === 'auth') return when('As chaves do Meu Pluggy foram recusadas: o Client Secret foi trocado ou revogado. No Meu Pluggy, gere um novo secret e cole em Configurações → Bancos → "Conectar Meu Pluggy".');
+    if (i.status === 'LOGIN_ERROR') return when(`O banco pediu nova autorização. No Meu Pluggy → aba "Carteira", reconecte ${B} (a autorização é feita no app do banco).`);
+    return when((i.error || 'O banco não respondeu.') + ' Os dados desse banco pararam de chegar. Se continuar, confira ' + B + ' no Meu Pluggy (aba "Carteira").');
+  }
   function run(s = S()) {
     if (!s) return [];
     const out = [], ok = (s.meta && s.meta.checksOk) || {};
@@ -6066,7 +6074,7 @@ MF.checks = (() => {
 
     for (const i of ((s.bank || {}).lastItems || [])) {
       const left = i.consentExpiresAt ? Math.ceil((new Date(i.consentExpiresAt) - Date.now()) / DAY) : null;
-      if (!i.ok || i.status === 'LOGIN_ERROR') add({ id: 'conn:' + i.institution, key: fp(i.error || i.status), level: 'alta', title: `${i.institution}: a conexão precisa de atenção`, text: (i.error || 'O banco pediu nova autorização.') + ' Os dados desse banco pararam de chegar. Reconecte no Meu Pluggy (o assistente mostra o caminho).', fix: ['Bancos conectados', () => MF.bank.manage()] });
+      if (!i.ok || i.status === 'LOGIN_ERROR') add({ id: 'conn:' + i.institution, key: fp(i.error || i.status), level: 'alta', title: `${i.institution}: a conexão precisa de atenção`, text: connHelp(i), fix: ['Bancos conectados', () => MF.bank.manage()] });
       else if (left !== null && left <= 30) add({ id: 'consent:' + i.institution, key: fp(i.consentExpiresAt), level: left <= 7 ? 'alta' : 'media', title: `${i.institution}: autorização vence em ${Math.max(0, left)} dia(s)`, text: 'A autorização do Open Finance vale 12 meses. Renove no Meu Pluggy antes de vencer para os dados não pararem de chegar.', fix: ['Bancos conectados', () => MF.bank.manage()] });
     }
 

@@ -72,6 +72,11 @@ const PASS = 'Senha-Teste-Longa-2030!';
   await p.evaluate(() => { const id = MF.util.uid(); MF.app.mutate('pj', st => { st.accounts.push({ id, name: 'Mercado Pago PJ', kind: 'conta', holder: 'pj', pjBank: 'mercadopago', balance: 0 }); }); MF.pj.importGuide(MF.session.state.accounts.find(a => a.id === id)); });
   await p.waitForSelector('.modal >> text=Extrato de Mercado Pago PJ');
   ok('passo a passo do Mercado Pago com os menus do app (e o aviso do Mercado Livre)', await p.locator('.modal', { hasText: 'Consultar transações' }).count() === 1 && await p.locator('.modal', { hasText: 'não o do Mercado Livre' }).count() === 1 && await p.locator('.modal', { hasText: 'Gerar extrato da conta' }).count() === 1);
+  // Saúde dos dados: motivo certo quando um banco para de chegar
+  const msgs = await p.evaluate(() => { MF.app.mutate('bancos', st => { st.bank = st.bank || {}; st.bank.lastItems = [{ id: 'i1', institution: 'Banco A', ok: false, error: 'x', errorCode: 'not_shared' }, { id: 'i2', institution: 'Banco B', ok: false, error: 'y', errorCode: 'auth' }]; });
+    const f = MF.checks.run(); return [f.find(x => /Banco A/.test(x.title)), f.find(x => /Banco B/.test(x.title))].map(x => x && x.text); });
+  ok('banco não liberado na API: manda marcar em "Conexões na API" (não diz que as chaves foram recusadas)', /Conexões na API/.test(msgs[0] || '') && !/recusad/.test(msgs[0] || ''), msgs[0]);
+  ok('chaves recusadas de verdade: manda gerar novo secret', /novo secret/.test(msgs[1] || ''), msgs[1]);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do Casal e da Ajuda passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

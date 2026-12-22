@@ -38,13 +38,17 @@ export function createBank({ clientId, clientSecret, items = [], extraItems = as
     if (!r.ok || !j.apiKey) { const e = new Error('pluggy_auth_' + r.status); e.status = r.status === 401 || r.status === 403 ? 401 : 502; throw e; }
     key = j.apiKey; keyAt = now(); return key;
   }
-  async function get(path) {
+  async function get(path, again = false) {
     const r = await fetch(API + path, { headers: { 'x-api-key': await apiKey(), 'content-type': 'application/json' } });
-    if (r.status === 401) { key = null; } // chave expirou: a próxima chamada renova
+    if (r.status === 401 && !again) { key = null; return get(path, true); } // a chave temporária venceu: renova e tenta uma vez
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error('pluggy_' + r.status + ' ' + path.split('?')[0]); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error('pluggy_' + r.status + ' ' + path.split('?')[0]); e.status = r.status; e.item = true; throw e; }
     return j;
   }
+  /** Erro de um banco → texto e código para o app explicar o que fazer. As chaves só são "recusadas" quando o /auth recusa. */
+  const itemError = e => !e.item && e.status === 401 ? ['auth', 'Credenciais da Pluggy recusadas.']
+    : e.item && (e.status === 401 || e.status === 403) ? ['not_shared', 'A Pluggy não liberou esta conexão para as suas chaves (Conexões na API).']
+    : e.status === 404 ? ['not_found', 'Banco não encontrado na Pluggy (confira o ID).'] : ['unavailable', 'Não foi possível buscar este banco agora.'];
   async function pages(path) { // paginação por página (accounts, bills, investments, loans)
     const out = []; for (let p = 1; p <= 20; p++) { const j = await get(path + (path.includes('?') ? '&' : '?') + `pageSize=500&page=${p}`); out.push(...(j.results || [])); if (!j.totalPages || p >= j.totalPages) break; } return out;
   }
@@ -82,7 +86,7 @@ export function createBank({ clientId, clientSecret, items = [], extraItems = as
         item.loans = loans.map(l => { const ins = l.installments || {}, pay = l.payments || {}; return { id: l.id, product: l.productName || null, type: l.type || null, contractLast4: last4(l.contractNumber), contractDate: day(l.contractDate), contractAmount: num(l.contractAmount), dueDate: day(l.dueDate), firstDue: day(l.firstInstallmentDueDate),
           total: Number.isInteger(ins.totalNumberOfInstallments) ? ins.totalNumberOfInstallments : null, paid: Number.isInteger(ins.paidInstallments) ? ins.paidInstallments : null, due: Number.isInteger(ins.dueInstallments) ? ins.dueInstallments : null, pastDue: Number.isInteger(ins.pastDueInstallments) ? ins.pastDueInstallments : null,
           outstanding: num(pay.contractOutstandingBalance), cet: num(l.CET), rates: (l.interestRates || []).map(r => ({ type: r.taxType || null, periodicity: r.taxPeriodicity || null, pre: num(r.preFixedRate), post: num(r.postFixedRate) })) }; });
-      } catch (e) { item.ok = false; item.error = e.status === 401 ? 'Credenciais da Pluggy recusadas.' : e.status === 404 ? 'Banco não encontrado na Pluggy (confira o ID).' : 'Não foi possível buscar este banco agora.'; }
+      } catch (e) { const [code, msg] = itemError(e); item.ok = false; item.errorCode = code; item.error = msg; }
       out.items.push(item);
     }
     return scrub(out);

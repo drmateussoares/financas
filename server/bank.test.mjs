@@ -60,8 +60,19 @@ await app1.flush(); { const left = await fs.readdir(dir); ok('nada dos bancos é
 srv.close();
 const s2 = await serve(mk({ pluggyClientSecret: 'errado' })); const b2 = `http://127.0.0.1:${s2.address().port}`;
 const r2 = await (await fetch(b2 + '/v1/bank', { headers: { authorization: 'Bearer ' + 'T'.repeat(43) } })).json();
-ok('credenciais da Pluggy erradas: mensagem clara, sem expor o segredo', r2.items && r2.items[0].error === 'Credenciais da Pluggy recusadas.' && !JSON.stringify(r2).includes('errado'));
+ok('credenciais da Pluggy erradas: mensagem clara, sem expor o segredo', r2.items && r2.items[0].error === 'Credenciais da Pluggy recusadas.' && r2.items[0].errorCode === 'auth' && !JSON.stringify(r2).includes('errado'));
 s2.close();
+{ // chaves certas, mas um banco não liberado para a API (Conexões na API desmarcada) e uma chave temporária vencida
+  const { createBank } = await import('./bank.mjs'); const I3 = '33333333-3333-4333-8333-333333333333'; let auths = 0, expiredOnce = true;
+  const f = async (url, opt = {}) => { const u = new URL(url); if (u.pathname === '/auth') { auths++; return J(200, { apiKey: 'k' + auths }); }
+    if (u.pathname === '/items/' + I3) return J(401, {});
+    if (u.pathname === '/items/' + I1 && expiredOnce) { expiredOnce = false; return J(401, {}); }
+    return pluggy(url, { ...opt, headers: { ...(opt.headers || {}), 'x-api-key': 'chave-temporaria' } }); };
+  const bk = createBank({ clientId: 'c', clientSecret: 's', items: [{ id: I1, label: 'Banco A' }, { id: I3, label: 'Banco B' }], fetch: f });
+  const out = await bk.sync('2026-12-01'); const a = out.items.find(i => i.id === I1), b = out.items.find(i => i.id === I3);
+  ok('chave temporária vencida no meio: renova e tenta de novo (o banco chega normalmente)', a.ok && auths >= 2, JSON.stringify(a).slice(0, 200));
+  ok('banco não liberado para a API: diz isso (não "credenciais recusadas")', !b.ok && b.errorCode === 'not_shared' && /Conexões na API/.test(b.error), JSON.stringify(b));
+}
 const s3 = await serve(createApp({ dataDir: dir, apiKey: '', log: () => {}, pluggyClientId: '', pluggyClientSecret: '', pluggyItems: '' })); const b3 = `http://127.0.0.1:${s3.address().port}`;
 ok('sem configuração: 503 com instrução (sudo mfin-pluggy)', (await fetch(b3 + '/v1/bank', { headers: { authorization: 'Bearer ' + 'T'.repeat(43) } })).status === 503);
 s3.close(); await fs.rm(dir, { recursive: true, force: true });
