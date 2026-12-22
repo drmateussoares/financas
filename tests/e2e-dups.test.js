@@ -75,6 +75,7 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
     st.bank.invLinks['v-itub'] = 'inv:cp2';
     st.accounts.push({ id: 'xx1', name: 'XP Extra', balance: 100, prov: 'banco' }, { id: 'xx2', name: 'XP Extra', balance: 100, prov: 'banco' });
     st.bank.links['acc-z1'] = 'account:xx1'; st.bank.links['acc-z2'] = 'account:xx2';
+    st.investments.push({ id: 'y35', name: 'Tesouro IPCA+ juros semestrais 2040', cls: 'rf_ipca', value: 8249.3 }, { id: 'y45', name: 'Tesouro IPCA+ juros semestrais 2050', cls: 'rf_ipca', value: 8217.96, prov: 'banco' });
     st.investments.push({ id: 'n1', name: 'NTN-B1', cls: 'rf_ipca', value: 3000, prov: 'banco' }, { id: 'n2', name: 'NTN-B Principal', cls: 'rf_ipca', value: 5000, prov: 'banco' });
     st.transactions.push({ id: 't1', date: '2026-12-01', desc: 'MERCADO EXEMPLO', amount: 80, dir: 'saida', kind: 'despesa', method: 'cartao', cardId: 'c1', scope: 'pessoal' });
     st.transactions.push({ id: 't2', date: '2026-12-01', desc: 'MERCADO EXEMPLO', amount: 80, dir: 'saida', kind: 'despesa', method: 'cartao', cardId: 'c1', scope: 'pessoal' });
@@ -84,6 +85,7 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   const found = await p.evaluate(() => MF.dups.scan().map(g => [g.kind, g.keep.id, g.drop.id, g.sure]));
   ok('acha: cópia do Tesouro, ação com o mesmo código e lançamento repetido', found.some(f => f[0] === 'investments' && f[1] === 'td' && f[2] === 'cp1') && found.some(f => f[0] === 'investments' && f[1] === 'it' && f[2] === 'cp2' && f[3]) && found.some(f => f[0] === 'transactions' && f[2] === 't2' && f[3]), JSON.stringify(found));
   ok('não junta duas contas de mesmo nome que recebem dados de contas DIFERENTES do banco', !found.some(f => ['xx1', 'xx2'].includes(f[1]) || ['xx1', 'xx2'].includes(f[2])));
+  ok('não junta títulos do Tesouro de vencimentos diferentes, mesmo com valores parecidos (2040 × 2050)', !found.some(f => ['y35', 'y45'].includes(f[1]) || ['y35', 'y45'].includes(f[2])), JSON.stringify(found));
   ok('não junta títulos do Tesouro diferentes sem ano no nome (NTN-B1 × NTN-B Principal)', !found.some(f => ['n1', 'n2'].includes(f[1]) || ['n1', 'n2'].includes(f[2])));
   const q = found.find(f => f[1] === 'q1' && f[2] === 'q2');
   ok('dois pagamentos que o BANCO lista separados (ex.: duas cotas): aparece, mas desmarcado', q && q[3] === false, JSON.stringify(q));

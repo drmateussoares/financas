@@ -41,10 +41,12 @@ MF.dups = (() => {
     };
     group('investments', s.investments.filter(i => i.cls !== 'proventos'), invKey, 'mesmo ativo', (a, b) => near(a, b, invValue));
     // cópia criada pelo banco com nome diferente, mas mesmo tipo/código e mesmo valor (±1%)
+    // títulos do Tesouro com vencimentos diferentes (ex.: IPCA+ 2035 × 2045) nunca são o mesmo, mesmo com valores parecidos
+    const yearsDiffer = (a, b) => { const ya = year(a.name, a.maturity), yb = year(b.name, b.maturity); return !!(ya && yb && ya !== yb); };
     const inv = s.investments, kindOf = i => ticker(i.ticker, i.name) || treasury(i.name, i.ticker);
     for (const b of inv.filter(i => i.prov === 'banco')) {
       if (out.some(o => o.drop === b || o.keep === b) || !kindOf(b)) continue;
-      const twin = inv.find(i => i !== b && !out.some(o => o.drop === i) && !distinct('investments', i, b) && kindOf(i) === kindOf(b) && invValue(i) > 0 && Math.abs(invValue(i) - invValue(b)) <= Math.max(1, 0.01 * invValue(i)));
+      const twin = inv.find(i => i !== b && !out.some(o => o.drop === i) && !distinct('investments', i, b) && kindOf(i) === kindOf(b) && !yearsDiffer(i, b) && invValue(i) > 0 && Math.abs(invValue(i) - invValue(b)) <= Math.max(1, 0.01 * invValue(i)));
       if (!twin) continue;
       const [keep, drop] = rank(twin, inv) <= rank(b, inv) ? [twin, b] : [b, twin];
       out.push({ kind: 'investments', keep, drop, why: 'parece criado pelo banco: mesmo tipo e mesmo valor', sure: false });

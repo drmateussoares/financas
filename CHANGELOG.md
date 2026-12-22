@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.23.1 — aguardando aprovação
+- Repetidos: títulos do Tesouro com **vencimentos diferentes** (ex.: IPCA+ juros semestrais 2035 × 2045) não são mais sugeridos como repetidos, mesmo com valores parecidos. Teste novo em `e2e-dups`.
+
 ## v1.23.0 — publicado em 21/12/2026
 - **Vínculos repetidos corrigidos**: vínculos salvos por versões antigas que mandavam dois itens do banco para o mesmo item do app (ex.: cartões LATAM e XP gravados no cartão Azul) agora são refeitos ao abrir "Vincular de novo": fica com o destino quem de fato combina, e os outros ganham sugestão nova, marcada em amarelo para conferir. O aviso ao salvar diz quais itens estão repetidos e oferece "Voltar e corrigir".
 - **Proteção**: enquanto houver destino repetido, a busca diária não sobrescreve saldos, faturas nem valores desses itens (um não apaga mais o outro). A Saúde dos dados mostra o problema com o botão "Vincular de novo". Faturas vindas do banco passam a guardar de qual cartão do banco vieram.
