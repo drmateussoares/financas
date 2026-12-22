@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.22.0 + servidor v0.5.0 — aguardando aprovação
+## v1.22.0 + servidor v0.5.0 — publicado em 21/12/2026
 - **Conectar Meu Pluggy** (Configurações → Bancos): cada pessoa usa a **própria conta gratuita** do Meu Pluggy. Assistente em 4 passos (criar a conta, conectar os bancos lá, ativar "Acesso via API", colar Client ID e Client Secret); o app confere na Pluggy antes de aceitar e, em seguida, já abre "Adicionar banco". Sem terminal e sem depender das credenciais do dono do servidor.
 - As duas chaves ficam **só dentro do cofre criptografado** da pessoa (sincronizam cifradas entre os aparelhos dela). A cada busca, o servidor as usa e descarta: não grava, não registra em log, não devolve. Ficam fora do histórico de alterações e protegidas contra pacotes de correção. **Desconectar** apaga as chaves do cofre.
 - Com o Meu Pluggy conectado, "Bancos conectados", "Adicionar banco" e "Remover" usam as conexões **da pessoa** (guardadas no cofre dela, não no servidor). Sem ele, continua valendo a configuração do servidor (`sudo mfin-pluggy`).
