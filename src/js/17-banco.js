@@ -69,7 +69,7 @@ MF.bank = (() => {
     } catch (e) { t.remove(); await UI.alertBox('A Pluggy não aceitou as chaves', e.message); return again(); }
     t.remove();
     const prev = (own() || {}).items || []; for (const x of prev) if (!o.items.some(y => y.id === x.id)) o.items.push(x);
-    MF.app.mutate('Bancos: Meu Pluggy conectado', st => { st.bank = { ...(st.bank || {}), enabled: true, own: { ...o, connectedAt: new Date().toISOString() } }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}) }; for (const x of o.items) st.bank.itemMeta[x.id] = { institution: x.institution, business: x.business, addedAt: x.addedAt }; }, { volatile: true });
+    MF.app.mutate('Bancos: Meu Pluggy conectado', st => { st.bank = { ...(st.bank || {}), enabled: true, own: { ...o, connectedAt: new Date().toISOString() } }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}) }; for (const x of o.items) st.bank.itemMeta[x.id] = { institution: x.institution, business: x.business, addedAt: x.addedAt }; });
     const names = o.items.map(x => x.institution).join(', ');
     if (bad.length) await UI.alertBox('Algumas conexões não foram aceitas', `Estas não foram encontradas: ${bad.join(', ')}. No Meu Pluggy, confira se estão marcadas em "Conexões na API" e adicione depois em "Bancos conectados" → "Adicionar banco".`);
     if (!o.items.length) { if (await UI.confirmBox('✓ Chaves conferidas. Agora falta colar o itemId de pelo menos um banco.', { ok: 'Adicionar banco' })) return addWizard(); return; }
@@ -77,7 +77,7 @@ MF.bank = (() => {
   }
   async function disconnectOwn() {
     if (!(await UI.confirmBox('Desconectar o Meu Pluggy desta Lobeira? As chaves e a lista de conexões saem do seu cofre; os dados já trazidos continuam. (Para revogar de vez, gere um novo secret no Meu Pluggy.)', { ok: 'Desconectar', danger: true }))) return;
-    MF.app.mutate('Bancos: Meu Pluggy desconectado', st => { if (st.bank) delete st.bank.own; }, { volatile: true });
+    MF.app.mutate('Bancos: Meu Pluggy desconectado', st => { if (st.bank) delete st.bank.own; });
     UI.toast('Meu Pluggy desconectado.', 'ok');
   }
 
@@ -299,7 +299,7 @@ MF.bank = (() => {
   }
   async function remove(r) {
     if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" da Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
-    if (ownOn()) { MF.app.mutate('Bancos: conexão removida', st => { st.bank.own.items = (st.bank.own.items || []).filter(i => i.id !== r.id); }, { volatile: true }); UI.toast('Conexão removida.', 'ok'); }
+    if (ownOn()) { MF.app.mutate('Bancos: conexão removida', st => { st.bank.own.items = (st.bank.own.items || []).filter(i => i.id !== r.id); }); UI.toast('Conexão removida.', 'ok'); }
     else try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
     return manage();
   }
@@ -326,16 +326,17 @@ MF.bank = (() => {
     try { r = ownOn() ? await withOwn({ action: 'check', itemId: id }) : await MF.server.req('/v1/bank/items', { method: 'POST', body: { itemId: id, label: nameIn.value.trim() || undefined }, timeoutMs: 60000 }); }
     catch (e) { t.remove(); await UI.alertBox('Não foi possível adicionar', e.message); return addWizard(idIn.value); }
     t.remove(); const it = r.item || {};
-    if (ownOn()) MF.app.mutate('Bancos: conexão do Meu Pluggy adicionada', st => { st.bank.own.items = [...(st.bank.own.items || []), { id: it.id, label: nameIn.value.trim() || null, institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() }]; }, { volatile: true });
-    MF.app.mutate('Bancos: conexão adicionada', st => { st.bank = { ...(st.bank || {}), enabled: true }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}), [it.id]: { institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() } }; }, { volatile: true });
+    if (ownOn()) MF.app.mutate('Bancos: conexão do Meu Pluggy adicionada', st => { st.bank.own.items = [...(st.bank.own.items || []), { id: it.id, label: nameIn.value.trim() || null, institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() }]; });
+    MF.app.mutate('Bancos: conexão adicionada', st => { st.bank = { ...(st.bank || {}), enabled: true }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}), [it.id]: { institution: it.institution, business: !!it.business, addedAt: new Date().toISOString() } }; });
     const go = await UI.confirmBox(`✓ ${it.institution}${it.business ? ' (empresa)' : ''} conectado. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' });
     if (go) await syncNow(true);
   }
 
   /** Faturas antigas registradas pelo banco (versões até 1.18) que ficaram "abertas" depois de vencidas há mais de 10 dias. */
   const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate && v.dueDate < U.addDays(today(), -10));
-  async function closeStale() {
-    const l = staleInvoices(); if (!l.length) return;
+  /** only: id de uma fatura (sem ele, todas). */
+  async function closeStale(only) {
+    const l = staleInvoices().filter(v => !only || v.id === only); if (!l.length) return;
     if (!(await UI.confirmBox(`Marcar ${l.length} fatura(s) antiga(s) do banco como pagas? Elas já venceram e o app passa a usar só os lançamentos daqueles meses. Dá para desfazer.`, { ok: 'Marcar como pagas' }))) return;
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });

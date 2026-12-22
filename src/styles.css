@@ -448,6 +448,12 @@ a.btn{text-decoration:none}
 .chk-go button::after{content:'›';font-size:20px;line-height:1;color:var(--muted)}
 .chk-go button:hover{border-color:var(--brand)}
 [data-anchor],[data-chk]{scroll-margin-top:calc(84px + var(--safe-t))}
+.chk-go button.btn{width:auto;min-height:38px}.chk-go button.btn::after{content:none}
+.chk-go .btn.ghost{background:transparent}
+.chk-go>li{display:grid;gap:6px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.chk-one{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:860px){.chk-go>li{grid-template-columns:1fr;padding-bottom:6px}}
+.dup-one{display:grid;gap:2px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:10px 12px;margin:8px 0}.dup-one.drop{border-left-color:#f59e0b}.dup-one small{color:var(--muted)}
 /* item aberto a partir da Conferência */
 .tbl tr.hit>td{background:var(--amber-s)}
 .tbl td.hit-c{box-shadow:inset 0 0 0 2px #f59e0b;border-radius:8px}

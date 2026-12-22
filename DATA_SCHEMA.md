@@ -49,6 +49,9 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 ## Acréscimos da v1.26.0 (sem mudança de versão do esquema)
 - `investments[].valueDate` (opcional): data em que o valor, a cotação ou a quantidade foi atualizado à mão. `accounts[].balanceDate` passa a ser gravado também na edição manual do saldo.
 
+## Acréscimos da v1.26.1 (sem mudança de versão do esquema)
+- `meta.checksOk['<ponto>#<item>']`: item conferido individualmente (valor = situação confirmada). Repetidos: `dups#<idA>+<idB>`.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 

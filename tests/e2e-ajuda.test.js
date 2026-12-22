@@ -65,7 +65,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   if (await p.locator('.overlay').count()) await p.locator('.modal footer button').last().click();
   await p.fill('textarea[aria-label="Sua mensagem"]', 'Não encontro onde importar a fatura do cartão.'); await p.click('button:has-text("Copiar a mensagem")'); await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  ok('mensagem copiada com assunto, versão e aparelho, sem dados financeiros', /\[Lobeira\] Dúvida: Não encontro/.test(clip) && /Versão do app: 1\.26\.0/.test(clip) && /Aparelho: /.test(clip), clip);
+  ok('mensagem copiada com assunto, versão e aparelho, sem dados financeiros', /\[Lobeira\] Dúvida: Não encontro/.test(clip) && /Versão do app: 1\.26\.\d/.test(clip) && /Aparelho: /.test(clip), clip);
   await p.evaluate(() => { MF.SUPPORT_EMAIL = 'suporte@exemplo.com'; MF.app.render(); }); await p.waitForSelector('button:has-text("Enviar por e-mail")');
   ok('com e-mail configurado, aparece "Enviar por e-mail"', await p.locator('text=/pronta para suporte@exemplo\\.com/').count() === 1);
   // PJ: passo a passo novo

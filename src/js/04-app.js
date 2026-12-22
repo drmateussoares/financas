@@ -42,7 +42,8 @@ MF.app = (() => {
   async function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await S.save(); setSaveState('ok'); } }
   function doUndo() {
     const u = undo.pop(); if (!u) { toast('Nada para desfazer.', 'info'); return; }
-    S.state = JSON.parse(u.snap); S.state.meta.updatedAt = new Date().toISOString();
+    const { sync, server } = S.state.settings; // a sincronização é deste aparelho e de agora: não volta no tempo (senão a nuvem reverteria o desfazer)
+    S.state = JSON.parse(u.snap); S.state.settings.sync = sync; S.state.settings.server = server; S.state.meta.updatedAt = S.state.meta.contentAt = new Date().toISOString();
     S.state.audit.push({ ts: S.state.meta.updatedAt, desc: 'Desfeito: ' + u.desc });
     scheduleSave(); render(); toast('Desfeito: ' + u.desc, 'info');
   }
@@ -431,7 +432,7 @@ MF.app = (() => {
     UI.clear(main); UI.hideTip();
     { const sv = st().settings.server || {}, sy = st().settings.sync || {};
       // aparelho que ainda sincroniza pelo GitHub: se os outros já passaram ao servidor, os dados aqui podem estar velhos
-      if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
+      if (route !== 'config' && sy.enabled && sy.provider !== 'server') main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
     markTarget(false);

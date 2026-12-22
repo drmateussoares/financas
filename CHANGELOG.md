@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.26.1 — aguardando aprovação
+- **Conferência item a item**: cada repetido tem "Conferir este" (compara só aquele par: "É o mesmo", "São diferentes" ou "Agora não") e "Não é repetido"; faturas antigas têm "Marcar como paga" e "Está certo assim" por item; valores digitados, preço médio e quantidade também se confirmam um a um. Os botões do quadro inteiro continuam, agora com "(todos)" e "Todos estão certos". Um item confirmado só volta se o valor dele mudar.
+- Corrigido: "Está certo assim" e as conexões do Meu Pluggy eram gravados como mudança secundária e podiam se perder quando outro aparelho sincronizava. Agora contam como alteração sua.
+- Corrigido: "Desfazer" restaurava também os carimbos de sincronização antigos; com a sincronização ligada, a nuvem podia trazer de volta o que tinha sido desfeito.
+- Aparelho já pareado com o servidor, mas ainda sincronizando pelo GitHub: o aviso agora aparece em todas as telas (antes, só em Configurações, com a nuvem verde).
+
 ## v1.26.0 + servidor 0.5.2 — 2026-12-22
 - **Conferência leva ao lugar exato**: na Saúde dos dados, o quadrado inteiro virou botão e cada ponto lista os itens envolvidos (fatura, investimento, conta, lançamento…). Tocar num item abre a tela certa (inclusive aba e mês), rola até a linha, destaca o campo a corrigir e mostra uma barra com o que fazer e "Voltar à Conferência" (volta ao mesmo ponto). O mesmo vale para "Pendências e divergências". No Painel, "pontos para conferir" e "dados pendentes" abrem já no quadro correspondente.
 - Corrigido: atualizar à mão o valor de um investimento ou o saldo de uma conta agora grava a data; antes o aviso "sem data" continuava mesmo depois de atualizado.

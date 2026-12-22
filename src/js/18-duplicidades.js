@@ -94,9 +94,28 @@ MF.dups = (() => {
     : kind === 'accounts' ? `${x.name} — ${U.brl(x.balance)}${x.prov === 'banco' ? ' · veio do banco' : ''}`
     : kind === 'transactions' ? `${U.fmtDate(x.date)} · ${x.desc} — ${U.brl(x.amount)}` : x.name;
 
+  /** Chave de um par (não muda com a ordem) e pares que você já disse que NÃO são repetidos. */
+  const pairKey = g => [g.keep.id, g.drop.id].sort().join('+');
+  const pending = (s = S()) => { const ok = (s.meta && s.meta.checksOk) || {}; return scan(s).filter(g => !ok['dups#' + pairKey(g)]); };
+  const fix = list => {
+    MF.app.mutate(`Duplicidades corrigidas (${list.length})`, st => { for (const g of list) if ((st[g.kind] || []).some(x => x.id === g.drop.id)) merge(st, g.kind, g.keep.id, g.drop.id); });
+    UI.toast(`${list.length} repetido(s) corrigido(s). Se algo saiu errado, toque em Desfazer.`, 'ok', 8000); return list.length;
+  };
+  const notDup = g => MF.app.mutate(`Conferido: não são repetidos (${U.clean(g.keep.name || g.keep.desc || '', 60)})`, st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), ['dups#' + pairKey(g)]: 'ok' }; });
+  /** Confere um par só, lado a lado. */
+  async function reviewOne(key) {
+    const g = pending().find(x => pairKey(x) === key); if (!g) return 0;
+    const line = (cls, t, x) => h('div', { class: 'dup-one ' + cls }, h('small', null, t), h('b', null, show(g.kind, x)), x.note ? h('small', null, x.note) : null);
+    const tx = g.kind === 'transactions';
+    const r = await UI.modal('São o mesmo item?', h('div', null, h('p', null, `${KIND[g.kind]}: ${g.why}.`), line('keep', 'Fica', g.keep), line('drop', tx ? 'Sai, se for repetido' : 'Junta no de cima e sai, se for repetido', g.drop),
+      h('small', { class: 'muted' }, tx ? 'Duas compras ou dois pagamentos reais do mesmo valor não são repetidos.' : 'Ao juntar, lançamentos e vínculos do que sai passam para o que fica.')),
+      [{ label: 'Agora não', value: false }, { label: 'São diferentes', value: 'diff' }, { label: tx ? 'É repetido: remover um' : 'É o mesmo: juntar', value: 'fix', cls: 'primary' }]);
+    if (r === 'diff') { notDup(g); return 0; }
+    return r === 'fix' ? fix([g]) : 0;
+  }
   /** Tela de revisão. Devolve quantos foram corrigidos. */
   async function review(opts = {}) {
-    const list = scan().filter(g => !opts.only || opts.only.includes(g.kind));
+    const list = pending().filter(g => !opts.only || opts.only.includes(g.kind));
     if (!list.length) { if (!opts.quiet) UI.alertBox('Nenhuma duplicidade encontrada', 'Procurei investimentos, contas, cartões, dívidas e lançamentos dos últimos 13 meses repetidos. Está tudo em ordem.'); return 0; }
     const sel = list.map(g => g.sure);
     const rows = list.map((g, i) => h('label', { class: 'dup-row' + (g.sure ? ' sure' : '') },
@@ -109,9 +128,7 @@ MF.dups = (() => {
       [{ label: 'Agora não', value: false }, { label: 'Corrigir os marcados', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return 0;
     const chosen = list.filter((_, i) => sel[i]); if (!chosen.length) return 0;
-    MF.app.mutate(`Duplicidades corrigidas (${chosen.length})`, st => { for (const g of chosen) if ((st[g.kind] || []).some(x => x.id === g.drop.id)) merge(st, g.kind, g.keep.id, g.drop.id); });
-    UI.toast(`${chosen.length} repetido(s) corrigido(s). Se algo saiu errado, toque em Desfazer.`, 'ok', 8000);
-    MF.app.render(); return chosen.length;
+    fix(chosen); MF.app.render(); return chosen.length;
   }
-  return { scan, merge, review, ticker, treasury, year, invKey };
+  return { scan, pending, pairKey, reviewOne, notDup, merge, review, ticker, treasury, year, invKey };
 })();

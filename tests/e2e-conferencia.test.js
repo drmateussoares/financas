@@ -59,6 +59,28 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('repetidos: abre os Lançamentos no mês certo, com os dois destacados', await title() === 'Despesas' && await p.locator('tr.hit').count() === 2); await back();
   await tap(point('repetido(s)').locator('p')); await p.waitForSelector('.modal >> text=/Possíveis repetidos/'); ok('repetidos: tocar no quadrado abre a comparação lado a lado', true);
   await p.locator('.modal footer button:has-text("Agora não")').click(); await p.waitForTimeout(300);
+  // um a um
+  await p.evaluate(() => { const U = MF.util; MF.app.mutate('mais pares', st => { const d = U.addDays(U.today(), -20);
+    for (const id of ['cons-1', 'cons-2']) st.transactions.push({ id, date: d, desc: 'CONSORCIO EXEMPLO', amount: 650, dir: 'saida', kind: 'despesa', method: 'pix', category: 'outros' });
+    for (const id of ['far-1', 'far-2']) st.transactions.push({ id, date: d, desc: 'FARMACIA EXEMPLO', amount: 33, dir: 'saida', kind: 'despesa', method: 'pix', category: 'outros' });
+    st.cardInvoices.push({ id: 'fat-velha2', cardId: st.cards[0].id, ym: '2026-09', amount: 222, status: 'aberta', dueDate: '2026-09-10', prov: 'banco' }); }); });
+  const li = t => p.locator('.chk-go > li', { hasText: t }); const tx = id => p.evaluate(i => MF.session.state.transactions.some(t => t.id === i), id);
+  if (process.env.SHOTS) { await p.locator('[data-chk="dups"]').evaluate(e => e.scrollIntoView()); await p.screenshot({ path: process.env.SHOTS + '/um1.png' }); }
+  const c0 = await p.evaluate(() => MF.session.state.meta.contentAt); await p.waitForTimeout(20);
+  await li('CONSORCIO').locator('button:has-text("Não é repetido")').click(); await p.waitForTimeout(300);
+  ok('"Não é repetido" tira só aquele par da lista e não apaga nada', await li('CONSORCIO').count() === 0 && await li('PADARIA').count() === 1 && await li('FARMACIA').count() === 1 && await tx('cons-1') && await tx('cons-2'));
+  ok('a decisão conta como alteração sua (não se perde na sincronização)', await p.evaluate(() => MF.session.state.meta.contentAt) > c0);
+  await li('PADARIA').locator('button:has-text("Conferir este")').click(); await p.waitForSelector('.modal >> text=São o mesmo item?'); await p.waitForTimeout(250);
+  ok('"Conferir este" mostra só aquele par', await p.locator('.modal .dup-one').count() === 2 && !/FARMACIA/.test(await p.locator('.modal').textContent()));
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/um2.png' });
+  await p.click('.modal footer button:has-text("É repetido")'); await p.waitForTimeout(400);
+  ok('"É repetido" remove um só, sem mexer nos outros', (await tx('dup-1')) !== (await tx('dup-2')) && await tx('far-1') && await tx('far-2') && await tx('cons-1') && await tx('cons-2'));
+  await p.evaluate(() => document.querySelector('button[title^="Desfazer"]').click()); await p.waitForTimeout(300);
+  ok('Desfazer traz de volta e conta como alteração nova', await tx('dup-1') && await tx('dup-2') && await p.evaluate(() => MF.session.state.meta.contentAt === MF.session.state.meta.updatedAt));
+  await li('09/2026').locator('button:has-text("Marcar como paga")').click(); await p.locator('.modal footer button').last().click(); await p.waitForTimeout(400);
+  ok('fatura: marca só a escolhida como paga', JSON.stringify(await p.evaluate(() => ['fat-velha', 'fat-velha2'].map(i => MF.session.state.cardInvoices.find(v => v.id === i).status))) === '["aberta","paga"]');
+  { const it = p.locator('[data-chk="manual"] .chk-go > li'); const n = await it.count(), nome = await it.first().locator('span').first().textContent();
+    await it.first().locator('button:has-text("Está certo assim")').click(); await p.waitForTimeout(300); ok('valor digitado: confirma um só', await it.count() === n - 1 && !(await p.locator('[data-chk="manual"]').textContent()).includes(nome), nome); }
   // pendências
   await p.evaluate(() => MF.app.go('painel')); await p.click('button.pill:has-text("dados pendentes")'); await p.waitForTimeout(300);
   ok('Painel → "dados pendentes" abre nas Pendências', await p.evaluate(() => { const r = document.querySelector('[data-anchor="pendencias"]').getBoundingClientRect(); return r.top > -5 && r.top < innerHeight - 100; }));
