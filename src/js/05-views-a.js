@@ -102,9 +102,9 @@
       if (!v) return; if (v.repeat !== 'mensal') { delete v.repeat; delete v.untilYM; } else v.status = 'previsto';
       M(`Receita extra: ${v.desc}`, s => s.extraIncomes.push({ id: U.uid(), ...v }));
     },
-    async transfer() {
+    async transfer(init = {}) {
       const v = await UI.form('Acerto / transferência', [{ key: 'date', label: 'Data', type: 'date', required: true }, { key: 'value', label: 'Valor (R$)', type: 'money', required: true },
-      { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${partner()} → eu`], ['out', `Eu → ${partner()}`]] }, { key: 'note', label: 'Observação', full: true }], { date: U.today(), dir: 'in' });
+      { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${partner()} → eu`], ['out', `Eu → ${partner()}`]] }, { key: 'note', label: 'Observação', full: true }], { date: U.today(), dir: 'in', ...(init && init.value !== undefined ? init : {}) });
       if (!v) return; M(`Acerto com ${partner()}: ${U.brl(v.value)}`, s => s.shared.transfers.push({ id: U.uid(), ...v }));
       UI.toast('Acerto registrado (não conta como renda).');
     },
@@ -396,6 +396,38 @@
   }
 
   /* =============================== CASAL ============================= */
+  /* ---- Casal: corrigir as partes fixas direto na tela ---- */
+  function sharedFixedEdit(r, k, v, ym) {
+    if (k !== 'name' && (!U.isNum(v) || v < 0)) { UI.toast('Digite um valor válido.', 'err'); return MF.app.render(); }
+    if (k === 'name' && !String(v || '').trim()) return MF.app.render();
+    M(`Casal: ${r.name} (${k === 'name' ? 'nome' : k === '_total' ? 'total' : k === '_me' ? 'minha parte' : 'parte de ' + partner()})`, st => {
+      const e = st.expenses.find(x => x.id === r.id); if (!e) return;
+      const total = e.variable ? E.variableAmount(e, ym).value : e.amount;
+      if (k === 'name') e.name = String(v).trim();
+      else if (k === '_total') { if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v); } else e.amount = U.r2(v); if ((e.partnerShare || 0) > v) e.partnerShare = U.r2(v); }
+      else if (k === '_me') e.partnerShare = U.r2(Math.max(0, total - Math.min(v, total)));
+      else if (k === 'partnerShare') e.partnerShare = U.r2(Math.min(v, total));
+    });
+  }
+  async function sharedFixedForm(r, ym) {
+    const P = partner(); const total = r.variable ? E.variableAmount(r, ym).value : r.amount;
+    const v = await UI.form(`Corrigir: ${r.name}`, [{ key: 'name', label: 'Despesa', required: true, full: true }, { key: 'total', label: r.variable ? `Total de ${U.ymLabel(ym)} (R$)` : 'Total por mês (R$)', type: 'money', required: true },
+      { key: 'partnerShare', label: `Parte de ${P} (R$)`, type: 'money', required: true, help: 'A sua parte é o total menos esta.' }, { key: 'dueDay', label: 'Dia do vencimento', type: 'num' },
+      { key: 'endYM', label: 'Dividir até (mês)', type: 'ym', help: 'Vazio = todos os meses. Uma despesa só de um mês: ponha o próprio mês.' }],
+      { name: r.name, total, partnerShare: r.partnerShare || 0, dueDay: r.dueDay, endYM: r.endYM || null });
+    if (!v) return;
+    if (v.partnerShare > v.total) return UI.alertBox('Valor maior que o total', `A parte de ${P} (${U.brl(v.partnerShare)}) não pode passar do total (${U.brl(v.total)}).`);
+    M(`Casal: ${v.name} corrigida`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.name = v.name.trim(); if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v.total); } else e.amount = U.r2(v.total);
+      e.partnerShare = U.r2(v.partnerShare); e.dueDay = v.dueDay || e.dueDay; if (v.endYM) e.endYM = v.endYM; else delete e.endYM; });
+    UI.toast('Corrigido.', 'ok');
+  }
+  async function sharedFixedDelete(r) {
+    const P = partner();
+    const ch = await UI.modal(`"${r.name}"`, h('div', null, h('p', null, `Parar de dividir: a despesa continua em Despesas, só que inteira sua (${P} deixa de pagar parte).`), h('p', null, 'Excluir: a despesa some do app (de Despesas e daqui). Use quando ela foi cadastrada por engano.')),
+      [{ label: 'Cancelar', value: false }, { label: 'Parar de dividir', value: 'stop' }, { label: 'Excluir a despesa', value: 'del', cls: 'danger' }]);
+    if (ch === 'stop') M(`Casal: ${r.name} deixou de ser dividida`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) e.partnerShare = 0; });
+    if (ch === 'del') M(`Despesa fixa excluída: ${r.name}`, st => { st.expenses = st.expenses.filter(x => x.id !== r.id); });
+  }
   V.compartilhadas = root => {
     const s = S(); const ym = ui.shMonth = ui.shMonth || U.ymNow(); const P = partner();
     const fixed = s.expenses.filter(e => (e.partnerShare || 0) > 0 && E.expenseActive(e, ym));
@@ -409,15 +441,21 @@
       h('div', { class: 'btns' }, btn('Despesa compartilhada', MF.forms.casal, 'sm primary', 'plus'), btn('Registrar acerto', MF.forms.transfer, 'sm', 'refresh'))));
     root.appendChild(h('div', { class: 'kpis' }, kpi(`${P} me deve`, money(owesMe), { tone: 'green', sub: 'partes fixas + compras que eu paguei' }), kpi(`Eu devo a ${P}`, money(iOwe), { tone: 'red', sub: 'compras que ele(a) pagou' }),
       kpi('Transferências no mês', money(recv - sent), { sub: `recebido ${U.brl(recv)} · enviado ${U.brl(sent)}` }), kpi('Saldo pendente', money(pending), { tone: Math.abs(pending) < 1 ? 'green' : 'amber', sub: pending > 0 ? `${P} ainda deve transferir` : pending < 0 ? `você deve a ${P}` : 'acertado' })));
-    root.appendChild(card(`Partes fixas de ${P}`, table({ rows: fixed, search: false, columns: [{ key: 'name', label: 'Despesa' }, { key: 'amount', label: 'Total', type: 'money', sum: true }, { key: 'me', label: 'Eu', type: 'money', get: r => r.amount - r.partnerShare, sum: true }, { key: 'partnerShare', label: P, type: 'money', sum: true }] }), { icon: 'users' }));
+    const totalOf = e => e.variable ? E.variableAmount(e, ym).value : e.amount;
+    const fixedRows = fixed.map(e => ({ ...e, _total: totalOf(e), _me: U.r2(totalOf(e) - (e.partnerShare || 0)) }));
+    root.appendChild(card(`Partes fixas de ${P}`, h('div', null, table({ rows: fixedRows, search: false, stack: true,
+      onEdit: (r, k, v) => sharedFixedEdit(r, k, v, ym), actions: r => UI.iconBtn('edit', `Corrigir "${r.name}"`, () => sharedFixedForm(r, ym), 'edit'), onDelete: r => sharedFixedDelete(r),
+      columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: '_total', label: 'Total', type: 'money', editable: true, sum: true }, { key: '_me', label: 'Eu', type: 'money', editable: true, sum: true }, { key: 'partnerShare', label: P, type: 'money', editable: true, sum: true }] }),
+      h('small', { class: 'muted' }, `Toque num valor para corrigir (mudar "Eu" ou "${P}" ajusta a outra parte). O lápis abre a ficha completa; a lixeira para de dividir ou exclui a despesa.`)),
+      { icon: 'users', actions: pending > 0.005 ? btn(`Registrar acerto de ${U.brl(pending)}`, () => MF.forms.transfer({ value: U.r2(pending), dir: 'in', note: `Acerto de ${U.ymLabel(ym)}` }), 'sm', 'refresh') : null }));
     root.appendChild(card('Compras compartilhadas do mês', table({
-      rows: ents, onEdit: (r, k, v) => M('Despesa compartilhada', st => { const x = st.shared.entries.find(q => q.id === r.id); if (x) x[k] = v; }), onDelete: async r => { if (await UI.confirmBox('Excluir?', { danger: true })) M('Despesa compartilhada excluída', st => { st.shared.entries = st.shared.entries.filter(q => q.id !== r.id); }); },
+      rows: ents, stack: true, onEdit: (r, k, v) => M('Despesa compartilhada', st => { const x = st.shared.entries.find(q => q.id === r.id); if (x) x[k] = v; }), onDelete: async r => { if (await UI.confirmBox('Excluir?', { danger: true })) M('Despesa compartilhada excluída', st => { st.shared.entries = st.shared.entries.filter(q => q.id !== r.id); }); },
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'total', label: 'Total', type: 'money', editable: true, sum: true },
       { key: 'payer', label: 'Pagou', type: 'select', options: [['eu', 'Eu'], ['parceiro', P]], editable: true }, { key: 'method', label: 'Cartão/conta', editable: true }, { key: 'pctMe', label: 'Minha %', type: 'pct', editable: true },
       { key: 'mine', label: 'Minha parte', type: 'money', get: r => r.total * (U.isNum(r.pctMe) ? r.pctMe : 50) / 100, sum: true }, { key: 'theirs', label: `Parte ${P}`, type: 'money', get: r => r.total * (1 - (U.isNum(r.pctMe) ? r.pctMe : 50) / 100), sum: true }],
       empty: 'Nenhuma compra compartilhada neste mês.',
     }), { icon: 'card' }));
-    root.appendChild(card('Histórico de transferências (acertos)', table({ rows: [...s.shared.transfers].sort((a, b) => a.date < b.date ? 1 : -1), onDelete: async r => { if (await UI.confirmBox('Excluir acerto?', { danger: true })) M('Acerto excluído', st => { st.shared.transfers = st.shared.transfers.filter(q => q.id !== r.id); }); },
+    root.appendChild(card('Histórico de transferências (acertos)', table({ rows: [...s.shared.transfers].sort((a, b) => a.date < b.date ? 1 : -1), stack: true, onDelete: async r => { if (await UI.confirmBox('Excluir acerto?', { danger: true })) M('Acerto excluído', st => { st.shared.transfers = st.shared.transfers.filter(q => q.id !== r.id); }); },
       onEdit: (r, k, v) => M('Acerto', st => { const x = st.shared.transfers.find(q => q.id === r.id); if (x) x[k] = v; }),
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${P} → eu`], ['out', `Eu → ${P}`]], editable: true }, { key: 'value', label: 'Valor', type: 'money', editable: true }, { key: 'note', label: 'Obs.', editable: true }] }), { icon: 'refresh' }));
     root.appendChild(formula('Regras para não duplicar', [`As partes fixas de ${P} reduzem o custo das despesas (ex.: aluguel, funcionária doméstica). Elas NÃO entram como renda — por isso o painel mostra o custo líquido.`, 'Uma compra compartilhada paga no seu cartão entra no cartão pelo valor total; a parte do(a) parceiro(a) volta pelo acerto do dia ' + (s.assumptions.partnerSettlementDay || 22) + ' e é registrada como transferência (reembolso), nunca como receita profissional.', 'Saldo pendente = (partes fixas + parte dele(a) nas compras que você pagou) − (sua parte nas compras que ele(a) pagou) − transferências recebidas + transferências enviadas.']));

@@ -51,6 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
+- 🧪 Casal editável, Ajuda e suporte, passo a passo do Mercado Pago (v1.26.0)
 - 🚀 Extrato conferido (saldo inicial + entradas − saídas = final), saldo da conta pelo extrato e recebimentos da PJ conferidos com Medicina (v1.25.0)
 - 🚀 Conta da empresa (PJ) guiada + extrato em planilha CSV/Excel (v1.24.0)
 - 🚀 Vínculos repetidos corrigidos + assistente com as telas reais e botão Colar (v1.23.0)

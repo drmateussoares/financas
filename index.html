@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KtjQBnldt21ccJyRAFYoqRIShWE9PN4jEkSfGr132R4='; style-src 'sha256-XmEGX0M5aBKvy6YQjswZu+Gs0JVwU06H43fUVOU4ykI='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-XlZOvsGqjRfEQQV9nw7LG0zjHptYpn7QC/FrYq5Nck8='; style-src 'sha256-rrGXf+IrcJ+nFhHNR1UTcCXqpie08S6anUMvs4k2bd8='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -318,6 +318,17 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 /* ============================ RESPONSIVO ============================ */
 @media (max-width:1100px){.grid2{grid-template-columns:1fr}}
 @media (max-width:860px){
+  /* tabelas "empilhadas": no celular cada linha vira um cartão com rótulo à esquerda e valor à direita */
+  .tbl.stack thead{display:none}
+  .tbl.stack,.tbl.stack tbody,.tbl.stack tfoot,.tbl.stack tr{display:block;width:100%}
+  .tbl.stack tr{border-bottom:1px solid var(--line);padding:6px 0}
+  .tbl.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:3px 10px;text-align:right}
+  .tbl.stack td::before{content:attr(data-label);color:var(--muted);font-size:13px;text-align:left;flex:0 0 auto}
+  .tbl.stack td .inp{min-width:0;width:62%;border-color:var(--line);background:var(--panel2)}
+  .tbl.stack td.act{justify-content:flex-end;gap:6px;width:auto;white-space:normal}
+  .tbl.stack td.act::before{content:none}
+  .tbl.stack tfoot td:empty,.tbl.stack tfoot td[data-label=""]{display:none}
+  .tbl.stack tfoot tr{font-weight:700}
   body{font-size:15px}
   .shell{grid-template-columns:1fr}
   .side{display:none}
@@ -451,6 +462,19 @@ a.btn{text-decoration:none}
 .fld-warn select{border-color:#f59e0b}.warn-t{color:var(--amber);display:block;margin-top:4px}
 .paste-row{display:flex;gap:8px;align-items:flex-start}.paste-row>.inp{flex:1;min-width:0}.paste-row>button{flex:none}
 .pick-seg{display:flex;flex-wrap:wrap;gap:8px}.pick-b{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}.pick-b.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;font-weight:600}
+
+/* Ajuda e suporte */
+.help-list{display:flex;flex-direction:column;gap:8px}
+.help-topic{border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
+.help-topic summary{cursor:pointer;padding:13px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.help-topic summary::-webkit-details-marker{display:none}
+.help-topic summary::after{content:'+';color:var(--muted);font-weight:400}
+.help-topic[open] summary::after{content:'−'}
+.help-topic .steps{margin:0 0 12px}
+.help-topic .btns{margin-bottom:12px}
+.help-search{display:flex;align-items:center;gap:8px}
+.help-search .inp{flex:1}
+.help-msg{width:100%;min-height:110px;resize:vertical;font:inherit}
 </style>
 </head>
 <body>
@@ -468,8 +492,10 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '4a40d5e893c5';
-MF.APP_VERSION = '1.25.0';
+MF.BUILD = 'ab8e607081c0';
+MF.APP_VERSION = '1.26.0';
+/** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
+MF.SUPPORT_EMAIL = '';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1629,7 +1655,7 @@ MF.ui = (() => {
     undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', plus: 'M12 5v14M5 12h14', search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 21h16', upload: 'M12 21V9m0 0l-4 4m4-4l4 4M4 3h16',
     refresh: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5', x: 'M6 6l12 12M18 6L6 18', menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
     info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', cloud: 'M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z', pie: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
-    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', help: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01', mail: 'M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM22 6l-10 7L2 6',
     print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
   };
   const icon = (name, size = 20) => s('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: P[name] || P.info }));
@@ -1807,12 +1833,12 @@ MF.ui = (() => {
     }
     function render() {
       const rows = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = c.get ? c.get(r) : r[c.key]; return typeof v === 'object' ? '' : v; }).join(' ')).includes(q)) : o.rows;
-      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') },
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') },
         h('thead', null, h('tr', null, o.columns.map(c => h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || '') }, c.label)), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
         h('tbody', null, rows.length ? rows.map(r => h('tr', { class: o.rowClass ? o.rowClass(r) || '' : '' }, o.columns.map(c => h('td', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
           o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
           : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
-        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '' }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
       clear(scroller).appendChild(t);
     }
     render(); return append(wrap, [tools, scroller]);
@@ -2088,7 +2114,7 @@ MF.app = (() => {
     ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
     ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
     ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['simulador', 'Simulador de decisões', 'target'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
-    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
+    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'], ['ajuda', 'Ajuda e suporte', 'help'],
   ];
   const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
 
@@ -2381,6 +2407,7 @@ MF.app = (() => {
         h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        UI.iconBtn('help', 'Ajuda desta tela', () => MF.help.show(route), 'only-d'),
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
         h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
@@ -2452,6 +2479,7 @@ MF.app = (() => {
         item('cloud', 'Sincronização e servidor', () => goSection('Sincronização')),
         item('lock', 'Segurança e bloqueio automático', () => goSection('Segurança')),
         item('settings', 'Todas as configurações', () => go('config')),
+        item('help', 'Ajuda e suporte', () => MF.help.show(route)),
         item('refresh', 'Verificar atualização', async () => { if (await checkUpdate(true)) applyUpdate(); })),
       h('div', { class: 'um-foot' },
         item('lock', 'Bloquear agora', () => lockNow('Bloqueado.'), { title: 'Bloquear agora (tecla B)', cls: 'danger' }),
@@ -2588,7 +2616,7 @@ MF.app = (() => {
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
     else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
-    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['Alt/Option + 1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
+    else if (e.key === '?') MF.help.show(route);
   });
 
   /* ------------------------------ BOOT ------------------------------- */
@@ -2608,7 +2636,7 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();
 
 /* =====================================================================
@@ -2715,9 +2743,9 @@ MF.app = (() => {
       if (!v) return; if (v.repeat !== 'mensal') { delete v.repeat; delete v.untilYM; } else v.status = 'previsto';
       M(`Receita extra: ${v.desc}`, s => s.extraIncomes.push({ id: U.uid(), ...v }));
     },
-    async transfer() {
+    async transfer(init = {}) {
       const v = await UI.form('Acerto / transferência', [{ key: 'date', label: 'Data', type: 'date', required: true }, { key: 'value', label: 'Valor (R$)', type: 'money', required: true },
-      { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${partner()} → eu`], ['out', `Eu → ${partner()}`]] }, { key: 'note', label: 'Observação', full: true }], { date: U.today(), dir: 'in' });
+      { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${partner()} → eu`], ['out', `Eu → ${partner()}`]] }, { key: 'note', label: 'Observação', full: true }], { date: U.today(), dir: 'in', ...(init && init.value !== undefined ? init : {}) });
       if (!v) return; M(`Acerto com ${partner()}: ${U.brl(v.value)}`, s => s.shared.transfers.push({ id: U.uid(), ...v }));
       UI.toast('Acerto registrado (não conta como renda).');
     },
@@ -3009,6 +3037,38 @@ MF.app = (() => {
   }
 
   /* =============================== CASAL ============================= */
+  /* ---- Casal: corrigir as partes fixas direto na tela ---- */
+  function sharedFixedEdit(r, k, v, ym) {
+    if (k !== 'name' && (!U.isNum(v) || v < 0)) { UI.toast('Digite um valor válido.', 'err'); return MF.app.render(); }
+    if (k === 'name' && !String(v || '').trim()) return MF.app.render();
+    M(`Casal: ${r.name} (${k === 'name' ? 'nome' : k === '_total' ? 'total' : k === '_me' ? 'minha parte' : 'parte de ' + partner()})`, st => {
+      const e = st.expenses.find(x => x.id === r.id); if (!e) return;
+      const total = e.variable ? E.variableAmount(e, ym).value : e.amount;
+      if (k === 'name') e.name = String(v).trim();
+      else if (k === '_total') { if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v); } else e.amount = U.r2(v); if ((e.partnerShare || 0) > v) e.partnerShare = U.r2(v); }
+      else if (k === '_me') e.partnerShare = U.r2(Math.max(0, total - Math.min(v, total)));
+      else if (k === 'partnerShare') e.partnerShare = U.r2(Math.min(v, total));
+    });
+  }
+  async function sharedFixedForm(r, ym) {
+    const P = partner(); const total = r.variable ? E.variableAmount(r, ym).value : r.amount;
+    const v = await UI.form(`Corrigir: ${r.name}`, [{ key: 'name', label: 'Despesa', required: true, full: true }, { key: 'total', label: r.variable ? `Total de ${U.ymLabel(ym)} (R$)` : 'Total por mês (R$)', type: 'money', required: true },
+      { key: 'partnerShare', label: `Parte de ${P} (R$)`, type: 'money', required: true, help: 'A sua parte é o total menos esta.' }, { key: 'dueDay', label: 'Dia do vencimento', type: 'num' },
+      { key: 'endYM', label: 'Dividir até (mês)', type: 'ym', help: 'Vazio = todos os meses. Uma despesa só de um mês: ponha o próprio mês.' }],
+      { name: r.name, total, partnerShare: r.partnerShare || 0, dueDay: r.dueDay, endYM: r.endYM || null });
+    if (!v) return;
+    if (v.partnerShare > v.total) return UI.alertBox('Valor maior que o total', `A parte de ${P} (${U.brl(v.partnerShare)}) não pode passar do total (${U.brl(v.total)}).`);
+    M(`Casal: ${v.name} corrigida`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.name = v.name.trim(); if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v.total); } else e.amount = U.r2(v.total);
+      e.partnerShare = U.r2(v.partnerShare); e.dueDay = v.dueDay || e.dueDay; if (v.endYM) e.endYM = v.endYM; else delete e.endYM; });
+    UI.toast('Corrigido.', 'ok');
+  }
+  async function sharedFixedDelete(r) {
+    const P = partner();
+    const ch = await UI.modal(`"${r.name}"`, h('div', null, h('p', null, `Parar de dividir: a despesa continua em Despesas, só que inteira sua (${P} deixa de pagar parte).`), h('p', null, 'Excluir: a despesa some do app (de Despesas e daqui). Use quando ela foi cadastrada por engano.')),
+      [{ label: 'Cancelar', value: false }, { label: 'Parar de dividir', value: 'stop' }, { label: 'Excluir a despesa', value: 'del', cls: 'danger' }]);
+    if (ch === 'stop') M(`Casal: ${r.name} deixou de ser dividida`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) e.partnerShare = 0; });
+    if (ch === 'del') M(`Despesa fixa excluída: ${r.name}`, st => { st.expenses = st.expenses.filter(x => x.id !== r.id); });
+  }
   V.compartilhadas = root => {
     const s = S(); const ym = ui.shMonth = ui.shMonth || U.ymNow(); const P = partner();
     const fixed = s.expenses.filter(e => (e.partnerShare || 0) > 0 && E.expenseActive(e, ym));
@@ -3022,15 +3082,21 @@ MF.app = (() => {
       h('div', { class: 'btns' }, btn('Despesa compartilhada', MF.forms.casal, 'sm primary', 'plus'), btn('Registrar acerto', MF.forms.transfer, 'sm', 'refresh'))));
     root.appendChild(h('div', { class: 'kpis' }, kpi(`${P} me deve`, money(owesMe), { tone: 'green', sub: 'partes fixas + compras que eu paguei' }), kpi(`Eu devo a ${P}`, money(iOwe), { tone: 'red', sub: 'compras que ele(a) pagou' }),
       kpi('Transferências no mês', money(recv - sent), { sub: `recebido ${U.brl(recv)} · enviado ${U.brl(sent)}` }), kpi('Saldo pendente', money(pending), { tone: Math.abs(pending) < 1 ? 'green' : 'amber', sub: pending > 0 ? `${P} ainda deve transferir` : pending < 0 ? `você deve a ${P}` : 'acertado' })));
-    root.appendChild(card(`Partes fixas de ${P}`, table({ rows: fixed, search: false, columns: [{ key: 'name', label: 'Despesa' }, { key: 'amount', label: 'Total', type: 'money', sum: true }, { key: 'me', label: 'Eu', type: 'money', get: r => r.amount - r.partnerShare, sum: true }, { key: 'partnerShare', label: P, type: 'money', sum: true }] }), { icon: 'users' }));
+    const totalOf = e => e.variable ? E.variableAmount(e, ym).value : e.amount;
+    const fixedRows = fixed.map(e => ({ ...e, _total: totalOf(e), _me: U.r2(totalOf(e) - (e.partnerShare || 0)) }));
+    root.appendChild(card(`Partes fixas de ${P}`, h('div', null, table({ rows: fixedRows, search: false, stack: true,
+      onEdit: (r, k, v) => sharedFixedEdit(r, k, v, ym), actions: r => UI.iconBtn('edit', `Corrigir "${r.name}"`, () => sharedFixedForm(r, ym), 'edit'), onDelete: r => sharedFixedDelete(r),
+      columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: '_total', label: 'Total', type: 'money', editable: true, sum: true }, { key: '_me', label: 'Eu', type: 'money', editable: true, sum: true }, { key: 'partnerShare', label: P, type: 'money', editable: true, sum: true }] }),
+      h('small', { class: 'muted' }, `Toque num valor para corrigir (mudar "Eu" ou "${P}" ajusta a outra parte). O lápis abre a ficha completa; a lixeira para de dividir ou exclui a despesa.`)),
+      { icon: 'users', actions: pending > 0.005 ? btn(`Registrar acerto de ${U.brl(pending)}`, () => MF.forms.transfer({ value: U.r2(pending), dir: 'in', note: `Acerto de ${U.ymLabel(ym)}` }), 'sm', 'refresh') : null }));
     root.appendChild(card('Compras compartilhadas do mês', table({
-      rows: ents, onEdit: (r, k, v) => M('Despesa compartilhada', st => { const x = st.shared.entries.find(q => q.id === r.id); if (x) x[k] = v; }), onDelete: async r => { if (await UI.confirmBox('Excluir?', { danger: true })) M('Despesa compartilhada excluída', st => { st.shared.entries = st.shared.entries.filter(q => q.id !== r.id); }); },
+      rows: ents, stack: true, onEdit: (r, k, v) => M('Despesa compartilhada', st => { const x = st.shared.entries.find(q => q.id === r.id); if (x) x[k] = v; }), onDelete: async r => { if (await UI.confirmBox('Excluir?', { danger: true })) M('Despesa compartilhada excluída', st => { st.shared.entries = st.shared.entries.filter(q => q.id !== r.id); }); },
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'total', label: 'Total', type: 'money', editable: true, sum: true },
       { key: 'payer', label: 'Pagou', type: 'select', options: [['eu', 'Eu'], ['parceiro', P]], editable: true }, { key: 'method', label: 'Cartão/conta', editable: true }, { key: 'pctMe', label: 'Minha %', type: 'pct', editable: true },
       { key: 'mine', label: 'Minha parte', type: 'money', get: r => r.total * (U.isNum(r.pctMe) ? r.pctMe : 50) / 100, sum: true }, { key: 'theirs', label: `Parte ${P}`, type: 'money', get: r => r.total * (1 - (U.isNum(r.pctMe) ? r.pctMe : 50) / 100), sum: true }],
       empty: 'Nenhuma compra compartilhada neste mês.',
     }), { icon: 'card' }));
-    root.appendChild(card('Histórico de transferências (acertos)', table({ rows: [...s.shared.transfers].sort((a, b) => a.date < b.date ? 1 : -1), onDelete: async r => { if (await UI.confirmBox('Excluir acerto?', { danger: true })) M('Acerto excluído', st => { st.shared.transfers = st.shared.transfers.filter(q => q.id !== r.id); }); },
+    root.appendChild(card('Histórico de transferências (acertos)', table({ rows: [...s.shared.transfers].sort((a, b) => a.date < b.date ? 1 : -1), stack: true, onDelete: async r => { if (await UI.confirmBox('Excluir acerto?', { danger: true })) M('Acerto excluído', st => { st.shared.transfers = st.shared.transfers.filter(q => q.id !== r.id); }); },
       onEdit: (r, k, v) => M('Acerto', st => { const x = st.shared.transfers.find(q => q.id === r.id); if (x) x[k] = v; }),
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'dir', label: 'Direção', type: 'select', options: [['in', `${P} → eu`], ['out', `Eu → ${P}`]], editable: true }, { key: 'value', label: 'Valor', type: 'money', editable: true }, { key: 'note', label: 'Obs.', editable: true }] }), { icon: 'refresh' }));
     root.appendChild(formula('Regras para não duplicar', [`As partes fixas de ${P} reduzem o custo das despesas (ex.: aluguel, funcionária doméstica). Elas NÃO entram como renda — por isso o painel mostra o custo líquido.`, 'Uma compra compartilhada paga no seu cartão entra no cartão pelo valor total; a parte do(a) parceiro(a) volta pelo acerto do dia ' + (s.assumptions.partnerSettlementDay || 22) + ' e é registrada como transferência (reembolso), nunca como receita profissional.', 'Saldo pendente = (partes fixas + parte dele(a) nas compras que você pagou) − (sua parte nas compras que ele(a) pagou) − transferências recebidas + transferências enviadas.']));
@@ -6042,7 +6108,7 @@ MF.pj = (() => {
   const U = MF.util, UI = MF.ui, { h } = UI;
   const S = () => MF.session.state;
   const BANKS = {
-    mercadopago: { name: 'Mercado Pago', how: ['No app ou no site do Mercado Pago, entre na conta da empresa.', 'Abra o extrato da conta e toque em "Gerar novo extrato".', 'Escolha o período (ex.: o mês passado) e o formato .csv (ou .xlsx) — o PDF não serve aqui.', 'Baixe o arquivo e escolha-o no botão abaixo.'] },
+    mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo no botão abaixo. Se só aparecer PDF, ele também serve: o app confere o saldo e avisa se faltar algum lançamento.'] },
     pagbank: { name: 'PagBank', how: ['No app ou no site do PagBank, entre na conta da empresa.', 'Abra "Extrato da conta", escolha o período e exporte/salve.', 'Se houver planilha (CSV/Excel) ou OFX, prefira; o PDF também serve se a leitura por IA do seu servidor estiver ligada.', 'Escolha o arquivo no botão abaixo.'] },
     outro: { name: '', how: ['No internet banking da empresa, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Escolha o arquivo no botão abaixo.'] }
   };
@@ -6079,6 +6145,169 @@ MF.pj = (() => {
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
   return { wizard, importGuide, stale, which };
+})();
+
+/* ==========================================================================
+ * AJUDA E SUPORTE — guia de uso para quem nunca usou o app + "Fale com a gente".
+ * O guia é texto fixo (nenhum dado da pessoa); o contato monta um e-mail que a
+ * própria pessoa envia, com versão do app e aparelho — nunca dados financeiros.
+ * ========================================================================== */
+MF.help = (() => {
+  const U = MF.util, UI = MF.ui, { h, icon, btn, card } = UI;
+  const ui = MF.uiState = MF.uiState || {};
+
+  /* page: tela que o tópico explica (botão "Abrir esta tela" e ajuda da tela atual). */
+  const TOPICS = [
+    { id: 'comecar', title: 'Primeiros passos: como a Lobeira funciona', page: 'painel', steps: [
+      'Seus dados ficam num cofre criptografado. Só a sua senha mestra abre o cofre: nem nós conseguimos ler o que está nele.',
+      'O app nunca inventa valores. O que não foi informado fica vazio, e cada número mostra de onde veio (digitado, documento, banco).',
+      'Comece pelo Painel: ele resume o mês (entradas, saídas, quanto sobra) e o seu patrimônio. Toque num quadro para abrir a tela correspondente.',
+      'Para ir a qualquer tela, use o menu ☰ no canto de cima (no celular) ou a lista à esquerda (no computador).',
+      'Errou alguma coisa? O botão de desfazer (seta curva, no alto da tela) volta a última alteração.'] },
+    { id: 'aparelhos', title: 'Usar no iPhone, iPad e computador (com o código do Authenticator)', page: 'config', steps: [
+      'No iPhone ou iPad: abra o endereço do app no Safari, toque em Compartilhar (quadrado com seta para cima) → "Adicionar à Tela de Início" → "Adicionar". Depois, abra sempre pelo ícone da Lobeira.',
+      'No computador: abra o mesmo endereço no navegador (Chrome, Edge ou Safari) e, se quiser, salve nos favoritos.',
+      'Para ter os mesmos dados em todos os aparelhos, ative a sincronização pelo servidor em Configurações → "Servidor próprio" e crie seu usuário.',
+      'Em cada aparelho novo, toque em "Entrar com minha conta" e digite usuário, senha e o código de 6 números do app Authenticator do celular.',
+      'O código muda a cada 30 segundos. Se ele for recusado, confira se a hora do celular está no automático (Ajustes → Geral → Data e Hora → "Ajustar Automaticamente").'] },
+    { id: 'seguranca', title: 'Senha mestra, bloqueio e segurança', page: 'config', steps: [
+      'Guarde a senha mestra num lugar seguro. Sem ela, ninguém consegue abrir o cofre, nem nós.',
+      'O app se bloqueia sozinho depois de um tempo sem uso. Você escolhe esse tempo em Configurações → "Segurança".',
+      'Para bloquear na hora: toque nas suas iniciais (canto de cima) → "Bloquear agora". No computador, aperte a tecla B.',
+      'O olho no alto da tela esconde e mostra os valores (útil em público).',
+      'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum da Lobeira. O app não pede isso.'] },
+    { id: 'lancar', title: 'Lançar um gasto, uma receita ou um acerto', page: 'despesas', steps: [
+      'No computador, clique em "+ Lançar" (alto da tela). No celular, toque no + da barra de baixo.',
+      'Escolha o tipo: Despesa/gasto, Receita médica, Compra no cartão (com parcelas), Despesa compartilhada, Receita extra, Acerto/transferência ou Importar arquivo.',
+      'Preencha os campos e toque em "Salvar". Campos com * são obrigatórios.',
+      'Para corrigir depois, abra a tela do lançamento (Despesas, Rendas, Cartões…) e toque no valor ou no texto: a maioria das tabelas se edita ali mesmo. A lixeira exclui.'] },
+    { id: 'rendas', title: 'Rendas: salário, medicina e impostos', page: 'rendas', steps: [
+      'Salário: importe o contracheque em PDF (Lançar → Importar arquivo). O app lê bruto, descontos e líquido.',
+      'Medicina: lance cada recebimento pelo valor BRUTO (o que o paciente pagou) e a forma de pagamento. O app desconta o imposto e a taxa da maquininha.',
+      'Imposto: enquanto não houver guia, o app usa a porcentagem das Premissas (ex.: 8%). Ao importar as guias do mês (DAS, ou ISS + federais), o valor real das guias substitui a porcentagem daquele mês, sem descontar duas vezes.',
+      'Receitas extras (ex.: parcerias) entram em "Receita extra" e podem se repetir todo mês.'] },
+    { id: 'despesas', title: 'Despesas fixas e gastos do dia a dia', page: 'despesas', steps: [
+      'Despesas → "Fixas": contas que se repetem (aluguel, energia, contador). Marque "Varia" nas que mudam de valor e informe o valor real de cada mês.',
+      'Despesas → "Lançamentos": gastos avulsos de Pix, débito ou dinheiro.',
+      'Escolha a categoria certa: é ela que alimenta o orçamento e os relatórios. Dá para criar categorias novas ao lançar.',
+      'Uma conta paga por boleto pode ser lida por foto ou PDF (Lançar → Importar arquivo).'] },
+    { id: 'casal', title: 'Casal: dividir contas e registrar acertos', page: 'compartilhadas', steps: [
+      'Partes fixas: numa despesa fixa, informe a parte do(a) parceiro(a) (ex.: aluguel). Ela aparece em Casal todo mês.',
+      'Para corrigir, toque no valor (Total, "Eu" ou a parte dele(a)): mudar uma parte ajusta a outra. O lápis abre a ficha completa; a lixeira deixa de dividir ou exclui a despesa.',
+      'Compras divididas: Lançar → "Despesa compartilhada", com quem pagou e a sua porcentagem.',
+      'Quando ele(a) transferir, toque em "Registrar acerto": o acerto abate o saldo pendente e não conta como renda.'] },
+    { id: 'importar', title: 'Importar documentos: PDF, foto ou planilha', page: 'conferencia', steps: [
+      'Lançar → "Importar arquivo" e escolha o documento: fatura, contracheque, guia de imposto, nota fiscal, boleto, extrato (PDF, foto, OFX ou planilha CSV/Excel).',
+      'Alguns modelos são lidos no próprio aparelho. Os outros vão, se você aceitar, para a leitura por IA do seu servidor.',
+      'Sempre aparece uma tela de conferência antes de gravar. Nada é gravado sem você tocar em "Importar".',
+      'Em extratos, o app confere saldo inicial + entradas − saídas = saldo final e avisa se faltou algo.',
+      'Importou errado? Menu ☰ → Conferência → "Importações feitas" → "Desfazer" na linha da importação.'] },
+    { id: 'bancos', title: 'Conectar bancos (Open Finance pelo Meu Pluggy)', page: 'config', steps: [
+      'No navegador, entre em passport.pluggy.ai e crie sua conta gratuita do Meu Pluggy.',
+      'Na aba "Carteira", toque em "+ Adicionar conexão" e conecte seus bancos (a autorização é feita no app do próprio banco).',
+      'Na aba "Passaporte" → "Gerenciar credenciais" → "Acesso via API": copie o Client ID e gere o Client Secret. Marque os bancos em "Conexões na API".',
+      'Na Lobeira: Configurações → "Bancos — Open Finance (piloto)" → "Conectar Meu Pluggy". Cole as duas chaves e os códigos dos bancos e toque em conferir.',
+      'Depois, diga a qual conta ou cartão do app cada conta do banco corresponde ("vínculos"). As chaves ficam só no seu cofre criptografado.',
+      'O Meu Pluggy conecta só contas do seu CPF. Contas de empresa entram por extrato (veja "Conta da empresa").'] },
+    { id: 'pj', title: 'Conta da empresa (PJ)', page: 'liquidez', steps: [
+      'Liquidez diária → Contas → "Conta da empresa (PJ)": escolha o banco, informe o saldo e toque em "Criar a conta".',
+      'Todo mês, toque em "Importar extrato" na linha da conta e siga o passo a passo do banco. Prefira o extrato em planilha (.csv).',
+      'Os recebimentos de pacientes são conferidos com Rendas → Medicina: o que já está lá não soma de novo; o que falta entra lá.',
+      'O saldo da conta é atualizado pelo saldo final do extrato. O dinheiro da empresa fica fora dos seus totais pessoais (dá para somar em Patrimônio).'] },
+    { id: 'cartoes', title: 'Cartões e faturas', page: 'cartoes', steps: [
+      'Cadastre o cartão com limite e dia de vencimento. Compras parceladas geram as parcelas futuras sozinhas.',
+      'Importe a fatura (PDF ou planilha) todo mês: o app compara com o que você lançou e mostra o que é novo.',
+      'Pagar a fatura não é despesa nova (as compras já contaram). No extrato, marque como "Pagamento de fatura".'] },
+    { id: 'dividas', title: 'Dívidas, empréstimos e consórcios', page: 'dividas', steps: [
+      'Cadastre parcela, parcelas restantes e taxa de juros. Sem a taxa, o app não calcula quitação: um extrato do banco resolve (importe o PDF).',
+      'O app mostra quando cada dívida termina e quanto você economizaria quitando antes.',
+      'Consórcios ficam na mesma tela, com taxa de administração e reajuste.'] },
+    { id: 'invest', title: 'Investimentos, criptomoedas e patrimônio', page: 'investimentos', steps: [
+      'Cadastre cada investimento com quantidade e preço médio. Ações, FIIs e criptomoedas têm cotação automática; Tesouro e CDBs, você atualiza com o valor do extrato da corretora.',
+      'Patrimônio soma contas, investimentos e bens, menos dívidas.',
+      'Se dois investimentos parecerem repetidos, a Conferência sugere juntar. Confira antes: títulos com vencimentos diferentes são investimentos diferentes.'] },
+    { id: 'planejar', title: 'Planejar: Mês a mês, Projeções, Liberdade financeira e Simulador', page: 'mes', steps: [
+      'Mês a mês: o que entra e sai em cada mês, com o que já é real e o que é previsão.',
+      'Projeções e Liberdade financeira: quanto o patrimônio pode crescer e quando a renda dos investimentos cobre seus gastos. Tudo depende das Premissas, que você pode mudar.',
+      'Simulador de decisões: teste uma compra, um empréstimo ou uma quitação antes de decidir.'] },
+    { id: 'conferir', title: 'Conferir os dados: Saúde dos dados e repetidos', page: 'conferencia', steps: [
+      'Conferência → "Saúde dos dados" lista o que falta ou parece errado (ex.: taxa de juros não informada, conta sem extrato no mês).',
+      'Toque em cada ponto para ir direto ao lugar de corrigir, ou em "Está certo assim" quando estiver certo.',
+      'Repetidos: o app sugere lançamentos que parecem duplicados. Só junte o que for mesmo a mesma coisa.'] },
+    { id: 'backup', title: 'Backup, versões anteriores e desfazer', page: 'config', steps: [
+      'Com a sincronização pelo servidor ligada, seus dados já ficam guardados (criptografados) fora do aparelho.',
+      'Configurações → "Backup": baixa um arquivo criptografado com todos os dados, para guardar onde quiser.',
+      'Configurações → "Versões anteriores dos dados": o app guarda cópias antes de operações importantes (importações, junções). Dá para voltar a uma delas.'] },
+    { id: 'problemas', title: 'Problemas comuns', page: null, steps: [
+      'O app não mostra a versão nova: feche o app por completo e abra de novo. Ou toque nas suas iniciais → "Verificar atualização".',
+      'O código do Authenticator não funciona: ponha a hora do celular no automático e use o código atual (ele muda a cada 30 segundos).',
+      'Os valores sumiram (aparecem ••••): toque no olho no alto da tela.',
+      'Importei um arquivo errado: Conferência → "Importações feitas" → "Desfazer".',
+      'Um banco parou de atualizar: a autorização no Open Finance vence. Reconecte o banco no Meu Pluggy e toque em "Buscar agora" em Configurações → Bancos.',
+      'Não achou a resposta? Use o "Fale com a gente" no fim desta página.'] },
+    { id: 'atalhos', title: 'Atalhos de teclado (computador)', page: null, steps: [
+      'Alt/Option + 1 a 9 e 0: vai para as telas, na ordem do menu.', 'N: novo lançamento.', 'B: bloquear agora.', '/: buscar na tabela da tela.', 'Ctrl/⌘ + Z: desfazer.', '?: abre esta ajuda.'] },
+  ];
+  const topicFor = page => TOPICS.find(t => t.page === page);
+  const nav = page => (MF.app.NAV || []).find(x => x[0] === page);
+
+  /* ---------------- contato ---------------- */
+  const RISKY = [/\b(?:\d[ .-]?){13,19}\b/, /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/, /senha\s*[:=]/i, /\bcvv\b/i, /\btoken\b/i, /client.?secret/i];
+  const deviceInfo = () => { const ua = navigator.userAgent || ''; const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad|Macintosh.*Mobile/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'outro';
+    const app = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches ? 'app instalado' : 'navegador'; return `${dev} · ${app}`; };
+  function compose(kind, text, withInfo, page) {
+    const subject = `[${MF.APP_NAME}] ${kind}: ${U.clean(text.replace(/\s+/g, ' '), 60)}`;
+    const body = [text.trim(), '', ...(withInfo ? ['—', `Versão do app: ${MF.APP_VERSION}`, `Aparelho: ${deviceInfo()}`, page ? `Tela: ${(nav(page) || [, page])[1]}` : null] : [])].filter(x => x !== null).join('\n');
+    return { subject, body };
+  }
+  function contactCard(fromPage) {
+    const st = { kind: 'Dúvida', text: '', info: true };
+    const area = h('textarea', { class: 'inp help-msg', rows: 5, placeholder: 'Conte o que aconteceu ou o que você quer saber. Se for um erro: em que tela, o que você tocou e o que apareceu.', 'aria-label': 'Sua mensagem' });
+    area.addEventListener('input', () => { st.text = area.value; });
+    const check = () => {
+      if (st.text.trim().length < 10) { UI.toast('Escreva um pouco mais sobre a dúvida.', 'err'); return null; }
+      if (RISKY.some(re => re.test(st.text))) { UI.alertBox('Tire os dados sensíveis', 'A mensagem parece ter número de cartão, CPF, senha ou chave de acesso. Apague essa parte antes de enviar: nunca precisamos dela para ajudar.'); return null; }
+      return compose(st.kind, st.text, st.info, fromPage);
+    };
+    const email = MF.SUPPORT_EMAIL;
+    return card('Fale com a gente', h('div', { class: 'rev-body' },
+      h('p', null, 'Não achou a resposta acima, encontrou um erro ou tem uma ideia? Escreva para nós.'),
+      h('label', { class: 'fld' }, h('span', null, 'Assunto'), UI.input('select', st.kind, v => { st.kind = v; }, { options: [['Dúvida', 'Dúvida'], ['Problema', 'Algo não funciona'], ['Sugestão', 'Sugestão'], ['Outro', 'Outro']], label: 'Assunto' })),
+      h('label', { class: 'fld' }, h('span', null, 'Mensagem'), area),
+      h('label', { class: 'chk' }, UI.input('bool', st.info, v => { st.info = v; }), ' Incluir a versão do app e o tipo de aparelho (ajuda a resolver mais rápido)'),
+      UI.note('Nunca escreva senhas, códigos, chaves ou números de cartão ou conta. Seus dados financeiros não são enviados: só o que você escrever.', 'warn'),
+      h('div', { class: 'btns' },
+        email ? btn('Enviar por e-mail', () => { const m = check(); if (!m) return; location.href = `mailto:${email}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`; }, 'primary', 'mail') : null,
+        btn('Copiar a mensagem', async () => { const m = check(); if (!m) return; try { await navigator.clipboard.writeText(`${m.subject}\n\n${m.body}`); UI.toast(email ? `Copiada. Se o e-mail não abrir, cole numa mensagem para ${email}.` : 'Mensagem copiada.', 'ok'); } catch (e) { UI.alertBox('Não deu para copiar', 'Selecione o texto e copie manualmente.'); } }, email ? 'ghost' : 'primary', 'file')),
+      email ? h('small', { class: 'muted' }, `O botão abre o seu app de e-mail com a mensagem pronta para ${email}. Você confere e envia.`) : null), { icon: 'mail' });
+  }
+
+  /* ---------------- tela ---------------- */
+  function topicCard(t, open) {
+    const d = h('details', { class: 'help-topic', id: 'ajuda-' + t.id, ...(open ? { open: true } : {}) },
+      h('summary', null, h('span', null, t.title)),
+      h('ol', { class: 'steps' }, t.steps.map(x => h('li', null, x))),
+      t.page && nav(t.page) ? h('div', { class: 'btns' }, btn(`Abrir: ${nav(t.page)[1]}`, () => MF.app.go(t.page), 'sm ghost')) : null);
+    return d;
+  }
+  function view(root) {
+    const from = ui.helpFrom || null; const focus = ui.helpTopic || (from && (topicFor(from) || {}).id) || null; ui.helpTopic = null;
+    let q = ''; const list = h('div', { class: 'help-list' });
+    const draw = () => {
+      const n = U.norm(q.trim()); const rows = n ? TOPICS.filter(t => U.norm(t.title + ' ' + t.steps.join(' ')).includes(n)) : TOPICS;
+      list.replaceChildren(...(rows.length ? rows.map(t => topicCard(t, !!n || t.id === focus)) : [h('p', { class: 'muted' }, 'Nada encontrado. Tente outra palavra ou escreva para nós no fim da página.')]));
+    };
+    const search = h('input', { type: 'search', class: 'inp', placeholder: 'Buscar na ajuda (ex.: banco, senha, imposto, Lucas, fatura)', 'aria-label': 'Buscar na ajuda' });
+    search.addEventListener('input', () => { q = search.value; draw(); });
+    draw();
+    root.appendChild(card('Como usar a Lobeira', h('div', { class: 'rev-body' }, h('p', null, 'Guia rápido de cada parte do app, em passos simples. Toque num assunto para abrir.'), h('label', { class: 'search help-search' }, icon('search', 16), search), list), { icon: 'help' }));
+    root.appendChild(contactCard(from));
+    if (focus) requestAnimationFrame(() => { const el = document.getElementById('ajuda-' + focus); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); });
+  }
+  MF.views.ajuda = view;
+  /** Abre a ajuda no assunto da tela em que a pessoa está. */
+  function show(page) { ui.helpFrom = page && page !== 'ajuda' ? page : null; ui.helpTopic = null; MF.app.go('ajuda'); }
+  return { TOPICS, show, compose, topicFor };
 })();
 
 MF.app.boot();

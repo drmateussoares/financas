@@ -42,7 +42,7 @@ MF.ui = (() => {
     undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3', plus: 'M12 5v14M5 12h14', search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 21h16', upload: 'M12 21V9m0 0l-4 4m4-4l4 4M4 3h16',
     refresh: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5', x: 'M6 6l12 12M18 6L6 18', menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
     info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', cloud: 'M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z', pie: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
-    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', help: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01', mail: 'M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM22 6l-10 7L2 6',
     print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
   };
   const icon = (name, size = 20) => s('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: P[name] || P.info }));
@@ -220,12 +220,12 @@ MF.ui = (() => {
     }
     function render() {
       const rows = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = c.get ? c.get(r) : r[c.key]; return typeof v === 'object' ? '' : v; }).join(' ')).includes(q)) : o.rows;
-      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') },
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') },
         h('thead', null, h('tr', null, o.columns.map(c => h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || '') }, c.label)), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
         h('tbody', null, rows.length ? rows.map(r => h('tr', { class: o.rowClass ? o.rowClass(r) || '' : '' }, o.columns.map(c => h('td', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
           o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
           : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
-        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '' }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
       clear(scroller).appendChild(t);
     }
     render(); return append(wrap, [tools, scroller]);

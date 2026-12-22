@@ -12,7 +12,7 @@ MF.app = (() => {
     ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
     ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
     ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['simulador', 'Simulador de decisões', 'target'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
-    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'],
+    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'], ['ajuda', 'Ajuda e suporte', 'help'],
   ];
   const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
 
@@ -305,6 +305,7 @@ MF.app = (() => {
         h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        UI.iconBtn('help', 'Ajuda desta tela', () => MF.help.show(route), 'only-d'),
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
         h('button', { type: 'button', class: 'btn primary sm only-d', on: { click: quickAdd }, title: 'Novo lançamento (tecla N)' }, icon('plus', 16), h('span', null, 'Lançar')),
@@ -376,6 +377,7 @@ MF.app = (() => {
         item('cloud', 'Sincronização e servidor', () => goSection('Sincronização')),
         item('lock', 'Segurança e bloqueio automático', () => goSection('Segurança')),
         item('settings', 'Todas as configurações', () => go('config')),
+        item('help', 'Ajuda e suporte', () => MF.help.show(route)),
         item('refresh', 'Verificar atualização', async () => { if (await checkUpdate(true)) applyUpdate(); })),
       h('div', { class: 'um-foot' },
         item('lock', 'Bloquear agora', () => lockNow('Bloqueado.'), { title: 'Bloquear agora (tecla B)', cls: 'danger' }),
@@ -512,7 +514,7 @@ MF.app = (() => {
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
     else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
-    else if (e.key === '?') UI.alertBox('Atalhos de teclado', h('ul', { class: 'plain' }, ['Alt/Option + 1–9, 0: ir para as abas (na ordem do menu)', 'N: novo lançamento', 'B: bloquear agora', '/: buscar na tabela da tela', 'Ctrl/⌘ + Z: desfazer a última ação', '?: esta ajuda'].map(t => h('li', null, t))));
+    else if (e.key === '?') MF.help.show(route);
   });
 
   /* ------------------------------ BOOT ------------------------------- */
@@ -532,5 +534,5 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

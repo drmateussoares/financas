@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.26.0 — aguardando aprovação
+- **Casal editável**: em "Partes fixas", Total, "Eu" e a parte do(a) parceiro(a) se corrigem tocando no valor (mudar uma parte ajusta a outra; a parte dele(a) nunca passa do total). Despesa de valor variável: o Total corrige o valor real do mês. O lápis abre a ficha completa (nome, total, parte, vencimento, "dividir até"); a lixeira oferece "Parar de dividir" (a despesa continua em Despesas) ou "Excluir a despesa". Botão "Registrar acerto de R$ X" já com o saldo pendente.
+- No celular, as tabelas do Casal viram cartões (rótulo à esquerda, valor à direita, lápis e lixeira visíveis), em vez de esconder colunas à direita (nova opção `stack` da tabela).
+- **Ajuda e suporte** (menu ☰, ícone "?" no computador, tecla ?): 18 assuntos em passos simples — primeiros passos, aparelhos e Authenticator, segurança, lançar, rendas e impostos, despesas, casal, importar documentos, bancos (Meu Pluggy), conta PJ, cartões, dívidas, investimentos, planejamento, conferência, backup, problemas comuns e atalhos —, com busca e botão para abrir a tela de cada assunto. A ajuda abre no assunto da tela em que a pessoa está.
+- **Fale com a gente**: assunto + mensagem, com versão do app e tipo de aparelho (opcional). Barra mensagem com número de cartão, CPF, senha ou chave. Envia por e-mail (abre o app de e-mail com a mensagem pronta) quando `MF.SUPPORT_EMAIL` estiver definido; sempre dá para copiar.
+- Conta da empresa: passo a passo do Mercado Pago com os menus do app ("Ir ao extrato" → "Consultar transações" → três pontos → "Gerar extrato da conta" → .csv) e o aviso de usar o app do Mercado Pago, não o do Mercado Livre.
+- Testes: `tests/e2e-ajuda.test.js` (25).
+
 ## v1.25.0 + servidor 0.5.1 — 2026-12-22
 - **Extrato conferido antes de importar**: o app confere saldo inicial + entradas − saídas = saldo final (e os totais do resumo, quando o extrato tem). Se a leitura deixou lançamentos de fora (ex.: a IA trouxe só as entradas), aparece "A conta do extrato NÃO fecha", com a diferença, e o app pede confirmação antes de importar — sugerindo a planilha (.csv/.xlsx), lida no aparelho, sem IA.
 - **Saldo da conta pelo extrato**: opção "Atualizar o saldo de <conta> para R$ X (saldo final do extrato)", marcada por padrão. A planilha do Mercado Pago traz o saldo no resumo do topo; outras planilhas, pela coluna de saldo. Desfazer a importação devolve o saldo anterior.
