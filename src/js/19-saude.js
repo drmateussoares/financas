@@ -67,6 +67,7 @@ MF.checks = (() => {
     const qtyOff = s.investments.filter(i => i.ticker && U.isNum(i.qty) && U.isNum(i.price) && U.isNum(i.value) && i.value > 0 && Math.abs(i.qty * i.price - i.value) / i.value > 0.03);
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
 
+    for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
     const inv = MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [];
     if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()] });
 

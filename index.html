@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Wz6urbYzmd3bSoW2S58u9Bl0CNWou45zTKwIoDdNbe8='; style-src 'sha256-EjgXt/NA0d+zddtj1DW4E3Ri289jZ6rc2UJU3lknlbc='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ViIftVyxrIcEkc2lrTCTSTPOFY7YDbhRUpqZBodR9DM='; style-src 'sha256-SvkzDoiptxl2PFk1e1wqFA6/Aw3WYWu1EyrwnQvt9V0='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -448,6 +448,7 @@ a.btn{text-decoration:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit}
 .fld-warn select{border-color:#f59e0b}.warn-t{color:var(--amber);display:block;margin-top:4px}
 .paste-row{display:flex;gap:8px;align-items:flex-start}.paste-row>.inp{flex:1;min-width:0}.paste-row>button{flex:none}
+.pick-seg{display:flex;flex-wrap:wrap;gap:8px}.pick-b{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}.pick-b.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;font-weight:600}
 </style>
 </head>
 <body>
@@ -465,8 +466,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'cfb6d36be8ae';
-MF.APP_VERSION = '1.23.1';
+MF.BUILD = '8a1140eaddd4';
+MF.APP_VERSION = '1.24.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -3056,9 +3057,9 @@ MF.app = (() => {
       root.appendChild(card(ui.liqMode === 'mes' ? 'Resumo mensal' : 'Resumo semanal (semanas começando na segunda)', table({ rows: Object.values(groups), search: false, compact: true, rowClass: r => r.min < 0 ? 'neg-row' : '', columns: [{ key: 'k', label: ui.liqMode === 'mes' ? 'Mês' : 'Semana de', fmt: r => ui.liqMode === 'mes' ? U.ymLabel(r.k) : U.fmtDate(r.k) }, { key: 'start', label: 'Saldo inicial', type: 'money' }, { key: 'inflow', label: 'Entradas', type: 'money' }, { key: 'outflow', label: 'Saídas', type: 'money' }, { key: 'end', label: 'Saldo final', type: 'money' }, { key: 'min', label: 'Menor saldo', type: 'money' }, { key: 'minDate', label: 'Em', type: 'date' }] }), { icon: 'calendar' }));
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
-    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'),
+    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null,
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { anchor: 'contas', icon: 'bank', actions: btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus') }));
+      { anchor: 'contas', icon: 'bank', actions: [btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),
@@ -3432,10 +3433,12 @@ MF.app = (() => {
   V.patrimonio = root => {
     const s = S(), B = E.balances(s);
     root.appendChild(h('div', { class: 'kpis' }, kpi('Ativos', money(B.assets), { tone: 'blue' }), kpi('Passivos', money(B.liabilities), { tone: 'red', sub: `dívidas ${U.brlShort(B.debt)} · cartões ${U.brlShort(B.cardsOpen)}` }), kpi('Patrimônio líquido', money(B.net), { tone: B.net >= 0 ? 'green' : 'red' })));
+    if (!(s.accounts.some(E.isPJ) || s.cards.some(E.isPJ))) root.appendChild(card('Empresa (PJ)', [h('p', null, 'Tem empresa (CNPJ)? Adicione as contas dela: o saldo fica à parte do seu patrimônio pessoal e os gastos entram como "Profissional".'), h('div', { class: 'btns' }, btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm', 'plus'))], { icon: 'building' }));
     if (s.accounts.some(E.isPJ) || s.cards.some(E.isPJ)) root.appendChild(card('Empresa (PJ)', [
       h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
       h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
-      h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.')], { icon: 'building' }));
+      h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.'),
+      h('div', { class: 'btns' }, ...s.accounts.filter(E.isPJ).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -3694,12 +3697,14 @@ MF.app = (() => {
         MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'),
         btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
         b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
+      h('div', { class: 'btns' }, btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados no Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
         'O Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco no Meu Pluggy (passport.pluggy.ai).',
         'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
+        'Contas da empresa (CNPJ): o Meu Pluggy só traz contas do seu CPF. Use "Conta da empresa (PJ)": o app cria a conta, mostra onde baixar o extrato no banco (Mercado Pago, PagBank ou outro) e importa a planilha/OFX ligada a ela.',
         'Conectar Meu Pluggy: você cria a sua conta gratuita no Meu Pluggy e cola aqui o Client ID e o Client Secret dela. As duas chaves ficam só no seu cofre criptografado; a cada busca o servidor as usa e descarta, sem gravar. Nunca cole a senha do banco em lugar nenhum da Lobeira.'])], { icon: 'bank' });
   }
   /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
@@ -4177,17 +4182,60 @@ MF.importer = (() => {
     return out;
   }
 
+  /* --------------- extrato em planilha (CSV/Excel: Mercado Pago, PagBank, outros) --------------- */
+  const HN = v => U.norm(String(v ?? '')).replace(/[^a-z0-9_ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** Lê um CSV (; ou , como separador; aspas; UTF-8 ou Windows-1252). */
+  function parseCSV(buf) {
+    let t = new TextDecoder('utf-8').decode(buf); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(buf);
+    t = t.replace(/^\uFEFF/, '');
+    const lines = t.split(/\r?\n/).filter(l => l.trim()); const head = lines.slice(0, 40).join('\n');
+    const sep = (head.match(/;/g) || []).length > (head.match(/,/g) || []).length / 2 ? ';' : (head.match(/\t/g) || []).length > 3 ? '\t' : ',';
+    return lines.map(l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"') { if (l[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); });
+  }
+  const stmtDate = v => {
+    if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return d.toISOString().slice(0, 10); } // data serial do Excel
+    const x = String(v ?? '').trim(); let m;
+    if ((m = x.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+    if ((m = x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+    return null;
+  };
+  const stmtNum = v => { if (typeof v === 'number') return v; let x = String(v ?? '').trim().replace(/R\$\s?/g, '').replace(/\s/g, ''); if (!x) return null;
+    if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, ''); else if (/^-?\d+\.\d{1,2}$/.test(x)) { /* já é decimal com ponto */ } else return U.parseNum(x);
+    const n = Number(x); return isFinite(n) ? n : null; };
+  /** Acha a linha de cabeçalho e as colunas (data, descrição, valor ou crédito/débito, identificador). */
+  function parseStatement(rows) {
+    const is = (h, re) => re.test(HN(h));
+    const RE = { date: /^(data|date|release date|release_date|dt|data (da |de )?(transacao|movimentacao|lancamento|operacao)|data e hora)$/, desc: /(descricao|historico|detalhe|description|estabelecimento|title|identificacao)/, type: /(transaction_type|transaction type|tipo|natureza|operacao)$/,
+      amount: /^(valor|amount|transaction_net_amount|transaction net amount|net_amount|valor liquido|valor da transacao|valor \(r\)|valor r)$/, credit: /^(credito|creditos|entrada|entradas|valor credito)$/, debit: /^(debito|debitos|saida|saidas|valor debito)$/, id: /^(reference_id|reference id|id|identificador|codigo|id da transacao|id da operacao)$/ };
+    for (let i = 0; i < Math.min(rows.length, 40); i++) {
+      const r = rows[i] || []; const col = k => r.findIndex(h => is(h, RE[k]));
+      const c = { date: col('date'), desc: col('desc'), type: col('type'), amount: col('amount'), credit: col('credit'), debit: col('debit'), id: col('id') };
+      if (c.date < 0 || (c.amount < 0 && (c.credit < 0 || c.debit < 0))) continue;
+      const out = [];
+      for (const row of rows.slice(i + 1)) { if (!row) continue; const date = stmtDate(row[c.date]); if (!date) continue;
+        let amt = c.amount >= 0 ? stmtNum(row[c.amount]) : (stmtNum(row[c.credit]) || 0) - Math.abs(stmtNum(row[c.debit]) || 0); if (amt === null || amt === 0) continue;
+        const desc = [c.desc >= 0 ? row[c.desc] : '', c.type >= 0 && c.type !== c.desc ? row[c.type] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' · ') || 'Lançamento';
+        out.push({ date, amount: amt, desc: desc.slice(0, 140), fitid: c.id >= 0 ? String(row[c.id] ?? '').trim() : '' }); }
+      if (out.length) return out;
+    }
+    return null;
+  }
+
   /* ------------------------------- interface ------------------------------- */
-  async function open() {
-    const f = await UI.pickFile('.pdf,.xlsx,.ofx,.qfx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
+  /** opts.accountId: extrato de uma conta já escolhida (ex.: conta da empresa). */
+  async function open(opts = {}) {
+    const f = await UI.pickFile('.pdf,.xlsx,.csv,.ofx,.qfx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
+    const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
-      if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()));
+      if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()), null, { accountId: opts.accountId });
+      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
       if (d.kind === 'itau') return reviewItau(f.name, parseItau(d));
       if (d.kind === 'nfse') return reviewNfse(f.name, parseNfse(d));
-      UI.alertBox('Formato não reconhecido', 'Consigo importar: contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
+      for (const sh of sheets) { const l = parseStatement(sh.rows); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); }
+      UI.alertBox('Formato não reconhecido', 'Consigo importar: extrato de conta em OFX ou em planilha CSV/Excel (Mercado Pago, PagBank e outros bancos), contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
     } catch (e) { console.error(e); UI.alertBox('Não foi possível ler o arquivo', e.message + ' — você pode mandar o arquivo ao Claude, que gera um pacote de correções.'); }
   }
   const catOpts = () => S().categories.map(c => [c.id, c.name]);
@@ -4281,7 +4329,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -5830,6 +5878,7 @@ MF.checks = (() => {
     const qtyOff = s.investments.filter(i => i.ticker && U.isNum(i.qty) && U.isNum(i.price) && U.isNum(i.value) && i.value > 0 && Math.abs(i.qty * i.price - i.value) / i.value > 0.03);
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
 
+    for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
     const inv = MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [];
     if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()] });
 
@@ -5863,6 +5912,57 @@ MF.checks = (() => {
       dismissed ? h('div', { class: 'btns' }, UI.btn(`Voltar a perguntar ${dismissed} ponto(s) marcados como "certo assim"`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude' });
   }
   return { run, card, readOnly, bankRecon, manualItems, markOk };
+})();
+
+/* =====================================================================
+ * CONTAS DA EMPRESA (PJ) — assistente guiado.
+ * O Meu Pluggy só traz contas do CPF; as da empresa entram por extrato
+ * (planilha CSV/Excel, OFX ou PDF lido pela IA). O assistente cria a conta
+ * já como "Empresa (PJ)", explica onde baixar o extrato em cada banco e
+ * abre a importação já ligada a essa conta.
+ * ===================================================================== */
+MF.pj = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, { h } = UI;
+  const S = () => MF.session.state;
+  const BANKS = {
+    mercadopago: { name: 'Mercado Pago', how: ['No app ou no site do Mercado Pago, entre na conta da empresa.', 'Abra o extrato da conta e toque em "Gerar novo extrato".', 'Escolha o período (ex.: o mês passado) e o formato .csv (ou .xlsx) — o PDF não serve aqui.', 'Baixe o arquivo e escolha-o no botão abaixo.'] },
+    pagbank: { name: 'PagBank', how: ['No app ou no site do PagBank, entre na conta da empresa.', 'Abra "Extrato da conta", escolha o período e exporte/salve.', 'Se houver planilha (CSV/Excel) ou OFX, prefira; o PDF também serve se a leitura por IA do seu servidor estiver ligada.', 'Escolha o arquivo no botão abaixo.'] },
+    outro: { name: '', how: ['No internet banking da empresa, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Escolha o arquivo no botão abaixo.'] }
+  };
+  const which = a => { const n = U.norm((a && a.name) || ''); return /mercado ?pago/.test(n) ? 'mercadopago' : /pag ?bank|pagseguro/.test(n) ? 'pagbank' : (a && a.pjBank) || 'outro'; };
+  /** Tela "como baixar o extrato" com o botão que já abre a importação ligada à conta. */
+  function importGuide(acc) {
+    const b = BANKS[which(acc)];
+    const pick = UI.btn('Escolher o arquivo do extrato', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); MF.importer.open({ accountId: acc.id }); }, 'primary', 'upload');
+    return UI.modal(`Extrato de ${acc.name}`, h('div', null,
+      h('ol', { class: 'wiz' }, b.how.map(t => h('li', { class: 'wiz-step' }, h('span', null, t)))),
+      h('div', { class: 'btns' }, pick),
+      h('p', { class: 'muted' }, 'Os lançamentos entram como "Profissional" e ligados a esta conta, sem somar nos seus gastos pessoais. Pode importar todo mês: o que já entrou não é duplicado.')),
+      [{ label: 'Fechar', value: false }], { wide: true });
+  }
+  /** Assistente: banco → nome e saldo → criar a conta como PJ → como trazer o extrato. */
+  async function wizard() {
+    let bank = 'mercadopago';
+    const nameIn = h('input', { class: 'inp', type: 'text', 'aria-label': 'Nome da conta', value: 'Mercado Pago PJ', maxlength: '60' });
+    const balIn = h('input', { class: 'inp', type: 'text', inputmode: 'decimal', 'aria-label': 'Saldo atual', placeholder: 'ex.: 1.250,00 (pode deixar em branco)' });
+    const choice = h('div', { class: 'pick-seg' }, Object.entries({ mercadopago: 'Mercado Pago', pagbank: 'PagBank', outro: 'Outro banco' }).map(([k, label]) => h('button', { type: 'button', class: 'pick-b' + (k === bank ? ' on' : ''), 'data-k': k, on: { click: e => { bank = k; e.currentTarget.parentNode.querySelectorAll('.pick-b').forEach(b => b.classList.toggle('on', b.dataset.k === k)); nameIn.value = k === 'outro' ? '' : BANKS[k].name + ' PJ'; if (k === 'outro') nameIn.focus(); } } }, label)));
+    const body = h('div', null,
+      h('p', null, 'Contas da empresa (CNPJ) não vêm pelo Meu Pluggy — ele só traz contas do seu CPF. Elas entram por extrato, que você baixa no banco e importa aqui (leva 1 minuto por mês).'),
+      h('label', { class: 'fld' }, h('span', null, 'Banco da empresa'), choice),
+      h('label', { class: 'fld' }, h('span', null, 'Nome da conta no app'), nameIn),
+      h('label', { class: 'fld' }, h('span', null, 'Saldo atual (opcional)'), balIn),
+      h('p', { class: 'muted' }, 'O dinheiro da empresa fica à parte dos seus totais pessoais (dá para somar em Patrimônio → Empresa (PJ)).'));
+    const ok = await UI.modal('Adicionar conta da empresa (PJ)', body, [{ label: 'Cancelar', value: false }, { label: 'Criar a conta', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return;
+    const name = nameIn.value.trim() || (BANKS[bank].name ? BANKS[bank].name + ' PJ' : 'Conta da empresa'); const bal = U.parseNum(balIn.value);
+    const id = U.uid();
+    MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}) }); });
+    const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
+  }
+  /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
+  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
+  return { wizard, importGuide, stale, which };
 })();
 
 MF.app.boot();

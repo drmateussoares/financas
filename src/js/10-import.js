@@ -166,17 +166,60 @@ MF.importer = (() => {
     return out;
   }
 
+  /* --------------- extrato em planilha (CSV/Excel: Mercado Pago, PagBank, outros) --------------- */
+  const HN = v => U.norm(String(v ?? '')).replace(/[^a-z0-9_ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** Lê um CSV (; ou , como separador; aspas; UTF-8 ou Windows-1252). */
+  function parseCSV(buf) {
+    let t = new TextDecoder('utf-8').decode(buf); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(buf);
+    t = t.replace(/^\uFEFF/, '');
+    const lines = t.split(/\r?\n/).filter(l => l.trim()); const head = lines.slice(0, 40).join('\n');
+    const sep = (head.match(/;/g) || []).length > (head.match(/,/g) || []).length / 2 ? ';' : (head.match(/\t/g) || []).length > 3 ? '\t' : ',';
+    return lines.map(l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"') { if (l[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); });
+  }
+  const stmtDate = v => {
+    if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return d.toISOString().slice(0, 10); } // data serial do Excel
+    const x = String(v ?? '').trim(); let m;
+    if ((m = x.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+    if ((m = x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+    return null;
+  };
+  const stmtNum = v => { if (typeof v === 'number') return v; let x = String(v ?? '').trim().replace(/R\$\s?/g, '').replace(/\s/g, ''); if (!x) return null;
+    if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(x)) x = x.replace(/,/g, ''); else if (/^-?\d+\.\d{1,2}$/.test(x)) { /* já é decimal com ponto */ } else return U.parseNum(x);
+    const n = Number(x); return isFinite(n) ? n : null; };
+  /** Acha a linha de cabeçalho e as colunas (data, descrição, valor ou crédito/débito, identificador). */
+  function parseStatement(rows) {
+    const is = (h, re) => re.test(HN(h));
+    const RE = { date: /^(data|date|release date|release_date|dt|data (da |de )?(transacao|movimentacao|lancamento|operacao)|data e hora)$/, desc: /(descricao|historico|detalhe|description|estabelecimento|title|identificacao)/, type: /(transaction_type|transaction type|tipo|natureza|operacao)$/,
+      amount: /^(valor|amount|transaction_net_amount|transaction net amount|net_amount|valor liquido|valor da transacao|valor \(r\)|valor r)$/, credit: /^(credito|creditos|entrada|entradas|valor credito)$/, debit: /^(debito|debitos|saida|saidas|valor debito)$/, id: /^(reference_id|reference id|id|identificador|codigo|id da transacao|id da operacao)$/ };
+    for (let i = 0; i < Math.min(rows.length, 40); i++) {
+      const r = rows[i] || []; const col = k => r.findIndex(h => is(h, RE[k]));
+      const c = { date: col('date'), desc: col('desc'), type: col('type'), amount: col('amount'), credit: col('credit'), debit: col('debit'), id: col('id') };
+      if (c.date < 0 || (c.amount < 0 && (c.credit < 0 || c.debit < 0))) continue;
+      const out = [];
+      for (const row of rows.slice(i + 1)) { if (!row) continue; const date = stmtDate(row[c.date]); if (!date) continue;
+        let amt = c.amount >= 0 ? stmtNum(row[c.amount]) : (stmtNum(row[c.credit]) || 0) - Math.abs(stmtNum(row[c.debit]) || 0); if (amt === null || amt === 0) continue;
+        const desc = [c.desc >= 0 ? row[c.desc] : '', c.type >= 0 && c.type !== c.desc ? row[c.type] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' · ') || 'Lançamento';
+        out.push({ date, amount: amt, desc: desc.slice(0, 140), fitid: c.id >= 0 ? String(row[c.id] ?? '').trim() : '' }); }
+      if (out.length) return out;
+    }
+    return null;
+  }
+
   /* ------------------------------- interface ------------------------------- */
-  async function open() {
-    const f = await UI.pickFile('.pdf,.xlsx,.ofx,.qfx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
+  /** opts.accountId: extrato de uma conta já escolhida (ex.: conta da empresa). */
+  async function open(opts = {}) {
+    const f = await UI.pickFile('.pdf,.xlsx,.csv,.ofx,.qfx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
+    const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
       if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
-      if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()));
+      if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()), null, { accountId: opts.accountId });
+      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
       if (d.kind === 'itau') return reviewItau(f.name, parseItau(d));
       if (d.kind === 'nfse') return reviewNfse(f.name, parseNfse(d));
-      UI.alertBox('Formato não reconhecido', 'Consigo importar: contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
+      for (const sh of sheets) { const l = parseStatement(sh.rows); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId }); }
+      UI.alertBox('Formato não reconhecido', 'Consigo importar: extrato de conta em OFX ou em planilha CSV/Excel (Mercado Pago, PagBank e outros bancos), contracheque da Justiça Federal (PDF, inclusive gratificação natalina), fatura do Itaú (PDF ou XLSX), extrato de operação do BB — consignados e financiamentos (PDF), relatório de NFS-e (XLSX) e extratos bancários OFX. Em PDF: contracheque da JF, fatura Itaú e extratos de empréstimo do BB (inclusive DDC). Para outros arquivos, mande ao Claude que ele gera um pacote de correções.');
     } catch (e) { console.error(e); UI.alertBox('Não foi possível ler o arquivo', e.message + ' — você pode mandar o arquivo ao Claude, que gera um pacote de correções.'); }
   }
   const catOpts = () => S().categories.map(c => [c.id, c.name]);
@@ -270,5 +313,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

@@ -426,3 +426,4 @@ a.btn{text-decoration:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit}
 .fld-warn select{border-color:#f59e0b}.warn-t{color:var(--amber);display:block;margin-top:4px}
 .paste-row{display:flex;gap:8px;align-items:flex-start}.paste-row>.inp{flex:1;min-width:0}.paste-row>button{flex:none}
+.pick-seg{display:flex;flex-wrap:wrap;gap:8px}.pick-b{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}.pick-b.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;font-weight:600}

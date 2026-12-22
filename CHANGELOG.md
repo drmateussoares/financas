@@ -1,7 +1,11 @@
 # Changelog
 
-## v1.23.1 — aguardando aprovação
-- Repetidos: títulos do Tesouro com **vencimentos diferentes** (ex.: IPCA+ juros semestrais 2035 × 2045) não são mais sugeridos como repetidos, mesmo com valores parecidos. Teste novo em `e2e-dups`.
+## v1.24.0 — aguardando aprovação
+- **Conta da empresa (PJ) guiada**: botão "Conta da empresa (PJ)" em Liquidez diária → Contas, em Configurações → Bancos e em Patrimônio (que agora convida "Tem empresa (CNPJ)?"). O assistente explica por que a PJ não vem pelo Meu Pluggy, deixa escolher o banco (Mercado Pago, PagBank ou outro), cria a conta já como Empresa (PJ) com o saldo informado e mostra, passo a passo, onde baixar o extrato naquele banco — com o botão "Escolher o arquivo do extrato", que abre a importação já ligada à conta.
+- Cada conta PJ ganha o botão **Importar extrato** (na tabela de contas e em Patrimônio → Empresa). A Saúde dos dados lembra quando uma conta da empresa está sem extrato no mês.
+- **Extrato em planilha (CSV/Excel)**: novo leitor genérico (Mercado Pago, PagBank e outros) — acha o cabeçalho mesmo depois de um bloco de saldos, aceita `;` ou `,`, números `1.234,56` ou `1,234.56`, datas `dd/mm/aaaa`, `dd-mm-aaaa`, `aaaa-mm-dd` e datas do Excel, coluna única de valor ou Crédito/Débito, e usa o identificador da transação para não duplicar. Planilhas sem data/valor são recusadas (nada é inventado).
+- Repetidos: títulos do Tesouro com **vencimentos diferentes** (ex.: IPCA+ 2035 × 2045) não são mais sugeridos como repetidos (antes era a v1.23.1, não publicada).
+- Testes: `tests/e2e-pj.test.js` (18) com extrato fictício no formato do Mercado Pago; `e2e-dups` +1.
 
 ## v1.23.0 — publicado em 21/12/2026
 - **Vínculos repetidos corrigidos**: vínculos salvos por versões antigas que mandavam dois itens do banco para o mesmo item do app (ex.: cartões LATAM e XP gravados no cartão Azul) agora são refeitos ao abrir "Vincular de novo": fica com o destino quem de fato combina, e os outros ganham sugestão nova, marcada em amarelo para conferir. O aviso ao salvar diz quais itens estão repetidos e oferece "Voltar e corrigir".

@@ -38,6 +38,9 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 ## Acréscimos da v1.22.0 (sem mudança de versão do esquema)
 - `bank.own`: `{ clientId, clientSecret, items: [{ id, label, institution, business, addedAt }], connectedAt }` — chaves do **Meu Pluggy da própria pessoa** ("Conectar Meu Pluggy"). Ficam só dentro do cofre cifrado; vão ao servidor a cada busca (`POST /v1/bank/with`), que as usa e descarta. Protegido contra pacotes de correção. Nunca registrar em auditoria, log ou teste com valores reais.
 
+## Acréscimos da v1.24.0 (sem mudança de versão do esquema)
+- `accounts[].pjBank` (opcional): `'mercadopago' | 'pagbank' | 'outro'` — banco da conta da empresa, usado só para mostrar o passo a passo do extrato.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 
