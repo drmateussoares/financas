@@ -44,7 +44,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('lista as conexões com a situação de cada uma', await p.locator('.modal tbody tr', { hasText: 'Banco Pessoa' }).count() === 1 && await p.locator('.modal tbody tr', { hasText: 'atualizado' }).count() === 1);
   ok('conexão feita no servidor não tem botão de remover', await p.locator('.modal tbody tr', { hasText: 'Banco Pessoa' }).locator('button:has-text("Remover")').count() === 0);
   await modalBtn('Adicionar banco'); await p.waitForSelector('.modal >> text=Cole o ID aqui');
-  ok('assistente mostra os 4 passos e o link para o Meu Pluggy (nova aba, sem repassar a origem)', await p.locator('.modal ol.wiz > li').count() === 4 && await p.locator('.modal a[href="https://meu.pluggy.ai"][target="_blank"][rel~="noopener"]').count() === 1);
+  ok('assistente mostra os 4 passos e o link para o Meu Pluggy (nova aba, sem repassar a origem)', await p.locator('.modal ol.wiz > li').count() === 4 && await p.locator('.modal a[href="https://passport.pluggy.ai"][target="_blank"][rel~="noopener"]').count() === 1);
   await p.locator('.modal input[aria-label="ID da conexão"]').fill('cole-errado'); await p.waitForTimeout(100);
   ok('enquanto digita: avisa que ainda não é um ID', /Ainda não parece/.test(await p.locator('.modal small.muted.d-block').textContent()));
   await p.locator('.modal input[aria-label="ID da conexão"]').fill('itemId: ' + IPJ.toUpperCase() + '  '); await p.waitForTimeout(100);

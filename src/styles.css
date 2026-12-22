@@ -424,3 +424,5 @@ ol.wiz>li p{margin:4px 0 8px}ol.wiz>li .fld{margin-top:8px}
 .chk-item.alta .chk-lv{color:var(--red)}
 a.btn{text-decoration:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit}
+.fld-warn select{border-color:#f59e0b}.warn-t{color:var(--amber);display:block;margin-top:4px}
+.paste-row{display:flex;gap:8px;align-items:flex-start}.paste-row>.inp{flex:1;min-width:0}.paste-row>button{flex:none}

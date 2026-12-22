@@ -60,7 +60,7 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   await p.locator('.modal label.fld', { hasText: /saldo R\$\s27\.000,25/ }).locator('select').selectOption('account:xc');
   await modalBtn('Salvar vínculos'); await p.waitForSelector('text=mais de um item do banco');
   ok('mesmo destino para dois itens do banco: avisa antes de salvar', true);
-  await modalBtn('Cancelar'); await p.waitForSelector('text=Vincular bancos ao app');
+  await modalBtn('Voltar e corrigir'); await p.waitForSelector('text=Vincular bancos ao app');
   await modalBtn('Salvar vínculos'); await p.waitForTimeout(800);
   const st = await p.evaluate(() => { const s = MF.session.state; return { inv: s.investments, acc: s.accounts, debts: s.debts.map(d => [d.name, d.balance]) }; });
   const it = st.inv.find(x => x.id === 'it');
@@ -108,6 +108,19 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   await p.locator('.chk-item', { hasText: 'fatura(s) antiga(s)' }).locator('button:has-text("Marcar como pagas")').click(); await modalBtn('Marcar como pagas'); await p.waitForTimeout(400);
   ok('fatura antiga do banco: um clique marca como paga', await p.evaluate(() => MF.session.state.cardInvoices.find(v => v.id === 'fa1').status === 'paga'));
   ok('nenhuma fatura antiga do banco continua "aberta"', await p.evaluate(() => !MF.session.state.cardInvoices.some(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate < MF.util.addDays(MF.util.today(), -40))));
+  // vínculos antigos: dois cartões do banco apontando para o MESMO cartão do app (caso real das versões antigas)
+  await p.evaluate(() => MF.app.mutate('vínculos antigos', st => { st.bank.links['cc-l'] = 'card:ca'; st.bank.links['cc-a'] = 'card:ca'; }, { volatile: true }));
+  ok('Saúde dos dados aponta o destino repetido (sem "Está certo assim")', await p.evaluate(() => { const f = MF.checks.run().find(x => x.id === 'links-dup'); return !!f && f.noOk && /Itaú Azul Infinite/.test(f.text); }));
+  const invBefore = await p.evaluate(() => MF.session.state.cardInvoices.length);
+  await p.evaluate(() => MF.bank.applySnapshot(MF.bank.lastData()));
+  ok('enquanto houver destino repetido, a busca não mistura faturas dos dois cartões', await p.evaluate(n => MF.session.state.cardInvoices.length === n, invBefore));
+  p.evaluate(() => MF.bank.link()).catch(() => {}); await p.waitForSelector('text=Vincular bancos ao app');
+  const cards = await p.evaluate(() => [...document.querySelectorAll('.modal label.fld')].filter(l => /LATAM PASS|AZUL ITAU/.test(l.textContent)).map(l => [/LATAM/.test(l.textContent) ? 'latam' : 'azul', l.querySelector('select').value, !!l.querySelector('.warn-t')]));
+  const latam = cards.find(c => c[0] === 'latam'), azul = cards.find(c => c[0] === 'azul');
+  ok('ao vincular de novo: o Azul continua no cartão Azul', azul && azul[1] === 'card:ca' && !azul[2], JSON.stringify(cards));
+  ok('…e o LATAM ganha a sugestão certa, com aviso para conferir', latam && latam[1] === 'card:cl' && latam[2], JSON.stringify(cards));
+  await modalBtn('Salvar vínculos'); await p.waitForTimeout(600);
+  ok('salvo sem perguntar "mesmo assim" e sem destino repetido', await p.evaluate(() => { const v = Object.values(MF.session.state.bank.links).filter(x => x !== 'ignore'); return v.length === new Set(v).size; }) && await p.evaluate(() => !MF.checks.run().some(x => x.id === 'links-dup')));
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes de vínculos e repetidos passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

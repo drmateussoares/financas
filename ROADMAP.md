@@ -51,7 +51,9 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Conectar Meu Pluggy — chaves da própria pessoa no cofre (v1.22.0 / servidor 0.5.0)
+- 🚀 Vínculos repetidos corrigidos + assistente com as telas reais e botão Colar (v1.23.0)
+- ⏳ Botão "Conectar com Meu Pluggy" (app parceiro) — depende de resposta da Pluggy
+- 🚀 Conectar Meu Pluggy — chaves da própria pessoa no cofre (v1.22.0 / servidor 0.5.0)
 - ⏳ Planos: ligação com os bancos como recurso do plano mais caro
 - 🚀 Adicionar banco pelo app + PJ + Saúde dos dados + aparelho só leitura (v1.21.0 / servidor 0.4.0)
 - ⏳ Conectar banco dentro do app (Pluggy Connect) — depende do plano comercial da Pluggy

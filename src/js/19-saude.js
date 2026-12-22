@@ -49,6 +49,10 @@ MF.checks = (() => {
 
     if (readOnly(s)) add({ id: 'device', key: fp(s.meta.movedToServerAt), level: 'alta', title: 'Este aparelho está desatualizado', text: 'Seus outros aparelhos já sincronizam pelo servidor. Enquanto este não passar para o servidor, ele fica só para leitura (para não criar dados conflitantes).', fix: ['Passar para o servidor', () => MF.app.go('config')], noOk: true });
 
+    { const b = s.bank || {}, names = []; // o mesmo item do app recebendo dados de 2+ itens do banco (vínculos antigos)
+      for (const map of [b.links || {}, b.invLinks || {}]) { const c = {}; for (const v of Object.values(map)) if (v && v !== 'ignore') c[v] = (c[v] || 0) + 1;
+        for (const [v, n] of Object.entries(c)) if (n > 1) { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : []).find(y => y.id === id); names.push(x ? x.name : v); } }
+      if (names.length) add({ id: 'links-dup', key: fp(...names), level: 'alta', title: `${names.length} item(ns) do app recebem dados de mais de um item do banco`, text: `${names.join(', ')}. Um sobrescreveria o outro — por isso o app parou de atualizar esses itens até você corrigir. Abra os vínculos: o app já sugere o destino certo para cada um.`, fix: ['Vincular de novo', () => MF.bank.link()], noOk: true }); }
     const dups = MF.dups ? MF.dups.scan(s) : [];
     if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()] });
 

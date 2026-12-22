@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.23.0 — publicado em 21/12/2026
+- **Vínculos repetidos corrigidos**: vínculos salvos por versões antigas que mandavam dois itens do banco para o mesmo item do app (ex.: cartões LATAM e XP gravados no cartão Azul) agora são refeitos ao abrir "Vincular de novo": fica com o destino quem de fato combina, e os outros ganham sugestão nova, marcada em amarelo para conferir. O aviso ao salvar diz quais itens estão repetidos e oferece "Voltar e corrigir".
+- **Proteção**: enquanto houver destino repetido, a busca diária não sobrescreve saldos, faturas nem valores desses itens (um não apaga mais o outro). A Saúde dos dados mostra o problema com o botão "Vincular de novo". Faturas vindas do banco passam a guardar de qual cartão do banco vieram.
+- **Assistente "Conectar Meu Pluggy" refeito** com os nomes reais das telas (passport.pluggy.ai: "Abrir minha Carteira", aba "Carteira" → "+ Adicionar conexão", aba "Passaporte" → "Gerenciar credenciais", "Conexões na API", "Copiar"): tudo numa tela só — Client ID, secret e os códigos de todos os bancos —, com botão **Colar** em cada campo (lê o que foi copiado; o celular pede permissão). Reconhece os códigos mesmo colados com texto em volta, guarda o que já foi colado se algo der errado e confere chaves e bancos de uma vez. Avisa do limite de 5 conexões grátis e que contas de CNPJ não aparecem no Meu Pluggy.
+- Testes: `e2e-meupluggy` refeito para o assistente único, `e2e-dups` +5 (vínculos repetidos).
+
 ## v1.22.0 + servidor v0.5.0 — publicado em 21/12/2026
 - **Conectar Meu Pluggy** (Configurações → Bancos): cada pessoa usa a **própria conta gratuita** do Meu Pluggy. Assistente em 4 passos (criar a conta, conectar os bancos lá, ativar "Acesso via API", colar Client ID e Client Secret); o app confere na Pluggy antes de aceitar e, em seguida, já abre "Adicionar banco". Sem terminal e sem depender das credenciais do dono do servidor.
 - As duas chaves ficam **só dentro do cofre criptografado** da pessoa (sincronizam cifradas entre os aparelhos dela). A cada busca, o servidor as usa e descarta: não grava, não registra em log, não devolve. Ficam fora do histórico de alterações e protegidas contra pacotes de correção. **Desconectar** apaga as chaves do cofre.

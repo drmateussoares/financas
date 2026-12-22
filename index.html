@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-YstHAya0DaKF1k6gAzcETZ5SNKZvuqHM0pSSZ/Ciofo='; style-src 'sha256-UA+ndYNyGknBt4D9ocZjSjhmun/XFKrpRe5UVbqzc2U='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DciQt4W0LuLg7/d3PRxM7A0zfCkREYhotsdvhefryFI='; style-src 'sha256-EjgXt/NA0d+zddtj1DW4E3Ri289jZ6rc2UJU3lknlbc='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -446,6 +446,8 @@ ol.wiz>li p{margin:4px 0 8px}ol.wiz>li .fld{margin-top:8px}
 .chk-item.alta .chk-lv{color:var(--red)}
 a.btn{text-decoration:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit}
+.fld-warn select{border-color:#f59e0b}.warn-t{color:var(--amber);display:block;margin-top:4px}
+.paste-row{display:flex;gap:8px;align-items:flex-start}.paste-row>.inp{flex:1;min-width:0}.paste-row>button{flex:none}
 </style>
 </head>
 <body>
@@ -463,8 +465,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'c862850cbe53';
-MF.APP_VERSION = '1.22.0';
+MF.BUILD = '0a5968e2f360';
+MF.APP_VERSION = '1.23.0';
 
 /* ----------------------------- UTIL -------------------------------- */
 MF.util = (() => {
@@ -1682,7 +1684,7 @@ MF.ui = (() => {
       setTimeout(() => { const b = ov.querySelector('.choice'); if (b) b.focus(); }, 30);
     });
   }
-  const confirmBox = (text, opts = {}) => modal(opts.title || 'Confirmar', h('p', null, text), [{ label: 'Cancelar', value: false }, { label: opts.ok || 'Confirmar', value: true, cls: opts.danger ? 'danger' : 'primary' }]);
+  const confirmBox = (text, opts = {}) => modal(opts.title || 'Confirmar', h('p', null, text), [{ label: opts.cancel || 'Cancelar', value: false }, { label: opts.ok || 'Confirmar', value: true, cls: opts.danger ? 'danger' : 'primary' }]);
   const alertBox = (title, body) => modal(title, typeof body === 'string' ? h('p', null, body) : body, [{ label: 'Entendi', value: true, cls: 'primary' }]);
   function askPassword(title, text) {
     const inp = h('input', { type: 'password', autocomplete: 'current-password', class: 'inp' });
@@ -3696,7 +3698,7 @@ MF.app = (() => {
       formula('Como funciona (piloto)', [
         'Os bancos são conectados no Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
         'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
-        'O Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco em meu.pluggy.ai.',
+        'O Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco no Meu Pluggy (passport.pluggy.ai).',
         'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
         'Conectar Meu Pluggy: você cria a sua conta gratuita no Meu Pluggy e cola aqui o Client ID e o Client Secret dela. As duas chaves ficam só no seu cofre criptografado; a cada busca o servidor as usa e descarta, sem gravar. Nunca cole a senha do banco em lugar nenhum da Lobeira.'])], { icon: 'bank' });
   }
@@ -5327,28 +5329,51 @@ MF.bank = (() => {
   const withOwn = (body, o = own()) => MF.server.req('/v1/bank/with', { method: 'POST', timeoutMs: 180000, body: { clientId: o.clientId, clientSecret: o.clientSecret, items: (o.items || []).map(i => ({ id: i.id, label: i.label || null })), ...body } });
   const credInput = (label, ph) => h('input', { class: 'inp', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label, placeholder: ph });
   /** Assistente: criar conta no Meu Pluggy → ativar "Acesso via API" → colar Client ID e Client Secret. */
-  async function connectWizard() {
+  const PASSPORT = 'https://passport.pluggy.ai';
+  /** Botão "Colar": lê a área de transferência (o navegador pede permissão na hora). Sem permissão, explica como colar à mão. */
+  const pasteBtn = (input, after) => UI.btn('Colar', async () => {
+    try { const t = await navigator.clipboard.readText(); if (!t) throw new Error('vazio'); input.value = t.trim(); input.dispatchEvent(new Event('input')); if (after) after(t); }
+    catch (e) { input.focus(); UI.toast('Toque e segure dentro do campo e escolha "Colar".', 'info', 5000); }
+  }, 'sm', 'download');
+  /** Assistente único: Carteira → conectar bancos; Passaporte → Gerenciar credenciais → copiar Client ID, secret e os itemId. */
+  async function connectWizard(pre = {}) {
     if (!MF.server.paired()) return UI.alertBox('Servidor não conectado', 'Primeiro conecte este aparelho ao servidor: Configurações → Servidor próprio → Entrar com minha conta.');
-    const idIn = credInput('Client ID', 'cole o Client ID'), secIn = credInput('Client Secret', 'cole o Client Secret');
-    secIn.type = 'password';
+    const idIn = credInput('Client ID', 'cole o Client ID'), secIn = credInput('Client Secret', 'cole o secret gerado'), itIn = h('textarea', { class: 'inp', rows: '3', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Códigos das conexões (itemId)', placeholder: 'cole aqui o itemId de cada banco (um por linha)' });
+    idIn.value = pre.clientId || ''; itIn.value = pre.items || '';
+    const got = h('small', { class: 'muted d-block' }, '');
+    const ids = () => [...new Set((itIn.value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || []).map(x => x.toLowerCase()))].filter(x => x !== idIn.value.trim().toLowerCase() && x !== secIn.value.trim().toLowerCase());
+    const upd = () => { const n = ids().length; got.textContent = n ? `✓ ${n} conexão(ões) reconhecida(s)` : ''; };
+    itIn.addEventListener('input', upd); upd();
+    // "Colar" nas conexões ACRESCENTA (um banco de cada vez)
+    const addPaste = UI.btn('Colar', async () => { try { const t = await navigator.clipboard.readText(); if (!pickId(t)) throw new Error('x'); itIn.value = (itIn.value.trim() + '\n' + t.trim()).trim(); upd(); } catch (e) { itIn.focus(); UI.toast('Toque e segure dentro do campo e escolha "Colar".', 'info', 5000); } }, 'sm', 'download');
     const step = (title, ...kids) => h('li', { class: 'wiz-step' }, h('b', null, title), ...kids);
+    const row = (...k) => h('div', { class: 'paste-row' }, ...k);
     const body = h('div', null,
-      h('p', null, 'O Meu Pluggy é um serviço gratuito de Open Finance: você conecta seus bancos lá (com a autorização oficial de cada banco) e a Lobeira lê esses dados — só leitura, nunca pagamentos.'),
+      h('p', null, 'Leva uns 5 minutos, uma vez só (as chaves chegam sozinhas aos seus outros aparelhos). É mais fácil no computador.'),
       h('ol', { class: 'wiz' },
-        step('Crie sua conta no Meu Pluggy', h('p', null, 'É gratuita. Use o seu e-mail e confirme o cadastro.'), h('a', { class: 'btn sm', href: 'https://meu.pluggy.ai', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
-        step('Conecte seus bancos lá', h('p', null, 'Escolha conectar uma nova conta, procure o banco e autorize no aplicativo do banco. Repita para cada banco (pessoa física e, se aparecer, a versão empresa/PJ).')),
-        step('Ative o "Acesso via API"', h('p', null, 'Ainda no Meu Pluggy, abra "Acesso via API", ative o acesso e marque as conexões que a Lobeira pode ler. Copie o Client ID. Toque em gerar o secret e copie o Client Secret na hora — ele só aparece uma vez.')),
-        step('Cole os dois aqui', h('label', { class: 'fld' }, h('span', null, 'Client ID'), idIn), h('label', { class: 'fld' }, h('span', null, 'Client Secret'), secIn))),
-      h('p', { class: 'muted' }, 'As duas chaves ficam só dentro do seu cofre criptografado (que só abre com a sua senha). A cada busca, o servidor as usa e descarta — não grava. Nunca peça nem cole a senha do banco aqui.'));
+        step('Abra o Meu Pluggy', h('p', null, 'Toque em "Abrir minha Carteira" e entre (ou crie sua conta grátis com o seu e-mail).'), h('a', { class: 'btn sm', href: PASSPORT, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
+        step('Conecte seus bancos', h('p', null, 'Na aba "Carteira", toque em "+ Adicionar conexão", escolha o banco e autorize no aplicativo do banco. Repita para cada banco (até 5 grátis).'), h('small', { class: 'muted d-block' }, 'Só contas do seu CPF: contas de empresa (CNPJ) aparecem como "titular diferente" — para a PJ, importe o extrato OFX.')),
+        step('Abra o acesso para a Lobeira', h('p', null, 'Toque na aba "Passaporte", role até o fim e toque em "Gerenciar credenciais" (Acesso via API). Em "Conexões na API", marque todos os bancos.')),
+        step('Copie e cole aqui', h('label', { class: 'fld' }, h('span', null, 'Client ID (aparece no topo de "Acesso via API")'), row(idIn, pasteBtn(idIn))),
+          h('label', { class: 'fld' }, h('span', null, 'Client Secret (toque em "Gerar novo secret" e copie — só aparece uma vez)'), row(secIn, pasteBtn(secIn))),
+          h('label', { class: 'fld' }, h('span', null, 'Bancos: em cada um, toque em "Copiar" ao lado do itemId e aqui em "Colar"'), row(itIn, addPaste), got))),
+      h('p', { class: 'muted' }, 'As chaves ficam só no seu cofre criptografado; a cada busca o servidor as usa e descarta. Nunca cole a senha do banco aqui.'));
+    secIn.type = 'password';
     const ok = await UI.modal('Conectar Meu Pluggy', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e conectar', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return;
-    const o = { clientId: idIn.value.trim(), clientSecret: secIn.value.trim(), items: (own() || {}).items || [] };
-    if (!o.clientId || !o.clientSecret) { await UI.alertBox('Faltou uma das chaves', 'Cole o Client ID e o Client Secret (os dois aparecem em "Acesso via API" no Meu Pluggy).'); return connectWizard(); }
-    const t = UI.toast('Conferindo na Pluggy…', 'info', 60000);
-    try { await withOwn({ action: 'check' }, o); } catch (e) { t.remove(); await UI.alertBox('A Pluggy não aceitou', e.message); return connectWizard(); }
+    const o = { clientId: idIn.value.trim(), clientSecret: secIn.value.trim(), items: [] }, want = ids(), again = () => connectWizard({ clientId: o.clientId, items: itIn.value });
+    if (!o.clientId || !o.clientSecret) { await UI.alertBox('Faltou uma das chaves', 'Cole o Client ID e o Client Secret (os dois ficam em Passaporte → Gerenciar credenciais).'); return again(); }
+    const t = UI.toast('Conferindo na Pluggy…', 'info', 120000); const bad = [];
+    try { await withOwn({ action: 'check' }, o);
+      for (const id of want) { try { const r = await withOwn({ action: 'check', itemId: id }, o); o.items.push({ id, label: null, institution: r.item.institution, business: !!r.item.business, addedAt: new Date().toISOString() }); } catch (e) { bad.push(id.slice(0, 8) + '…'); } }
+    } catch (e) { t.remove(); await UI.alertBox('A Pluggy não aceitou as chaves', e.message); return again(); }
     t.remove();
-    MF.app.mutate('Bancos: Meu Pluggy conectado', st => { st.bank = { ...(st.bank || {}), enabled: true, own: { ...o, connectedAt: new Date().toISOString() } }; }, { volatile: true });
-    if (await UI.confirmBox('✓ Meu Pluggy conectado. Agora adicione as conexões (um banco por vez): copie o ID de cada conexão em "Acesso via API" e cole na próxima tela.', { ok: 'Adicionar banco' })) return addWizard();
+    const prev = (own() || {}).items || []; for (const x of prev) if (!o.items.some(y => y.id === x.id)) o.items.push(x);
+    MF.app.mutate('Bancos: Meu Pluggy conectado', st => { st.bank = { ...(st.bank || {}), enabled: true, own: { ...o, connectedAt: new Date().toISOString() } }; st.bank.itemMeta = { ...(st.bank.itemMeta || {}) }; for (const x of o.items) st.bank.itemMeta[x.id] = { institution: x.institution, business: x.business, addedAt: x.addedAt }; }, { volatile: true });
+    const names = o.items.map(x => x.institution).join(', ');
+    if (bad.length) await UI.alertBox('Algumas conexões não foram aceitas', `Estas não foram encontradas: ${bad.join(', ')}. No Meu Pluggy, confira se estão marcadas em "Conexões na API" e adicione depois em "Bancos conectados" → "Adicionar banco".`);
+    if (!o.items.length) { if (await UI.confirmBox('✓ Chaves conferidas. Agora falta colar o itemId de pelo menos um banco.', { ok: 'Adicionar banco' })) return addWizard(); return; }
+    if (await UI.confirmBox(`✓ Meu Pluggy conectado: ${names}. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' })) await syncNow(true);
   }
   async function disconnectOwn() {
     if (!(await UI.confirmBox('Desconectar o Meu Pluggy desta Lobeira? As chaves e a lista de conexões saem do seu cofre; os dados já trazidos continuam. (Para revogar de vez, gere um novo secret no Meu Pluggy.)', { ok: 'Desconectar', danger: true }))) return;
@@ -5405,21 +5430,36 @@ MF.bank = (() => {
     const s = S(); const L = { ...(cfg().links || {}) }, IL = { ...(cfg().invLinks || {}) }, LL = { ...(cfg().loanLinks || {}) };
     const accs = allAccounts(d).filter(a => !onlyNew || !L[a.id]), invs = allInvest(d).filter(v => !onlyNew || !IL[v.id]), loans = allLoans(d).filter(l => !onlyNew || !LL[l.id]);
     if (!accs.length && !invs.length && !loans.length) return true;
-    const sel = {}, used = new Set(), row = (id, text, opts, val, why) => { sel[id] = val; if (val && val !== 'ignore') used.add(val); return h('label', { class: 'fld' }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts }), why ? h('small', { class: 'muted' }, why) : null); };
+    const sel = {}, used = new Set(), row = (id, text, opts, val, why, warn) => { sel[id] = val; if (val && val !== 'ignore') used.add(val); return h('label', { class: 'fld' + (warn ? ' fld-warn' : '') }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts }), why ? h('small', { class: warn ? 'warn-t' : 'muted' }, why) : null); };
+    // Vínculos salvos antes (versões antigas adivinhavam pior): destino que não existe mais, ou o MESMO destino para
+    // vários itens do banco, é refeito. Fica com o destino o item que a sugestão atual também escolheria; os outros ganham sugestão nova.
+    const exists = v => !v || v === 'ignore' || v === 'new' || (v.startsWith('card:') ? s.cards.some(c => 'card:' + c.id === v) : v.startsWith('account:') ? s.accounts.some(c => 'account:' + c.id === v) : v.startsWith('inv:') ? s.investments.some(c => 'inv:' + c.id === v) : v.startsWith('debt:') ? s.debts.some(c => 'debt:' + c.id === v) : true);
+    const plan = (list, saved, fresh) => {
+      const cnt = {}; for (const x of list) { const v = saved[x.id]; if (v && v !== 'ignore' && exists(v)) cnt[v] = (cnt[v] || 0) + 1; }
+      const out = {}, taken = new Set(Object.keys(cnt).filter(v => cnt[v] === 1));
+      for (const x of list) { const v = saved[x.id]; if (v && exists(v) && (v === 'ignore' || cnt[v] === 1)) out[x.id] = { v }; }
+      const confl = list.filter(x => saved[x.id] && saved[x.id] !== 'ignore' && cnt[saved[x.id]] > 1);
+      for (const x of confl) { const v = saved[x.id]; if (!taken.has(v) && fresh(x, new Set()) === v) { taken.add(v); out[x.id] = { v }; } } // o "dono" natural fica
+      for (const x of list) if (!out[x.id]) { const g = fresh(x, taken); if (g && g !== 'ignore') taken.add(g); out[x.id] = { v: g, fixed: !!saved[x.id] }; }
+      return out;
+    };
+    const accPlan = plan(accs, L, (a, u) => guess(a, s, u)), invPlan = plan(invs, IL, (v, u) => guessInv(v, s, u).sel);
+    const fixedWhy = '⚠ estava no mesmo destino de outro item (ou num item que não existe mais) — confira esta sugestão nova';
     const body = h('div', null,
       h('p', null, 'Escolha onde cada item dos bancos entra no app. O que ficar como "Ignorar" não é usado. Dá para mudar depois em Configurações → Bancos → Vincular de novo.'),
       accs.length ? h('h4', null, 'Contas e cartões') : null,
       ...accs.map(a => a.type === 'CREDIT'
-        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name])], L[a.id] || guess(a, s, used))
-        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova'], ...s.accounts.map(c => ['account:' + c.id, `Conta: ${c.name} (${U.brl(c.balance)})`])], L[a.id] || guess(a, s, used))),
+        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name + (c.holder === 'pj' ? ' (empresa)' : '')])], accPlan[a.id].v, accPlan[a.id].fixed ? fixedWhy : '', accPlan[a.id].fixed)
+        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova'], ...s.accounts.map(c => ['account:' + c.id, `Conta: ${c.name}${c.holder === 'pj' ? ' (empresa)' : ''} (${U.brl(c.balance)})`])], accPlan[a.id].v, accPlan[a.id].fixed ? fixedWhy : '', accPlan[a.id].fixed)),
       invs.length ? h('h4', null, 'Investimentos') : null,
-      ...invs.map(v => { const g = IL[v.id] ? { sel: IL[v.id], why: '' } : guessInv(v, s, used); return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'}${v.code && v.code !== v.name ? ' (' + v.code + ')' : ''} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, `${x.name}${x.ticker ? ' (' + x.ticker + ')' : ''} — ${U.brl(invValue(x))}`])], g.sel, g.why); }),
+      ...invs.map(v => { const p = invPlan[v.id], g = p.fixed ? { sel: p.v, why: fixedWhy, warn: true } : IL[v.id] && p.v === IL[v.id] ? { sel: p.v, why: '' } : { ...guessInv(v, s, new Set()), sel: p.v }; return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'}${v.code && v.code !== v.name ? ' (' + v.code + ')' : ''} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, `${x.name}${x.ticker ? ' (' + x.ticker + ')' : ''} — ${U.brl(invValue(x))}`])], g.sel, g.why, g.warn); }),
       loans.length ? h('h4', null, 'Empréstimos') : null,
       ...loans.map(l => { const g = LL[l.id] ? { sel: LL[l.id], why: '' } : guessLoan(l, s); return row('loan:' + l.id, `${l.institution} · ${l.product || 'Empréstimo'}${l.contractLast4 ? ' ••' + l.contractLast4 : ''} — saldo ${U.brl(l.outstanding)}${l.total ? ` · ${l.paid || 0}/${l.total} parcelas` : ' · sem parcelas'}`, [['ignore', 'Ignorar'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], g.sel, g.why); }));
     const ok = await UI.modal('Vincular bancos ao app', body, [{ label: 'Cancelar', value: false }, { label: 'Salvar vínculos', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return false;
     const dest = Object.values(sel).filter(v => v && v !== 'ignore' && v !== 'new'), twice = dest.filter((v, i) => dest.indexOf(v) !== i);
-    if (twice.length && !(await UI.confirmBox(`${twice.length} destino(s) do app foram escolhidos para mais de um item do banco. Cada busca vai sobrescrever o valor de um com o do outro. Salvar mesmo assim?`, { ok: 'Salvar mesmo assim' }))) return link(d, onlyNew);
+    if (twice.length) { const names = [...new Set(twice)].map(v => { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : s.debts).find(y => y.id === id); return x ? x.name : v; });
+      if (!(await UI.confirmBox(`Estes itens do app foram escolhidos para mais de um item do banco: ${names.join(', ')}. A cada busca, um sobrescreveria o valor do outro. Volte e escolha "Criar … novo" ou "Ignorar" para um deles.`, { ok: 'Salvar mesmo assim', cancel: 'Voltar e corrigir' }))) return link(d, onlyNew); }
     MF.app.mutate('Bancos: vínculos salvos', st => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
@@ -5442,14 +5482,16 @@ MF.bank = (() => {
     MF.app.mutate('Bancos: saldos e valores atualizados', st => {
       for (const a of allAccounts(d)) {
         const v = L[a.id] || ''; const when = (a.updatedAt || d.fetchedAt || '').slice(0, 10) || today();
+        if (v.startsWith('account:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesma conta do app para 2+ contas do banco: não sobrescreve um saldo com o outro
         if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { x.balance = a.balance; x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
+        if (v.startsWith('card:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesmo cartão do app para 2+ cartões do banco: não mistura faturas (a Saúde dos dados avisa)
         if (v.startsWith('card:')) { const cardId = v.slice(5);
           for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today()) || b.dueDate < U.addDays(today(), -40)) continue; /* só a fatura fechada mais recente: o histórico já pago não é reescrito */ const ym = b.dueDate.slice(0, 7);
             const inv = st.cardInvoices.find(z => z.cardId === cardId && z.ym === ym);
-            if (inv) { if (inv.amount !== b.total || inv.prov !== 'banco') { Object.assign(inv, { amount: b.total, dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } }
-            else { st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym, amount: b.total, status: 'aberta', dueDate: b.dueDate, prov: 'banco' }); sum.cards++; } } }
+            if (inv) { if (inv.amount !== b.total || inv.prov !== 'banco') { Object.assign(inv, { amount: b.total, dueDate: b.dueDate, prov: 'banco', src: a.id }); sum.cards++; } }
+            else { st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym, amount: b.total, status: 'aberta', dueDate: b.dueDate, prov: 'banco', src: a.id }); sum.cards++; } } }
       }
-      for (const x of allInvest(d)) { const v = IL[x.id] || ''; if (!v.startsWith('inv:') || !U.isNum(x.balance)) continue; const i = st.investments.find(z => z.id === v.slice(4)); if (i) { i.value = x.balance; if (i.ticker && U.isNum(x.quantity)) { i.qty = x.quantity; if (x.quantity > 0) i.price = U.r2(x.balance / x.quantity); } i.priceDate = (x.date || today()); i.priceSource = 'banco'; i.prov = 'banco'; sum.invest++; } }
+      for (const x of allInvest(d)) { const v = IL[x.id] || ''; if (!v.startsWith('inv:') || !U.isNum(x.balance) || Object.values(IL).filter(y => y === v).length > 1) continue; const i = st.investments.find(z => z.id === v.slice(4)); if (i) { i.value = x.balance; if (i.ticker && U.isNum(x.quantity)) { i.qty = x.quantity; if (x.quantity > 0) i.price = U.r2(x.balance / x.quantity); } i.priceDate = (x.date || today()); i.priceSource = 'banco'; i.prov = 'banco'; sum.invest++; } }
       for (const l of allLoans(d)) { const v = LL[l.id] || ''; if (!v.startsWith('debt:')) continue; const x = st.debts.find(z => z.id === v.slice(5)); if (!x) continue;
         if (U.isNum(l.outstanding)) { x.balance = l.outstanding; x.balanceDate = today(); }
         if (Number.isInteger(l.total) && Number.isInteger(l.paid) && l.total >= l.paid) x.remaining = l.total - l.paid;
@@ -5570,10 +5612,10 @@ MF.bank = (() => {
     const step = (n, title, ...kids) => h('li', { class: 'wiz-step' }, h('b', null, title), ...kids);
     const body = h('div', null,
       h('ol', { class: 'wiz' },
-        step(1, 'Abra o Meu Pluggy', h('p', null, 'Entre com a mesma conta que você já usa no Meu Pluggy.'), h('a', { class: 'btn sm', href: 'https://meu.pluggy.ai', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
-        step(2, 'Conecte o banco lá', h('p', null, 'Escolha "conectar" uma nova conta, procure o banco e autorize no aplicativo do banco (é o Open Finance oficial: você confirma no banco o que pode ser compartilhado). Para a empresa, escolha a versão "Empresas"/"PJ" do banco, se aparecer.')),
-        step(3, 'Libere a conexão para a Lobeira', h('p', null, 'Ainda no Meu Pluggy, abra "Acesso via API", marque a conexão nova e copie o ID dela (um código no formato 8-4-4-4-12).')),
-        step(4, 'Cole o ID aqui', h('label', { class: 'fld' }, h('span', null, 'ID da conexão'), idIn, hint), h('label', { class: 'fld' }, h('span', null, 'Nome para mostrar (opcional)'), nameIn))),
+        step(1, 'Abra o Meu Pluggy', h('p', null, 'Toque em "Abrir minha Carteira" e entre com a sua conta.'), h('a', { class: 'btn sm', href: PASSPORT, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
+        step(2, 'Conecte o banco lá', h('p', null, 'Na aba "Carteira", toque em "+ Adicionar conexão", escolha o banco e autorize no aplicativo do banco (Open Finance oficial).')),
+        step(3, 'Libere a conexão para a Lobeira', h('p', null, 'Aba "Passaporte" → role até o fim → "Gerenciar credenciais". Em "Conexões na API", marque o banco novo (conexões novas não entram sozinhas) e toque em "Copiar" ao lado do itemId dele.')),
+        step(4, 'Cole o ID aqui', h('label', { class: 'fld' }, h('span', null, 'ID da conexão (itemId)'), h('div', { class: 'paste-row' }, idIn, pasteBtn(idIn)), hint), h('label', { class: 'fld' }, h('span', null, 'Nome para mostrar (opcional)'), nameIn))),
       h('p', { class: 'muted' }, 'O ID não é senha: ele só identifica a conexão. A Lobeira nunca vê a senha do banco.'));
     const ok = await UI.modal('Adicionar banco', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e adicionar', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return;
@@ -5768,6 +5810,10 @@ MF.checks = (() => {
 
     if (readOnly(s)) add({ id: 'device', key: fp(s.meta.movedToServerAt), level: 'alta', title: 'Este aparelho está desatualizado', text: 'Seus outros aparelhos já sincronizam pelo servidor. Enquanto este não passar para o servidor, ele fica só para leitura (para não criar dados conflitantes).', fix: ['Passar para o servidor', () => MF.app.go('config')], noOk: true });
 
+    { const b = s.bank || {}, names = []; // o mesmo item do app recebendo dados de 2+ itens do banco (vínculos antigos)
+      for (const map of [b.links || {}, b.invLinks || {}]) { const c = {}; for (const v of Object.values(map)) if (v && v !== 'ignore') c[v] = (c[v] || 0) + 1;
+        for (const [v, n] of Object.entries(c)) if (n > 1) { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : []).find(y => y.id === id); names.push(x ? x.name : v); } }
+      if (names.length) add({ id: 'links-dup', key: fp(...names), level: 'alta', title: `${names.length} item(ns) do app recebem dados de mais de um item do banco`, text: `${names.join(', ')}. Um sobrescreveria o outro — por isso o app parou de atualizar esses itens até você corrigir. Abra os vínculos: o app já sugere o destino certo para cada um.`, fix: ['Vincular de novo', () => MF.bank.link()], noOk: true }); }
     const dups = MF.dups ? MF.dups.scan(s) : [];
     if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()] });
 

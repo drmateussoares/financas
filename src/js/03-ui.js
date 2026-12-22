@@ -104,7 +104,7 @@ MF.ui = (() => {
       setTimeout(() => { const b = ov.querySelector('.choice'); if (b) b.focus(); }, 30);
     });
   }
-  const confirmBox = (text, opts = {}) => modal(opts.title || 'Confirmar', h('p', null, text), [{ label: 'Cancelar', value: false }, { label: opts.ok || 'Confirmar', value: true, cls: opts.danger ? 'danger' : 'primary' }]);
+  const confirmBox = (text, opts = {}) => modal(opts.title || 'Confirmar', h('p', null, text), [{ label: opts.cancel || 'Cancelar', value: false }, { label: opts.ok || 'Confirmar', value: true, cls: opts.danger ? 'danger' : 'primary' }]);
   const alertBox = (title, body) => modal(title, typeof body === 'string' ? h('p', null, body) : body, [{ label: 'Entendi', value: true, cls: 'primary' }]);
   function askPassword(title, text) {
     const inp = h('input', { type: 'password', autocomplete: 'current-password', class: 'inp' });
