@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.26.0 + servidor 0.5.2 — aguardando aprovação
+## v1.26.0 + servidor 0.5.2 — 2026-12-22
 - **Conferência leva ao lugar exato**: na Saúde dos dados, o quadrado inteiro virou botão e cada ponto lista os itens envolvidos (fatura, investimento, conta, lançamento…). Tocar num item abre a tela certa (inclusive aba e mês), rola até a linha, destaca o campo a corrigir e mostra uma barra com o que fazer e "Voltar à Conferência" (volta ao mesmo ponto). O mesmo vale para "Pendências e divergências". No Painel, "pontos para conferir" e "dados pendentes" abrem já no quadro correspondente.
 - Corrigido: atualizar à mão o valor de um investimento ou o saldo de uma conta agora grava a data; antes o aviso "sem data" continuava mesmo depois de atualizado.
 - **Bancos: motivo certo quando um banco para de chegar.** Antes, qualquer recusa num banco aparecia como "Credenciais da Pluggy recusadas", mesmo com as chaves funcionando. Agora o servidor separa: chaves recusadas no login da Pluggy (gerar novo secret) × banco não liberado para as chaves ("Conexões na API" desmarcada ou banco reconectado com código novo) × banco não encontrado × indisponível. A Saúde dos dados mostra o passo a passo de cada caso.
