@@ -5,7 +5,7 @@
 - Cada conta PJ ganha o botão **Importar extrato** (na tabela de contas e em Patrimônio → Empresa). A Saúde dos dados lembra quando uma conta da empresa está sem extrato no mês.
 - **Extrato em planilha (CSV/Excel)**: novo leitor genérico (Mercado Pago, PagBank e outros) — acha o cabeçalho mesmo depois de um bloco de saldos, aceita `;` ou `,`, números `1.234,56` ou `1,234.56`, datas `dd/mm/aaaa`, `dd-mm-aaaa`, `aaaa-mm-dd` e datas do Excel, coluna única de valor ou Crédito/Débito, e usa o identificador da transação para não duplicar. Planilhas sem data/valor são recusadas (nada é inventado).
 - Repetidos: títulos do Tesouro com **vencimentos diferentes** (ex.: IPCA+ 2035 × 2045) não são mais sugeridos como repetidos (antes era a v1.23.1, não publicada).
-- Testes: `tests/e2e-pj.test.js` (18) com extrato fictício no formato do Mercado Pago; `e2e-dups` +1.
+- Testes: `tests/e2e-pj.test.js` (15) com extrato fictício no formato do Mercado Pago; `e2e-dups` +1.
 
 ## v1.23.0 — publicado em 21/12/2026
 - **Vínculos repetidos corrigidos**: vínculos salvos por versões antigas que mandavam dois itens do banco para o mesmo item do app (ex.: cartões LATAM e XP gravados no cartão Azul) agora são refeitos ao abrir "Vincular de novo": fica com o destino quem de fato combina, e os outros ganham sugestão nova, marcada em amarelo para conferir. O aviso ao salvar diz quais itens estão repetidos e oferece "Voltar e corrigir".
