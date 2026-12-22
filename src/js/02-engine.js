@@ -553,30 +553,31 @@ MF.engine = (() => {
     return out;
   }
   function missing(s) {
-    const L = []; const add = (area, text, nav) => L.push({ area, text, nav });
-    for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav);
+    const L = []; const add = (area, text, nav, to) => L.push({ area, text, nav, ...(to ? { to } : {}) }); // to: linha, coluna e aba para abrir no lugar certo
+    const at = (x, cell, ui) => ({ ids: [x.id], cell, ...(ui ? { ui } : {}) });
+    for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav, at(b, b.key, { transactions: { despTab: 'lanc', txMonth: b.value.slice(0, 7) }, expenses: { despTab: 'fixas' }, extraIncomes: { rendasTab: 'extras' }, medEntries: { rendasTab: 'medicina' }, payslips: { rendasTab: 'holerite' } }[b.col]));
     for (const d of s.debts) {
       // Com taxa + parcelas restantes o app calcula saldo, juros e antecipações sozinho: extrato mensal não é exigido.
       const hasRate = U.isNum(d.rateMonthlyPct) || U.isNum(d.rateAnnualPct) || U.isNum(d.cetMonthlyPct) || U.isNum(d.cetAnnualPct);
-      if (!hasRate) add('Dívidas', `${d.name}: taxa de juros não informada (um extrato ou o contrato resolve)`, 'dividas');
-      if (!hasRate && !U.isNum(d.balance) && !U.isNum(d.payoffQuote) && !d.thirdParty) add('Dívidas', `${d.name}: sem taxa nem saldo devedor — não dá para calcular quitação`, 'dividas');
-      if (d.endEstimated) add('Dívidas', `${d.name}: data final estimada — confirmar`, 'dividas');
+      if (!hasRate) add('Dívidas', `${d.name}: taxa de juros não informada (um extrato ou o contrato resolve)`, 'dividas', at(d, 'rateMonthlyPct'));
+      if (!hasRate && !U.isNum(d.balance) && !U.isNum(d.payoffQuote) && !d.thirdParty) add('Dívidas', `${d.name}: sem taxa nem saldo devedor — não dá para calcular quitação`, 'dividas', at(d, 'rateMonthlyPct'));
+      if (d.endEstimated) add('Dívidas', `${d.name}: data final estimada — confirmar`, 'dividas', at(d, 'remaining'));
     }
-    for (const c of s.cards) { if (!c.dueDay) add('Cartões', `${c.name}: dia de vencimento não informado`, 'cartoes'); if (!c.closingDay) add('Cartões', `${c.name}: dia de fechamento não informado`, 'cartoes'); const r = cardReconcile(s, c); if (r.diff !== null && Math.abs(r.diff) > 1) add('Cartões', `${c.name}: limite utilizado (${U.brl(r.used)}) difere dos compromissos registrados (${U.brl(r.combined)}) em ${U.brl(r.diff)} — conciliar fatura`, 'cartoes'); }
-    for (const i of s.investments) if (i.cls !== 'proventos' && i.qty && !U.isNum(i.avgPrice) && !U.isNum(i.invested)) add('Investimentos', `${i.ticker || i.name}: preço médio não informado`, 'investimentos');
-    if (Object.values(s.allocTargets).every(v => !U.isNum(v))) add('Investimentos', 'Metas de alocação por classe não definidas', 'investimentos');
-    for (const c of s.crypto) { if (!U.isNum(c.avgPriceBRL)) add('Cripto', `${c.symbol}: preço médio de aquisição não informado`, 'cripto'); if (!U.isNum(c.priceBRL)) add('Cripto', `${c.symbol}: cotação em reais não disponível (atualize as cotações)`, 'cripto'); }
-    for (const o of s.cryptoOps) if (!o.date) add('Cripto', `Operação "${o.note || o.symbol}" sem data — necessária para apuração mensal`, 'cripto');
-    if (!U.isNum(s.funpresp.balance)) add('Funpresp', 'Saldo individual da Funpresp-Jud não confirmado por extrato', 'rendas');
-    if (s.funpresp.startYM && !U.isNum(s.funpresp.specialBenefit)) add('Funpresp', 'Valor do Benefício Especial não informado', 'rendas');
-    for (const c of s.consortia) { if (!U.isNum(c.adminFeePct)) add('Consórcios', `${c.name}: taxa de administração não informada`, 'dividas'); if (!c.adjIndex) add('Consórcios', `${c.name}: índice de reajuste não informado`, 'dividas'); }
-    for (const a of s.assets) if (!U.isNum(a.value)) add('Patrimônio', `${a.name}: valor de mercado não informado`, 'patrimonio');
+    for (const c of s.cards) { if (!c.dueDay) add('Cartões', `${c.name}: dia de vencimento não informado`, 'cartoes', at(c, 'dueDay')); if (!c.closingDay) add('Cartões', `${c.name}: dia de fechamento não informado`, 'cartoes', at(c, 'closingDay')); const r = cardReconcile(s, c); if (r.diff !== null && Math.abs(r.diff) > 1) add('Cartões', `${c.name}: limite utilizado (${U.brl(r.used)}) difere dos compromissos registrados (${U.brl(r.combined)}) em ${U.brl(r.diff)} — conciliar fatura`, 'cartoes', at(c, 'used')); }
+    for (const i of s.investments) if (i.cls !== 'proventos' && i.qty && !U.isNum(i.avgPrice) && !U.isNum(i.invested)) add('Investimentos', `${i.ticker || i.name}: preço médio não informado`, 'investimentos', at(i, 'avgPrice'));
+    if (Object.values(s.allocTargets).every(v => !U.isNum(v))) add('Investimentos', 'Metas de alocação por classe não definidas', 'investimentos', { anchor: 'alocacao' });
+    for (const c of s.crypto) { if (!U.isNum(c.avgPriceBRL)) add('Cripto', `${c.symbol}: preço médio de aquisição não informado`, 'cripto', at(c, 'avgPriceBRL')); if (!U.isNum(c.priceBRL)) add('Cripto', `${c.symbol}: cotação em reais não disponível (atualize as cotações)`, 'cripto', at(c, 'priceBRL')); }
+    for (const o of s.cryptoOps) if (!o.date) add('Cripto', `Operação "${o.note || o.symbol}" sem data — necessária para apuração mensal`, 'cripto', at(o, 'date'));
+    if (!U.isNum(s.funpresp.balance)) add('Funpresp', 'Saldo individual da Funpresp-Jud não confirmado por extrato', 'rendas', { ui: { rendasTab: 'funpresp' } });
+    if (s.funpresp.startYM && !U.isNum(s.funpresp.specialBenefit)) add('Funpresp', 'Valor do Benefício Especial não informado', 'rendas', { ui: { rendasTab: 'funpresp' } });
+    for (const c of s.consortia) { if (!U.isNum(c.adminFeePct)) add('Consórcios', `${c.name}: taxa de administração não informada`, 'dividas', at(c, 'adminFeePct')); if (!c.adjIndex) add('Consórcios', `${c.name}: índice de reajuste não informado`, 'dividas', at(c, 'adjIndex')); }
+    for (const a of s.assets) if (!U.isNum(a.value)) add('Patrimônio', `${a.name}: valor de mercado não informado`, 'patrimonio', at(a, 'value'));
     const A = s.assumptions;
-    if (!U.isNum(A.inflationPct)) add('Premissas', 'Inflação anual não definida (projeções reais = nominais)', 'projecoes');
-    if (!U.isNum(A.investReturnPct)) add('Premissas', 'Rentabilidade anual dos investimentos não definida (projeção usa 0%)', 'projecoes');
-    if (!U.isNum(A.funprespReturnPct) && s.funpresp.startYM) add('Premissas', 'Rentabilidade da Funpresp não definida (projeção usa 0%)', 'projecoes');
+    if (!U.isNum(A.inflationPct)) add('Premissas', 'Inflação anual não definida (projeções reais = nominais)', 'projecoes', { anchor: 'premissas' });
+    if (!U.isNum(A.investReturnPct)) add('Premissas', 'Rentabilidade anual dos investimentos não definida (projeção usa 0%)', 'projecoes', { anchor: 'premissas' });
+    if (!U.isNum(A.funprespReturnPct) && s.funpresp.startYM) add('Premissas', 'Rentabilidade da Funpresp não definida (projeção usa 0%)', 'projecoes', { anchor: 'premissas' });
     const lastMed = Object.keys(medMonthly(s, 'gross', ['recebido', 'previsto'])).sort().pop();
-    if (!lastMed || lastMed < U.addM(U.ymNow(), -1)) add('Medicina', 'Receitas médicas efetivamente recebidas dos últimos meses ainda não lançadas', 'rendas');
+    if (!lastMed || lastMed < U.addM(U.ymNow(), -1)) add('Medicina', 'Receitas médicas efetivamente recebidas dos últimos meses ainda não lançadas', 'rendas', { ui: { rendasTab: 'medicina' } });
     for (const n of s.notes || []) if (n.open) add(n.area || 'Geral', n.text, n.nav);
     return L;
   }

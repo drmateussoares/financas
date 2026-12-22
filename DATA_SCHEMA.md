@@ -46,6 +46,9 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 - `transactions[].medEntryId` (opcional): o lançamento de Medicina correspondente.
 - `imports[].accountPrev` (opcional): `{ id, had, balance, balanceDate, prov }` — saldo da conta antes da importação, para desfazer.
 
+## Acréscimos da v1.26.0 (sem mudança de versão do esquema)
+- `investments[].valueDate` (opcional): data em que o valor, a cotação ou a quantidade foi atualizado à mão. `accounts[].balanceDate` passa a ser gravado também na edição manual do saldo.
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 

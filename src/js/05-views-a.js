@@ -13,7 +13,7 @@
   const GROWTH = [['inflacao', 'Inflação'], ['aluguel', 'Reajuste aluguel'], ['profissional', 'Custos profissionais'], ['nenhum', 'Sem reajuste']];
   const ui = MF.uiState = MF.uiState || { dashMonth: 0, rendasTab: 'holerite', despTab: 'fixas', txMonth: null, liqDays: 60, psSel: null, calMonth: null };
   const partner = () => S().profile.partnerName || 'Parceiro(a)';
-  const editRow = (arr, desc) => (row, key, val) => M(desc + ': ' + key, s => { const r = s[arr].find(x => x.id === row.id); if (r) r[key] = val; });
+  const editRow = (arr, desc) => (row, key, val) => M(desc + ': ' + key, s => { const r = s[arr].find(x => x.id === row.id); if (!r) return; r[key] = val; if (arr === 'accounts' && key === 'balance') r.balanceDate = U.today(); });
   const delRow = (arr, desc) => async row => { if (await UI.confirmBox(`Excluir "${row.name || row.desc || row.ticker || 'item'}"?`, { danger: true, ok: 'Excluir' })) M(desc + ' excluído', s => { s[arr] = s[arr].filter(x => x.id !== row.id); }); };
   MF.viewHelpers = { catOpts, cardOpts, catName, catColor, SCOPE, editRow, delRow, partner };
 
@@ -127,8 +127,8 @@
     const picker = h('div', { class: 'month-pick' }, btn('◀', () => setOff(ui.dashMonth - 1), 'sm ghost'), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), btn('▶', () => setOff(ui.dashMonth + 1), 'sm ghost'),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
     root.appendChild(h('div', { class: 'row-between' }, picker,
-      h('div', { class: 'btns' }, (() => { const c = MF.checks.run(s); const hi = c.filter(f => f.level === 'alta').length; return c.length ? h('button', { type: 'button', class: 'pill ' + (hi ? 'bad' : 'warn'), on: { click: () => MF.app.go('conferencia') } }, icon('check', 16), `${c.length} ponto(s) para conferir`) : null; })(),
-        miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.go('conferencia') } }, icon('alert', 16), `${miss.length} dados pendentes`) : null)));
+      h('div', { class: 'btns' }, (() => { const c = MF.checks.run(s); const hi = c.filter(f => f.level === 'alta').length; return c.length ? h('button', { type: 'button', class: 'pill ' + (hi ? 'bad' : 'warn'), on: { click: () => MF.app.goTo('conferencia', { anchor: 'saude' }) } }, icon('check', 16), `${c.length} ponto(s) para conferir`) : null; })(),
+        miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.goTo('conferencia', { anchor: 'pendencias' }) } }, icon('alert', 16), `${miss.length} dados pendentes`) : null)));
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),

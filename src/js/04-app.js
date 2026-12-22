@@ -395,7 +395,30 @@ MF.app = (() => {
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) ov.remove(); } } }, d); document.body.appendChild(ov);
   }
-  function go(r) { route = r; window.scrollTo(0, 0); render(); const m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); }
+  /* Ir ao item exato: a Conferência abre a tela, rola até a linha, destaca o campo e mostra a barra "Voltar à Conferência". */
+  let target = null;
+  /** o: { ids: [linhas], cell: 'coluna', anchor: 'quadro', ui: { aba… }, label, hint, back: seletor na Conferência } */
+  function goTo(r, o = {}) {
+    Object.assign(MF.uiState, o.ui || {}); go(r); target = { ...o, route: r }; markTarget(true);
+  }
+  const esc = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&');
+  function markTarget(scroll) {
+    const t = target, main = document.getElementById('main'); if (!t || !main || t.route !== route) return;
+    const rows = (t.ids || []).map(id => main.querySelector(`tr[data-row="${esc(id)}"]`)).filter(Boolean);
+    let el = null;
+    for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && tr.querySelector(`td[data-k="${esc(t.cell)}"]`); if (td) td.classList.add('hit-c'); el = el || td || tr; }
+    const box = el ? null : t.anchor && main.querySelector(`[data-anchor="${esc(t.anchor)}"],[data-chk="${esc(t.anchor)}"]`);
+    if (t.label) main.appendChild(h('div', { class: 'hit-bar', role: 'status' }, h('div', null, h('b', null, t.label), t.hint ? h('small', null, t.hint) : null),
+      UI.btn('Voltar à Conferência', () => goTo('conferencia', { anchor: t.back || 'saude', fallback: 'saude' }), 'sm primary', 'undo'),
+      UI.iconBtn('x', 'Fechar', () => { target = null; main.querySelectorAll('.hit,.hit-c').forEach(e => e.classList.remove('hit', 'hit-c')); const b = main.querySelector('.hit-bar'); if (b) b.remove(); })));
+    if (!scroll) return;
+    const dest = box || (!el && t.fallback && main.querySelector(`[data-anchor="${esc(t.fallback)}"]`));
+    requestAnimationFrame(() => {
+      if (el) el.scrollIntoView({ block: 'center', inline: 'center' });
+      else if (dest) { dest.scrollIntoView({ block: 'start' }); dest.classList.add('flash'); setTimeout(() => dest.classList.remove('flash'), 1600); }
+    });
+  }
+  function go(r) { target = null; route = r; window.scrollTo(0, 0); render(); const m = document.getElementById('main'); if (m) m.focus({ preventScroll: true }); }
 
   /** Redesenha a tela atual preservando rolagem e foco (útil ao editar tabelas). */
   function render() {
@@ -411,6 +434,7 @@ MF.app = (() => {
       if (route !== 'config' && sy.enabled && sy.provider !== 'server' && !sv.token) main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
+    markTarget(false);
     window.scrollTo(0, y);
     if (fi >= 0) { const f2 = [...main.querySelectorAll('input,select,textarea,button')][fi]; if (f2 && f2.tagName !== 'BUTTON') f2.focus({ preventScroll: true }); }
   }
@@ -534,5 +558,5 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { NAV, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

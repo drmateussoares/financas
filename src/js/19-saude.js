@@ -40,7 +40,6 @@ MF.checks = (() => {
     return { inv, acc };
   }
 
-  /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
   /** O que fazer quando um banco para de chegar, conforme o motivo que a Pluggy deu. */
   function connHelp(i) {
     const B = i.institution, when = s => `${s} Depois, toque em "Buscar agora" em Configurações → Bancos.`;
@@ -49,6 +48,18 @@ MF.checks = (() => {
     if (i.status === 'LOGIN_ERROR') return when(`O banco pediu nova autorização. No Meu Pluggy → aba "Carteira", reconecte ${B} (a autorização é feita no app do banco).`);
     return when((i.error || 'O banco não respondeu.') + ' Os dados desse banco pararam de chegar. Se continuar, confira ' + B + ' no Meu Pluggy (aba "Carteira").');
   }
+  /** Onde um item mora no app: texto da linha + tela, aba, linha e coluna para abrir direto nele. */
+  function place(kind, x, o = {}) {
+    const P = { investments: ['investimentos', 'value', x.name + (x.ticker && x.ticker !== x.name ? ` (${x.ticker})` : ''), () => E.invValue(x)], accounts: ['liquidez', 'balance', x.name, () => x.balance], cards: ['cartoes', 'name', x.name, () => null],
+      debts: ['dividas', 'name', x.name, () => x.payment], transactions: ['despesas', 'amount', `${U.fmtDate(x.date)} · ${x.desc}`, () => x.amount],
+      cardInvoices: ['cartoes', 'status', () => { const c = (o.s || S()).cards.find(y => y.id === x.cardId); return `Fatura ${c ? c.name : 'de cartão'} · ${x.dueDate ? 'venceu em ' + U.fmtDate(x.dueDate) : U.ymLabel(x.ym)}`; }, () => x.amount] }[kind];
+    const label = typeof P[2] === 'function' ? P[2]() : P[2], val = P[3]();
+    return { label: label + (o.other ? ' (2 parecidos)' : ''), value: U.isNum(val) ? U.brl(val) : '', route: P[0], to: { ids: [x.id, ...(o.other ? [o.other.id] : [])], cell: o.cell || P[1], label, hint: o.hint || (o.other ? 'Os dois itens parecidos estão destacados. Se forem o mesmo, volte e toque em "Conferir repetidos".' : 'Confira este item.'), ...(kind === 'transactions' ? { ui: { despTab: 'lanc', txMonth: U.ymOf(x.date) } } : {}) } };
+  }
+  const openItem = (f, it) => MF.app.goTo(it.route, { ...it.to, back: f.id });
+  /** Toque no quadrado: abre a tela que resolve (vínculos, repetidos, bancos…); quando o conserto é no próprio item, vai direto a ele. */
+  function openPoint(f) { const n = (f.items || []).length; if (n && (f.itemsFirst || !f.fix)) return openItem(f, f.items[0]); if (f.fix) f.fix[1](); }
+  /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
   function run(s = S()) {
     if (!s) return [];
     const out = [], ok = (s.meta && s.meta.checksOk) || {};
@@ -57,27 +68,27 @@ MF.checks = (() => {
 
     if (readOnly(s)) add({ id: 'device', key: fp(s.meta.movedToServerAt), level: 'alta', title: 'Este aparelho está desatualizado', text: 'Seus outros aparelhos já sincronizam pelo servidor. Enquanto este não passar para o servidor, ele fica só para leitura (para não criar dados conflitantes).', fix: ['Passar para o servidor', () => MF.app.go('config')], noOk: true });
 
-    { const b = s.bank || {}, names = []; // o mesmo item do app recebendo dados de 2+ itens do banco (vínculos antigos)
+    { const b = s.bank || {}, names = [], dupT = []; // o mesmo item do app recebendo dados de 2+ itens do banco (vínculos antigos)
       for (const map of [b.links || {}, b.invLinks || {}]) { const c = {}; for (const v of Object.values(map)) if (v && v !== 'ignore') c[v] = (c[v] || 0) + 1;
-        for (const [v, n] of Object.entries(c)) if (n > 1) { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : []).find(y => y.id === id); names.push(x ? x.name : v); } }
-      if (names.length) add({ id: 'links-dup', key: fp(...names), level: 'alta', title: `${names.length} item(ns) do app recebem dados de mais de um item do banco`, text: `${names.join(', ')}. Um sobrescreveria o outro — por isso o app parou de atualizar esses itens até você corrigir. Abra os vínculos: o app já sugere o destino certo para cada um.`, fix: ['Vincular de novo', () => MF.bank.link()], noOk: true }); }
+        for (const [v, n] of Object.entries(c)) if (n > 1) { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : []).find(y => y.id === id); names.push(x ? x.name : v); const pl = { card: 'cards', account: 'accounts', inv: 'investments' }[k]; if (x && pl) dupT.push(place(pl, x)); } }
+      if (names.length) add({ id: 'links-dup', key: fp(...names), level: 'alta', title: `${names.length} item(ns) do app recebem dados de mais de um item do banco`, text: `${names.join(', ')}. Um sobrescreveria o outro — por isso o app parou de atualizar esses itens até você corrigir. Abra os vínculos: o app já sugere o destino certo para cada um.`, fix: ['Vincular de novo', () => MF.bank.link()], noOk: true, items: dupT }); }
     const dups = MF.dups ? MF.dups.scan(s) : [];
-    if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()] });
+    if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()], items: dups.map(d => place(d.kind, d.keep, { other: d.drop })) });
 
     if (bankOn) for (const r of bankRecon(s)) if (r.loose.length) add({ id: 'bank-loose:' + r.institution, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: `${r.institution} informa ${r.loose.length} item(ns) que não estão no app`, text: `${r.loose.slice(0, 4).map(e => `${e.name} (${U.brl(e.value)})`).join(', ')}${r.loose.length > 4 ? '…' : ''}. Se você ainda tem isso, ligue ao item certo do app (ou crie um novo); se já vendeu/encerrou, marque "Está certo assim".`, fix: ['Vincular', () => MF.bank.link()] });
 
-    if (bankOn) { const m = manualItems(s), old = [...m.inv.map(i => ({ n: i.name, d: i.priceDate || i.valueDate || null, v: E.invValue(i) })), ...m.acc.map(a => ({ n: a.name, d: a.balanceDate || null, v: a.balance }))].filter(x => x.d === null || ageDays(x.d) > 30);
-      if (old.length) add({ id: 'manual', key: fp(...old.map(x => x.n + ':' + x.v)), level: 'media', title: `${old.length} valor(es) digitado(s) que nenhum banco atualiza`, text: `${old.slice(0, 5).map(x => `${x.n} (${x.d ? 'há ' + ageDays(x.d) + ' dias' : 'sem data'})`).join(', ')}${old.length > 5 ? '…' : ''}. Alguns títulos (ex.: um segundo Tesouro do mesmo tipo) não vêm pelo Open Finance: atualize o valor de vez em quando.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] }); }
+    if (bankOn) { const m = manualItems(s), old = [...m.inv.map(i => ({ n: i.name, d: [i.priceDate, i.valueDate].filter(Boolean).map(String).sort().pop() || null, v: E.invValue(i), to: place('investments', i, { cell: U.isNum(i.qty) && U.isNum(i.price) ? 'price' : 'value', hint: 'Digite aqui o valor de hoje, como aparece no banco ou na corretora.' }) })), ...m.acc.map(a => ({ n: a.name, d: a.balanceDate || null, v: a.balance, to: place('accounts', a, { hint: 'Digite aqui o saldo de hoje, como aparece no banco.' }) }))].filter(x => x.d === null || ageDays(x.d) > 30);
+      if (old.length) add({ id: 'manual', key: fp(...old.map(x => x.n + ':' + x.v)), level: 'media', title: `${old.length} valor(es) digitado(s) que nenhum banco atualiza`, text: 'Alguns itens (ex.: um segundo Tesouro do mesmo tipo) não vêm pelo Open Finance: toque em cada um e digite o valor atual.', fix: null, items: old.map(x => ({ ...x.to, label: `${x.to.label} — ${x.d ? 'há ' + ageDays(x.d) + ' dias' : 'sem data'}` })) }); }
 
     const noAvg = s.investments.filter(i => i.ticker && U.isNum(i.qty) && i.qty > 0 && !(U.isNum(i.avgPrice) && i.avgPrice > 0));
-    if (noAvg.length) add({ id: 'avg', key: fp(...noAvg.map(i => i.id)), level: 'media', title: `${noAvg.length} ação(ões)/fundo(s) sem preço médio`, text: `${noAvg.map(i => i.ticker).join(', ')}: sem o preço médio o app não calcula seu ganho ou perda. Ele aparece na sua corretora (tela do ativo → "Preço médio").`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
+    if (noAvg.length) add({ id: 'avg', key: fp(...noAvg.map(i => i.id)), level: 'media', title: `${noAvg.length} ação(ões)/fundo(s) sem preço médio`, text: `${noAvg.map(i => i.ticker).join(', ')}: sem o preço médio o app não calcula seu ganho ou perda. Ele aparece na sua corretora (tela do ativo → "Preço médio").`, fix: null, items: noAvg.map(i => place('investments', i, { cell: 'avgPrice', hint: 'Digite aqui o preço médio que aparece na corretora.' })) });
 
     const qtyOff = s.investments.filter(i => i.ticker && U.isNum(i.qty) && U.isNum(i.price) && U.isNum(i.value) && i.value > 0 && Math.abs(i.qty * i.price - i.value) / i.value > 0.03);
-    if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: ['Abrir Investimentos', () => MF.app.go('investimentos')] });
+    if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: null, items: qtyOff.map(i => place('investments', i, { cell: 'qty', hint: 'Confira a quantidade com a da corretora.' })) });
 
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
     const inv = MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [];
-    if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()] });
+    if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()], items: inv.map(v => place('cardInvoices', v, { s, hint: 'Se já foi paga, mude a Situação para "Paga".' })), itemsFirst: true });
 
     for (const i of ((s.bank || {}).lastItems || [])) {
       const left = i.consentExpiresAt ? Math.ceil((new Date(i.consentExpiresAt) - Date.now()) / DAY) : null;
@@ -86,7 +97,7 @@ MF.checks = (() => {
     }
 
     const loans = ((s.bank || {}).lastItems || []).flatMap(i => (i.entries || []).filter(e => e.kind === 'loan' && e.noInstallments && U.isNum(e.value) && e.value > 0).map(e => ({ ...e, institution: i.institution })));
-    if (loans.length) add({ id: 'overdraft', key: fp(...loans.map(e => e.id + ':' + U.r2(e.value))), level: 'media', title: `Uso de limite/cheque especial: ${U.brl(U.sum(loans, e => e.value))}`, text: `${loans.map(e => `${e.institution} — ${e.name}`).join(', ')}. Não é uma dívida com parcelas, mas costuma ter juros altos: vale cobrir o quanto antes.`, fix: null });
+    if (loans.length) add({ id: 'overdraft', key: fp(...loans.map(e => e.id + ':' + U.r2(e.value))), level: 'media', title: `Uso de limite/cheque especial: ${U.brl(U.sum(loans, e => e.value))}`, text: `${loans.map(e => `${e.institution} — ${e.name}`).join(', ')}. Não é uma dívida com parcelas, mas costuma ter juros altos: vale cobrir o quanto antes.`, fix: ['Abrir as contas', () => MF.app.goTo('liquidez', { anchor: 'contas', label: 'Uso de limite', hint: 'Confira o saldo das contas para cobrir o limite usado.' })] });
     return out.sort((a, b) => (a.level === 'alta' ? 0 : 1) - (b.level === 'alta' ? 0 : 1));
   }
 
@@ -96,17 +107,19 @@ MF.checks = (() => {
   /** Quadro da Conferência: lista com o botão que resolve e o "Está certo assim". */
   function card(s = S()) {
     const list = run(s), dismissed = Object.keys((s.meta && s.meta.checksOk) || {}).length;
-    const body = list.length ? h('ul', { class: 'chk-list' }, list.map(f => h('li', { class: 'chk-item ' + f.level },
-      h('div', { class: 'chk-t' }, h('b', null, f.title), h('span', { class: 'chk-lv' }, f.level === 'alta' ? 'mexe nos números' : 'conferir')),
+    const body = list.length ? h('ul', { class: 'chk-list' }, list.map(f => h('li', { class: 'chk-item open ' + f.level, 'data-chk': f.id },
+      h('div', { class: 'chk-t' }, h('b', null, h('button', { type: 'button', class: 'chk-open', on: { click: () => openPoint(f) } }, f.title)), h('span', { class: 'chk-lv' }, f.level === 'alta' ? 'mexe nos números' : 'conferir')),
       h('p', null, f.text),
+      (f.items || []).length ? h('ul', { class: 'chk-go' }, f.items.slice(0, 12).map(it => h('li', null, h('button', { type: 'button', 'aria-label': `Abrir no app: ${it.label}`, on: { click: () => openItem(f, it) } }, h('span', null, it.label), it.value ? h('b', null, it.value) : null)))) : null,
+      (f.items || []).length > 12 ? h('small', { class: 'muted' }, `e mais ${f.items.length - 12}.`) : null,
       h('div', { class: 'btns' }, f.fix ? UI.btn(f.fix[0], f.fix[1], 'sm primary') : null, f.noOk ? null : UI.btn('Está certo assim', () => markOk(f), 'sm ghost', 'check')))))
       : h('p', null, '✓ Tudo conferido: nenhum ponto pendente.');
     const recon = bankRecon(s);
     return UI.card('Saúde dos dados', [
-      h('p', { class: 'muted' }, 'O app confere sozinho repetidos, valores desatualizados, faturas antigas e se o que cada banco informa está no app.'),
+      h('p', { class: 'muted' }, 'O app confere sozinho repetidos, valores desatualizados, faturas antigas e se o que cada banco informa está no app. Toque num ponto para ir direto ao lugar de corrigir.'),
       body,
       recon.length ? UI.formula('Conferência banco × app', recon.map(r => `${r.institution}${r.at ? ` (dados de ${new Date(r.at).toLocaleDateString('pt-BR')})` : ''}: o banco informa ${U.brl(r.total)}; ${U.brl(r.linked)} estão ligados a itens do app${r.loose.length ? `; ${U.brl(U.sum(r.loose, e => e.value))} não estão (${r.loose.map(e => e.name).join(', ')})` : ' — tudo bate'}.`)) : null,
-      dismissed ? h('div', { class: 'btns' }, UI.btn(`Voltar a perguntar ${dismissed} ponto(s) marcados como "certo assim"`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude' });
+      dismissed ? h('div', { class: 'btns' }, UI.btn(`Voltar a perguntar ${dismissed} ponto(s) marcados como "certo assim"`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude', anchor: 'saude' });
   }
   return { run, card, readOnly, bankRecon, manualItems, markOk };
 })();

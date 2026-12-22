@@ -165,7 +165,7 @@
       card('Alocação x meta e rebalanceamento', [table({ rows, search: false, compact: true, onEdit: (r, k, v) => M('Meta de alocação ' + r.name, st => { st.allocTargets[r.k] = v; }), columns: [{ key: 'name', label: 'Classe' }, { key: 'v', label: 'Atual', type: 'money' }, { key: 'pct', label: '%', fmt: r => U.pct(r.pct) }, { key: 'tg', label: 'Meta %', type: 'pct', editable: true, size: 4 }, { key: 'move', label: 'Comprar(+)/vender(−)', type: 'money' }] }),
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo a aportar (opcional)'), UI.input('money', ui.newMoney, v => { ui.newMoney = v || 0; MF.app.render(); }))),
         sumTg && Math.abs(sumTg - 100) > 0.01 ? note(`As metas somam ${U.numMax(sumTg, 2)}% (deveriam somar 100%).`, 'warn') : null,
-        note('Sugestão matemática para voltar à meta — não é recomendação. Prefira rebalancear com aportes (evita IR sobre vendas). Confira com seu assessor.')], { icon: 'target' })));
+        note('Sugestão matemática para voltar à meta — não é recomendação. Prefira rebalancear com aportes (evita IR sobre vendas). Confira com seu assessor.')], { icon: 'target', anchor: 'alocacao' })));
     {
       const st0 = s.settings, ms = st0.marketStatus || {}; const b3 = s.investments.filter(i => MF.market.isB3(i.ticker)); const msg = h('small', { class: 'muted' });
       const last = ms.stocksAt ? `última atualização: ${new Date(ms.stocksAt).toLocaleString('pt-BR')}` : 'ainda não atualizado';
@@ -179,7 +179,7 @@
         note('Plano gratuito da brapi: cotações com atraso de cerca de 30 minutos e limite mensal de consultas (1 consulta por ativo). Só o código do ativo é enviado — nenhum dado seu. Bolsas dos EUA e da Europa ficam para uma próxima etapa.')], { icon: 'refresh' }));
     }
     root.appendChild(card('Carteira', table({
-      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); }),
+      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); if (['value', 'price', 'qty'].includes(k)) x.valueDate = U.today(); }),
       onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
       columns: [{ key: 'ticker', label: 'Ticker', editable: true, size: 7 }, { key: 'name', label: 'Nome', editable: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS, editable: true },
       { key: 'qty', label: 'Qtd.', type: 'num', editable: true, size: 6 }, { key: 'avgPrice', label: 'Preço médio', type: 'money', editable: true, size: 8 }, { key: 'price', label: 'Cotação', type: 'money', editable: true, size: 8 },

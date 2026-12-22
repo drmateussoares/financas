@@ -56,3 +56,4 @@ jobs:
           node tests/e2e-pj.test.js
           node tests/e2e-extrato.test.js
           node tests/e2e-ajuda.test.js
+          node tests/e2e-conferencia.test.js

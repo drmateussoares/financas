@@ -36,7 +36,7 @@
       afld('cashReturnPct', 'Rendimento do caixa (% a.a.)', 'cashReturnAuto', 'automático: CDI'), fld('salaryGrowthPct', 'Reajuste salarial (% a.a.)'), fld('medGrowthPct', 'Crescimento da renda profissional (% a.a.)', 'pct', 'consultório, autônomo, empresa'),
       fld('rentAdjPct', 'Reajuste aluguel/condomínio (% a.a.)', 'pct', 'vazio = inflação'), fld('profCostGrowthPct', 'Crescimento custos profissionais (%)', 'pct', 'vazio = inflação'),
       fld('consorcioAdjPct', 'Reajuste consórcios (% a.a.)'), fld('vehicleDepreciationPct', 'Depreciação veículos (% a.a.)'), fld('emergencyTarget', 'Reserva mínima em caixa (R$)', 'money'),
-      h('label', { class: 'fld' }, h('span', null, 'Horizonte (aposentadoria)'), UI.input('ym', s.profile.retireYM, v => M('Horizonte', st => { st.profile.retireYM = v; })))), { icon: 'settings' }));
+      h('label', { class: 'fld' }, h('span', null, 'Horizonte (aposentadoria)'), UI.input('ym', s.profile.retireYM, v => M('Horizonte', st => { st.profile.retireYM = v; })))), { icon: 'settings', anchor: 'premissas' }));
     const runs = Object.fromEntries(Object.keys(SC).map(k => [k, E.projection(s, { scenario: k, startCash: sc0 })]));
     const R = runs[A.medScenario] || runs.real;
     const yrs = R.months.filter((m, i) => i % 12 === 0 || i === R.months.length - 1);
@@ -197,7 +197,8 @@
     s.crypto.forEach(c => add('Cripto', c.name || c.symbol, `${U.numMax(c.qty, 8)} ${c.symbol}`, c.prov, `US$ ${U.isNum(c.priceUSD) ? U.num(c.priceUSD) : '?'} (${c.source}) · R$ ${U.isNum(c.priceBRL) ? U.num(c.priceBRL) : '?'} · preço médio ${U.isNum(c.avgPriceBRL) ? U.brl(c.avgPriceBRL) : '?'}`));
     s.assets.forEach(a => add('Patrimônio', a.name, U.brl(a.value), a.prov));
     root.appendChild(card('Dados carregados (marcados com origem)', table({ rows: R, placeholder: 'Buscar…', compact: true, columns: [{ key: 'grp', label: 'Área' }, { key: 'item', label: 'Item' }, { key: 'val', label: 'Valor' }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || prov('unk') }, { key: 'obs', label: 'Detalhes ("?" = ausente)' }] }), { icon: 'check' }));
-    root.appendChild(card(`Pendências e divergências (${miss.length})`, h('ul', { class: 'pend' }, miss.map(x => h('li', null, UI.badge(x.area), h('span', null, x.text), x.nav ? btn('Abrir', () => MF.app.go(x.nav), 'sm ghost') : null))), { icon: 'alert' }));
+    root.appendChild(card(`Pendências e divergências (${miss.length})`, h('ul', { class: 'pend' }, miss.map(x => { const lab = h('span', null, x.text); if (!x.nav) return h('li', null, UI.badge(x.area), lab);
+      return h('li', { class: 'open' }, UI.badge(x.area), lab, h('button', { type: 'button', class: 'btn sm ghost chk-open', 'aria-label': 'Abrir: ' + x.text, on: { click: () => MF.app.goTo(x.nav, { ...(x.to || {}), label: x.area, hint: x.text, back: 'pendencias' }) } }, 'Abrir')); })), { icon: 'alert', anchor: 'pendencias' }));
     root.appendChild(note('Legenda: Documento = lido dos PDFs anexados (contracheque e extratos BB). Informado = base consolidada que você forneceu. Estimado = derivado ou previsão a confirmar. Nenhum valor ausente foi inventado: campos com "?" estão vazios e editáveis.'));
     if ((s.notes || []).length) root.appendChild(card('Lembretes da base', table({ rows: s.notes.map((n, i) => ({ ...n, i })), search: false, compact: true, onEdit: (r, k, v) => M('Lembrete', st => { st.notes[r.i][k] = v; }), columns: [{ key: 'area', label: 'Área' }, { key: 'text', label: 'Lembrete' }, { key: 'open', label: 'Em aberto', type: 'bool', editable: true }] }), { icon: 'info' }));
   };
