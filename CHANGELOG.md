@@ -3,6 +3,7 @@
 ## v1.27.0 + servidor 0.6.0 — aguardando aprovação
 - **Juntar extratos**: vários arquivos de uma vez (OFX, CSV, Excel, PDF ou foto), de bancos diferentes, pessoais e da empresa. Descobre banco e conta (código do banco, formato, nome; aprende pelo número da conta), confere os saldos, não repete o que já está no app e atualiza o saldo. Uma conferência só, com as dúvidas agrupadas por descrição; a resposta é lembrada nos próximos extratos.
 - Reconhece transferências entre as próprias contas (inclusive empresa → pessoal), pagamento de fatura, aplicação/resgate, salário do contracheque, receita extra e Medicina: nada conta em dobro. Dois pagamentos reais iguais no mesmo dia continuam sendo dois.
+- Corrigido: na planilha do Mercado Pago (valor já líquido), os recebimentos novos em Medicina tinham a taxa da maquininha descontada outra vez. Agora entram com taxa zero.
 - Lembrete de juntar extratos (7, 15 ou 30 dias) na Saúde dos dados. Contas que vêm do banco conectado não são cobradas.
 - **Aparelhos com acesso** (Configurações): lista com último acesso, nome e "Remover" (pede o código). Desparear também tira o acesso no servidor.
 - **Código do Authenticator para abrir o app** (opcional): sempre que a senha for pedida, a cada 7 ou a cada 30 dias. Sem internet, abre se um código foi conferido ali há menos de 7 dias.

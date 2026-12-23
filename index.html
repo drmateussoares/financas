@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-C722s5WK9hNblpuDVqVEVHmzJKK6z1ctoYSI51g/Efk='; style-src 'sha256-GwRMZmzqGmWrOc/kROWT1qNJRGOM8sZ3H7YXD0cwdFQ='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+xPeJW6vBxoG1YGsgRmlcbI6bOUGquzC40hJoOunZJc='; style-src 'sha256-GwRMZmzqGmWrOc/kROWT1qNJRGOM8sZ3H7YXD0cwdFQ='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -529,7 +529,7 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'e4bc94afb450';
+MF.BUILD = '2c39e969d277';
 MF.APP_VERSION = '1.27.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -4377,7 +4377,7 @@ MF.importer = (() => {
         // saldos: o resumo do topo (Mercado Pago) ou o saldo depois de cada lançamento
         const first = out[0], last = out[out.length - 1], end = out.reduce((m, t) => t.date > m ? t.date : m, first.date);
         const byRow = U.isNum(first.bal) && U.isNum(last.bal) ? { opening: U.r2(first.bal - first.amount), closing: last.bal } : {};
-        out.meta = { opening: summary.opening ?? byRow.opening ?? null, closing: summary.closing ?? byRow.closing ?? null, totalIn: summary.totalIn ?? null, totalOut: summary.totalOut ?? null, periodEnd: end, source: 'planilha' };
+        out.meta = { opening: summary.opening ?? byRow.opening ?? null, closing: summary.closing ?? byRow.closing ?? null, totalIn: summary.totalIn ?? null, totalOut: summary.totalOut ?? null, periodEnd: end, source: 'planilha', ...(c.amount >= 0 && /net_amount|net amount|liquido/.test(HN(r[c.amount])) ? { net: true } : {}) }; // net: o valor já vem sem a taxa da maquininha
         for (const t of out) delete t.bal;
         return out;
       }
@@ -4588,7 +4588,7 @@ MF.importer = (() => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
       for (const r of rows) if (r.inc) {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
-        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(stm && stm.net ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(medId ? { medEntryId: medId } : {}) }); n++; }
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? `, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
@@ -6724,6 +6724,7 @@ MF.statements = (() => {
             h('p', { class: 'stm-n' }, `Entradas ${U.brl(sum('entrada'))} · saídas ${U.brl(sum('saida'))} · ${nw.length} novo(s) de ${f.rows.length}`),
             f.rc && f.rc.ok !== null ? I.reconBox(f.rc) : f.exact ? null : I.reconBox(f.rc),
             A && linked().has(A.id) ? UI.note('Esta conta já chega sozinha pelo banco conectado. O extrato só completa o que faltar.', 'info') : null,
+            f.meta.net && f.rows.some(r => r.inc && !r.dup && r.kind === 'medicina') ? UI.note('Esta planilha traz os recebimentos já sem a taxa da maquininha. Os novos entram em Medicina pelo valor recebido, sem descontar a taxa de novo. Para o imposto ficar exato, corrija para o valor bruto da nota.', 'info') : null,
             up ? h('small', { class: 'muted' }, `O saldo da conta passa a ${U.brl(f.meta.closing)} (saldo do extrato em ${U.fmtDate(f.meta.periodEnd || f.to)}).`) : null,
             h('details', { ...(f.open ? { open: true } : {}), on: { toggle: e => { f.open = e.currentTarget.open; } } }, h('summary', null, `Ver os ${f.rows.length} lançamentos`), UI.table({ rows: f.rows, compact: true, search: f.rows.length > 15, onEdit: (r, k, v) => { r.ov = { ...(r.ov || {}), [k]: v }; draw(); },
               columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: r => !r.dup }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: r => r.dir === 'saida' ? -r.amount : r.amount }, { key: 'kind', label: 'Natureza', type: 'select', editable: r => !r.dup, options: r => !f.pj ? I.NAT_PF : r.dir === 'saida' ? I.NAT_PJ_OUT : I.NAT_PJ_IN }, { key: 'category', label: 'Categoria', type: 'select', options: cats, editable: r => !r.dup }, { key: 'hint', label: 'Por quê', fmt: r => r.dup ? 'já está no app' : r.medHint && r.medHint !== 'novo' ? r.medHint : r.hint || (r.doubt ? 'confira' : '') }] })));
@@ -6763,7 +6764,7 @@ MF.statements = (() => {
         else A = st.accounts.find(a => a.id === f.acc);
         const scope = I.scopeOf(st, A); let k = 0, km = 0;
         for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
-          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
+          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(medId ? { medEntryId: medId } : {}) }); k++; }
         const end = f.meta.periodEnd || f.to; let prev = null;
         const KEEP = ['balance', 'balanceDate', 'prov', 'stmtUntil', 'stmtKeys'], old = Object.fromEntries(KEEP.filter(x => x in A).map(x => [x, U.clone(A[x])]));

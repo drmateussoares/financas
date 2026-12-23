@@ -217,7 +217,7 @@ MF.importer = (() => {
         // saldos: o resumo do topo (Mercado Pago) ou o saldo depois de cada lançamento
         const first = out[0], last = out[out.length - 1], end = out.reduce((m, t) => t.date > m ? t.date : m, first.date);
         const byRow = U.isNum(first.bal) && U.isNum(last.bal) ? { opening: U.r2(first.bal - first.amount), closing: last.bal } : {};
-        out.meta = { opening: summary.opening ?? byRow.opening ?? null, closing: summary.closing ?? byRow.closing ?? null, totalIn: summary.totalIn ?? null, totalOut: summary.totalOut ?? null, periodEnd: end, source: 'planilha' };
+        out.meta = { opening: summary.opening ?? byRow.opening ?? null, closing: summary.closing ?? byRow.closing ?? null, totalIn: summary.totalIn ?? null, totalOut: summary.totalOut ?? null, periodEnd: end, source: 'planilha', ...(c.amount >= 0 && /net_amount|net amount|liquido/.test(HN(r[c.amount])) ? { net: true } : {}) }; // net: o valor já vem sem a taxa da maquininha
         for (const t of out) delete t.bal;
         return out;
       }
@@ -428,7 +428,7 @@ MF.importer = (() => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
       for (const r of rows) if (r.inc) {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
-        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(stm && stm.net ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(medId ? { medEntryId: medId } : {}) }); n++; }
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? `, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
