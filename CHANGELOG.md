@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.28.0 — aguardando aprovação
+- **Lançamentos do banco: entradas com opções de entrada.** "O que é" agora mostra só o que faz sentido: numa entrada, Lucros da minha empresa (isento), Recebimento de paciente (lança em Medicina), Já está em Rendas, Outra receita ou Transferência. A categoria de gasto só aparece em despesas.
+- **Lucros da empresa** (`kind: 'lucro'`): não somam como renda, porque a renda já conta em Medicina. O total do ano aparece em Relatórios. Pix de empresa com o nome do titular e transferência conta da empresa → conta pessoal são reconhecidos sozinhos.
+- Pagamento ao banco que emite um cartão cadastrado vem como provável fatura, pedindo confirmação. Parcela de dívida ou consórcio cadastrado e financiamentos vão para Dívidas.
+- A escolha feita nessa tela é lembrada nas próximas buscas e vale para os iguais da lista (exceto recebimento de paciente).
+- No celular, a conferência do banco e dos extratos vira cartões, sem rolar para o lado.
+- Despesas → Lançamentos: coluna "O que é", para corrigir depois de importado.
+- Corrigido: receita extra já lançada em Rendas não era reconhecida no extrato.
+- Testes: `tests/e2e-entradas.test.js`.
+
 ## v1.27.0 + servidor 0.6.0 — 2026-12-23
 - **Juntar extratos**: vários arquivos de uma vez (OFX, CSV, Excel, PDF ou foto), de bancos diferentes, pessoais e da empresa. Descobre banco e conta (código do banco, formato, nome; aprende pelo número da conta), confere os saldos, não repete o que já está no app e atualiza o saldo. Uma conferência só, com as dúvidas agrupadas por descrição; a resposta é lembrada nos próximos extratos.
 - Reconhece transferências entre as próprias contas (inclusive empresa → pessoal), pagamento de fatura, aplicação/resgate, salário do contracheque, receita extra e Medicina: nada conta em dobro. Dois pagamentos reais iguais no mesmo dia continuam sendo dois.

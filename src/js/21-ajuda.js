@@ -59,6 +59,8 @@ MF.help = (() => {
       'Na Lobeira: Lançar → "Juntar extratos do banco" (ou Liquidez diária → Contas → "Juntar extratos") e escolha todos os arquivos de uma vez, de qualquer banco, pessoais e da empresa.',
       'O app descobre de que conta é cada um. Se não souber, você escolhe a conta ou cria uma nova.',
       'Transferências entre as suas contas, pagamento de fatura, aplicações e salário já cadastrado são reconhecidos e não contam duas vezes. Na conta da empresa, recebimentos vão para Rendas → Medicina.',
+      'Dinheiro que a sua empresa passou para você: em "O que é", escolha "Lucros da minha empresa". É isento e não soma de novo, porque a renda já conta nas consultas em Medicina. Paciente que pagou direto na conta pessoal: escolha "Recebimento de paciente".',
+      'Classificou errado e já importou? Despesas → Lançamentos → coluna "O que é".',
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
       'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
       'Conta que já vem pelo banco conectado não precisa de extrato.'] },

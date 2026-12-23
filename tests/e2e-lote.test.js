@@ -47,7 +47,7 @@ const F = (name, buffer, mimeType = 'application/octet-stream') => ({ name, mime
   ok('dois pagamentos reais iguais no mesmo dia continuam sendo dois', g('CONSORCIO').length === 2 && g('CONSORCIO').every(x => x[2] !== 'já está no app'));
   ok('fatura e aplicação não viram gasto', g('FATURA')[0][1] === 'pagamento_fatura' && g('CDB')[0][1] === 'transferencia');
   const M = await kinds('extrato-mp.csv');
-  ok('empresa → conta pessoal: transferência reconhecida dos dois lados', g('PIX RECEBIDO')[0][1] === 'transferencia' && /suas contas/.test(g('PIX RECEBIDO')[0][2]) && /suas contas/.test(M.find(x => /enviada/.test(x[0]))[2]), JSON.stringify(M));
+  ok('empresa → conta pessoal: sai como transferência e entra como lucro (nenhum soma)', g('PIX RECEBIDO')[0][1] === 'lucro' && /suas contas/.test(g('PIX RECEBIDO')[0][2]) && /suas contas/.test(M.find(x => /enviada/.test(x[0]))[2]), JSON.stringify(M));
   ok('empresa: consulta já lançada não repete; venda nova vai para Medicina', M[0][1] === 'ja_medicina' && M[2][1] === 'medicina', JSON.stringify(M));
   const q = p.locator('.stm-g li', { hasText: 'LOJA DESCONHECIDA' });
   ok('dúvidas agrupadas: duas compras na mesma loja, uma pergunta só', await q.count() === 1 && /em 2 vezes/.test(await q.textContent()));

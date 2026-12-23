@@ -348,11 +348,15 @@
   function lanc(root) {
     const s = S(); ui.txMonth = ui.txMonth || U.ymNow();
     const rows = s.transactions.filter(t => U.ymOf(t.date) === ui.txMonth).sort((a, b) => a.date < b.date ? 1 : -1);
+    const pjIds = E.pjAccountIds(s), kindOpts = t => { const all = MF.importer.natFor(pjIds.has(t.accountId), t.dir), L = all.filter(o => !/^(ja_)?medicina$/.test(o[0])), cur = t.kind || ''; // depois de importado, recebimento de paciente se lança em Rendas → Medicina
+      return !cur || L.some(o => o[0] === cur) ? L : [...L, all.find(o => o[0] === cur) || [cur, cur]]; };
     const filters = h('div', { class: 'btns' }, UI.iconBtn('undo', 'Mês anterior', () => { ui.txMonth = U.addM(ui.txMonth, -1); MF.app.render(); }), h('b', { class: 'month-lbl' }, U.ymLong(ui.txMonth)), h('button', { type: 'button', class: 'icon-btn', title: 'Próximo mês', 'aria-label': 'Próximo mês', on: { click: () => { ui.txMonth = U.addM(ui.txMonth, 1); MF.app.render(); } } }, icon('undo', 18)));
     filters.lastChild.style.transform = 'scaleX(-1)';
     root.appendChild(card('Lançamentos do mês', table({
-      rows, filters, onEdit: editRow('transactions', 'Lançamento'), onDelete: delRow('transactions', 'Lançamento'),
-      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true },
+      rows, filters, onEdit: (r, k, v) => { if (k !== 'kind') return editRow('transactions', 'Lançamento')(r, k, v); M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = v; t.catOk = true; } }); }, onDelete: delRow('transactions', 'Lançamento'),
+      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true },
+      { key: 'kind', label: 'O que é', type: 'select', get: t => t.kind || (t.dir === 'saida' ? 'despesa' : 'receita'), options: kindOpts, editable: t => t.method !== 'cartao' && !t.medEntryId },
+      { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true },
       { key: 'dir', label: 'Tipo', type: 'select', editable: true, options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money', editable: true, sum: true },
       { key: 'method', label: 'Pagamento', type: 'select', editable: true, options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']] },
       { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'planned', label: 'Planejado', type: 'bool', editable: true }],

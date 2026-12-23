@@ -1,0 +1,55 @@
+// v1.28: conferência dos lançamentos do banco — entradas com opções de renda, lucros da empresa, fatura e parcelas. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const SH = process.env.SHOTS, shot = async n => { if (SH) await p.screenshot({ path: `${SH}/${n}.png` }); };
+  const ids = await p.evaluate(() => { const pf = MF.util.uid(), pj = MF.util.uid(), cd = MF.util.uid();
+    MF.app.mutate('teste', st => { st.profile.name = 'Fulano de Exemplo Pereira'; st.accounts.push({ id: pf, name: 'Banco XP', kind: 'conta', holder: 'pf', balance: 0 }, { id: pj, name: 'Mercado Pago PJ', kind: 'conta', holder: 'pj', balance: 0 });
+      st.cards.push({ id: cd, name: 'Itaú Exemplo', holder: 'pf' }); st.debts.push({ id: MF.util.uid(), name: 'Carro Exemplo', payment: 2000, remaining: 10 }); });
+    return { pf, pj, meds: MF.session.state.medEntries.length }; });
+  const D = '2026-12-22', list = [['Pagamento para ADMINISTRADORA DE CONSORCIOS S.A.', -611.11, 'a'], ['Pagamento para ADMINISTRADORA DE CONSORCIOS S.A.', -611.11, 'b'], ['Pagamento para FINANCEIRA EXEMPLO', -2000, 'c'], ['Transferência recebida da conta investimento', 7000, 'd'],
+    ['Pagamento para ITAU UNIBANCO HOLDING S.A.', -9876.54, 'e'], ['Pix recebido de Instituto Doutor Fulano Pereira Ltda', 2400, 'f'], ['Pix recebido de SOCIO DESCONHECIDO', 1500, 'g'], ['Pix recebido de PACIENTE FICTICIO', 350, 'h'], ['Rendimento automático', 0.1, 'i']].map(([desc, amount, x]) => ({ date: D, desc, amount, fitid: 'pluggy:' + x }));
+  const open = l => { p.evaluate(([l, id]) => MF.importer.reviewOFX('XP', l, 'Lançamentos novos do banco — XP', { loose: true, accountId: id }), [l, ids.pf]).catch(() => {}); return p.waitForSelector('.modal >> text=Lançamentos novos do banco'); };
+  await open(list); await p.waitForTimeout(500); await shot('banco-1');
+  const row = t => p.locator('.modal tbody tr').filter({ has: p.locator('td[data-k=desc]', { hasText: t }) }), kind = t => row(t).first().locator('td[data-k=kind] select'), val = t => kind(t).inputValue();
+  const opts = await kind('Instituto').evaluate(x => [...x.options].map(o => o.value));
+  ok('entrada: opções de renda (lucros, paciente, rendas, outra, transferência) e nenhuma de gasto', opts.join() === 'lucro,medicina,ja_renda,receita,transferencia', opts.join());
+  ok('saída: nenhuma opção de renda', (await kind('FINANCEIRA').evaluate(x => [...x.options].map(o => o.value))).join() === 'despesa,transferencia,pagamento_fatura');
+  ok('entrada não mostra categoria de gasto; despesa mostra', await row('Instituto').locator('td[data-k=category] select').count() === 0 && await row('FINANCEIRA').locator('td[data-k=category] select').count() === 1);
+  ok('Pix da empresa com o seu nome → lucros', await val('Instituto') === 'lucro');
+  ok('vindo da conta investimento → transferência (não é renda)', await val('conta investimento') === 'transferencia');
+  ok('consórcio e parcela cadastrada → Dívidas', await row('CONSORCIOS').first().locator('td[data-k=category] select').inputValue() === 'dividas' && await row('FINANCEIRA').locator('td[data-k=category] select').inputValue() === 'dividas');
+  ok('pagamento ao banco do cartão → provável fatura, pedindo confirmação', await val('ITAU') === 'pagamento_fatura' && await row('ITAU').locator('.warn-t', { hasText: 'confira' }).count() === 1);
+  ok('iPhone: nada escapa para o lado', await p.evaluate(() => { const w = innerWidth, sc = document.querySelector('.modal .tbl-scroll'); return sc.scrollWidth <= sc.clientWidth + 1 && ![...document.querySelectorAll('.modal tbody td *')].some(e => e.getBoundingClientRect().right > w + 1); }));
+  await kind('SOCIO').selectOption('lucro'); await kind('PACIENTE').selectOption('medicina'); await kind('CONSORCIOS').selectOption('transferencia');
+  ok('escolher num vale para o igual', await row('CONSORCIOS').nth(1).locator('td[data-k=kind] select').inputValue() === 'transferencia');
+  await kind('CONSORCIOS').selectOption('despesa'); await row('PACIENTE').scrollIntoViewIfNeeded(); await shot('banco-2');
+  await modalBtn('Importar'); await p.waitForTimeout(500);
+  const st = await p.evaluate(id => { const s = MF.session.state, T = s.transactions.filter(t => t.accountId === id), m = s.medEntries.filter(e => e.date === '2026-12-22' && e.gross === 350);
+    return { n: T.length, k: Object.fromEntries(T.map(t => [t.desc, t.kind])), meds: s.medEntries.length, fee: m[0] && m[0].feePct, link: T.find(t => /PACIENTE/.test(t.desc)).medEntryId === (m[0] || {}).id, prof: MF.engine.profitsReceived(s, '2026'), spent: MF.engine.spentByCategory(s, '2026-12') }; }, ids.pf);
+  ok('grava os 9 (os 2 consórcios iguais são reais)', st.n === 9, JSON.stringify(st.k));
+  ok('lucros do ano = 2.400 + 1.500, sem somar como renda', st.prof === 3900, String(st.prof));
+  ok('paciente na conta pessoal entra em Medicina, ligado e sem taxa de maquininha', st.meds === ids.meds + 1 && st.fee === 0 && st.link);
+  ok('fatura não entra nos gastos do mês', !Object.values(st.spent).some(v => v >= 9876), JSON.stringify(st.spent));
+  await open([{ date: '2026-12-23', desc: 'Pix recebido de SOCIO DESCONHECIDO', amount: 900, fitid: 'pluggy:z' }]);
+  ok('na próxima busca, lembra a sua escolha', await val('SOCIO') === 'lucro' && /classificou antes/.test(await row('SOCIO').textContent())); await modalBtn('Cancelar'); await p.waitForTimeout(200);
+  // corrigir depois de importado
+  await p.evaluate(id => MF.app.goTo('despesas', { ids: [id], ui: { despTab: 'lanc', txMonth: '2026-12' } }), await p.evaluate(() => MF.session.state.transactions.find(t => /ITAU/.test(t.desc)).id)); await p.waitForSelector('text=Lançamentos do mês');
+  const id = await p.evaluate(() => MF.session.state.transactions.find(t => /ITAU/.test(t.desc)).id);
+  await p.locator(`tr[data-row="${id}"] td[data-k=kind] select`).selectOption('despesa'); await p.waitForTimeout(200);
+  ok('Despesas → Lançamentos: dá para corrigir "O que é" depois', await p.evaluate(id => { const t = MF.session.state.transactions.find(x => x.id === id); return t.kind === 'despesa' && t.catOk === true; }, id));
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes das entradas do banco passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

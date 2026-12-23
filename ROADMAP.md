@@ -51,6 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
+- 🧪 Entradas do banco com opções de renda e lucros da empresa (v1.28.0)
 - 🚀 Juntar extratos em lote, aparelhos com acesso e código no dia a dia (v1.27.0)
 - 🚀 Casal editável, Ajuda e suporte, passo a passo do Mercado Pago (v1.26.0)
 - 🚀 Extrato conferido (saldo inicial + entradas − saídas = final), saldo da conta pelo extrato e recebimentos da PJ conferidos com Medicina (v1.25.0)

@@ -305,9 +305,12 @@ MF.importer = (() => {
   }
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
-  const NAT_PF = [['despesa', 'Despesa'], ['receita', 'Receita'], ['ja_renda', 'Já está em Rendas (salário etc.) — não soma de novo'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
+  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (rendimento, reembolso, venda…)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
+  /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
+  const natFor = (pj, dir) => pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN;
   const payMethod = d => { const n = U.norm(d || ''); return /\bpix\b/.test(n) ? 'pix' : /debito/.test(n) ? 'debito' : /credito|cartao|visa|master|elo\b|amex|hiper/.test(n) ? 'credito' : null; };
   /** Recebimento já lançado em Medicina? Mesmo valor bruto (ou o bruto menos a taxa da maquininha) em até 7 dias. */
   function medMatch(st, r, used) {
@@ -337,9 +340,25 @@ MF.importer = (() => {
   function incomeMatch(st, r) {
     const near = (a, b, d) => Math.abs(U.daysBetween(a, b)) <= d;
     const ps = st.payslips.find(x => U.isNum(x.net) && Math.abs(x.net - r.amount) <= 1 && [0, 1, -1].some(k => U.addM(x.comp, k) === U.ymOf(r.date))); if (ps) return `salário de ${U.ymLabel(ps.comp)}`;
-    const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.net ?? x.amount ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
+    const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.value ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
     const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return `Medicina ${U.fmtDate(me.date)}`;
     return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
+  }
+  /** De quem é o nome na descrição: 'empresa' (seu nome + Ltda, clínica, instituto…), 'eu' (seu nome) ou null. Exige o primeiro nome e um sobrenome. */
+  function ownName(st, desc) {
+    const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/));
+    if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x))) return null;
+    return /\bltda\b|\beireli\b|\bslu\b|\bs\/?s\b|\binstituto\b|\bclinica\b|\bconsultorio\b|servicos medicos|\bsociedade\b/.test(n) ? 'empresa' : 'eu';
+  }
+  /** Saída que é parcela cadastrada (dívida ou consórcio): mesmo valor, com folga de 1% para reajuste. */
+  function installmentMatch(st, r) {
+    const x = [...(st.debts || []).filter(d => !d.payroll), ...(st.consortia || [])].find(d => U.isNum(d.payment) && d.payment > 0 && d.remaining !== 0 && Math.abs(d.payment - r.amount) <= Math.max(0.01, d.payment * 0.01));
+    return x ? x.name : null;
+  }
+  /** Pagamento ao banco que emite um cartão seu (sem ser Pix): provável fatura. */
+  function issuerCard(st, r) {
+    const bank = MF.statements && MF.statements.bankOf, n = U.norm(r.desc || ''); if (!bank || !/^(pagamento|pagto|pgto|pag)\b/.test(n) || /\bpix\b/.test(n)) return null;
+    const b = bank(r.desc); return (b && st.cards.find(c => bank(c.name) === b)) || null;
   }
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
@@ -352,11 +371,20 @@ MF.importer = (() => {
       r.inc = !r.dup; r.medId = null; r.medHint = '';
       const L = known.get(r.dir + '|' + descKey(r.desc));
       if (!pj) {
-        r.kind = out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(r.desc) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
-        if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
+        r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
+        if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
         if (L) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+        const own = ownName(st, r.desc);
+        if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = 'veio da sua empresa: a renda já conta em Medicina'; continue; }
+        if (own === 'eu') { r.kind = 'transferencia'; r.hint = 'entre as suas contas (seu nome)'; continue; }
+        if (out) {
+          const hasDiv = st.categories.some(c => c.id === 'dividas'), inst = installmentMatch(st, r);
+          if (inst && hasDiv && ['compras', 'outros'].includes(r.category)) { r.category = 'dividas'; r.hint = `parcela: ${inst}`; continue; }
+          if (hasDiv && /consorcio|financiamento|emprestimo|sociedade de credito/.test(n)) { r.category = 'dividas'; r.hint = 'financiamento ou consórcio'; continue; }
+          const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.hint = `parece a fatura do ${c.name}: confira`; r.doubt = true; continue; }
+        }
         r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
@@ -400,23 +428,30 @@ MF.importer = (() => {
     const rc = reconcile(list, stm);
     const acc = { v: opt.accountId && s.accounts.some(a => a.id === opt.accountId) ? opt.accountId : '' }; const bal = { v: true }; let pj = false;
     const box = h('div', { class: 'rev-body' });
+    const reclass = () => { pj = classify(s, rows, acc.v); for (const r of rows) delete r.catOk; };
+    /** Sua escolha vale também para os iguais desta lista que você ainda não mexeu, e fica lembrada para os próximos. */
+    const choose = (r, k, v) => { for (const x of rows) if (x === r || (v !== 'medicina' && r.kind !== 'medicina' && !x.catOk && !x.dup && x.kind !== 'ja_medicina' && x.dir === r.dir && descKey(x.desc) === descKey(r.desc))) { x[k] = v; x.doubt = false; x.hint = 'você escolheu'; if (x !== r) x.kind = r.kind; if (x.kind === 'medicina' && !x.method) x.method = payMethod(x.desc); if (x === r) x.catOk = true; } };
     const draw = () => {
-      pj = classify(s, rows, acc.v); const A = s.accounts.find(a => a.id === acc.v);
-      const natOpts = r => !pj ? NAT_PF : r.dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN;
+      const A = s.accounts.find(a => a.id === acc.v);
+      const natOpts = r => natFor(pj, r.dir);
       const cols = [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' },
-        { key: 'kind', label: 'Natureza', type: 'select', editable: true, options: natOpts }];
+        { key: 'kind', label: 'O que é', type: 'select', editable: true, options: natOpts }];
       if (pj) cols.push({ key: 'medHint', label: 'Em Medicina', fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
-      cols.push({ key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true });
+      // categoria só existe para gasto: entrada, transferência e fatura não têm categoria a escolher
+      cols.push({ key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: catOpts, editable: r => r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' });
+      cols.push({ key: 'hint', label: 'Por quê', cls: 'opt', fmt: r => r.dup ? 'já está no app' : r.doubt ? h('b', { class: 'warn-t' }, r.hint || 'confira') : r.hint || '' });
+      const nDoubt = rows.filter(r => r.inc && r.doubt).length;
       const balRow = A && stm && U.isNum(stm.closing) ? h('label', { class: 'chk' }, UI.input('bool', bal.v, v => { bal.v = v; }), ` Atualizar o saldo de "${A.name}" para ${U.brl(stm.closing)} (saldo final do extrato${stm.periodEnd ? ' em ' + U.fmtDate(stm.periodEnd) : ''}; hoje no app: ${U.isNum(A.balance) ? U.brl(A.balance) : 'não informado'})`) : null;
       const nMed = rows.filter(r => r.dir === 'entrada' && r.kind === 'ja_medicina').length;
       box.replaceChildren(reconBox(rc) || '', balRow || '',
         pj ? UI.note(`Recebimentos de pacientes contam uma vez só, em Rendas → Medicina (com o imposto e a taxa da maquininha). ${nMed ? `Os já lançados (${nMed}) não somam de novo; ` : ''}os novos entram lá. Impostos e taxas pagos pela conta não são descontados outra vez.`) : '',
-        UI.table({ rows, compact: true, onEdit: (r, k, v) => { r[k] = v; if (k === 'kind' && v === 'medicina' && !r.method) r.method = payMethod(r.desc); }, columns: cols }),
-        UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Marque transferências entre suas contas, acertos com o(a) parceiro(a) e pagamentos de fatura com a natureza certa: assim não viram renda nem despesa em dobro.'));
+        nDoubt ? UI.note(`${nDoubt === 1 ? '1 lançamento precisa' : nDoubt + ' lançamentos precisam'} da sua confirmação: veja os marcados em "Por quê". O que você escolher fica lembrado.`, 'warn') : '',
+        UI.table({ rows, compact: true, stack: true, search: rows.length > 15, onEdit: (r, k, v) => { if (k === 'inc') { r.inc = v; return; } choose(r, k, v); draw(); }, columns: cols }),
+        UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.'));
     };
-    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
+    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
       h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.')) : null;
-    draw();
+    reclass(); draw();
     for (;;) {
       const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, accSel, box), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
       if (!ok) return;
@@ -428,8 +463,8 @@ MF.importer = (() => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
       for (const r of rows) if (r.inc) {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
-        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(stm && stm.net ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
-        st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(medId ? { medEntryId: medId } : {}) }); n++; }
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(medId ? { medEntryId: medId } : {}) }); n++; }
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? `, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
     UI.toast(`Importados ${n} lançamentos${nMed ? ` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
@@ -453,5 +488,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, NAT_PF, NAT_PJ_IN, NAT_PJ_OUT, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, natFor, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
