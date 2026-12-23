@@ -1,7 +1,7 @@
 // Conta com Authenticator, de ponta a ponta, com o SERVIDOR DE VERDADE (server/server.mjs) rodando aqui.
 // Aparelho A (notebook) ativa a conta; aparelho B (novo) entra com usuário + senha + código e recebe os dados.
 // Dados 100% fictícios. Confere também que a senha nunca sai do aparelho.
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path'), os = require('os'), fs = require('fs/promises'), http = require('http');
 const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
 const API = 'https://financas-api.drmateussoares.com';

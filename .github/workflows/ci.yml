@@ -61,3 +61,4 @@ jobs:
           node tests/e2e-aparelhos.test.js
           node tests/e2e-lote.test.js
           node tests/e2e-entradas.test.js
+          node tests/e2e-quadros.test.js

@@ -1,5 +1,5 @@
 // Testes de navegador (dados fictícios): Mês a mês, correções, atualização, Enter nos formulários, anti-clickjacking.
-const { chromium, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path'), fs = require('fs');
 const PORT = process.env.PORT || 8765, URL = `http://localhost:${PORT}/`, SEED = path.resolve(__dirname, 'fixtures/sintetico.json'), ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });

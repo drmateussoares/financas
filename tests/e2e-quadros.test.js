@@ -1,0 +1,45 @@
+// v1.29: quadros que abrem ao toque em todas as telas. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const SH = process.env.SHOTS, shot = async n => { if (SH) await p.screenshot({ path: `${SH}/q-${n}.png`, fullPage: true }); };
+  const go = async r => { await p.evaluate(r => MF.app.go(r), r); await p.waitForTimeout(150); };
+  await p.evaluate(() => MF.app.mutate('t', s => { s.settings.server.token = 'tok'.repeat(15); }));
+  await go('config'); await p.waitForTimeout(6000); await shot('config');
+  const C = await p.evaluate(() => { const c = [...document.querySelectorAll('#main .card')]; return { n: c.length, open: c.filter(x => !x.classList.contains('shut')).length, sub: c.filter(x => !x.querySelector('.fold-s')).map(x => x.textContent.slice(0, 30)), h: document.documentElement.scrollHeight }; });
+  ok('Configurações: todos os quadros fechados, com uma linha dizendo o que há dentro', C.n > 9 && C.open === 0 && !C.sub.length, JSON.stringify(C));
+  ok('Configurações cabe em até 2 telas do iPhone', C.h < 852 * 2, String(C.h));
+  const seg = p.locator('#main .card', { hasText: 'Segurança' }).first(), b0 = seg.locator('.fold-b');
+  await b0.click(); ok('tocar abre o quadro completo', await seg.locator('.card-b').isVisible() && await b0.getAttribute('aria-expanded') === 'true');
+  await p.evaluate(() => MF.app.render()); ok('continua aberto quando a tela é redesenhada', await seg.locator('.card-b').isVisible());
+  await go('painel'); await go('config'); ok('ao voltar à tela, lembra o que estava aberto', await seg.locator('.card-b').isVisible());
+  await seg.locator('.fold-b').focus(); await p.keyboard.press('Enter'); ok('pelo teclado: Enter fecha uma vez só', !(await seg.locator('.card-b').isVisible()));
+  await p.click('.fold-all >> text=Abrir todos'); ok('"Abrir todos"', await p.locator('#main .card.shut').count() === 0); await p.click('.fold-all >> text=Fechar todos'); ok('"Fechar todos"', await p.locator('#main .card:not(.shut)').count() === 0);
+  await p.click('[data-user-btn]'); await p.click('.user-menu >> text=Meu perfil'); await p.waitForTimeout(200);
+  ok('atalho do menu do usuário abre o quadro certo', await p.locator('label.fld:has-text("Suas empresas") input').isVisible());
+  ok('o que fica gravado no aparelho não tem títulos nem dados', await p.evaluate(() => /^\{("[a-z0-9]+":[01],?)*\}$/.test(localStorage.getItem('mf:quadros'))));
+  await p.evaluate(() => { localStorage.removeItem('mf:quadros'); }); await p.reload(); await p.waitForTimeout(800);
+  if (await p.locator('input[type=password]').count()) { await p.locator('input[type=password]').first().fill(PASS); await p.keyboard.press('Enter'); } await p.waitForSelector('#page-title', { timeout: 30000 });
+  const out = []; for (const r of await p.evaluate(() => MF.app.NAV.map(n => n[0]))) { await go(r); await shot(r); out.push(await p.evaluate(r => { const c = [...document.querySelectorAll('#main .card')]; return [r, c.length, c.filter(x => !x.classList.contains('shut')).length, document.documentElement.scrollWidth <= innerWidth + 1, !document.querySelector('.fold-b .ic:empty')]; }, r)); }
+  ok('toda tela tem pelo menos um quadro aberto (menos Configurações) e nada escapa para o lado', out.every(o => (o[0] === 'config' || !o[1] || o[2] >= 1) && o[3]), JSON.stringify(out));
+  ok('simulador é uma sequência: não dobra', out.find(o => o[0] === 'simulador')[1] === out.find(o => o[0] === 'simulador')[2]);
+  await p.evaluate(() => MF.app.goTo('liquidez', { ids: [MF.session.state.accounts[0].id], cell: 'balance' })); await p.waitForTimeout(300);
+  ok('Conferência → item dentro de quadro fechado: abre sozinho', await p.locator('td.hit-c').first().isVisible());
+  await go('config'); await p.emulateMedia({ media: 'print' }); ok('impressão sai com tudo aberto', await p.evaluate(() => [...document.querySelectorAll('#main .card-b')].every(x => getComputedStyle(x).display !== 'none'))); await p.emulateMedia({ media: 'screen' });
+  await p.locator('#main .card', { hasText: 'Aparência' }).first().locator('.fold-b').click(); await p.locator('label.chk:has-text("sempre abertos") input').check(); await p.waitForTimeout(200);
+  ok('opção "sempre abertos": volta ao modo antigo', await p.locator('#main .card.shut').count() === 0 && await p.locator('.fold-b').count() === 0);
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes dos quadros passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

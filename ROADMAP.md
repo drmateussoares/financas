@@ -51,7 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Botão de banco no topo e cadastro das suas empresas (v1.29.0)
+- 🧪 Botão de banco no topo e cadastro das suas empresas; quadros que abrem ao toque (v1.29.0)
 - 🚀 Entradas do banco com opções de renda e lucros da empresa (v1.28.0)
 - 🚀 Juntar extratos em lote, aparelhos com acesso e código no dia a dia (v1.27.0)
 - 🚀 Casal editável, Ajuda e suporte, passo a passo do Mercado Pago (v1.26.0)

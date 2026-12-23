@@ -358,7 +358,7 @@ MF.app = (() => {
   }
   function goSection(title) {
     go('config');
-    requestAnimationFrame(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim().startsWith(title)); if (t) t.closest('.card').scrollIntoView({ block: 'start' }); });
+    requestAnimationFrame(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim().startsWith(title)); if (t) { MF.folds.reveal(t); t.closest('.card').scrollIntoView({ block: 'start' }); } });
   }
   function openUserMenu(btn) {
     if (userMenu) { closeUserMenu(true); return; }
@@ -419,7 +419,9 @@ MF.app = (() => {
       UI.btn('Voltar à Conferência', () => goTo('conferencia', { anchor: t.back || 'saude', fallback: 'saude' }), 'sm primary', 'undo'),
       UI.iconBtn('x', 'Fechar', () => { target = null; main.querySelectorAll('.hit,.hit-c').forEach(e => e.classList.remove('hit', 'hit-c')); const b = main.querySelector('.hit-bar'); if (b) b.remove(); })));
     if (!scroll) return;
+    if (el) MF.folds.reveal(el);
     const dest = box || (!el && t.fallback && main.querySelector(`[data-anchor="${esc(t.fallback)}"]`));
+    if (dest) MF.folds.reveal(dest);
     requestAnimationFrame(() => {
       if (el) el.scrollIntoView({ block: 'center', inline: 'center' });
       else if (dest) { dest.scrollIntoView({ block: 'start' }); dest.classList.add('flash'); setTimeout(() => dest.classList.remove('flash'), 1600); }
@@ -442,6 +444,7 @@ MF.app = (() => {
       if (route !== 'config' && sy.enabled && sy.provider !== 'server') main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
+    MF.folds.apply(main, route);
     markTarget(false);
     window.scrollTo(0, y);
     if (fi >= 0) { const f2 = [...main.querySelectorAll('input,select,textarea,button')][fi]; if (f2 && f2.tagName !== 'BUTTON') f2.focus({ preventScroll: true }); }
@@ -546,7 +549,7 @@ MF.app = (() => {
     if (false) { }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
-    else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
+    else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); MF.folds.reveal(sb); sb.focus(); } }
     else if (e.key === '?') MF.help.show(route);
   });
 

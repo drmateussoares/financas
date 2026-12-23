@@ -1,6 +1,6 @@
 // Open Finance (piloto): vínculos, atualização automática (saldos, investimentos, faturas fechadas, empréstimos)
 // e lançamentos novos para conferir — sem duplicar o que já veio por PDF. Servidor SIMULADO, dados fictícios.
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path');
 const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
 const API = 'https://financas-api.drmateussoares.com';

@@ -3,6 +3,7 @@
 ## v1.29.0 — aguardando aprovação
 - **Botão de banco no topo**, em todas as telas: um toque faz "Buscar dos bancos agora". Só aparece com banco conectado; pulsa durante a busca. No celular, o aviso "Salvo ✓" virou só "✓" para dar espaço.
 - **Suas empresas** (Configurações → Perfil, e no cadastro da conta PJ): razão social como aparece no extrato, mesmo sem relação com o nome do titular. Reconhece nome cortado pelo banco. Da empresa para você = lucro; de você para a empresa = transferência.
+- **Quadros que abrem ao toque** em todo o app (`03c-quadros.js`): Configurações vira um menu, com uma linha explicando cada quadro; nas outras telas, o principal vem aberto e o resto fechado. Lembra a escolha neste aparelho, tem "Abrir todos/Fechar todos", e atalhos e Conferência abrem o quadro certo. Impressão sai completa. Quem preferir liga "sempre abertos" em Aparência. O Simulador, que é uma sequência, não dobra.
 - Extrato da empresa: Pix do próprio titular ou de outra empresa dele não vira recebimento de paciente.
 
 ## v1.28.0 — 2026-12-23

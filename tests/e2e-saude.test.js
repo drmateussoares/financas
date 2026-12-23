@@ -1,6 +1,6 @@
 // v1.21: adicionar banco pelo app (assistente), contas da empresa (PJ), Saúde dos dados e aparelho só leitura.
 // Servidor SIMULADO, dados 100% fictícios.
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path');
 const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
 const API = 'https://financas-api.drmateussoares.com';

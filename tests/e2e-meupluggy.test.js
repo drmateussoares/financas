@@ -1,5 +1,5 @@
 // v1.22: "Conectar Meu Pluggy" — as chaves da própria pessoa, só no cofre cifrado, usadas a cada pedido. Servidor SIMULADO, dados fictícios.
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path');
 const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
 const API = 'https://financas-api.drmateussoares.com';

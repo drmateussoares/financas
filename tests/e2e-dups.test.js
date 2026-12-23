@@ -1,6 +1,6 @@
 // Vínculos inteligentes do Open Finance + verificação de repetidos. Cenário parecido com o real (XP com duas contas
 // de mesmo final, Tesouro NTN-B, ações com código, posição zerada e cheque especial) — tudo fictício.
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path');
 const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
 const API = 'https://financas-api.drmateussoares.com';

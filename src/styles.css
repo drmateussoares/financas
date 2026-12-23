@@ -394,6 +394,18 @@ td .date-wrap .inp{min-width:6.8em}
 .um-foot .um-i{width:auto}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
+/* quadros que abrem ao toque */
+.card.fold>.card-h{cursor:pointer}.card.fold>.card-h h3{flex:1 1 60%;min-width:0}
+.fold-b{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px;cursor:pointer}
+.fold-b:focus-visible{outline:2px solid var(--brand);outline-offset:4px;border-radius:6px}
+.fold-t{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}.fold-t .ic{flex:0 0 auto}
+.card-h h3 .fold-b>.ic{color:var(--muted);flex:0 0 auto;transition:transform .18s;transform:rotate(90deg)}.card.shut>.card-h .fold-b>.ic{transform:none}
+.card.shut>.card-b,.card.shut>.card-h .card-actions{display:none}.card.shut>.card-h{border-bottom-color:transparent}
+.fold-s{flex:1 1 100%;color:var(--muted);font-size:13px;margin-top:-6px}.card.fold:not(.shut) .fold-s{display:none}
+.fold-all{display:flex;justify-content:flex-end;gap:16px;font-size:13.5px}
+.grid2>.card.shut{align-self:start}
+@media (prefers-reduced-motion:reduce){.card-h h3 .fold-b>.ic{transition:none}}
+@media print{.card.shut>.card-b{display:flex!important}.fold-b>.ic,.fold-s{display:none!important}}
 @media (max-width:860px){.user-menu{left:8px;right:8px!important;width:auto}.avatar{width:32px;height:32px;font-size:12.5px}}
 
 /* ---- conta com Authenticator ---- */

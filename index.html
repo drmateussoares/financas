@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eVkakUKQS2oKiQhJpBLl7PcnmVD1xjlLUfbsVlJ8igs='; style-src 'sha256-7pXFXcXazf4R1HixMwiAnJzV7tgbRIE7Db8qbf1GY5w='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/7Av2A8oAyuc6NRz3s9EVwDwzsJJ0A2cCZSDgvtWN5g='; style-src 'sha256-Pd1yQI4TaoKynypCQCGZ06BayUGxgZp68e/hu3Aqdx0='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -416,6 +416,18 @@ td .date-wrap .inp{min-width:6.8em}
 .um-foot .um-i{width:auto}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
+/* quadros que abrem ao toque */
+.card.fold>.card-h{cursor:pointer}.card.fold>.card-h h3{flex:1 1 60%;min-width:0}
+.fold-b{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px;cursor:pointer}
+.fold-b:focus-visible{outline:2px solid var(--brand);outline-offset:4px;border-radius:6px}
+.fold-t{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}.fold-t .ic{flex:0 0 auto}
+.card-h h3 .fold-b>.ic{color:var(--muted);flex:0 0 auto;transition:transform .18s;transform:rotate(90deg)}.card.shut>.card-h .fold-b>.ic{transform:none}
+.card.shut>.card-b,.card.shut>.card-h .card-actions{display:none}.card.shut>.card-h{border-bottom-color:transparent}
+.fold-s{flex:1 1 100%;color:var(--muted);font-size:13px;margin-top:-6px}.card.fold:not(.shut) .fold-s{display:none}
+.fold-all{display:flex;justify-content:flex-end;gap:16px;font-size:13.5px}
+.grid2>.card.shut{align-self:start}
+@media (prefers-reduced-motion:reduce){.card-h h3 .fold-b>.ic{transition:none}}
+@media print{.card.shut>.card-b{display:flex!important}.fold-b>.ic,.fold-s{display:none!important}}
 @media (max-width:860px){.user-menu{left:8px;right:8px!important;width:auto}.avatar{width:32px;height:32px;font-size:12.5px}}
 
 /* ---- conta com Authenticator ---- */
@@ -534,7 +546,7 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'c20e3943d1d5';
+MF.BUILD = '99e0a4413336';
 MF.APP_VERSION = '1.29.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -1701,7 +1713,7 @@ MF.ui = (() => {
     refresh: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5', x: 'M6 6l12 12M18 6L6 18', menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
     info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', trash: 'M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15', cloud: 'M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z', pie: 'M21.2 15.9A10 10 0 118 2.8M22 12A10 10 0 0012 2v10z',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', help: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01', mail: 'M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zM22 6l-10 7L2 6',
-    print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+    chev: 'M9 6l6 6-6 6', print: 'M6 9V2h12v7M6 18H4v-7h16v7h-2M6 14h12v8H6z', more: 'M5 12h.01M12 12h.01M19 12h.01', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12zM12 15a3 3 0 100-6 3 3 0 000 6z', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
   };
   const icon = (name, size = 20) => s('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' }, s('path', { d: P[name] || P.info }));
 
@@ -1721,7 +1733,7 @@ MF.ui = (() => {
     if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
     const [route, anchor] = String(opts.go).split('#');
     return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
-      on: { click: () => { MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
+      on: { click: () => { MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { MF.folds.reveal(el); el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
   };
   const progress = (frac, tone = '') => h('div', { class: 'progress ' + tone }, h('div', { style: { width: (U.clamp(frac || 0, 0, 1) * 100).toFixed(1) + '%' } }));
   const note = (text, kind = 'info') => h('div', { class: 'note note-' + kind }, icon(kind === 'warn' ? 'alert' : 'info', 18), h('div', null, text));
@@ -2146,6 +2158,50 @@ MF.qr = (() => {
 })();
 
 /* =====================================================================
+ * QUADROS QUE ABREM AO TOQUE — cada tela vira um menu: títulos um embaixo
+ * do outro; tocar abre o quadro completo, tocar de novo fecha.
+ * • Configurações: tudo fechado. Outras telas: o principal aberto, o resto fechado.
+ * • O app lembra, neste aparelho, o que você deixou aberto ou fechado (só um código do
+ *   título e 0/1, fora do cofre: nenhum dado seu).
+ * • Impressão sempre sai com todos os quadros abertos.
+ * ===================================================================== */
+MF.folds = (() => {
+  const U = MF.util, UI = MF.ui, { h, icon } = UI, KEY = 'mf:quadros', ALL = 'mf:quadros-abertos';
+  /** Quantos quadros (de cima para baixo) já vêm abertos em cada tela; false = tela em sequência, não dobra. */
+  const OPEN = { config: 0, painel: 2, simulador: false, ajuda: false }, KEEP = { mes: /^(linha do tempo|entradas|saidas)/, conferencia: /^(saude dos dados|pendencias)/ };
+  const ABOUT = [[/^seguranca/, 'Senha, bloqueio automático e manter conectado'], [/^backup/, 'Guardar uma cópia e restaurar'], [/^sincronizacao/, 'Manter os aparelhos com os mesmos dados'], [/^versoes anteriores/, 'Voltar os dados a um momento anterior'], [/^versao do app/, 'Ver e instalar atualização'],
+    [/^aparencia/, 'Diurno, noturno e quadros da tela'], [/^perfil/, 'Seu nome, suas empresas e parceiro(a)'], [/^usar no iphone/, 'Pôr o ícone na tela de início'], [/^atalhos/, 'Teclas para usar no computador'], [/^servidor proprio/, 'Leitura de documentos por IA e sincronização'],
+    [/^conta e acesso/, 'Usuário, senha e código de 6 dígitos'], [/^bancos/, 'Conectar, buscar e vincular suas contas'], [/^aparelhos/, 'Ver, renomear e remover aparelhos']];
+  let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { mem = {}; }
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
+  const always = () => { try { return localStorage.getItem(ALL) === '1'; } catch (e) { return false; } };
+  const setAlways = v => { try { if (v) localStorage.setItem(ALL, '1'); else localStorage.removeItem(ALL); } catch (e) { } };
+  const code = t => { let x = 5381; for (const c of t) x = ((x * 33) ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+  function set(card, on, save) {
+    const b = card.querySelector(':scope > .card-h .fold-b'); if (!b) return;
+    card.classList.toggle('shut', !on); b.setAttribute('aria-expanded', String(on)); if (save) { mem[card.dataset.fold] = on ? 1 : 0; keep(); }
+  }
+  /** Abre o quadro que contém este elemento (para quem chega por um atalho ou pela Conferência). */
+  function reveal(el) { for (let c = el && el.closest('.card'); c; c = c.parentElement && c.parentElement.closest('.card')) if (c.classList.contains('shut')) set(c, true, true); }
+  function apply(main, route) {
+    const n0 = OPEN[route] === undefined ? 1 : OPEN[route]; if (n0 === false || always()) return;
+    const cards = [...main.querySelectorAll('.card')].filter(c => !c.parentElement.closest('.card') && c.querySelector(':scope > .card-h h3')); if (cards.length < 2) return;
+    cards.forEach((c, i) => {
+      const h3 = c.querySelector(':scope > .card-h h3'), body = c.querySelector(':scope > .card-b'), name = U.norm(h3.textContent).trim();
+      const base = name.split(/ · |[(0-9]/)[0].trim() || name, about = route === 'config' && (ABOUT.find(a => a[0].test(name)) || [])[1];
+      c.dataset.fold = code(route + '|' + base); c.classList.add('fold'); body.id = 'q-' + i;
+      const b = h('button', { type: 'button', class: 'fold-b', 'aria-controls': body.id }, h('span', { class: 'fold-t' }, ...h3.childNodes), icon('chev', 18)); h3.replaceChildren(b);
+      if (about) h3.after(h('small', { class: 'fold-s' }, about));
+      const m = mem[c.dataset.fold]; set(c, m === undefined ? (KEEP[route] ? KEEP[route].test(base) : i < n0) : !!m, false);
+      c.querySelector(':scope > .card-h').addEventListener('click', e => { if (!e.target.closest('.card-actions')) set(c, c.classList.contains('shut'), true); });
+    });
+    const all = on => () => { cards.forEach(c => set(c, on, false)); for (const c of cards) mem[c.dataset.fold] = on ? 1 : 0; keep(); };
+    if (cards.length > 2) cards[0].before(h('div', { class: 'fold-all no-print' }, h('button', { type: 'button', class: 'linkbtn', on: { click: all(true) } }, 'Abrir todos'), h('button', { type: 'button', class: 'linkbtn', on: { click: all(false) } }, 'Fechar todos')));
+  }
+  return { apply, reveal, always, setAlways };
+})();
+
+/* =====================================================================
  * APP — telas de acesso, onboarding, navegação, salvamento automático,
  * desfazer, bloqueio por inatividade, backup, sincronização e atalhos.
  * ===================================================================== */
@@ -2505,7 +2561,7 @@ MF.app = (() => {
   }
   function goSection(title) {
     go('config');
-    requestAnimationFrame(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim().startsWith(title)); if (t) t.closest('.card').scrollIntoView({ block: 'start' }); });
+    requestAnimationFrame(() => { const t = [...document.querySelectorAll('#main .card-h h3')].find(x => x.textContent.trim().startsWith(title)); if (t) { MF.folds.reveal(t); t.closest('.card').scrollIntoView({ block: 'start' }); } });
   }
   function openUserMenu(btn) {
     if (userMenu) { closeUserMenu(true); return; }
@@ -2566,7 +2622,9 @@ MF.app = (() => {
       UI.btn('Voltar à Conferência', () => goTo('conferencia', { anchor: t.back || 'saude', fallback: 'saude' }), 'sm primary', 'undo'),
       UI.iconBtn('x', 'Fechar', () => { target = null; main.querySelectorAll('.hit,.hit-c').forEach(e => e.classList.remove('hit', 'hit-c')); const b = main.querySelector('.hit-bar'); if (b) b.remove(); })));
     if (!scroll) return;
+    if (el) MF.folds.reveal(el);
     const dest = box || (!el && t.fallback && main.querySelector(`[data-anchor="${esc(t.fallback)}"]`));
+    if (dest) MF.folds.reveal(dest);
     requestAnimationFrame(() => {
       if (el) el.scrollIntoView({ block: 'center', inline: 'center' });
       else if (dest) { dest.scrollIntoView({ block: 'start' }); dest.classList.add('flash'); setTimeout(() => dest.classList.remove('flash'), 1600); }
@@ -2589,6 +2647,7 @@ MF.app = (() => {
       if (route !== 'config' && sy.enabled && sy.provider !== 'server') main.appendChild(h('div', { class: 'banner warn', style: { marginBottom: '14px' } }, icon('alert', 18), h('span', null, MF.checks && MF.checks.readOnly(st()) ? 'Este aparelho está desatualizado: seus outros aparelhos já usam o servidor. Ele fica só para leitura até você passá-lo para o servidor.' : 'Este aparelho sincroniza pelo GitHub. Se os seus outros aparelhos já usam o servidor, os dados aqui podem estar desatualizados — não edite antes de passar este também para o servidor.'), btn('Passar para o servidor', () => go('config'), 'sm primary', 'lock'))); }
     try { (MF.views[route] || MF.views.painel)(main); }
     catch (e) { console.error(e); main.appendChild(UI.note('Erro ao montar esta tela: ' + e.message + '. Seus dados estão salvos.', 'warn')); }
+    MF.folds.apply(main, route);
     markTarget(false);
     window.scrollTo(0, y);
     if (fi >= 0) { const f2 = [...main.querySelectorAll('input,select,textarea,button')][fi]; if (f2 && f2.tagName !== 'BUTTON') f2.focus({ preventScroll: true }); }
@@ -2693,7 +2752,7 @@ MF.app = (() => {
     if (false) { }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quickAdd(); }
     else if (e.key === 'b' || e.key === 'B') lockNow('Bloqueado.');
-    else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); sb.focus(); } }
+    else if (e.key === '/') { const sb = document.querySelector('#main .tbl-search'); if (sb) { e.preventDefault(); MF.folds.reveal(sb); sb.focus(); } }
     else if (e.key === '?') MF.help.show(route);
   });
 
@@ -3730,6 +3789,7 @@ MF.app = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Aparência'), UI.input('select', st.theme || 'auto', v => { M('Aparência', x => { x.settings.theme = v; if (v === 'horario' && !x.settings.themeNight) x.settings.themeNight = { from: '18:00', to: '06:00' }; }, { noAudit: true }); MF.app.applyTheme(); }, { options: [['auto', 'Automático — segue o aparelho'], ['horario', 'Automático — pelo horário'], ['claro', 'Sempre diurno (marinho)'], ['escuro', 'Sempre noturno (grafite)']] })),
       st.theme === 'horario' ? h('label', { class: 'fld' }, h('span', null, 'Noturno a partir de'), (() => { const i = h('input', { class: 'inp', type: 'time', value: (st.themeNight || {}).from || '18:00', 'aria-label': 'Noturno a partir de' }); i.addEventListener('change', () => { if (!i.value) return; M('Aparência: início do noturno', x => { x.settings.themeNight = { ...(x.settings.themeNight || { to: '06:00' }), from: i.value }; }, { noAudit: true }); MF.app.applyTheme(); }); return i; })()) : null,
       st.theme === 'horario' ? h('label', { class: 'fld' }, h('span', null, 'Diurno a partir de'), (() => { const i = h('input', { class: 'inp', type: 'time', value: (st.themeNight || {}).to || '06:00', 'aria-label': 'Diurno a partir de' }); i.addEventListener('change', () => { if (!i.value) return; M('Aparência: início do diurno', x => { x.settings.themeNight = { ...(x.settings.themeNight || { from: '18:00' }), to: i.value }; }, { noAudit: true }); MF.app.applyTheme(); }); return i; })()) : null),
+      h('label', { class: 'chk' }, UI.input('bool', MF.folds.always(), v => { MF.folds.setAlways(v); MF.app.render(); }), ' Deixar todos os quadros sempre abertos (só neste aparelho)'),
       h('small', { class: 'muted' }, 'Diurno: marinho e champanhe. Noturno: grafite e azul petróleo. "Segue o aparelho" acompanha o modo claro/escuro do iPhone, iPad ou computador; "Pelo horário" troca sozinho nos horários escolhidos. O botão de lua/sol no topo fixa um dos modos na hora.')], { icon: 'settings' }));
     root.appendChild(card('Perfil', h('div', { class: 'form-inline' },
       h('label', { class: 'fld' }, h('span', null, 'Nome'), UI.input('text', s.profile.name, v => M('Perfil: nome', x => { x.profile.name = v; }))),

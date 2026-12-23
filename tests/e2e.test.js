@@ -1,4 +1,4 @@
-const { chromium, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const URL = 'http://localhost:' + (process.env.PORT || 8765) + '/';
 const SEED = path.resolve(__dirname, 'fixtures/sintetico.json');
