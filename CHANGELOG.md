@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.27.0 + servidor 0.6.0 — aguardando aprovação
+## v1.27.0 + servidor 0.6.0 — 2026-12-23
 - **Juntar extratos**: vários arquivos de uma vez (OFX, CSV, Excel, PDF ou foto), de bancos diferentes, pessoais e da empresa. Descobre banco e conta (código do banco, formato, nome; aprende pelo número da conta), confere os saldos, não repete o que já está no app e atualiza o saldo. Uma conferência só, com as dúvidas agrupadas por descrição; a resposta é lembrada nos próximos extratos.
 - Reconhece transferências entre as próprias contas (inclusive empresa → pessoal), pagamento de fatura, aplicação/resgate, salário do contracheque, receita extra e Medicina: nada conta em dobro. Dois pagamentos reais iguais no mesmo dia continuam sendo dois.
 - Corrigido: na planilha do Mercado Pago (valor já líquido), os recebimentos novos em Medicina tinham a taxa da maquininha descontada outra vez. Agora entram com taxa zero.
