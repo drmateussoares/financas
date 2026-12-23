@@ -34,6 +34,9 @@ export const EXTRACT_TOOL = {
         year: { type: ['integer', 'null'] }, payer_type: str, taxable_income: num, withheld_tax: num, social_security: num, thirteenth_salary: num, thirteenth_tax: num, exempt_income: num, exclusive_taxation: num } },
       bank_statement: { type: ['object', 'null'], properties: {
         period_start: date, period_end: date,
+        account_kind: { type: 'string', enum: ['corrente', 'poupanca', 'pagamento', 'investimento'], description: 'Tipo da conta do extrato, se estiver claro.' },
+        account_last4: { type: 'string', description: 'Só os 4 últimos dígitos do número da conta. Nunca o número completo.' },
+        holder_type: { type: 'string', enum: ['PF', 'PJ'], description: 'PJ se o titular for empresa (CNPJ); PF se for pessoa (CPF).' },
         opening_balance: { ...num, description: 'Saldo inicial do período (antes do primeiro lançamento).' },
         closing_balance: { ...num, description: 'Saldo final do período (depois do último lançamento).' },
         total_in: { ...num, description: 'Total de entradas do período, se o extrato mostrar (resumo).' },

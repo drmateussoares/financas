@@ -529,7 +529,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'imposto', 'taxa']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'imposto', 'taxa']);
   /** Contas da empresa: o que entra e sai nelas não é renda nem gasto pessoal (a renda fica em Medicina). */
   const pjAccountIds = s => new Set(s.accounts.filter(isPJ).map(a => a.id));
   function spentByCategory(s, ym) {

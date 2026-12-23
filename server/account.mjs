@@ -101,5 +101,14 @@ export function createAccount({ store, issueDevice, issuer = 'Lobeira', now = ()
     const r = await issueDevice(String(body.name || 'aparelho').slice(0, 60));
     return [200, r];
   }
-  return { status, setup, confirm, disable, login };
+  /** Só o código, vindo de um aparelho já autorizado (pedir o código ao abrir o app; remover outro aparelho). Mesmo bloqueio progressivo, em contador próprio. */
+  async function verify(body) {
+    const a = await store.read();
+    if (!a || !a.enabled) return [400, { error: 'A entrada com Authenticator não está ativa.' }];
+    if ((a.codeLockUntil || 0) > now()) return [429, { error: `Muitas tentativas. Tente de novo em ${Math.ceil((a.codeLockUntil - now()) / 60e3)} min.` }];
+    const step = checkTotp(a.secret, body.code, a.lastStep ?? -1, now());
+    if (step === null) { a.codeFails = (a.codeFails || 0) + 1; if (a.codeFails >= 5) a.codeLockUntil = now() + Math.min(5 * 60e3 * 2 ** (a.codeFails - 5), 24 * 3600e3); await store.write(a); return [422, { error: 'Código incorreto ou já usado. Espere o próximo código do Authenticator.' }]; }
+    a.lastStep = step; a.codeFails = 0; a.codeLockUntil = 0; await store.write(a); return [200, { ok: true }];
+  }
+  return { status, setup, confirm, disable, login, verify };
 }

@@ -230,6 +230,7 @@
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
     root.appendChild(accountCard(s));
+    { const c = MF.devices.card(s); if (c) root.appendChild(c); }
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
@@ -277,7 +278,7 @@
     await MF.session.wipe(); location.reload();
   }
   /* ------------------------- SERVIDOR PRÓPRIO ------------------------- */
-  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  const guessDevice = () => MF.devices.guess();
   function serverCard(s) {
     const sv = s.settings.server || {}, sy = s.settings.sync, paired = !!sv.token;
     const status = h('small', { class: 'muted d-block' }, '');
@@ -294,7 +295,7 @@
         'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
-        'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+        'Desparear apaga o acesso deste aparelho, aqui e no servidor. Perdeu um aparelho? Remova-o em "Aparelhos com acesso".'])], { icon: 'cloud' });
   }
   /* -------------- CONTA: entrar em aparelho novo com usuário + senha + Authenticator -------------- */
   const lastUser = () => { try { return localStorage.getItem('mf:lastUser') || ''; } catch (e) { return ''; } };
@@ -395,7 +396,7 @@
       const base = (S().settings.server || {}).url || MF.schema.defaults().settings.server.url;
       UI.toast('Conferindo (alguns segundos)…');
       const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pw, user), code, guessDevice());
-      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() }; }, { volatile: true });
+      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString(), codeAt: new Date().toISOString() }; }, { volatile: true });
       await MF.app.flushSave();
       await useServerSync();
     } catch (e) { UI.alertBox('Não foi possível entrar pela conta', e.status === 401 || e.status === 403 ? 'Usuário, senha ou código não conferem. Espere o próximo código do Authenticator e tente de novo.' : e.message); }
@@ -411,6 +412,7 @@
   }
   async function unpair() {
     if (!(await UI.confirmBox('Desparear este aparelho? Ele deixa de usar a leitura por IA e a sincronização pelo servidor até ser pareado de novo.', { ok: 'Desparear', danger: true }))) return;
+    await MF.devices.forgetThis();
     M('Servidor: aparelho despareado', x => { x.settings.server = { ...x.settings.server, token: '', pairedAt: null }; if (x.settings.sync.provider === 'server') { x.settings.sync.provider = 'gist'; x.settings.sync.enabled = !!x.settings.sync.token; x.settings.sync.lastRemoteUpdatedAt = null; x.settings.sync.etag = null; } }, { volatile: true });
     UI.toast('Aparelho despareado.');
   }

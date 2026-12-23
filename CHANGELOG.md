@@ -1,6 +1,16 @@
 # Changelog
 
-## v1.26.1 — aguardando aprovação
+## v1.27.0 + servidor 0.6.0 — aguardando aprovação
+- **Juntar extratos**: vários arquivos de uma vez (OFX, CSV, Excel, PDF ou foto), de bancos diferentes, pessoais e da empresa. Descobre banco e conta (código do banco, formato, nome; aprende pelo número da conta), confere os saldos, não repete o que já está no app e atualiza o saldo. Uma conferência só, com as dúvidas agrupadas por descrição; a resposta é lembrada nos próximos extratos.
+- Reconhece transferências entre as próprias contas (inclusive empresa → pessoal), pagamento de fatura, aplicação/resgate, salário do contracheque, receita extra e Medicina: nada conta em dobro. Dois pagamentos reais iguais no mesmo dia continuam sendo dois.
+- Lembrete de juntar extratos (7, 15 ou 30 dias) na Saúde dos dados. Contas que vêm do banco conectado não são cobradas.
+- **Aparelhos com acesso** (Configurações): lista com último acesso, nome e "Remover" (pede o código). Desparear também tira o acesso no servidor.
+- **Código do Authenticator para abrir o app** (opcional): sempre que a senha for pedida, a cada 7 ou a cada 30 dias. Sem internet, abre se um código foi conferido ali há menos de 7 dias.
+- Servidor 0.6.0: `/v1/devices`, `/v1/devices/name`, `/v1/devices/remove`, `/v1/account/verify`; gravação de aparelhos em fila (um removido não volta por acesso simultâneo); a leitura de extrato informa tipo da conta, 4 últimos dígitos e PF/PJ.
+- Inclui tudo da 1.26.1 (não publicada separadamente).
+- Testes: `server/devices.test.mjs`, `tests/e2e-lote.test.js`, `tests/e2e-aparelhos.test.js`.
+
+## v1.26.1 — entra junto na v1.27.0
 - **Conferência item a item**: cada repetido tem "Conferir este" (compara só aquele par: "É o mesmo", "São diferentes" ou "Agora não") e "Não é repetido"; faturas antigas têm "Marcar como paga" e "Está certo assim" por item; valores digitados, preço médio e quantidade também se confirmam um a um. Os botões do quadro inteiro continuam, agora com "(todos)" e "Todos estão certos". Um item confirmado só volta se o valor dele mudar.
 - Corrigido: "Está certo assim" e as conexões do Meu Pluggy eram gravados como mudança secundária e podiam se perder quando outro aparelho sincronizava. Agora contam como alteração sua.
 - Corrigido: "Desfazer" restaurava também os carimbos de sincronização antigos; com a sincronização ligada, a nuvem podia trazer de volta o que tinha sido desfeito.

@@ -1,0 +1,32 @@
+// Aparelhos com acesso + código do Authenticator no dia a dia. Dados fictícios.
+import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import fs from 'node:fs/promises'; import crypto from 'node:crypto';
+import { createApp } from './server.mjs'; import { totp } from './account.mjs';
+let n = 0, fails = 0; const ok = (name, c, x = '') => { n++; if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + name + (c ? '' : ' — ' + x)); };
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mfin-dev-')); const A = 'A'.repeat(43), B = 'B'.repeat(43), C = 'C'.repeat(43); let clock = Date.now();
+await fs.writeFile(path.join(dir, 'devices.json'), JSON.stringify({ devices: [['a', 'iPhone', A], ['b', 'Mac', B], ['c', 'Dell', C]].map(([id, name, t]) => ({ id, name, tokenHash: sha(t), createdAt: '2026-01-01T00:00:00.000Z' })) }));
+const app = createApp({ dataDir: dir, apiKey: '', log: () => {}, now: () => clock });
+const srv = http.createServer(app); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
+const req = async (m, p, body, t = A) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, j: await r.json() }; };
+let r = await req('GET', '/v1/devices');
+ok('lista os aparelhos, marca o atual e não expõe o hash do acesso', r.j.devices.length === 3 && r.j.devices.filter(d => d.current).map(d => d.id).join() === 'a' && !JSON.stringify(r.j).includes('tokenHash'), JSON.stringify(r.j));
+ok('sem acesso: 401', (await req('GET', '/v1/devices', null, 'Z'.repeat(43))).status === 401);
+r = await req('POST', '/v1/devices/name', { name: ' Meu <iPhone> ' }); ok('dá nome ao próprio aparelho (limpo)', r.j.name === 'Meu iPhone', JSON.stringify(r.j));
+ok('sem conta ativa, verificar código explica o motivo', (await req('POST', '/v1/account/verify', { code: '000000' })).status === 400);
+r = await req('POST', '/v1/account/setup', { user: 'teste', authKey: 'k'.repeat(43) }); const sec = r.j.secret, step = () => Math.floor(clock / 30000);
+await req('POST', '/v1/account/confirm', { code: totp(sec, step()) });
+ok('remover outro aparelho sem código: recusado', (await req('POST', '/v1/devices/remove', { id: 'b' })).status === 422);
+ok('o aparelho continua com acesso', (await req('GET', '/v1/devices', null, B)).status === 200);
+clock += 60e3; const code = totp(sec, step());
+// remoção disputando com vários acessos ao mesmo tempo: o removido não pode voltar
+const race = await Promise.all([...Array(15).keys()].map(i => i === 5 ? req('POST', '/v1/devices/remove', { id: 'b', code }) : req('GET', '/v1/devices', null, [A, B, C][i % 3])));
+ok('remover com o código certo', race[5].status === 200, JSON.stringify(race[5]));
+ok('aparelho removido perde o acesso na hora (mesmo com acessos simultâneos)', (await req('GET', '/v1/devices', null, B)).status === 401 && (await req('GET', '/v1/vault', null, B)).status === 401 && (await req('GET', '/v1/devices')).j.devices.length === 2);
+ok('o mesmo código não vale duas vezes', (await req('POST', '/v1/account/verify', { code })).status === 422);
+clock += 60e3; ok('código atual confere', (await req('POST', '/v1/account/verify', { code: totp(sec, step()) })).status === 200);
+ok('sair deste aparelho não pede código', (await req('POST', '/v1/devices/remove', { id: 'c' }, C)).status === 200 && (await req('GET', '/v1/devices', null, C)).status === 401);
+for (let i = 0; i < 5; i++) await req('POST', '/v1/account/verify', { code: '000000' });
+clock += 60e3; ok('5 erros: bloqueia por alguns minutos até com o código certo', (await req('POST', '/v1/account/verify', { code: totp(sec, step()) })).status === 429);
+clock += 6 * 60e3; ok('depois do bloqueio, volta a aceitar', (await req('POST', '/v1/account/verify', { code: totp(sec, step()) })).status === 200);
+await app.flush(); ok('devices.json com permissão 600', ((await fs.stat(path.join(dir, 'devices.json'))).mode & 0o777) === 0o600);
+srv.close(); console.log(fails ? `\n${fails} FALHA(S)` : `\nTodos os ${n} testes de aparelhos passaram`); process.exit(fails ? 1 : 0);

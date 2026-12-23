@@ -47,16 +47,18 @@ export function createApp(cfg = {}) {
   const writeJSON = (n, v) => { const data = JSON.stringify(v); const job = writes.then(async () => { await fs.mkdir(C.dataDir, { recursive: true, mode: 0o700 }); const t = file(n) + '.' + process.pid + '.' + (++seq) + '.tmp'; await fs.writeFile(t, data, { mode: 0o600 }); await fs.rename(t, file(n)); }); writes = job.catch(() => {}); return job; };
 
   /* ---------------- aparelhos (pareamento por código de instalação) ---------------- */
+  // ler-alterar-gravar em fila: sem isso, um "último acesso" gravado ao mesmo tempo poderia ressuscitar um aparelho removido
+  let devLock = Promise.resolve();
+  const withDevices = fn => { const job = devLock.then(async () => { const db = await readJSON('devices.json', { devices: [] }); db.devices = db.devices || []; const r = await fn(db); if (r && r.save) await writeJSON('devices.json', db); return r && 'out' in r ? r.out : r; }); devLock = job.catch(() => {}); return job; };
   // devices.json: { setupHash, setupTries, devices: [{ id, name, tokenHash, createdAt, lastSeen }] }
   async function auth(req) {
     const m = /^Bearer\s+([A-Za-z0-9_-]{40,})$/.exec(req.headers.authorization || ''); if (!m) return null;
-    const db = await readJSON('devices.json', { devices: [] }); const h = sha(m[1]);
-    const d = (db.devices || []).find(x => crypto.timingSafeEqual(Buffer.from(x.tokenHash), Buffer.from(h)));
-    if (d) { d.lastSeen = new Date().toISOString(); writeJSON('devices.json', db).catch(() => {}); }
-    return d || null;
+    const h = sha(m[1]);
+    return withDevices(db => { const d = db.devices.find(x => crypto.timingSafeEqual(Buffer.from(x.tokenHash), Buffer.from(h))); if (!d) return { out: null };
+      const save = !d.lastSeen || Date.now() - Date.parse(d.lastSeen) > 60e3; if (save) d.lastSeen = new Date().toISOString(); return { out: d, save }; });
   }
-  async function pair(body) {
-    const db = await readJSON('devices.json', { devices: [] });
+  const pair = body => withDevices(async db => ({ out: await pairIn(db, body) }));
+  async function pairIn(db, body) {
     if (!db.setupHash) return [403, { error: 'Pareamento desativado. Gere um novo código no servidor (mfin-codigo).' }];
     if ((db.setupTries || 0) >= 10) return [429, { error: 'Muitas tentativas. Gere um novo código no servidor (mfin-codigo).' }];
     const code = String(body.code || '').replace(/\s|-/g, '').toUpperCase();
@@ -74,7 +76,7 @@ export function createApp(cfg = {}) {
   /* ---------------- conta (usuário + senha + Authenticator) ---------------- */
   const account = createAccount({
     store: { read: () => readJSON('account.json', null), write: v => writeJSON('account.json', v) },
-    issueDevice: async name => { const db = await readJSON('devices.json', { devices: [] }); const { token, dev } = newDevice(db, name); await writeJSON('devices.json', db); return { token, device: { id: dev.id, name: dev.name } }; },
+    issueDevice: name => withDevices(db => { const { token, dev } = newDevice(db, name); return { save: true, out: { token, device: { id: dev.id, name: dev.name } } }; }),
     now: cfg.now,
   });
 
@@ -153,8 +155,23 @@ export function createApp(cfg = {}) {
       if (url.pathname === '/v1/account' && req.method === 'GET') { code = 200; return send(res, 200, await account.status()); }
       if (url.pathname.startsWith('/v1/account/') && req.method === 'POST') {
         if (limited('acc:' + dev.id, 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); }
+        if (url.pathname === '/v1/account/verify') { const [c, o] = await account.verify(await readBody(req)); code = c; return send(res, c, o); }
         const fn = { '/v1/account/setup': account.setup, '/v1/account/confirm': account.confirm, '/v1/account/disable': account.disable }[url.pathname];
         if (fn) { const [c, o] = await fn(await readBody(req)); code = c; return send(res, c, o); }
+      }
+      // aparelhos com acesso: listar, dar nome ao próprio, remover (outro aparelho exige o código do Authenticator, se a conta estiver ativa)
+      if (url.pathname === '/v1/devices' && req.method === 'GET') { code = 200; return send(res, 200, { devices: await withDevices(db => ({ out: db.devices.map(d => ({ id: d.id, name: d.name, createdAt: d.createdAt || null, lastSeen: d.lastSeen || null, current: d.id === dev.id })) })) }); }
+      if ((url.pathname === '/v1/devices/name' || url.pathname === '/v1/devices/remove') && req.method === 'POST') {
+        if (limited('dev:' + dev.id, 30)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); }
+        const b = await readBody(req) || {};
+        if (url.pathname.endsWith('/name')) {
+          const name = String(b.name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60); if (!name) { code = 400; return send(res, 400, { error: 'Informe um nome.' }); }
+          await withDevices(db => { const d = db.devices.find(x => x.id === dev.id); if (d) d.name = name; return { save: true }; }); code = 200; return send(res, 200, { ok: true, name });
+        }
+        const id = String(b.id || '');
+        if (id !== dev.id && (await account.status()).enabled) { const [c, o] = await account.verify(b); if (c !== 200) { code = c; return send(res, c, o); } }
+        const gone = await withDevices(db => { const n = db.devices.length; db.devices = db.devices.filter(d => d.id !== id); return { save: db.devices.length !== n, out: db.devices.length !== n }; });
+        code = gone ? 200 : 404; return send(res, code, gone ? { ok: true } : { error: 'Aparelho não encontrado.' });
       }
       if (url.pathname === '/v1/extract' && req.method === 'POST') { if (limited('x:' + dev.id, C.extractPerHour)) { code = 429; return send(res, 429, { error: 'Limite de leituras por hora atingido.' }); } const [c, o] = await extract(await readBody(req)); code = c; return send(res, c, o); }
       if (url.pathname === '/v1/bank' && req.method === 'GET') {
@@ -215,7 +232,7 @@ export function createApp(cfg = {}) {
     } catch (e) { code = e.status || 500; return send(res, code, { error: code === 413 ? 'Arquivo grande demais (máx. ~8 MB).' : code === 400 ? 'Requisição inválida.' : 'Erro interno.' }); }
     finally { C.log(req.method, url.pathname, code, Date.now() - t0 + 'ms'); } // sem conteúdo, sem IP completo
   }
-  handler.flush = () => writes; // espera as gravações pendentes (usado nos testes)
+  handler.flush = () => devLock.then(() => writes); // espera as gravações pendentes (usado nos testes)
   return handler;
 }
 

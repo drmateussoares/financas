@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5UvPvCU/VbTeGD+5jodN150gMnccQmR9G2VZdGaLWNU='; style-src 'sha256-1oIo3YUrQj2+YZVIwnx7dXWQw3yqGs9k6Ed06UqoeIA='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-C722s5WK9hNblpuDVqVEVHmzJKK6z1ctoYSI51g/Efk='; style-src 'sha256-GwRMZmzqGmWrOc/kROWT1qNJRGOM8sZ3H7YXD0cwdFQ='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -501,6 +501,17 @@ a.btn{text-decoration:none}
 .help-search{display:flex;align-items:center;gap:8px}
 .help-search .inp{flex:1}
 .help-msg{width:100%;min-height:110px;resize:vertical;font:inherit}
+
+/* Juntar extratos e aparelhos */
+.stm,.stm-q{border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.stm.miss,.stm-q{border-left-color:#f59e0b}.stm.off{opacity:.6;border-left-color:var(--line)}
+.stm-h{display:grid;gap:2px}.stm-h small{overflow-wrap:anywhere}.stm-n{margin:0}.stm>*{min-width:0}.stm summary{cursor:pointer;padding:8px 0;font-weight:600}
+.stm-q h3{margin:0;font-size:16px}
+.stm-sum{display:flex;flex-wrap:wrap;gap:6px}.stm-chip{padding:5px 11px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:13.5px}.stm-chip.ok{background:var(--green-s)}.stm-chip.warn{background:var(--amber-s)}
+.stm-g{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr)}.stm-g li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.stm-g b{overflow-wrap:anywhere}
+.stm-sel{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.stm-sel .inp{width:auto;max-width:230px;min-height:40px}.ok-t{color:var(--green);font-weight:700;padding:0 8px}
+@media (max-width:860px){.stm-g li{grid-template-columns:minmax(0,1fr)}.stm-sel{min-width:0}.stm-sel .inp{flex:1 1 100%;width:100%;min-width:0;max-width:100%}}
+.dev-list{list-style:none;margin:0 0 10px;padding:0}.dev-list li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.dev-list li>div{min-width:0}.dev-list b{margin-right:8px}
 </style>
 </head>
 <body>
@@ -518,8 +529,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '462ee5f86507';
-MF.APP_VERSION = '1.26.1';
+MF.BUILD = 'e4bc94afb450';
+MF.APP_VERSION = '1.27.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1043,7 +1054,7 @@ MF.sync = (() => {
     const S = MF.session, mine = S.state.settings.sync, myServer = S.state.settings.server;
     const rs = remoteState.settings.sync || {};
     remoteState.settings.sync = { ...rs, provider: mine.provider || 'gist', token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, etag: remote.etag || null, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
-    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer };
+    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer, codeAt: myServer.codeAt || null }; // o código conferido em outro aparelho não vale aqui
     await S.replaceState(remoteState);
   }
   return { analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };
@@ -1582,7 +1593,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'imposto', 'taxa']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'imposto', 'taxa']);
   /** Contas da empresa: o que entra e sai nelas não é renda nem gasto pessoal (a renda fica em Medicina). */
   const pjAccountIds = s => new Set(s.accounts.filter(isPJ).map(a => a.id));
   function spentByCategory(s, ym) {
@@ -2269,7 +2280,7 @@ MF.app = (() => {
     closeUserMenu(false);
     if (!auto) { await S.forget(); rememberExp = null; } // primeiro esquece o "manter conectado" (recarregar logo em seguida não reabre sem senha)
     try { await flushSave(); } catch (e) { }
-    clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
+    clearInterval(idleTimer); S.lock(); gated = false; undo = []; UI.hideTip();
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     showLogin(msg);
   }
@@ -2279,7 +2290,7 @@ MF.app = (() => {
     else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (!remembered() && U.isNum(m) && m > 0 && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.', true); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
   });
   /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
-  function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
+  function autoPull() { const sy = !gated && S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
   setInterval(autoPull, 120000);
   setInterval(() => { if (S.unlocked && !document.hidden) checkUpdate(false); }, 10 * 60000);
   window.addEventListener('online', autoPull);
@@ -2301,7 +2312,7 @@ MF.app = (() => {
       h('button', { type: 'button', class: 'linkish', on: { click: forgot } }, 'Esqueci a senha'));
     f.addEventListener('submit', async e => {
       e.preventDefault(); go.disabled = true; err.textContent = 'Derivando chave (PBKDF2, 600 mil iterações)…';
-      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } await S.remember(S.state.settings.rememberHours); enter(); }
+      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } await S.remember(S.state.settings.rememberHours); enterChecked(true); }
       catch (ex) { err.textContent = ex.message; go.disabled = false; if (ex.wait) countdown(go, err, ex.wait); }
     });
     authShell(f);
@@ -2352,7 +2363,7 @@ MF.app = (() => {
     });
     authShell(step1); u.focus();
   }
-  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  const guessDevice = () => MF.devices.guess();
   /** Aparelho novo: usuário + senha + código do Authenticator → token de aparelho → cofre cifrado → abre aqui com a senha. */
   function accountLogin() {
     const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Usuário' });
@@ -2380,7 +2391,7 @@ MF.app = (() => {
         const env = await MF.server.vaultWith(base, r.token);
         if (!env) throw new Error('Você entrou, mas ainda não há cofre no servidor. No aparelho principal, ative "Sincronizar pelo servidor".');
         let state; try { state = await S.openEnvelope(env, pass); } catch (x) { throw new Error('A conta conferiu, mas esta senha não abre o cofre do servidor (ele foi criptografado com outra senha?).'); }
-        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() };
+        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString(), codeAt: new Date().toISOString() };
         state.settings.sync = { ...(state.settings.sync || {}), enabled: true, provider: 'server', auto: true, salt: env.salt, etag: env.etag || null, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
         err.textContent = 'Abrindo o cofre neste aparelho…';
         await S.create(user, pass, state); p.value = '';
@@ -2421,6 +2432,11 @@ MF.app = (() => {
   }
 
   /* ----------------------------- SHELL ------------------------------- */
+  let gated = false; // senha conferida, código do Authenticator ainda não: nada do app aparece nem responde
+  function enterChecked(byPassword) {
+    if (!MF.devices || !MF.devices.codeDue(byPassword)) return enter();
+    gated = true; startIdle(); touch(); MF.devices.gate(authShell, { ok: () => { if (!S.unlocked) return; gated = false; enter(); }, cancel: () => lockNow('', true) });
+  }
   function enter() {
     applyTheme(); applyHide(); startIdle(); touch();
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
@@ -2574,7 +2590,8 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', 'Receita médica', 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extratos do banco (vários de uma vez)', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+    if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();
   }
@@ -2657,7 +2674,7 @@ MF.app = (() => {
   let lastFieldBlur = 0;
   document.addEventListener('focusout', e => { if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) lastFieldBlur = Date.now(); }, true);
   document.addEventListener('keydown', e => {
-    if (!S.unlocked || document.querySelector('.overlay') || document.querySelector('.user-menu')) return;
+    if (gated || !S.unlocked || document.querySelector('.overlay') || document.querySelector('.user-menu')) return;
     const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
     // Trocar de aba: Alt/Option + número (sozinho, um número digitado fora de um campo mudava de página)
@@ -2684,7 +2701,7 @@ MF.app = (() => {
         reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) checkUpdate(false); }); });
       }).catch(() => { });
     }
-    if (await S.hasVault()) { if (await S.tryResume()) enter(); else showLogin(); } else onboarding();
+    if (await S.hasVault()) { if (await S.tryResume()) enterChecked(false); else showLogin(); } else onboarding();
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
@@ -3050,7 +3067,7 @@ MF.app = (() => {
       { key: 'method', label: 'Pagamento', type: 'select', editable: true, options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']] },
       { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'planned', label: 'Planejado', type: 'bool', editable: true }],
       empty: 'Sem lançamentos neste mês.',
-    }), { icon: 'expense', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ui.txMonth}.csv`, U.csv([['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), t.desc, catName(t.category), t.dir, U.num(t.amount), t.method, t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
+    }), { icon: 'expense', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'bank'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ui.txMonth}.csv`, U.csv([['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), t.desc, catName(t.category), t.dir, U.num(t.amount), t.method, t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
     root.appendChild(note('Para compras no cartão use "Compra no cartão" (gera as parcelas futuras). Não lance o pagamento da fatura como despesa — a fatura já é a soma das compras. Transferências entre contas próprias não são despesa nem receita.'));
   }
   function orc(root) {
@@ -3183,7 +3200,7 @@ MF.app = (() => {
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null,
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { anchor: 'contas', icon: 'bank', actions: [btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
+      { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),
@@ -3677,6 +3694,7 @@ MF.app = (() => {
       note('O backup é um .json com os dados cifrados pela sua senha atual (AES-256-GCM). No iPhone, escolha "Salvar em Arquivos" → iCloud Drive. Se trocar a senha, backups antigos continuam abrindo com a senha antiga.')], { icon: 'download' }));
     root.appendChild(serverCard(s));
     root.appendChild(accountCard(s));
+    { const c = MF.devices.card(s); if (c) root.appendChild(c); }
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [
@@ -3724,7 +3742,7 @@ MF.app = (() => {
     await MF.session.wipe(); location.reload();
   }
   /* ------------------------- SERVIDOR PRÓPRIO ------------------------- */
-  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  const guessDevice = () => MF.devices.guess();
   function serverCard(s) {
     const sv = s.settings.server || {}, sy = s.settings.sync, paired = !!sv.token;
     const status = h('small', { class: 'muted d-block' }, '');
@@ -3741,7 +3759,7 @@ MF.app = (() => {
         'O servidor é seu (conta AWS, São Paulo). Cada aparelho é pareado uma vez com um código gerado no servidor (comando sudo mfin-codigo no terminal do Lightsail). O código vale para um aparelho e o servidor guarda só uma impressão (hash) do acesso.',
         'Leitura por IA: o PDF ou a foto vai do aparelho ao servidor e dele à IA (Anthropic), que devolve só os números. Nada do arquivo é gravado no servidor, a Anthropic não treina com esses dados, e CPF, CNPJ e número de cartão são removidos da resposta. Você confere tudo antes de gravar.',
         'Sincronização: o servidor recebe o cofre já criptografado neste aparelho (AES-256-GCM, chave derivada da sua senha) — igual ao Gist. Sem a senha, o servidor não lê nada. Ele guarda as 30 versões anteriores.',
-        'Desparear apaga o acesso deste aparelho. Para bloquear um aparelho perdido no servidor, gere um código novo e me peça a revogação.'])], { icon: 'cloud' });
+        'Desparear apaga o acesso deste aparelho, aqui e no servidor. Perdeu um aparelho? Remova-o em "Aparelhos com acesso".'])], { icon: 'cloud' });
   }
   /* -------------- CONTA: entrar em aparelho novo com usuário + senha + Authenticator -------------- */
   const lastUser = () => { try { return localStorage.getItem('mf:lastUser') || ''; } catch (e) { return ''; } };
@@ -3842,7 +3860,7 @@ MF.app = (() => {
       const base = (S().settings.server || {}).url || MF.schema.defaults().settings.server.url;
       UI.toast('Conferindo (alguns segundos)…');
       const r = await MF.server.login(base, user, await MF.crypto.deriveAuth(pw, user), code, guessDevice());
-      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() }; }, { volatile: true });
+      M('Servidor: aparelho conectado pela conta', x => { x.settings.server = { ...x.settings.server, url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString(), codeAt: new Date().toISOString() }; }, { volatile: true });
       await MF.app.flushSave();
       await useServerSync();
     } catch (e) { UI.alertBox('Não foi possível entrar pela conta', e.status === 401 || e.status === 403 ? 'Usuário, senha ou código não conferem. Espere o próximo código do Authenticator e tente de novo.' : e.message); }
@@ -3858,6 +3876,7 @@ MF.app = (() => {
   }
   async function unpair() {
     if (!(await UI.confirmBox('Desparear este aparelho? Ele deixa de usar a leitura por IA e a sincronização pelo servidor até ser pareado de novo.', { ok: 'Desparear', danger: true }))) return;
+    await MF.devices.forgetThis();
     M('Servidor: aparelho despareado', x => { x.settings.server = { ...x.settings.server, token: '', pairedAt: null }; if (x.settings.sync.provider === 'server') { x.settings.sync.provider = 'gist'; x.settings.sync.enabled = !!x.settings.sync.token; x.settings.sync.lastRemoteUpdatedAt = null; x.settings.sync.etag = null; } }, { volatile: true });
     UI.toast('Aparelho despareado.');
   }
@@ -4373,7 +4392,7 @@ MF.importer = (() => {
   /** opts.accountId: extrato de uma conta já escolhida (ex.: conta da empresa). */
   async function open(opts = {}) {
     ctx = opts.accountId ? { accountId: opts.accountId, at: Date.now() } : null; // o PDF pode seguir para a IA: guarda a conta escolhida
-    const f = await UI.pickFile('.pdf,.xlsx,.csv,.ofx,.qfx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
+    const f = opts.file || await UI.pickFile('.pdf,.xlsx,.csv,.ofx,.qfx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/*'); if (!f) return;
     const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
@@ -4446,7 +4465,7 @@ MF.importer = (() => {
   }
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
-  const NAT_PF = [['despesa', 'Despesa'], ['receita', 'Receita'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
+  const NAT_PF = [['despesa', 'Despesa'], ['receita', 'Receita'], ['ja_renda', 'Já está em Rendas (salário etc.) — não soma de novo'], ['transferencia', 'Transferência própria / acerto (não é renda)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   const payMethod = d => { const n = U.norm(d || ''); return /\bpix\b/.test(n) ? 'pix' : /debito/.test(n) ? 'debito' : /credito|cartao|visa|master|elo\b|amex|hiper/.test(n) ? 'credito' : null; };
@@ -4462,17 +4481,47 @@ MF.importer = (() => {
     }
     return best && best.e;
   }
-  function classify(st, rows, accId) {
-    const A = st.accounts.find(a => a.id === accId), pj = !!(A && A.holder === 'pj');
-    const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = new Set(linked);
-    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [];
+  /** Descrição sem números, para reconhecer "o mesmo lugar" de um mês para o outro. */
+  const descKey = d => U.norm(d || '').replace(/\d+/g, ' ').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** O que você já decidiu antes para a mesma descrição (só decisões suas ou categorias específicas; nunca o "não sei" automático). */
+  function learnedMap(st, pj) {
+    const PJ = new Set(st.accounts.filter(a => a.holder === 'pj').map(a => a.id)), m = new Map();
+    for (const t of [...st.transactions].sort((a, b) => a.date < b.date ? -1 : 1)) {
+      if (t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda/.test(t.kind)) continue;
+      if (!t.catOk && (t.dir === 'entrada' || t.kind !== 'despesa' || ['compras', 'outros'].includes(t.category))) continue;
+      const k = descKey(t.desc); if (k.length >= 4) m.set(t.dir + '|' + k, { kind: t.kind, category: t.category, ok: !!t.catOk });
+    }
+    return m;
+  }
+  /** Entrada em conta pessoal que já está em Rendas: salário (líquido do contracheque), receita extra ou recebimento de Medicina. */
+  function incomeMatch(st, r) {
+    const near = (a, b, d) => Math.abs(U.daysBetween(a, b)) <= d;
+    const ps = st.payslips.find(x => U.isNum(x.net) && Math.abs(x.net - r.amount) <= 1 && [0, 1, -1].some(k => U.addM(x.comp, k) === U.ymOf(r.date))); if (ps) return `salário de ${U.ymLabel(ps.comp)}`;
+    const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.net ?? x.amount ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
+    const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return `Medicina ${U.fmtDate(me.date)}`;
+    return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
+  }
+  function classify(st, rows, accId, opt = {}) {
+    const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
+    const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
+    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [], known = learnedMap(st, pj);
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
-      r.dup = r.dup0 || mine.some(x => x.dir === r.dir && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
+      r.hint = ''; r.doubt = false;
+      r.dup = opt.keepDup ? !!r.dup : r.dup0 || mine.some(x => x.dir === r.dir && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
       r.inc = !r.dup; r.medId = null; r.medHint = '';
-      if (!pj) { r.kind = out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(r.desc) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros'; continue; }
+      const L = known.get(r.dir + '|' + descKey(r.desc));
+      if (!pj) {
+        r.kind = out ? 'despesa' : (/transf|ted|doc|pix receb/i.test(r.desc) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
+        if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
+        if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
+        const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
+        if (L) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+        r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
+      }
       r.category = out ? guessCategory(r.desc) : 'outros';
-      if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; continue; }
+      if (L && L.ok) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+      if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; r.doubt = r.kind === 'transferencia' || (r.kind === 'despesa' && ['compras', 'outros'].includes(r.category)); continue; }
       if (/rendimento|transfer|aporte|deposito|\bted\b|\bdoc\b|estorno|devolu/.test(n)) { r.kind = /rendimento/.test(n) ? 'receita' : 'transferencia'; continue; }
       const m = r.dup ? null : medMatch(st, r, used);
       if (m) { used.add(m.id); r.kind = 'ja_medicina'; r.medId = m.id; r.medHint = `✓ ${U.fmtDate(m.date)} · ${U.brl(m.gross)}`; }
@@ -4556,13 +4605,15 @@ MF.importer = (() => {
       st.cardInvoices = st.cardInvoices.filter(v => !(v.importId === id && !imp.prevInvoice));
       if (imp.prevInvoice) { const i = st.cardInvoices.findIndex(v => v.cardId === imp.cardId && v.ym === imp.ym); if (i >= 0) st.cardInvoices[i] = imp.prevInvoice; }
       if (imp.prevFiscal) st.medFiscal = imp.prevFiscal;
-      if (imp.accountPrev) { const p = imp.accountPrev, a = st.accounts.find(x => x.id === p.id); if (a) for (const k of ['balance', 'balanceDate', 'prov']) { if (p.had.includes(k)) a[k] = p[k]; else delete a[k]; } }
+      if (imp.accountPrev && !st.imports.slice(st.imports.indexOf(st.imports.find(x => x.id === id)) + 1).some(x => x.accountPrev && x.accountPrev.id === imp.accountPrev.id)) { // só a importação mais recente da conta devolve o saldo antigo
+        const p = imp.accountPrev, a = st.accounts.find(x => x.id === p.id); if (a) for (const k of ['balance', 'balanceDate', 'prov', ...(imp.accountPrev.had.includes('stmtUntil') || a.stmtUntil ? ['stmtUntil', 'stmtKeys'] : [])]) { if (p.had.includes(k)) a[k] = p[k]; else delete a[k]; } }
       if (imp.payslip) { st.payslips = st.payslips.filter(x => x.importId !== id); if (imp.payslip.prev) st.payslips.push(imp.payslip.prev); }
       for (const dp of imp.debtsPrev || []) { const d = st.debts.find(x => x.id === dp.id); if (d) for (const [k, v] of Object.entries(dp.fields)) { if (v === undefined) delete d[k]; else d[k] = v; } }
+      if (imp.accountNew && !st.transactions.some(t => t.accountId === imp.accountNew)) st.accounts = st.accounts.filter(a => a.id !== imp.accountNew);
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, NAT_PF, NAT_PJ_IN, NAT_PJ_OUT, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -5355,6 +5406,14 @@ MF.ia = (() => {
     return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
   }
 
+  /** Lê um arquivo sem abrir telas (envio em lote). Devolve { result, check, model }. */
+  async function readQuiet(file) {
+    const payload = await prepare([file], isPdf(file) && await MF.pdfImport.isEncrypted(file)); const res = await MF.server.extract(payload);
+    return { result: res.result || {}, check: res.check || { ok: true, issues: [] }, model: res.model };
+  }
+  const statementOf = r => { const b = r.bank_statement || {}; return { list: map.extrato_bancario(r), meta: { opening: num(b.opening_balance), closing: num(b.closing_balance), totalIn: num(b.total_in), totalOut: num(b.total_out) === null ? null : Math.abs(num(b.total_out)), periodEnd: iso(b.period_end), source: 'ia' },
+    bank: txt(r.issuer), last4: /^\d{4}$/.test(b.account_last4 || '') ? b.account_last4 : null, savings: b.account_kind === 'poupanca', holder: b.holder_type === 'PJ' ? 'pj' : b.holder_type === 'PF' ? 'pf' : null }; };
+
   /* ---------------------- resumo da leitura (1ª conferência) ---------------------- */
   async function summary(name, r, chk, model, rows, next = 'Conferir e importar') {
     const body = h('div', null,
@@ -5578,7 +5637,7 @@ MF.ia = (() => {
     }
     return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
-  return { open, offer, read, route, map, KIND, matchCategory, similarFixed };
+  return { open, offer, read, readQuiet, statementOf, consent, route, map, KIND, matchCategory, similarFixed };
 })();
 
 /* =====================================================================
@@ -6154,6 +6213,8 @@ MF.checks = (() => {
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: null, items: qtyOff.map(i => ({ ...place('investments', i, { cell: 'qty', hint: 'Confira a quantidade com a da corretora.' }), ...one('qty', i.id, i.qty) })) });
 
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
+    const late = MF.statements ? MF.statements.stale(s) : [];
+    if (late.length) add({ id: 'stmt', key: fp(U.today().slice(0, 7), ...late.map(a => a.id + a.stmtUntil)), level: 'media', title: `Hora de juntar os extratos (${late.length} conta(s))`, text: `${late.map(a => `${a.name}: até ${U.fmtDate(a.stmtUntil)}`).join('; ')}. Escolha todos os arquivos de uma vez: o app organiza e só pergunta as dúvidas.`, fix: ['Juntar extratos', () => MF.statements.open()] });
     const inv = open('invoices', MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [], v => v.id, v => v.amount);
     if (inv.length) add({ id: 'invoices', key: fp(...inv.map(v => v.id)), level: 'alta', title: `${inv.length} fatura(s) antiga(s) ainda "aberta(s)"`, text: 'Faturas já vencidas marcadas como abertas pesam no Mês a mês como se ainda fossem ser pagas. Se já foram pagas, marque como pagas.', fix: ['Marcar como pagas', () => MF.bank.closeStale()], items: inv.map(v => ({ ...place('cardInvoices', v, { s, hint: 'Se já foi paga, mude a Situação para "Paga".' }), ...one('invoices', v.id, v.amount, { act: ['Marcar como paga', () => MF.bank.closeStale(v.id)] }) })), itemsFirst: true });
 
@@ -6242,7 +6303,7 @@ MF.pj = (() => {
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
-  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
+  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
   return { wizard, importGuide, stale, which };
 })();
 
@@ -6274,6 +6335,7 @@ MF.help = (() => {
       'O app se bloqueia sozinho depois de um tempo sem uso. Você escolhe esse tempo em Configurações → "Segurança".',
       'Para bloquear na hora: toque nas suas iniciais (canto de cima) → "Bloquear agora". No computador, aperte a tecla B.',
       'O olho no alto da tela esconde e mostra os valores (útil em público).',
+      'Configurações → "Aparelhos com acesso": veja quem pode sincronizar, remova um aparelho perdido e, se quiser, peça o código do Authenticator também para abrir o app.',
       'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum da Lobeira. O app não pede isso.'] },
     { id: 'lancar', title: 'Lançar um gasto, uma receita ou um acerto', page: 'despesas', steps: [
       'No computador, clique em "+ Lançar" (alto da tela). No celular, toque no + da barra de baixo.',
@@ -6301,6 +6363,14 @@ MF.help = (() => {
       'Sempre aparece uma tela de conferência antes de gravar. Nada é gravado sem você tocar em "Importar".',
       'Em extratos, o app confere saldo inicial + entradas − saídas = saldo final e avisa se faltou algo.',
       'Importou errado? Menu ☰ → Conferência → "Importações feitas" → "Desfazer" na linha da importação.'] },
+    { id: 'extratos', title: 'Juntar extratos: atualizar tudo de uma vez', page: 'liquidez', steps: [
+      'Baixe no app ou no site de cada banco o extrato do período. Prefira OFX (às vezes aparece como "Money") ou planilha CSV/Excel; PDF também serve.',
+      'Na Lobeira: Lançar → "Juntar extratos do banco" (ou Liquidez diária → Contas → "Juntar extratos") e escolha todos os arquivos de uma vez, de qualquer banco, pessoais e da empresa.',
+      'O app descobre de que conta é cada um. Se não souber, você escolhe a conta ou cria uma nova.',
+      'Transferências entre as suas contas, pagamento de fatura, aplicações e salário já cadastrado são reconhecidos e não contam duas vezes. Na conta da empresa, recebimentos vão para Rendas → Medicina.',
+      'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
+      'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
+      'Conta que já vem pelo banco conectado não precisa de extrato.'] },
     { id: 'bancos', title: 'Conectar bancos (Open Finance pelo Meu Pluggy)', page: 'config', steps: [
       'No navegador, entre em passport.pluggy.ai e crie sua conta gratuita do Meu Pluggy.',
       'Na aba "Carteira", toque em "+ Adicionar conexão" e conecte seus bancos (a autorização é feita no app do próprio banco).',
@@ -6407,6 +6477,312 @@ MF.help = (() => {
   /** Abre a ajuda no assunto da tela em que a pessoa está. */
   function show(page) { ui.helpFrom = page && page !== 'ajuda' ? page : null; ui.helpTopic = null; MF.app.go('ajuda'); }
   return { TOPICS, show, compose, topicFor };
+})();
+
+/* =====================================================================
+ * APARELHOS COM ACESSO + CÓDIGO DO AUTHENTICATOR NO DIA A DIA
+ * • Lista os aparelhos autorizados no servidor, com o último acesso, e remove.
+ * • Opcional: pedir o código do Authenticator também para abrir o app.
+ *   É uma barreira do app: quem abre o cofre continua sendo a senha.
+ * ===================================================================== */
+MF.devices = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, { h, btn } = UI;
+  const S = () => MF.session.state;
+  const DAY = 864e5, OFFLINE_DAYS = 7;
+  const OPTS = [['0', 'Não pedir (só em aparelho novo)'], ['sempre', 'Sempre que a senha for pedida'], ['7', 'A cada 7 dias'], ['30', 'A cada 30 dias']];
+  const guess = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular Android' : /Windows/.test(ua) ? 'Computador Windows' : /Macintosh/.test(ua) ? 'Mac' : 'Computador'; };
+  const codeInput = () => h('input', { class: 'inp code-inp', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', pattern: '[0-9]*', 'aria-label': 'Código de 6 dígitos', placeholder: '000000' });
+  const verify = code => MF.server.req('/v1/account/verify', { method: 'POST', body: { code } });
+  const stamp = () => MF.app.mutate('Código do Authenticator conferido', x => { x.settings.server = { ...x.settings.server, codeAt: new Date().toISOString() }; }, { volatile: true, noAudit: true, noUndo: true, noRender: true });
+  async function ask(title, text) {
+    const i = codeInput(); const ok = await UI.modal(title, h('div', null, h('p', null, text), h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos do Authenticator'), i)), [{ label: 'Cancelar', value: false }, { label: 'Confirmar', value: true, cls: 'primary' }]);
+    return ok ? i.value.replace(/\D/g, '') : null;
+  }
+  const since = () => { const t = Date.parse(((S().settings.server || {}).codeAt) || ''); return Number.isFinite(t) ? Date.now() - t : Infinity; };
+
+  /** O código é devido agora? byPassword: a pessoa acabou de digitar a senha (e não "manter conectado"). */
+  function codeDue(byPassword) {
+    const s = S(); if (!s || !MF.server.paired()) return false; const v = String(s.settings.codeEvery || '0');
+    if (v === 'sempre') return !!byPassword; const d = Number(v); return d > 0 && since() > d * DAY;
+  }
+  /** Tela do código, depois da senha e antes de mostrar qualquer dado. */
+  function gate(shell, { ok, cancel }) {
+    const i = codeInput(), err = h('div', { class: 'auth-err', role: 'alert' }), extra = h('div'), go = h('button', { class: 'btn primary block', type: 'submit' }, 'Continuar');
+    const f = h('form', { class: 'auth-form' }, h('h2', null, 'Código do Authenticator'), h('p', { class: 'muted' }, 'A senha conferiu. Agora digite o código de 6 dígitos que aparece na linha Lobeira do app Authenticator.'),
+      h('label', { class: 'fld' }, h('span', null, 'Código de 6 dígitos'), i), err, go, extra, h('button', { type: 'button', class: 'linkish', on: { click: cancel } }, '← Voltar e bloquear'));
+    i.addEventListener('input', () => { if (i.value.replace(/\D/g, '').length === 6 && !go.disabled) f.requestSubmit(); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const c = i.value.replace(/\D/g, ''); if (c.length !== 6) { err.textContent = 'O código tem 6 dígitos.'; return; }
+      go.disabled = true; err.textContent = '';
+      try { await verify(c); stamp(); return ok(); }
+      catch (x) {
+        i.value = ''; go.disabled = false; i.focus();
+        if (x.status === 401) err.textContent = 'Este aparelho foi removido da sua conta. Use outro aparelho autorizado.';
+        else if (x.status === 400) { MF.app.mutate('Código no dia a dia desligado: a conta não está mais ativa', s => { s.settings.codeEvery = '0'; }, { noRender: true }); return ok(); }
+        else if (x.status && x.status !== 404 && x.status < 500) err.textContent = x.message;
+        else { // sem internet ou servidor fora do ar: não prende a pessoa fora dos próprios dados
+          const left = OFFLINE_DAYS - since() / DAY; err.textContent = 'Não consegui falar com o servidor para conferir o código.';
+          UI.put(UI.clear(extra), left > 0 ? [h('button', { type: 'button', class: 'btn block', on: { click: ok } }, 'Abrir sem conferir'), h('small', { class: 'muted d-block' }, `Permitido porque um código foi conferido neste aparelho há menos de ${OFFLINE_DAYS} dias.`)]
+            : [h('p', { class: 'muted' }, `Faz mais de ${OFFLINE_DAYS} dias que nenhum código é conferido aqui: conecte à internet e tente de novo. Se o servidor não voltar, você ainda pode guardar seus dados:`), h('button', { type: 'button', class: 'btn block', on: { click: () => MF.app.exportBackup() } }, 'Baixar backup criptografado')]);
+        }
+      }
+    });
+    shell(f); i.focus();
+  }
+  async function setEvery(v) {
+    const cur = String(S().settings.codeEvery || '0'); if (v === cur) return;
+    try {
+      const st = await MF.server.account.status();
+      if (!st.enabled) { await UI.alertBox('Ative primeiro o Authenticator', 'Em "Conta e acesso com Authenticator", toque em "Ativar entrada com Authenticator". Depois volte aqui.'); return MF.app.render(); }
+      const c = await ask('Confirme com o código', v === '0' ? 'Para deixar de pedir o código no dia a dia, digite o código atual.' : 'Digite o código atual para confirmar que o seu Authenticator está funcionando.'); if (!c) return MF.app.render();
+      await verify(c);
+    } catch (e) {
+      if (e.status || v !== '0') { await UI.alertBox('Não foi possível mudar', e.status === 404 ? 'O servidor ainda não tem essa função: atualize-o (sudo mfin-atualizar no terminal do Lightsail).' : e.message); return MF.app.render(); }
+      if (!(await UI.confirmBox('O servidor não respondeu, então não dá para conferir o código. Desligar mesmo assim?', { ok: 'Desligar' }))) return MF.app.render();
+    }
+    MF.app.mutate(v === '0' ? 'Segurança: código do Authenticator só em aparelho novo' : 'Segurança: código do Authenticator no dia a dia', x => { x.settings.codeEvery = v; x.settings.server = { ...x.settings.server, codeAt: new Date().toISOString() }; });
+    UI.toast(v === '0' ? 'O código volta a ser pedido só em aparelho novo.' : 'Pronto. Vale para todos os seus aparelhos.', 'ok', 6000);
+  }
+
+  const ago = iso => { if (!iso) return 'nunca'; const m = Math.floor((Date.now() - Date.parse(iso)) / 6e4); return m < 2 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} dia(s)`; };
+  async function removeOne(d) {
+    if (!(await UI.confirmBox(`Remover o acesso de "${d.name}"? Ele para de receber dados novos na hora e só volta a entrar com usuário, senha e código. O que já está nele continua criptografado com a sua senha.`, { ok: 'Remover', danger: true }))) return;
+    let code; const st = await MF.server.account.status().catch(() => ({})); if (st.enabled) { code = await ask('Confirme com o código', `Para remover "${d.name}", digite o código do Authenticator.`); if (!code) return; }
+    try { await MF.server.req('/v1/devices/remove', { method: 'POST', body: { id: d.id, code } }); UI.toast(`"${d.name}" foi removido.`, 'ok'); MF.app.render(); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
+  }
+  async function rename(d) {
+    const v = await UI.form('Nome deste aparelho', [{ key: 'name', label: 'Nome', required: true, full: true }], { name: /^(Computador|aparelho|Celular)$/.test(d.name) ? guess() : d.name }); if (!v) return;
+    try { const r = await MF.server.req('/v1/devices/name', { method: 'POST', body: { name: v.name } }); MF.app.mutate('Nome deste aparelho', x => { x.settings.server.deviceName = r.name; }, { volatile: true }); } catch (e) { UI.alertBox('Não foi possível mudar o nome', e.message); }
+  }
+  function card(s = S()) {
+    if (!MF.server.paired()) return null;
+    const box = h('div', null, h('p', { class: 'muted' }, 'Consultando o servidor…'));
+    MF.server.req('/v1/devices').then(r => { const l = [...r.devices].sort((a, b) => (b.current - a.current) || String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
+      UI.put(UI.clear(box), h('ul', { class: 'dev-list' }, l.map(d => h('li', null, h('div', null, h('b', null, d.name), d.current ? UI.badge('este aparelho') : null, h('small', { class: 'muted d-block' }, `último acesso: ${ago(d.lastSeen)}${d.createdAt ? ' · autorizado em ' + new Date(d.createdAt).toLocaleDateString('pt-BR') : ''}`)),
+        d.current ? btn('Mudar nome', () => rename(d), 'sm ghost', 'edit') : btn('Remover', () => removeOne(d), 'sm ghost danger', 'trash')))),
+        l.length > 1 ? h('small', { class: 'muted' }, 'Não reconhece algum, ou perdeu um aparelho? Remova-o e depois troque a senha.') : null); })
+      .catch(e => UI.put(UI.clear(box), h('p', { class: 'muted' }, e.status === 404 ? 'O servidor ainda não tem essa função: atualize-o (sudo mfin-atualizar no terminal do Lightsail).' : e.status === 401 ? 'Este aparelho não tem mais acesso ao servidor. Toque em "Desparear este aparelho" e entre de novo com a sua conta.' : 'Não foi possível consultar o servidor: ' + e.message)));
+    return UI.card('Aparelhos com acesso', [box,
+      h('label', { class: 'fld' }, h('span', null, 'Pedir o código do Authenticator também para abrir o app'), UI.input('select', String(s.settings.codeEvery || '0'), setEvery, { options: OPTS }),
+        h('small', null, 'Vale para todos os aparelhos e precisa de internet. É uma barreira a mais do app; quem criptografa os dados continua sendo a senha.'))], { icon: 'lock', anchor: 'aparelhos' });
+  }
+  /** Tira o acesso deste aparelho também no servidor (melhor esforço). */
+  async function forgetThis() { try { const r = await MF.server.req('/v1/devices', { timeoutMs: 8000 }); const me = r.devices.find(d => d.current); if (me) await MF.server.req('/v1/devices/remove', { method: 'POST', body: { id: me.id }, timeoutMs: 8000 }); return true; } catch (e) { return false; } }
+  return { card, gate, codeDue, forgetThis, guess, setEvery };
+})();
+
+/* =====================================================================
+ * JUNTAR EXTRATOS — vários bancos e contas de uma vez, uma conferência só.
+ * • Descobre de que banco e conta é cada arquivo (e aprende com a sua escolha).
+ * • Confere saldo inicial + entradas − saídas = saldo final.
+ * • Não repete o que já está no app nem o que aparece em dois arquivos.
+ * • Reconhece transferências entre as suas contas, pagamento de fatura,
+ *   aplicações, salário e recebimentos de Medicina: nada conta em dobro.
+ * • Pergunta só as dúvidas, agrupadas por descrição, e lembra a resposta.
+ * ===================================================================== */
+MF.statements = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, I = MF.importer, { h, btn } = UI;
+  const S = () => MF.session.state;
+
+  /* ------------------------- de que banco é? ------------------------- */
+  const BANKS = [['Mercado Pago', /mercado ?pago/, '323'], ['PagBank', /pag ?bank|pag ?seguro/, '290'], ['Itaú', /\bitau\b/, '341'], ['XP', /\bxp\b/, '102', '348'], ['Sicoob', /sicoob|bancoob/, '756'], ['Unicred', /unicred/, '136'], ['Nubank', /nubank|\bnu pagamentos\b/, '260'],
+    ['Banco do Brasil', /banco do brasil|\bbb\b/, '001', '1'], ['Caixa', /\bcaixa\b|\bcef\b/, '104'], ['Bradesco', /bradesco/, '237'], ['Santander', /santander/, '033', '33'], ['Inter', /banco inter\b|\binter\b/, '077', '77'], ['C6 Bank', /\bc6\b/, '336'], ['BTG Pactual', /\bbtg\b/, '208'], ['Sicredi', /sicredi/, '748'], ['PicPay', /picpay/, '380'], ['BRB', /\bbrb\b/, '070', '70']];
+  const flat = t => U.norm(String(t || '')).replace(/[^a-z0-9]+/g, ' ').trim();
+  const bankOf = t => { const n = flat(t); const b = BANKS.find(x => x[1].test(n)); return b ? b[0] : null; };
+  const bankByCode = c => { const b = BANKS.find(x => x.slice(2).includes(String(c || '').replace(/^0+(?=\d{3})/, ''))); return b ? b[0] : null; };
+  const isSav = t => /poupanca|savings/.test(flat(t));
+
+  function readOFX(text) {
+    const tag = k => { const m = text.match(new RegExp('<' + k + '>([^<\\r\\n]*)', 'i')); return m ? m[1].trim() : ''; };
+    if (/<CREDITCARDMSGSRSV1>|<CCSTMTRS>/i.test(text)) throw new Error('Este arquivo é a fatura de um cartão. Envie a fatura em PDF ou planilha por "Importar arquivo".');
+    const list = I.parseOFX(text), d8 = v => /^\d{8}/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : null;
+    const code = tag('BANKID'), last4 = tag('ACCTID').replace(/\D/g, '').slice(-4), led = text.match(/<LEDGERBAL>([\s\S]*?)(<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i), bal = led && led[1].match(/<BALAMT>([^<\r\n]*)/i), at = led && led[1].match(/<DTASOF>([^<\r\n]*)/i);
+    const n = bal ? Number(bal[1].trim().replace(',', '.')) : NaN;
+    return { list, bank: bankByCode(code) || bankOf(tag('ORG')), last4: last4 || null, savings: /SAVINGS/i.test(tag('ACCTTYPE')), key: last4 ? `ofx:${code}:${last4}` : null, exact: true,
+      meta: { opening: null, closing: Number.isFinite(n) ? U.r2(n) : null, totalIn: null, totalOut: null, periodEnd: (at && d8(at[1].trim())) || d8(tag('DTEND')) || null, source: 'ofx' } };
+  }
+  const decode = buf => { let t = new TextDecoder('utf-8').decode(buf); if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(buf); return t; };
+  function fromRows(rows, name) {
+    const list = I.parseStatement(rows); if (!list) return null; const head = rows.slice(0, 12).map(r => (r || []).join(' ')).join(' ');
+    const mp = /release_date|transaction_net_amount/i.test(head); const bank = mp ? 'Mercado Pago' : bankOf(name) || bankOf(head);
+    return { list, bank, savings: isSav(name) || isSav(head.slice(0, 300)), key: null, exact: true, meta: { ...list.meta } };
+  }
+  /** Lê um arquivo: extrato pronto, PDF para a IA, outro documento (vai para a tela própria) ou erro. */
+  async function readFile(f) {
+    try {
+      if (/\.(ofx|qfx)$/i.test(f.name)) return { st: readOFX(decode(await f.arrayBuffer())) };
+      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const st = fromRows(I.parseCSV(await f.arrayBuffer()), f.name); return st ? { st } : { err: 'Não achei as colunas de data e valor.' }; }
+      if (/\.xlsx$/i.test(f.name)) { const sh = await MF.xlsx.read(await f.arrayBuffer()); if (I.detect(sh).kind !== 'desconhecido') return { doc: () => I.open({ file: f }) }; for (const x of sh) { const st = fromRows(x.rows, f.name); if (st) return { st }; } return { err: 'Não achei as colunas de data e valor.' }; }
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { const k = await MF.pdfImport.localKind(f); return k ? { doc: () => MF.pdfImport.handle(f) } : { ia: true }; }
+      if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) return { ia: true };
+      return { err: 'Formato não aceito. Use OFX, CSV, Excel (.xlsx) ou PDF.' };
+    } catch (e) { return { err: e.cancelled ? 'Senha do PDF não informada.' : e.message }; }
+  }
+
+  /* ----------------------- de que conta é? ----------------------- */
+  function pickAccount(st, x) {
+    const A = st.accounts, k = x.key && A.filter(a => (a.stmtKeys || []).includes(x.key)); if (k && k.length === 1) return { id: k[0].id, sure: true };
+    let c = x.bank ? A.filter(a => bankOf(a.name) === x.bank) : [];
+    if (x.savings) c = c.filter(a => isSav(a.name) || a.kind === 'poupanca'); else if (c.length > 1) c = c.filter(a => !isSav(a.name) && a.kind !== 'poupanca');
+    if (x.holder) c = c.filter(a => (a.holder === 'pj' ? 'pj' : 'pf') === x.holder);
+    if (c.length > 1) { // desempate: a conta que já tem lançamentos iguais aos deste extrato
+      const score = c.map(a => x.list.filter(t => st.transactions.some(y => y.accountId === a.id && y.date === t.date && Math.abs(y.amount - Math.abs(t.amount)) < 0.005)).length), m = Math.max(...score);
+      if (m >= 2 && score.filter(v => v === m).length === 1) return { id: c[score.indexOf(m)].id, sure: true };
+    }
+    return c.length === 1 ? { id: c[0].id, sure: !x.last4 || !(c[0].stmtKeys || []).length } : { id: '', sure: false };
+  }
+
+  /* ----------------------- o que já está no app? ----------------------- */
+  const day = (a, b) => Math.abs(U.daysBetween(a, b));
+  /** Cada lançamento existente "gasta" uma linha só: dois pagamentos reais iguais no mesmo dia continuam sendo dois. */
+  function markDups(rows, pool) {
+    const used = new Set(), same = (t, r) => !used.has(t) && t.dir === r.dir && Math.abs(t.amount - r.amount) < 0.005; for (const r of rows) r.dup = false;
+    const pass = f => { for (const r of rows) if (!r.dup) { const t = pool.find(x => !used.has(x) && f(x, r)); if (t) { used.add(t); r.dup = true; } } };
+    pass((t, r) => t.extId === r.extId); pass((t, r) => same(t, r) && t.date === r.date); pass((t, r) => same(t, r) && day(t.date, r.date) <= (t.accountId ? 1 : 2) && !(t.fit && r.fitid));
+  }
+  const MOVE = /transf|\bpix\b|\bted\b|\bdoc\b|deposito|aporte|resgate|retirada|saque/;
+  function compute(P) {
+    const st = S(), used = new Set(), done = [];
+    for (const f of P.files) {
+      f.newHolder = f.acc === 'new:pj' ? 'pj' : f.acc === 'new:pf' ? 'pf' : null; const A = st.accounts.find(a => a.id === f.acc); f.pj = f.newHolder ? f.newHolder === 'pj' : !!(A && A.holder === 'pj');
+      const mine = f.newHolder ? [] : st.transactions.filter(t => !t.planned && (t.accountId === f.acc || (!t.accountId && t.method !== 'cartao')));
+      const before = f.newHolder ? [] : done.filter(d => d.acc === f.acc).flatMap(d => d.rows.map(r => ({ ...r, accountId: f.acc, fit: !!r.fitid })));
+      if (f.acc) markDups(f.rows, [...mine, ...before]); else for (const r of f.rows) r.dup = false;
+      I.classify(st, f.rows, f.newHolder ? null : f.acc, { pj: f.pj, used, keepDup: true }); done.push(f);
+      // responde as dúvidas já respondidas e reaplica o que você mudou à mão
+      for (const r of f.rows) { r.move = false; const a = P.answers.get(gkey(f, r)); if (a && r.doubt) { r.kind = a.kind; r.category = a.category; r.doubt = false; r.catOk = true; if (a.kind === 'medicina') r.method = I.payMethod(r.desc); } else r.catOk = false; }
+    }
+    // transferências entre as suas contas: sai de uma, entra na outra, mesmo valor, até 2 dias
+    const ins = [...done.filter(f => f.acc).flatMap(f => f.rows.filter(r => r.dir === 'entrada').map(r => ({ acc: f.newHolder ? f : f.acc, r, desc: r.desc, date: r.date, amount: r.amount }))), ...st.transactions.filter(t => t.dir === 'entrada' && t.accountId && !t.planned).map(t => ({ acc: t.accountId, desc: t.desc, date: t.date, amount: t.amount }))];
+    const outs = [...done.filter(f => f.acc).flatMap(f => f.rows.filter(r => r.dir === 'saida').map(r => ({ acc: f.newHolder ? f : f.acc, r, desc: r.desc, date: r.date, amount: r.amount }))), ...st.transactions.filter(t => t.dir === 'saida' && t.accountId && !t.planned).map(t => ({ acc: t.accountId, desc: t.desc, date: t.date, amount: t.amount }))];
+    const taken = new Set();
+    for (const o of outs) {
+      const c = ins.filter(i => !taken.has(i) && i.acc !== o.acc && (i.r || o.r) && !(i.r && i.r.dup && !o.r) && Math.abs(i.amount - o.amount) < 0.005 && day(i.date, o.date) <= 2 && MOVE.test(U.norm(o.desc)) && MOVE.test(U.norm(i.desc)))
+        .sort((a, b) => day(a.date, o.date) - day(b.date, o.date))[0]; if (!c) continue; taken.add(c);
+      for (const x of [o.r, c.r]) if (x && !x.dup && !x.catOk) { if (x.medId) used.delete(x.medId); Object.assign(x, { kind: 'transferencia', category: 'outros', doubt: false, move: true, medId: null, medHint: '', hint: 'entre as suas contas' }); }
+    }
+    for (const f of P.files) for (const r of f.rows) if (r.ov) { Object.assign(r, r.ov); r.doubt = false; if ('kind' in r.ov || 'category' in r.ov) r.catOk = true; if (r.kind !== 'ja_medicina') r.medId = null; }
+  }
+  const gkey = (f, r) => [f.pj ? 'pj' : 'pf', r.dir, I.descKey(r.desc) || r.desc].join('|');
+
+  /* ------------------------------ tela ------------------------------ */
+  const ACCEPT_NOTE = 'OFX (às vezes "Money") e planilha CSV/Excel são os melhores: lidos aqui no aparelho, linha por linha, sem custo. PDF também serve, lido pela IA do seu servidor.';
+  const every = () => Number((S().settings || {}).stmtEvery) || 30;
+  async function open() {
+    const sel = UI.input('select', String(every()), v => MF.app.mutate('Lembrete de extratos', x => { x.settings.stmtEvery = Number(v); }, { noRender: true }), { options: [['7', 'toda semana'], ['15', 'a cada 15 dias'], ['30', 'todo mês']] });
+    const auto = [...linked()].map(id => S().accounts.find(a => a.id === id)).filter(Boolean).map(a => a.name);
+    const ok = await UI.modal('Juntar extratos', h('div', { class: 'rev-body' },
+      h('p', null, 'Escolha de uma vez os extratos de todas as suas contas, de qualquer banco, pessoais e da empresa. O app descobre de que conta é cada um, separa entradas e saídas e só pergunta o que tiver dúvida.'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta corrente e conta de pagamento: '), 'o essencial.'), h('li', null, h('b', null, 'Poupança: '), 'só se você movimenta.'), h('li', null, h('b', null, 'Investimentos: '), 'aplicação e resgate já aparecem na conta corrente e não contam como gasto. O valor de cada investimento vem do banco conectado ou da tela Investimentos.')),
+      auto.length ? UI.note(`Já chegam sozinhas pelo banco conectado: ${auto.join(', ')}. Não precisa juntar o extrato delas.`, 'ok') : null,
+      UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
+    if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
+  }
+  async function run(files) {
+    const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [];
+    const t = UI.toast(`Lendo ${list.length} arquivo(s)…`, 'info', 240000);
+    const add = (f, x) => { if (!x.list.length) return errs.push([f.name, 'O extrato não tem lançamentos.']);
+      if (P.files.some(p => p.sig === JSON.stringify(x.list))) return errs.push([f.name, 'É igual a outro arquivo que você escolheu. Usei só um.']);
+      const rows = x.list.map(r => ({ ...r, id: U.uid(), extId: 'ofx:' + (r.fitid || [r.date, r.amount, U.norm(r.desc).replace(/[^a-z0-9]/g, '')].join('|')), amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 ? 'saida' : 'entrada' })), rc = I.reconcile(x.list, x.meta), a = pickAccount(S(), x), ds = rows.map(r => r.date).sort();
+      P.files.push({ ...x, file: f.name, sig: JSON.stringify(x.list), rows, rc, acc: a.id, sure: a.sure, from: ds[0], to: ds[ds.length - 1], inc: !(rc && rc.ok === false) }); };
+    for (const f of list) { const r = await readFile(f); if (r.st) add(f, r.st); else if (r.doc) docs.push([f, r.doc]); else if (r.ia) ia.push(f); else errs.push([f.name, r.err]); }
+    t.remove();
+    if (ia.length) {
+      if (!MF.server.paired()) for (const f of ia) errs.push([f.name, 'PDF e foto precisam da leitura por IA do servidor, e este aparelho não está conectado a ele.']);
+      else if ((await UI.confirmBox(`${ia.length} arquivo(s) em PDF ou foto vão para a leitura por IA do seu servidor (até 1 minuto cada, alguns centavos). Se o banco oferecer OFX ou planilha, é mais rápido e sem custo.`, { ok: 'Ler com IA', cancel: 'Deixar de fora' })) && await MF.ia.consent()) {
+        for (const [i, f] of ia.entries()) { const w = UI.toast(`Lendo com IA: ${i + 1} de ${ia.length}…`, 'info', 240000);
+          try { const r = await MF.ia.readQuiet(f); if (r.result.kind === 'extrato_bancario') { const s = MF.ia.statementOf(r.result), bank = bankOf(s.bank) || bankOf(f.name); add(f, { ...s, bank, key: s.last4 && bank ? `pdf:${flat(bank)}:${s.last4}` : null }); } else docs.push([f, () => MF.ia.route(f.name, r.result, r.check, r.model)]); }
+          catch (e) { errs.push([f.name, e.message]); } finally { w.remove(); } }
+      } else for (const f of ia) errs.push([f.name, 'Ficou de fora: não foi lido.']);
+    }
+    P.files.sort((a, b) => a.from < b.from ? -1 : 1); let saved = false;
+    if (P.files.length) saved = await review(P, errs, docs); else await UI.alertBox(docs.length ? 'Nenhum extrato de conta entre os arquivos' : 'Não consegui ler os arquivos', h('div', null, errsBox(errs), docs.length ? h('p', null, 'Os outros documentos abrem a seguir, um por vez.') : null));
+    if (docs.length && (saved || !P.files.length || await UI.confirmBox(`Conferir agora os outros ${docs.length} documento(s) que não são extrato?`, { ok: 'Conferir' }))) for (const [, go] of docs) await go();
+  }
+  const errsBox = errs => errs.length ? UI.note(h('div', null, h('b', null, 'Não entraram:'), h('ul', { class: 'plain' }, errs.map(([n, m]) => h('li', null, `${n}: ${m}`)))), 'warn') : null;
+  const KIND_OUT = pj => (pj ? I.NAT_PJ_OUT : I.NAT_PF.filter(k => !/receita|renda/.test(k[0]))), KIND_IN = pj => (pj ? I.NAT_PJ_IN.filter(k => k[0] !== 'ja_medicina') : I.NAT_PF.filter(k => !/despesa|fatura/.test(k[0])));
+  const cats = () => S().categories.map(c => [c.id, c.name]);
+
+  async function review(P, errs, docs) {
+    const box = h('div', { class: 'rev-body' });
+    const totals = () => { const on = P.files.filter(f => f.inc && f.acc), R = on.flatMap(f => f.rows), nw = R.filter(r => r.inc && !r.dup); return { read: R.length, nw: nw.length, dup: R.filter(r => r.dup).length, mv: nw.filter(r => r.move).length, med: nw.filter(r => r.kind === 'medicina').length, jm: nw.filter(r => r.kind === 'ja_medicina').length, doubt: nw.filter(r => r.doubt).length }; };
+    const draw = () => {
+      compute(P); const st = S(), T = totals();
+      const groups = new Map(); for (const f of P.files) if (f.inc && f.acc) for (const r of f.rows) { if (r.dup || !r.inc) continue; const k = gkey(f, r); if (!r.doubt && !P.answers.has(k)) continue; if (!r.doubt && !r.catOk) continue; const g = groups.get(k) || { k, pj: f.pj, dir: r.dir, desc: r.desc, n: 0, total: 0, r }; g.n++; g.total += r.amount; groups.set(k, g); }
+      const G = [...groups.values()].sort((a, b) => (P.answers.has(a.k) - P.answers.has(b.k)) || b.total - a.total);
+      const setAns = (g, o) => { const cur = P.answers.get(g.k) || { kind: g.r.kind, category: g.r.category }; P.answers.set(g.k, { ...cur, ...o }); draw(); };
+      const chip = (n, one, t, c) => n ? h('span', { class: 'stm-chip ' + (c || '') }, h('b', null, String(n)), ' ' + (n === 1 ? one : t)) : null;
+      const fileBox = f => {
+          const A = st.accounts.find(a => a.id === f.acc), nw = f.rows.filter(r => r.inc && !r.dup), sum = d => U.sum(f.rows.filter(r => r.dir === d), r => r.amount), up = balanceUpdate(f);
+          const opts = [['', 'Escolha a conta…'], ...st.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`]), ['new:pf', '＋ Criar conta pessoal'], ['new:pj', '＋ Criar conta da empresa (PJ)']];
+          return h('section', { class: 'stm' + (!f.acc ? ' miss' : '') + (f.inc ? '' : ' off'), 'data-file': f.file },
+            h('div', { class: 'stm-h' }, h('label', { class: 'chk' }, UI.input('bool', f.inc, v => { f.inc = v; draw(); }), h('b', null, ' ' + (f.bank || 'Banco não identificado') + (f.savings ? ' · poupança' : ''))), h('small', { class: 'muted' }, `${f.file} · ${U.fmtDate(f.from)} a ${U.fmtDate(f.to)}`)),
+            h('label', { class: 'fld' }, h('span', null, 'De qual conta é?'), UI.input('select', f.acc, v => { f.acc = v; f.sure = true; for (const r of f.rows) delete r.ov; draw(); }, { options: opts, label: 'Conta do extrato' }),
+              !f.acc ? h('small', { class: 'warn-t' }, 'Não descobri sozinho. Escolha uma vez e o app lembra, quando o arquivo traz o número da conta.') : f.sure ? null : h('small', { class: 'warn-t' }, 'Achei pelo nome do banco. Confira se é esta conta.')),
+            h('p', { class: 'stm-n' }, `Entradas ${U.brl(sum('entrada'))} · saídas ${U.brl(sum('saida'))} · ${nw.length} novo(s) de ${f.rows.length}`),
+            f.rc && f.rc.ok !== null ? I.reconBox(f.rc) : f.exact ? null : I.reconBox(f.rc),
+            A && linked().has(A.id) ? UI.note('Esta conta já chega sozinha pelo banco conectado. O extrato só completa o que faltar.', 'info') : null,
+            up ? h('small', { class: 'muted' }, `O saldo da conta passa a ${U.brl(f.meta.closing)} (saldo do extrato em ${U.fmtDate(f.meta.periodEnd || f.to)}).`) : null,
+            h('details', { ...(f.open ? { open: true } : {}), on: { toggle: e => { f.open = e.currentTarget.open; } } }, h('summary', null, `Ver os ${f.rows.length} lançamentos`), UI.table({ rows: f.rows, compact: true, search: f.rows.length > 15, onEdit: (r, k, v) => { r.ov = { ...(r.ov || {}), [k]: v }; draw(); },
+              columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: r => !r.dup }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: r => r.dir === 'saida' ? -r.amount : r.amount }, { key: 'kind', label: 'Natureza', type: 'select', editable: r => !r.dup, options: r => !f.pj ? I.NAT_PF : r.dir === 'saida' ? I.NAT_PJ_OUT : I.NAT_PJ_IN }, { key: 'category', label: 'Categoria', type: 'select', options: cats, editable: r => !r.dup }, { key: 'hint', label: 'Por quê', fmt: r => r.dup ? 'já está no app' : r.medHint && r.medHint !== 'novo' ? r.medHint : r.hint || (r.doubt ? 'confira' : '') }] })));
+        };
+      const needs = f => !f.acc || !f.sure || (f.rc && f.rc.ok === false);
+      box.replaceChildren(...[
+        h('div', { class: 'stm-sum' }, chip(T.nw, 'lançamento novo', 'lançamentos novos', 'ok'), chip(T.dup, 'já estava no app', 'já estavam no app'), chip(T.mv, 'transferência entre suas contas', 'transferências entre suas contas'), chip(T.med, 'recebimento novo para Medicina', 'recebimentos novos para Medicina'), chip(T.jm, 'já em Medicina', 'já em Medicina'), chip(T.doubt, 'para você classificar', 'para você classificar', 'warn')),
+        errsBox(errs), docs.length ? UI.note(`${docs.length} arquivo(s) não são extrato (fatura, contracheque ou outro) e abrem depois, na tela própria: ${docs.map(d => d[0].name).join(', ')}.`, 'info') : null,
+        ...P.files.filter(needs).map(fileBox),
+        G.length ? h('section', { class: 'stm-q' }, h('h3', null, T.doubt ? `Só falta você dizer o que são estes (${G.filter(g => !P.answers.has(g.k)).length})` : 'Tudo classificado'),
+          h('p', { class: 'muted' }, 'Agrupei os iguais. A resposta vale para todos do grupo e o app lembra nos próximos extratos. Pode importar sem responder: eles entram com a sugestão abaixo.'),
+          h('ul', { class: 'stm-g' }, G.slice(0, 60).map(g => h('li', { class: P.answers.has(g.k) ? 'done' : '' },
+            h('div', null, h('b', null, g.desc), h('small', { class: 'muted d-block' }, `${g.dir === 'saida' ? 'saiu' : 'entrou'} ${U.brl(g.total)}${g.n > 1 ? ` em ${g.n} vezes` : ` em ${U.fmtDate(g.r.date)}`}${g.pj ? ' · empresa' : ''}`)),
+            h('div', { class: 'stm-sel' }, UI.input('select', g.r.kind, v => setAns(g, { kind: v }), { options: g.dir === 'saida' ? KIND_OUT(g.pj) : KIND_IN(g.pj), label: 'O que é: ' + g.desc }), g.r.kind === 'despesa' ? UI.input('select', g.r.category, v => setAns(g, { category: v }), { options: cats(), label: 'Categoria: ' + g.desc }) : null, P.answers.has(g.k) ? h('span', { class: 'ok-t' }, '✓') : btn('Está certo', () => setAns(g, {}), 'sm ghost', 'check'))))),
+          G.length > 60 ? h('small', { class: 'muted' }, `e mais ${G.length - 60}: eles aparecem na lista de cada extrato.`) : null) : null, ...P.files.filter(f => !needs(f)).map(fileBox)].filter(Boolean));
+    };
+    draw();
+    for (;;) {
+      const ok = await UI.modal(`Extratos para importar (${P.files.length})`, box, [{ label: 'Cancelar', value: false }, { label: 'Importar tudo', value: true, cls: 'primary' }], { wide: true }); if (!ok) return false;
+      const on = P.files.filter(f => f.inc), no = on.filter(f => !f.acc);
+      if (!on.length) { await UI.alertBox('Nenhum extrato marcado', 'Marque pelo menos um extrato para importar.'); continue; }
+      if (no.length) { await UI.alertBox('Falta escolher a conta', `Diga de qual conta é: ${no.map(f => f.file).join(', ')}. Ou desmarque o arquivo.`); continue; }
+      const bad = on.filter(f => f.rc && f.rc.ok === false); if (bad.length && !(await UI.confirmBox(`A conta não fecha em: ${bad.map(f => f.file).join(', ')}. Faltaram lançamentos na leitura. Importar mesmo assim?`, { ok: 'Importar mesmo assim', cancel: 'Voltar' }))) continue;
+      await apply(P); return true;
+    }
+  }
+  /** O saldo do extrato só vale se for mais novo que o do app e a conta não vier do banco conectado. */
+  function balanceUpdate(f) { if (!U.isNum(f.meta.closing) || !f.acc) return false; if (f.newHolder) return true; const A = S().accounts.find(a => a.id === f.acc); return !!A && !linked().has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > (f.meta.periodEnd || f.to)); }
+
+  async function apply(P) {
+    const on = P.files.filter(f => f.inc && f.acc); await MF.session.snapshot(`Antes de juntar ${on.length} extrato(s)`); let n = 0, nMed = 0; const link = linked();
+    MF.app.mutate(`Extratos importados (${on.length})`, st => {
+      const news = new Map();
+      for (const f of on) {
+        const id = 'imp-' + U.uid(); let created = null, A;
+        if (f.newHolder) { const nk = [f.newHolder, f.key || f.bank || f.file, f.savings].join('|'); A = news.get(nk); if (!A) { const nm = (f.bank || 'Conta') + (f.savings ? ' poupança' : '') + (f.newHolder === 'pj' ? ' PJ' : ''); A = { id: U.uid(), name: nm, kind: 'conta', holder: f.newHolder, balance: 0 }; st.accounts.push(A); news.set(nk, A); created = A.id; } }
+        else A = st.accounts.find(a => a.id === f.acc);
+        const scope = I.scopeOf(st, A); let k = 0, km = 0;
+        for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
+          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
+          st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(medId ? { medEntryId: medId } : {}) }); k++; }
+        const end = f.meta.periodEnd || f.to; let prev = null;
+        const KEEP = ['balance', 'balanceDate', 'prov', 'stmtUntil', 'stmtKeys'], old = Object.fromEntries(KEEP.filter(x => x in A).map(x => [x, U.clone(A[x])]));
+        prev = { id: A.id, had: Object.keys(old), ...old };
+        if (U.isNum(f.meta.closing) && (created || (!link.has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > end)))) { A.balance = U.r2(f.meta.closing); A.balanceDate = end; A.prov = 'doc'; }
+        if (!A.stmtUntil || A.stmtUntil < end) A.stmtUntil = end;
+        if (f.key && !(A.stmtKeys || []).includes(f.key)) { for (const o of st.accounts) if (o !== A && (o.stmtKeys || []).includes(f.key)) o.stmtKeys = o.stmtKeys.filter(x => x !== f.key); A.stmtKeys = [...(A.stmtKeys || []), f.key]; }
+        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, summary: `${A.name}: ${k} lançamentos${km ? `, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
+      }
+    });
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? `, ${nMed} recebimentos novos em Medicina` : ''}. Para voltar atrás, use Desfazer.`, 'ok', 9000);
+  }
+
+  /* --------------------------- lembrete --------------------------- */
+  /** Contas que já chegam pelo banco conectado. */
+  function linked(s = S()) { const b = s.bank || {}; return new Set(b.enabled === false ? [] : Object.values(b.links || {}).filter(v => v && v.startsWith('account:')).map(v => v.slice(8))); }
+  /** Contas que você atualiza por extrato e estão sem extrato há mais tempo que o combinado (3 dias de folga). */
+  const stale = (s = S()) => { const L = linked(s), d = (Number(s.settings.stmtEvery) || 30) + 3; return s.accounts.filter(a => a.stmtUntil && !L.has(a.id) && U.daysBetween(a.stmtUntil, U.today()) > d); };
+  return { open, run, readFile, readOFX, bankOf, bankByCode, pickAccount, markDups, stale, linked };
 })();
 
 MF.app.boot();

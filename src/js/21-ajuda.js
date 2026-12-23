@@ -26,6 +26,7 @@ MF.help = (() => {
       'O app se bloqueia sozinho depois de um tempo sem uso. Você escolhe esse tempo em Configurações → "Segurança".',
       'Para bloquear na hora: toque nas suas iniciais (canto de cima) → "Bloquear agora". No computador, aperte a tecla B.',
       'O olho no alto da tela esconde e mostra os valores (útil em público).',
+      'Configurações → "Aparelhos com acesso": veja quem pode sincronizar, remova um aparelho perdido e, se quiser, peça o código do Authenticator também para abrir o app.',
       'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum da Lobeira. O app não pede isso.'] },
     { id: 'lancar', title: 'Lançar um gasto, uma receita ou um acerto', page: 'despesas', steps: [
       'No computador, clique em "+ Lançar" (alto da tela). No celular, toque no + da barra de baixo.',
@@ -53,6 +54,14 @@ MF.help = (() => {
       'Sempre aparece uma tela de conferência antes de gravar. Nada é gravado sem você tocar em "Importar".',
       'Em extratos, o app confere saldo inicial + entradas − saídas = saldo final e avisa se faltou algo.',
       'Importou errado? Menu ☰ → Conferência → "Importações feitas" → "Desfazer" na linha da importação.'] },
+    { id: 'extratos', title: 'Juntar extratos: atualizar tudo de uma vez', page: 'liquidez', steps: [
+      'Baixe no app ou no site de cada banco o extrato do período. Prefira OFX (às vezes aparece como "Money") ou planilha CSV/Excel; PDF também serve.',
+      'Na Lobeira: Lançar → "Juntar extratos do banco" (ou Liquidez diária → Contas → "Juntar extratos") e escolha todos os arquivos de uma vez, de qualquer banco, pessoais e da empresa.',
+      'O app descobre de que conta é cada um. Se não souber, você escolhe a conta ou cria uma nova.',
+      'Transferências entre as suas contas, pagamento de fatura, aplicações e salário já cadastrado são reconhecidos e não contam duas vezes. Na conta da empresa, recebimentos vão para Rendas → Medicina.',
+      'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
+      'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
+      'Conta que já vem pelo banco conectado não precisa de extrato.'] },
     { id: 'bancos', title: 'Conectar bancos (Open Finance pelo Meu Pluggy)', page: 'config', steps: [
       'No navegador, entre em passport.pluggy.ai e crie sua conta gratuita do Meu Pluggy.',
       'Na aba "Carteira", toque em "+ Adicionar conexão" e conecte seus bancos (a autorização é feita no app do próprio banco).',

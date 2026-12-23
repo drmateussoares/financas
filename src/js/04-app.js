@@ -140,7 +140,7 @@ MF.app = (() => {
     closeUserMenu(false);
     if (!auto) { await S.forget(); rememberExp = null; } // primeiro esquece o "manter conectado" (recarregar logo em seguida não reabre sem senha)
     try { await flushSave(); } catch (e) { }
-    clearInterval(idleTimer); S.lock(); undo = []; UI.hideTip();
+    clearInterval(idleTimer); S.lock(); gated = false; undo = []; UI.hideTip();
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     showLogin(msg);
   }
@@ -150,7 +150,7 @@ MF.app = (() => {
     else if (hiddenAt) { const m = S.state.settings.lockOnHideMin; if (!remembered() && U.isNum(m) && m > 0 && Date.now() - hiddenAt >= m * 60000) lockNow('Bloqueado ao sair do app.', true); else { autoPull(); checkUpdate(false); } hiddenAt = null; }
   });
   /** Busca alterações do outro aparelho: ao voltar para o app e a cada 2 minutos (se a sincronização automática estiver ligada). */
-  function autoPull() { const sy = S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
+  function autoPull() { const sy = !gated && S.unlocked && S.state && S.state.settings.sync; if (sy && sy.enabled && sy.auto && !document.hidden && !document.querySelector('.overlay')) syncNow(false); }
   setInterval(autoPull, 120000);
   setInterval(() => { if (S.unlocked && !document.hidden) checkUpdate(false); }, 10 * 60000);
   window.addEventListener('online', autoPull);
@@ -172,7 +172,7 @@ MF.app = (() => {
       h('button', { type: 'button', class: 'linkish', on: { click: forgot } }, 'Esqueci a senha'));
     f.addEventListener('submit', async e => {
       e.preventDefault(); go.disabled = true; err.textContent = 'Derivando chave (PBKDF2, 600 mil iterações)…';
-      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } await S.remember(S.state.settings.rememberHours); enter(); }
+      try { await S.unlock(u.value, p.value); p.value = ''; try { localStorage.setItem('mf:lastUser', u.value.trim()); } catch (e) { } await S.remember(S.state.settings.rememberHours); enterChecked(true); }
       catch (ex) { err.textContent = ex.message; go.disabled = false; if (ex.wait) countdown(go, err, ex.wait); }
     });
     authShell(f);
@@ -223,7 +223,7 @@ MF.app = (() => {
     });
     authShell(step1); u.focus();
   }
-  const guessDevice = () => { const ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iPad' : /Android/.test(ua) ? 'Celular' : 'Computador'; };
+  const guessDevice = () => MF.devices.guess();
   /** Aparelho novo: usuário + senha + código do Authenticator → token de aparelho → cofre cifrado → abre aqui com a senha. */
   function accountLogin() {
     const u = h('input', { class: 'inp', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Usuário' });
@@ -251,7 +251,7 @@ MF.app = (() => {
         const env = await MF.server.vaultWith(base, r.token);
         if (!env) throw new Error('Você entrou, mas ainda não há cofre no servidor. No aparelho principal, ative "Sincronizar pelo servidor".');
         let state; try { state = await S.openEnvelope(env, pass); } catch (x) { throw new Error('A conta conferiu, mas esta senha não abre o cofre do servidor (ele foi criptografado com outra senha?).'); }
-        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString() };
+        state.settings.server = { ...(state.settings.server || {}), url: base, token: r.token, deviceName: (r.device && r.device.name) || guessDevice(), pairedAt: new Date().toISOString(), codeAt: new Date().toISOString() };
         state.settings.sync = { ...(state.settings.sync || {}), enabled: true, provider: 'server', auto: true, salt: env.salt, etag: env.etag || null, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
         err.textContent = 'Abrindo o cofre neste aparelho…';
         await S.create(user, pass, state); p.value = '';
@@ -292,6 +292,11 @@ MF.app = (() => {
   }
 
   /* ----------------------------- SHELL ------------------------------- */
+  let gated = false; // senha conferida, código do Authenticator ainda não: nada do app aparece nem responde
+  function enterChecked(byPassword) {
+    if (!MF.devices || !MF.devices.codeDue(byPassword)) return enter();
+    gated = true; startIdle(); touch(); MF.devices.gate(authShell, { ok: () => { if (!S.unlocked) return; gated = false; enter(); }, cancel: () => lockNow('', true) });
+  }
   function enter() {
     applyTheme(); applyHide(); startIdle(); touch();
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
@@ -445,7 +450,8 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', 'Receita médica', 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extratos do banco (vários de uma vez)', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+    if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();
   }
@@ -528,7 +534,7 @@ MF.app = (() => {
   let lastFieldBlur = 0;
   document.addEventListener('focusout', e => { if (/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) lastFieldBlur = Date.now(); }, true);
   document.addEventListener('keydown', e => {
-    if (!S.unlocked || document.querySelector('.overlay') || document.querySelector('.user-menu')) return;
+    if (gated || !S.unlocked || document.querySelector('.overlay') || document.querySelector('.user-menu')) return;
     const typing = /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); doUndo(); return; }
     // Trocar de aba: Alt/Option + número (sozinho, um número digitado fora de um campo mudava de página)
@@ -555,7 +561,7 @@ MF.app = (() => {
         reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) checkUpdate(false); }); });
       }).catch(() => { });
     }
-    if (await S.hasVault()) { if (await S.tryResume()) enter(); else showLogin(); } else onboarding();
+    if (await S.hasVault()) { if (await S.tryResume()) enterChecked(false); else showLogin(); } else onboarding();
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 

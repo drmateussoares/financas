@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.26.1';
+MF.APP_VERSION = '1.27.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -533,7 +533,7 @@ MF.sync = (() => {
     const S = MF.session, mine = S.state.settings.sync, myServer = S.state.settings.server;
     const rs = remoteState.settings.sync || {};
     remoteState.settings.sync = { ...rs, provider: mine.provider || 'gist', token: rs.token || mine.token, gistId: rs.gistId || mine.gistId, enabled: true, salt: remote.salt, auto: rs.auto !== false, etag: remote.etag || null, lastRemoteUpdatedAt: remote.updatedAt, lastSyncAt: remoteState.meta.updatedAt };
-    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer };
+    if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer, codeAt: myServer.codeAt || null }; // o código conferido em outro aparelho não vale aqui
     await S.replaceState(remoteState);
   }
   return { analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };

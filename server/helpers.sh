@@ -30,7 +30,7 @@ CUR=$(git rev-parse HEAD); NEW=$(git rev-parse origin/main)
 [ "$CUR" != "$NEW" ] || exit 0
 if git diff --quiet "$CUR" "$NEW" -- server/; then git -c advice.detachedHead=false checkout --quiet "$NEW"; exit 0; fi
 git -c advice.detachedHead=false checkout --quiet "$NEW"
-if node server/test.mjs >/tmp/mfin-test.log 2>&1 && node server/bank.test.mjs >>/tmp/mfin-test.log 2>&1 && { [ ! -f server/account.test.mjs ] || node server/account.test.mjs >>/tmp/mfin-test.log 2>&1; } && { [ ! -f server/bank-items.test.mjs ] || node server/bank-items.test.mjs >>/tmp/mfin-test.log 2>&1; } && { [ ! -f server/bank-with.test.mjs ] || node server/bank-with.test.mjs >>/tmp/mfin-test.log 2>&1; }; then
+if node server/test.mjs >/tmp/mfin-test.log 2>&1 && node server/bank.test.mjs >>/tmp/mfin-test.log 2>&1 && { [ ! -f server/account.test.mjs ] || node server/account.test.mjs >>/tmp/mfin-test.log 2>&1; } && { [ ! -f server/bank-items.test.mjs ] || node server/bank-items.test.mjs >>/tmp/mfin-test.log 2>&1; } && { [ ! -f server/bank-with.test.mjs ] || node server/bank-with.test.mjs >>/tmp/mfin-test.log 2>&1; } && { [ ! -f server/devices.test.mjs ] || node server/devices.test.mjs >>/tmp/mfin-test.log 2>&1; }; then
   [ -f server/helpers.sh ] && bash server/helpers.sh
   systemctl restart mfin; echo "Atualizado para $(cat server/VERSION)"
 else git -c advice.detachedHead=false checkout --quiet "$CUR"; echo "Testes falharam; mantida a versão anterior"; fi

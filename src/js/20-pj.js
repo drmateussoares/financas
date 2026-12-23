@@ -45,6 +45,6 @@ MF.pj = (() => {
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
-  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
+  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
   return { wizard, importGuide, stale, which };
 })();

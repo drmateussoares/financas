@@ -104,6 +104,14 @@ MF.ia = (() => {
     return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
   }
 
+  /** Lê um arquivo sem abrir telas (envio em lote). Devolve { result, check, model }. */
+  async function readQuiet(file) {
+    const payload = await prepare([file], isPdf(file) && await MF.pdfImport.isEncrypted(file)); const res = await MF.server.extract(payload);
+    return { result: res.result || {}, check: res.check || { ok: true, issues: [] }, model: res.model };
+  }
+  const statementOf = r => { const b = r.bank_statement || {}; return { list: map.extrato_bancario(r), meta: { opening: num(b.opening_balance), closing: num(b.closing_balance), totalIn: num(b.total_in), totalOut: num(b.total_out) === null ? null : Math.abs(num(b.total_out)), periodEnd: iso(b.period_end), source: 'ia' },
+    bank: txt(r.issuer), last4: /^\d{4}$/.test(b.account_last4 || '') ? b.account_last4 : null, savings: b.account_kind === 'poupanca', holder: b.holder_type === 'PJ' ? 'pj' : b.holder_type === 'PF' ? 'pf' : null }; };
+
   /* ---------------------- resumo da leitura (1ª conferência) ---------------------- */
   async function summary(name, r, chk, model, rows, next = 'Conferir e importar') {
     const body = h('div', null,
@@ -327,5 +335,5 @@ MF.ia = (() => {
     }
     return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
-  return { open, offer, read, route, map, KIND, matchCategory, similarFixed };
+  return { open, offer, read, readQuiet, statementOf, consent, route, map, KIND, matchCategory, similarFixed };
 })();

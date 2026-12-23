@@ -52,6 +52,12 @@ Campo `prov` em registros: `doc` (documento), `inf` (informado), `est` (estimado
 ## Acréscimos da v1.26.1 (sem mudança de versão do esquema)
 - `meta.checksOk['<ponto>#<item>']`: item conferido individualmente (valor = situação confirmada). Repetidos: `dups#<idA>+<idB>`.
 
+## Acréscimos da v1.27.0 (sem mudança de versão do esquema)
+- `accounts[].stmtKeys` (impressões do extrato: banco + 4 últimos dígitos) e `accounts[].stmtUntil` (último dia coberto por extrato).
+- `transactions[].catOk`: natureza/categoria confirmada por você (usada para classificar os próximos). `transactions[].kind` ganha `ja_renda` (entrada que já está em Rendas; não soma).
+- `settings.stmtEvery` (7/15/30), `settings.codeEvery` ('0' | 'sempre' | '7' | '30'), `settings.server.codeAt` (deste aparelho).
+- `imports[].accountNew`: conta criada pela importação (o desfazer a remove se ficar vazia).
+
 ## Pacotes de correções (`mfin-patch`)
 Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rateMonthlyPct`. **Protegidos** (recusados): `settings`, `meta`, `audit`, `schemaVersion`. Aplicação é atômica (simulada antes), registrada na auditoria e desfazível.
 
