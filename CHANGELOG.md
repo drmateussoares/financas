@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.28.0 — aguardando aprovação
+## v1.28.0 — 2026-12-23
 - **Lançamentos do banco: entradas com opções de entrada.** "O que é" agora mostra só o que faz sentido: numa entrada, Lucros da minha empresa (isento), Recebimento de paciente (lança em Medicina), Já está em Rendas, Outra receita ou Transferência. A categoria de gasto só aparece em despesas.
 - **Lucros da empresa** (`kind: 'lucro'`): não somam como renda, porque a renda já conta em Medicina. O total do ano aparece em Relatórios. Pix de empresa com o nome do titular e transferência conta da empresa → conta pessoal são reconhecidos sozinhos.
 - Pagamento ao banco que emite um cartão cadastrado vem como provável fatura, pedindo confirmação. Parcela de dívida ou consórcio cadastrado e financiamentos vão para Dívidas.
