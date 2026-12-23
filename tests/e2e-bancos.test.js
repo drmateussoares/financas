@@ -45,6 +45,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await p.evaluate(({ tok, d }) => MF.app.mutate('teste', st => { st.settings.server.token = tok; st.settings.server.deviceName = 'teste';
     st.transactions.push({ id: 'pdf1', date: d, desc: 'MERCADO DO PDF', amount: 120, dir: 'saida', kind: 'despesa', method: 'cartao', cardId: 'c1', category: 'mercado', scope: 'pessoal', extId: 'itau:x', prov: 'doc' });
     st.debts.find(x => x.id === 'cons1').contractRef = '•••4321'; }), { tok: TOKEN, d: addD(-25) });
+  ok('sem banco conectado, o botão de banco não aparece no topo', !(await p.locator('#bank-btn').isVisible()));
   await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('text=Bancos — Open Finance (piloto)');
   ok('cartão "Bancos" aparece para aparelho pareado', await p.locator('button:has-text("Buscar dos bancos agora")').count() === 1);
   await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=Vincular bancos ao app');
@@ -83,9 +84,15 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('cartão mostra a última busca e o status de cada banco', await p.locator('text=⚠ Outro Banco').count() === 1);
   // 2ª busca: nada novo → não repete nada
   const n0 = await p.evaluate(() => MF.session.state.transactions.length);
-  await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=/Nenhum lançamento novo/');
+  await p.evaluate(() => MF.app.go('painel')); await p.setViewportSize({ width: 393, height: 852 }); await p.waitForTimeout(300);
+  ok('com banco conectado, o botão aparece no topo em qualquer tela', await p.locator('#bank-btn').isVisible());
+  ok('iPhone: o topo cabe e o título não é cortado', await p.evaluate(() => { const t = document.querySelector('.top'), h = document.getElementById('page-title'); return t.scrollWidth <= innerWidth && h.scrollWidth <= h.clientWidth + 1; }), await p.locator('#page-title').textContent());
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/topo.png' });
+  const cb = bankCalls; await p.click('#bank-btn'); await p.waitForSelector('text=/Nenhum lançamento novo/');
+  ok('um toque no botão busca os bancos', bankCalls === cb + 1); await p.setViewportSize({ width: 1300, height: 900 });
   ok('2ª busca: nenhum lançamento repetido', await p.evaluate(n => MF.session.state.transactions.length === n, n0));
   // diagnóstico
+  await p.evaluate(() => MF.app.go('config'));
   await p.click('button:has-text("Ver dados recebidos")'); await p.waitForSelector('text=Dados recebidos dos bancos');
   ok('"Ver dados recebidos" lista conta, cartão, investimento, empréstimo e o erro', await p.locator('.modal tbody tr').count() === 5);
   await modalBtn('Fechar');

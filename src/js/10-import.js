@@ -344,8 +344,20 @@ MF.importer = (() => {
     const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return `Medicina ${U.fmtDate(me.date)}`;
     return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
   }
-  /** De quem é o nome na descrição: 'empresa' (seu nome + Ltda, clínica, instituto…), 'eu' (seu nome) ou null. Exige o primeiro nome e um sobrenome. */
+  /** Nome da empresa sem a parte jurídica (Ltda, S/A, ME…), para comparar com o extrato. */
+  const coreName = t => U.norm(t || '').replace(/[^a-z0-9]+/g, ' ').replace(/( (ltda|eireli|slu|epp|mei|me|s a|sa|s s|ss))+\s*$/, '').trim();
+  const companyNames = st => [...new Set(((st.profile && st.profile.companies) || []).map(coreName).filter(x => x.length >= 4))];
+  /** A descrição traz o nome desta empresa? Aceita o nome cortado no fim, como muitos bancos fazem (pelo menos 10 letras e metade do nome). */
+  function hasCompany(desc, core) {
+    const n = ' ' + U.norm(desc || '').replace(/[^a-z0-9]+/g, ' ').trim() + ' '; if (n.includes(' ' + core + ' ')) return true;
+    const t = n.trimEnd(); for (let k = core.length - 1; k >= Math.max(10, Math.ceil(core.length / 2)); k--) if (t.endsWith(' ' + core.slice(0, k).trimEnd())) return true; return false;
+  }
+  /**
+   * De quem é o nome na descrição: 'empresa', 'eu' ou null.
+   * Empresa: nome cadastrado em Configurações → Perfil → Suas empresas (pode ser totalmente diferente do seu) ou o seu nome + Ltda, clínica, instituto…
+   */
   function ownName(st, desc) {
+    if (companyNames(st).some(c => hasCompany(desc, c))) return 'empresa';
     const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/));
     if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x))) return null;
     return /\bltda\b|\beireli\b|\bslu\b|\bs\/?s\b|\binstituto\b|\bclinica\b|\bconsultorio\b|servicos medicos|\bsociedade\b/.test(n) ? 'empresa' : 'eu';
@@ -378,6 +390,7 @@ MF.importer = (() => {
         if (L) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
         const own = ownName(st, r.desc);
         if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = 'veio da sua empresa: a renda já conta em Medicina'; continue; }
+        if (own === 'empresa') { r.kind = 'transferencia'; r.hint = 'para a sua empresa: não é gasto'; continue; }
         if (own === 'eu') { r.kind = 'transferencia'; r.hint = 'entre as suas contas (seu nome)'; continue; }
         if (out) {
           const hasDiv = st.categories.some(c => c.id === 'dividas'), inst = installmentMatch(st, r);
@@ -389,6 +402,7 @@ MF.importer = (() => {
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
       if (L && L.ok) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+      if (/\bpix\b|transf|\bted\b|\bdoc\b/.test(n) && ownName(st, r.desc)) { r.kind = 'transferencia'; r.hint = out ? 'para você ou outra empresa sua' : 'veio de você ou de outra empresa sua'; continue; }
       if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; r.doubt = r.kind === 'transferencia' || (r.kind === 'despesa' && ['compras', 'outros'].includes(r.category)); continue; }
       if (/rendimento|transfer|aporte|deposito|\bted\b|\bdoc\b|estorno|devolu/.test(n)) { r.kind = /rendimento/.test(n) ? 'receita' : 'transferencia'; continue; }
       const m = r.dup ? null : medMatch(st, r, used);

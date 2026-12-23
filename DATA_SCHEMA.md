@@ -67,3 +67,4 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - `medFiscal[].count` e `medFiscal[].annulled`: nº de notas válidas e valor anulado do mês.
 - `settings.rememberHours`, `settings.lockOnHideMin`, `meta.sessionDefaultsV2`.
 - IndexedDB (fora do cofre): `remember` (CryptoKey não exportável + validade) e `history` (até 20 cópias cifradas).
+- `profile.companies` (v1.29, opcional): nomes das empresas do titular, como aparecem no extrato. Fica só no cofre.

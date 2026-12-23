@@ -318,6 +318,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .top{padding:calc(8px + var(--safe-t)) 12px 8px;gap:4px}
   .top h1{font-size:18px}
   .save-ind{font-size:11px;padding:3px 8px}
+  .save-ind.s-ok{font-size:0;padding:3px 7px}.save-ind.s-ok::after{content:'✓';font-size:13px}
   #toasts{bottom:calc(86px + var(--safe-b))}
   .top .icon-btn{width:34px;height:34px}
   .btn.upd span{display:none}.btn.upd{padding:6px 8px}

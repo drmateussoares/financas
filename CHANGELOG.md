@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.29.0 — aguardando aprovação
+- **Botão de banco no topo**, em todas as telas: um toque faz "Buscar dos bancos agora". Só aparece com banco conectado; pulsa durante a busca. No celular, o aviso "Salvo ✓" virou só "✓" para dar espaço.
+- **Suas empresas** (Configurações → Perfil, e no cadastro da conta PJ): razão social como aparece no extrato, mesmo sem relação com o nome do titular. Reconhece nome cortado pelo banco. Da empresa para você = lucro; de você para a empresa = transferência.
+- Extrato da empresa: Pix do próprio titular ou de outra empresa dele não vira recebimento de paciente.
+
 ## v1.28.0 — 2026-12-23
 - **Lançamentos do banco: entradas com opções de entrada.** "O que é" agora mostra só o que faz sentido: numa entrada, Lucros da minha empresa (isento), Recebimento de paciente (lança em Medicina), Já está em Rendas, Outra receita ou Transferência. A categoria de gasto só aparece em despesas.
 - **Lucros da empresa** (`kind: 'lucro'`): não somam como renda, porque a renda já conta em Medicina. O total do ano aparece em Relatórios. Pix de empresa com o nome do titular e transferência conta da empresa → conta pessoal são reconhecidos sozinhos.

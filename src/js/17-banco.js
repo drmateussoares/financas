@@ -254,9 +254,16 @@ MF.bank = (() => {
   }
 
   /* ------------------------------ orquestração ------------------------------ */
+  /** Botão de banco no topo: aparece quando há banco conectado; pulsa durante a busca. */
+  function paintBtn() {
+    const el = document.getElementById('bank-btn'); if (!el || !S()) return; const b = cfg();
+    el.style.display = MF.server.paired() && b.enabled !== false && (ownOn() || b.enabled || Object.keys(b.links || {}).length) ? '' : 'none';
+    el.classList.toggle('sync-busy', running); el.setAttribute('aria-busy', String(running));
+    el.title = running ? 'Buscando dos bancos…' : 'Buscar dos bancos agora' + (b.lastSyncAt ? ` (última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')})` : '');
+  }
   async function syncNow(manual) {
-    if (running) return; if (!MF.server.paired()) return manual && UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
-    running = true; const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
+    if (running) return manual && UI.toast('A busca nos bancos já está em andamento.', 'info'); if (!MF.server.paired()) return manual && UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
+    running = true; paintBtn(); const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
     try {
       const d = await fetchData(); if (t) t.remove();
       const bad = (d.items || []).filter(i => !i.ok);
@@ -269,7 +276,7 @@ MF.bank = (() => {
     } catch (e) { if (t) t.remove();
       if (manual && e.status === 503 && !ownOn()) { if (await UI.confirmBox('Para buscar os dados dos bancos, conecte primeiro a sua conta do Meu Pluggy (gratuita). Leva uns 5 minutos.', { ok: 'Conectar Meu Pluggy' })) return connectWizard(); return; }
       if (manual) UI.alertBox('Não foi possível buscar os bancos', e.message); else console.warn('bancos:', e.message); }
-    finally { running = false; }
+    finally { running = false; paintBtn(); }
   }
   /** Uma vez por dia, ao abrir o app (o servidor da Pluggy também atualiza uma vez por dia). */
   function start() {
@@ -341,5 +348,5 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();

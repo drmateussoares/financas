@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5XNZIPbG8jpH+sisWz7ObXCfYJ3T1AlBQIOSId41mVc='; style-src 'sha256-fu+Bar9mj4zFkPY6fenWwUysPZOkcdb5GS3uAw+zzM8='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eVkakUKQS2oKiQhJpBLl7PcnmVD1xjlLUfbsVlJ8igs='; style-src 'sha256-7pXFXcXazf4R1HixMwiAnJzV7tgbRIE7Db8qbf1GY5w='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -340,6 +340,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .top{padding:calc(8px + var(--safe-t)) 12px 8px;gap:4px}
   .top h1{font-size:18px}
   .save-ind{font-size:11px;padding:3px 8px}
+  .save-ind.s-ok{font-size:0;padding:3px 7px}.save-ind.s-ok::after{content:'✓';font-size:13px}
   #toasts{bottom:calc(86px + var(--safe-b))}
   .top .icon-btn{width:34px;height:34px}
   .btn.upd span{display:none}.btn.upd{padding:6px 8px}
@@ -533,8 +534,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '109c712e0883';
-MF.APP_VERSION = '1.28.0';
+MF.BUILD = 'c20e3943d1d5';
+MF.APP_VERSION = '1.29.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -713,7 +714,7 @@ MF.schema = (() => {
     return {
       schemaVersion: VERSION,
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), rev: 0, lastBackupAt: null, refDate: MF.util.today(), seedLoaded: false },
-      profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '' },
+      profile: { name: '', birthDate: '', retireYM: '', partnerName: '', city: '', companies: [] },
       settings: { pjInNetWorth: false, theme: 'auto', themeNight: { from: '18:00', to: '06:00' }, autoLockMin: 30, lockOnHideMin: 30, rememberHours: 12, nfAtPayment: false, marketAuto: true, stocksIntraday: false, brapiToken: '', backupReminderDays: 7, sync: { enabled: false, provider: 'gist', token: '', gistId: '', etag: null, salt: null, lastSyncAt: null, lastRemoteUpdatedAt: null, auto: true },
         server: { url: 'https://financas-api.drmateussoares.com', token: '', deviceName: '', pairedAt: null, aiConsent: false } },
       assumptions: {
@@ -2457,6 +2458,7 @@ MF.app = (() => {
         h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        h('button', { id: 'bank-btn', type: 'button', class: 'icon-btn', title: 'Buscar dos bancos agora', 'aria-label': 'Buscar dos bancos agora', style: { display: 'none' }, on: { click: () => MF.bank.syncNow(true) } }, icon('bank', 19)),
         UI.iconBtn('help', 'Ajuda desta tela', () => MF.help.show(route), 'only-d'),
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
@@ -2574,6 +2576,7 @@ MF.app = (() => {
 
   /** Redesenha a tela atual preservando rolagem e foco (útil ao editar tabelas). */
   function render() {
+    if (MF.bank && MF.bank.paintBtn) MF.bank.paintBtn();
     const main = document.getElementById('main'); if (!main || !S.state) return;
     const fields = [...main.querySelectorAll('input,select,textarea,button')]; const fi = fields.indexOf(document.activeElement);
     const y = window.scrollY;
@@ -3733,8 +3736,10 @@ MF.app = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Nascimento'), UI.input('date', s.profile.birthDate, v => M('Perfil: nascimento', x => { x.profile.birthDate = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Aposentadoria (mês)'), UI.input('ym', s.profile.retireYM, v => M('Perfil: aposentadoria', x => { x.profile.retireYM = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Nome do(a) parceiro(a)'), UI.input('text', s.profile.partnerName, v => M('Perfil: parceiro', x => { x.profile.partnerName = v; }))),
+      h('label', { class: 'fld' }, h('span', null, 'Suas empresas (nome no extrato)'), UI.input('text', (s.profile.companies || []).join('; '), v => M('Perfil: empresas', x => { x.profile.companies = MF.pj.splitNames(v); }))),
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
-      h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true }))), { icon: 'settings' }));
+      h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true })),
+      h('small', { class: 'muted' }, 'Suas empresas: escreva a razão social como aparece no Pix, mesmo que não tenha nada do seu nome. Mais de uma, separe com ponto e vírgula. Serve para o app reconhecer os lucros que ela passa para você.')), { icon: 'settings' }));
     root.appendChild(card('Usar no iPhone ou iPad como app', h('ol', { class: 'steps' }, ['Abra drmateussoares.github.io/financas no Safari.', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone da Lobeira. Se a entrada com Authenticator estiver ativa, toque em "Entrar com minha conta" e use usuário, senha e o código: seus dados chegam atualizados.', 'Atenção: apagar o ícone da Tela de Início apaga os dados guardados naquele aparelho. Com a conta ativa, basta entrar de novo; sem ela, faça um backup antes.'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
@@ -4515,8 +4520,20 @@ MF.importer = (() => {
     const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return `Medicina ${U.fmtDate(me.date)}`;
     return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
   }
-  /** De quem é o nome na descrição: 'empresa' (seu nome + Ltda, clínica, instituto…), 'eu' (seu nome) ou null. Exige o primeiro nome e um sobrenome. */
+  /** Nome da empresa sem a parte jurídica (Ltda, S/A, ME…), para comparar com o extrato. */
+  const coreName = t => U.norm(t || '').replace(/[^a-z0-9]+/g, ' ').replace(/( (ltda|eireli|slu|epp|mei|me|s a|sa|s s|ss))+\s*$/, '').trim();
+  const companyNames = st => [...new Set(((st.profile && st.profile.companies) || []).map(coreName).filter(x => x.length >= 4))];
+  /** A descrição traz o nome desta empresa? Aceita o nome cortado no fim, como muitos bancos fazem (pelo menos 10 letras e metade do nome). */
+  function hasCompany(desc, core) {
+    const n = ' ' + U.norm(desc || '').replace(/[^a-z0-9]+/g, ' ').trim() + ' '; if (n.includes(' ' + core + ' ')) return true;
+    const t = n.trimEnd(); for (let k = core.length - 1; k >= Math.max(10, Math.ceil(core.length / 2)); k--) if (t.endsWith(' ' + core.slice(0, k).trimEnd())) return true; return false;
+  }
+  /**
+   * De quem é o nome na descrição: 'empresa', 'eu' ou null.
+   * Empresa: nome cadastrado em Configurações → Perfil → Suas empresas (pode ser totalmente diferente do seu) ou o seu nome + Ltda, clínica, instituto…
+   */
   function ownName(st, desc) {
+    if (companyNames(st).some(c => hasCompany(desc, c))) return 'empresa';
     const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/));
     if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x))) return null;
     return /\bltda\b|\beireli\b|\bslu\b|\bs\/?s\b|\binstituto\b|\bclinica\b|\bconsultorio\b|servicos medicos|\bsociedade\b/.test(n) ? 'empresa' : 'eu';
@@ -4549,6 +4566,7 @@ MF.importer = (() => {
         if (L) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
         const own = ownName(st, r.desc);
         if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = 'veio da sua empresa: a renda já conta em Medicina'; continue; }
+        if (own === 'empresa') { r.kind = 'transferencia'; r.hint = 'para a sua empresa: não é gasto'; continue; }
         if (own === 'eu') { r.kind = 'transferencia'; r.hint = 'entre as suas contas (seu nome)'; continue; }
         if (out) {
           const hasDiv = st.categories.some(c => c.id === 'dividas'), inst = installmentMatch(st, r);
@@ -4560,6 +4578,7 @@ MF.importer = (() => {
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
       if (L && L.ok) { r.kind = L.kind; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+      if (/\bpix\b|transf|\bted\b|\bdoc\b/.test(n) && ownName(st, r.desc)) { r.kind = 'transferencia'; r.hint = out ? 'para você ou outra empresa sua' : 'veio de você ou de outra empresa sua'; continue; }
       if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; r.doubt = r.kind === 'transferencia' || (r.kind === 'despesa' && ['compras', 'outros'].includes(r.category)); continue; }
       if (/rendimento|transfer|aporte|deposito|\bted\b|\bdoc\b|estorno|devolu/.test(n)) { r.kind = /rendimento/.test(n) ? 'receita' : 'transferencia'; continue; }
       const m = r.dup ? null : medMatch(st, r, used);
@@ -5942,9 +5961,16 @@ MF.bank = (() => {
   }
 
   /* ------------------------------ orquestração ------------------------------ */
+  /** Botão de banco no topo: aparece quando há banco conectado; pulsa durante a busca. */
+  function paintBtn() {
+    const el = document.getElementById('bank-btn'); if (!el || !S()) return; const b = cfg();
+    el.style.display = MF.server.paired() && b.enabled !== false && (ownOn() || b.enabled || Object.keys(b.links || {}).length) ? '' : 'none';
+    el.classList.toggle('sync-busy', running); el.setAttribute('aria-busy', String(running));
+    el.title = running ? 'Buscando dos bancos…' : 'Buscar dos bancos agora' + (b.lastSyncAt ? ` (última busca: ${new Date(b.lastSyncAt).toLocaleString('pt-BR')})` : '');
+  }
   async function syncNow(manual) {
-    if (running) return; if (!MF.server.paired()) return manual && UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
-    running = true; const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
+    if (running) return manual && UI.toast('A busca nos bancos já está em andamento.', 'info'); if (!MF.server.paired()) return manual && UI.alertBox('Servidor não pareado', 'Pareie este aparelho em Configurações → Servidor próprio.');
+    running = true; paintBtn(); const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
     try {
       const d = await fetchData(); if (t) t.remove();
       const bad = (d.items || []).filter(i => !i.ok);
@@ -5957,7 +5983,7 @@ MF.bank = (() => {
     } catch (e) { if (t) t.remove();
       if (manual && e.status === 503 && !ownOn()) { if (await UI.confirmBox('Para buscar os dados dos bancos, conecte primeiro a sua conta do Meu Pluggy (gratuita). Leva uns 5 minutos.', { ok: 'Conectar Meu Pluggy' })) return connectWizard(); return; }
       if (manual) UI.alertBox('Não foi possível buscar os bancos', e.message); else console.warn('bancos:', e.message); }
-    finally { running = false; }
+    finally { running = false; paintBtn(); }
   }
   /** Uma vez por dia, ao abrir o app (o servidor da Pluggy também atualiza uma vez por dia). */
   function start() {
@@ -6029,7 +6055,7 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();
 
 /* =====================================================================
@@ -6329,28 +6355,32 @@ MF.pj = (() => {
       h('p', { class: 'muted' }, 'Os lançamentos entram como "Profissional" e ligados a esta conta, sem somar nos seus gastos pessoais. Pode importar todo mês: o que já entrou não é duplicado.')),
       [{ label: 'Fechar', value: false }], { wide: true });
   }
+  /** "Empresa A Ltda; Empresa B" → lista sem repetidos. */
+  const splitNames = v => [...new Set(String(v || '').split(/[;\n]+/).map(x => U.clean(x.trim(), 80)).filter(Boolean))].slice(0, 10);
   /** Assistente: banco → nome e saldo → criar a conta como PJ → como trazer o extrato. */
   async function wizard() {
     let bank = 'mercadopago';
     const nameIn = h('input', { class: 'inp', type: 'text', 'aria-label': 'Nome da conta', value: 'Mercado Pago PJ', maxlength: '60' });
     const balIn = h('input', { class: 'inp', type: 'text', inputmode: 'decimal', 'aria-label': 'Saldo atual', placeholder: 'ex.: 1.250,00 (pode deixar em branco)' });
+    const compIn = h('input', { class: 'inp', type: 'text', 'aria-label': 'Nome da empresa no extrato', placeholder: 'ex.: Exemplo Serviços Ltda', value: (S().profile.companies || []).join('; '), maxlength: '300' });
     const choice = h('div', { class: 'pick-seg' }, Object.entries({ mercadopago: 'Mercado Pago', pagbank: 'PagBank', outro: 'Outro banco' }).map(([k, label]) => h('button', { type: 'button', class: 'pick-b' + (k === bank ? ' on' : ''), 'data-k': k, on: { click: e => { bank = k; e.currentTarget.parentNode.querySelectorAll('.pick-b').forEach(b => b.classList.toggle('on', b.dataset.k === k)); nameIn.value = k === 'outro' ? '' : BANKS[k].name + ' PJ'; if (k === 'outro') nameIn.focus(); } } }, label)));
     const body = h('div', null,
       h('p', null, 'Contas da empresa (CNPJ) não vêm pelo Meu Pluggy — ele só traz contas do seu CPF. Elas entram por extrato, que você baixa no banco e importa aqui (leva 1 minuto por mês).'),
       h('label', { class: 'fld' }, h('span', null, 'Banco da empresa'), choice),
       h('label', { class: 'fld' }, h('span', null, 'Nome da conta no app'), nameIn),
+      h('label', { class: 'fld' }, h('span', null, 'Nome da empresa, como aparece no Pix (opcional)'), compIn, h('small', { class: 'muted' }, 'Pode ser bem diferente do seu nome. Com ele, o dinheiro que a empresa passa para você é reconhecido como lucro. Mais de uma: separe com ponto e vírgula.')),
       h('label', { class: 'fld' }, h('span', null, 'Saldo atual (opcional)'), balIn),
       h('p', { class: 'muted' }, 'O dinheiro da empresa fica à parte dos seus totais pessoais (dá para somar em Patrimônio → Empresa (PJ)).'));
     const ok = await UI.modal('Adicionar conta da empresa (PJ)', body, [{ label: 'Cancelar', value: false }, { label: 'Criar a conta', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return;
     const name = nameIn.value.trim() || (BANKS[bank].name ? BANKS[bank].name + ' PJ' : 'Conta da empresa'); const bal = U.parseNum(balIn.value);
     const id = U.uid();
-    MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}) }); });
+    MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.profile.companies = splitNames(compIn.value); st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}) }); });
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
-  return { wizard, importGuide, stale, which };
+  return { wizard, splitNames, importGuide, stale, which };
 })();
 
 /* ==========================================================================
@@ -6425,11 +6455,13 @@ MF.help = (() => {
       'Na aba "Passaporte" → "Gerenciar credenciais" → "Acesso via API": copie o Client ID e gere o Client Secret. Marque os bancos em "Conexões na API".',
       'Na Lobeira: Configurações → "Bancos — Open Finance (piloto)" → "Conectar Meu Pluggy". Cole as duas chaves e os códigos dos bancos e toque em conferir.',
       'Depois, diga a qual conta ou cartão do app cada conta do banco corresponde ("vínculos"). As chaves ficam só no seu cofre criptografado.',
+      'Para atualizar quando quiser, toque no ícone de banco no topo da tela. Ele aparece depois que há um banco conectado.',
       'O Meu Pluggy conecta só contas do seu CPF. Contas de empresa entram por extrato (veja "Conta da empresa").'] },
     { id: 'pj', title: 'Conta da empresa (PJ)', page: 'liquidez', steps: [
       'Liquidez diária → Contas → "Conta da empresa (PJ)": escolha o banco, informe o saldo e toque em "Criar a conta".',
       'Todo mês, toque em "Importar extrato" na linha da conta e siga o passo a passo do banco. Prefira o extrato em planilha (.csv).',
       'Os recebimentos de pacientes são conferidos com Rendas → Medicina: o que já está lá não soma de novo; o que falta entra lá.',
+      'Em Configurações → Perfil → "Suas empresas", escreva a razão social como aparece no Pix, mesmo que seja bem diferente do seu nome. O app passa a reconhecer os lucros que ela transfere para você.',
       'O saldo da conta é atualizado pelo saldo final do extrato. O dinheiro da empresa fica fora dos seus totais pessoais (dá para somar em Patrimônio).'] },
     { id: 'cartoes', title: 'Cartões e faturas', page: 'cartoes', steps: [
       'Cadastre o cartão com limite e dia de vencimento. Compras parceladas geram as parcelas futuras sozinhas.',

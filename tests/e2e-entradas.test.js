@@ -50,6 +50,15 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const id = await p.evaluate(() => MF.session.state.transactions.find(t => /ITAU/.test(t.desc)).id);
   await p.locator(`tr[data-row="${id}"] td[data-k=kind] select`).selectOption('despesa'); await p.waitForTimeout(200);
   ok('Despesas → Lançamentos: dá para corrigir "O que é" depois', await p.evaluate(id => { const t = MF.session.state.transactions.find(x => x.id === id); return t.kind === 'despesa' && t.catOk === true; }, id));
+  // empresa com nome totalmente diferente do titular
+  const own = await p.evaluate(() => { const st = MF.util.clone(MF.session.state), f = d => MF.importer.ownName(st, d); const before = f('PIX RECEBIDO AURORA BOREAL SERVICOS LTDA'); st.profile.companies = MF.pj.splitNames('Aurora Boreal Serviços Ltda; Zênite'); 
+    return [before, f('PIX RECEBIDO AURORA BOREAL SERVICOS LTDA'), f('Transf recebida Aurora Boreal Serv'), f('Pix recebido de ZENITE ME'), f('Pix recebido de AURORA MARIA'), f('Pix recebido de ZENITELANDIA'), f('Pix recebido de Fulano Exemplo'), f('Pix recebido de Beltrano Exemplo'), st.profile.companies.length]; });
+  ok('empresa com nome diferente: sem cadastro não reconhece; cadastrada, reconhece (inclusive nome cortado) e não confunde parecidos', JSON.stringify(own) === JSON.stringify([null, 'empresa', 'empresa', 'empresa', null, null, 'eu', null, 2]), JSON.stringify(own));
+  await p.evaluate(() => MF.app.go('config')); const ci = p.locator('label.fld:has-text("Suas empresas") input'); await ci.fill('Aurora Boreal Serviços Ltda'); await ci.press('Tab'); await p.waitForTimeout(200);
+  ok('Configurações → Perfil grava as empresas', await p.evaluate(() => MF.session.state.profile.companies.join() === 'Aurora Boreal Serviços Ltda'));
+  const cls = await p.evaluate(({ pf, pj }) => { const s = MF.session.state, mk = (desc, dir) => ({ date: '2026-12-20', desc, dir, amount: 123.45 }); const a = [mk('PIX RECEBIDO AURORA BOREAL SERVICOS', 'entrada'), mk('PIX ENVIADO AURORA BOREAL SERVICOS', 'saida')], b = [mk('Pix recebido de Fulano Pereira', 'entrada'), mk('Pix recebido de Paciente Qualquer', 'entrada'), mk('Pix enviado Fulano Pereira', 'saida')];
+    MF.importer.classify(s, a, pf); MF.importer.classify(s, b, pj); return [...a, ...b].map(r => r.kind).join(); }, ids);
+  ok('pessoal: empresa → lucro, aporte → transferência; empresa: Pix seu não vira consulta, o do paciente vira', cls === 'lucro,transferencia,transferencia,medicina,transferencia', cls);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes das entradas do banco passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

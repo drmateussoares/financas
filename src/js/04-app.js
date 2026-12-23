@@ -311,6 +311,7 @@ MF.app = (() => {
         h('button', { id: 'upd-btn', type: 'button', class: 'btn sm upd', style: { display: updateInfo ? '' : 'none' }, title: 'Há uma versão nova do app', on: { click: applyUpdate } }, icon('refresh', 16), h('span', null, 'Atualizar app')),
         h('span', { id: 'save-ind', class: 'save-ind s-ok' }, 'Salvo ✓'),
         h('button', { id: 'sync-ind', type: 'button', class: 'icon-btn', title: 'Sincronização', on: { click: () => syncNow(true) } }, icon('cloud', 18)),
+        h('button', { id: 'bank-btn', type: 'button', class: 'icon-btn', title: 'Buscar dos bancos agora', 'aria-label': 'Buscar dos bancos agora', style: { display: 'none' }, on: { click: () => MF.bank.syncNow(true) } }, icon('bank', 19)),
         UI.iconBtn('help', 'Ajuda desta tela', () => MF.help.show(route), 'only-d'),
         UI.iconBtn('eye', 'Ocultar/mostrar valores', toggleHide),
         UI.iconBtn('undo', 'Desfazer (Ctrl/⌘+Z)', doUndo),
@@ -428,6 +429,7 @@ MF.app = (() => {
 
   /** Redesenha a tela atual preservando rolagem e foco (útil ao editar tabelas). */
   function render() {
+    if (MF.bank && MF.bank.paintBtn) MF.bank.paintBtn();
     const main = document.getElementById('main'); if (!main || !S.state) return;
     const fields = [...main.querySelectorAll('input,select,textarea,button')]; const fi = fields.indexOf(document.activeElement);
     const y = window.scrollY;

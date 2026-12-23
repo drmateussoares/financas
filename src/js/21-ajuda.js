@@ -70,11 +70,13 @@ MF.help = (() => {
       'Na aba "Passaporte" → "Gerenciar credenciais" → "Acesso via API": copie o Client ID e gere o Client Secret. Marque os bancos em "Conexões na API".',
       'Na Lobeira: Configurações → "Bancos — Open Finance (piloto)" → "Conectar Meu Pluggy". Cole as duas chaves e os códigos dos bancos e toque em conferir.',
       'Depois, diga a qual conta ou cartão do app cada conta do banco corresponde ("vínculos"). As chaves ficam só no seu cofre criptografado.',
+      'Para atualizar quando quiser, toque no ícone de banco no topo da tela. Ele aparece depois que há um banco conectado.',
       'O Meu Pluggy conecta só contas do seu CPF. Contas de empresa entram por extrato (veja "Conta da empresa").'] },
     { id: 'pj', title: 'Conta da empresa (PJ)', page: 'liquidez', steps: [
       'Liquidez diária → Contas → "Conta da empresa (PJ)": escolha o banco, informe o saldo e toque em "Criar a conta".',
       'Todo mês, toque em "Importar extrato" na linha da conta e siga o passo a passo do banco. Prefira o extrato em planilha (.csv).',
       'Os recebimentos de pacientes são conferidos com Rendas → Medicina: o que já está lá não soma de novo; o que falta entra lá.',
+      'Em Configurações → Perfil → "Suas empresas", escreva a razão social como aparece no Pix, mesmo que seja bem diferente do seu nome. O app passa a reconhecer os lucros que ela transfere para você.',
       'O saldo da conta é atualizado pelo saldo final do extrato. O dinheiro da empresa fica fora dos seus totais pessoais (dá para somar em Patrimônio).'] },
     { id: 'cartoes', title: 'Cartões e faturas', page: 'cartoes', steps: [
       'Cadastre o cartão com limite e dia de vencimento. Compras parceladas geram as parcelas futuras sozinhas.',
