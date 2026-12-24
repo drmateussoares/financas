@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.33.1 — aguardando aprovação
+## v1.33.1 — 24/12/2026
 - **Descobrir de quem é a conta:** na conferência dos lançamentos do banco, "Não reconhece estes lançamentos?" mostra final da conta, saldo, maiores pagamentos e transferências com o seu nome, e três respostas: só minha, conjunta, ou só a outra pessoa usa.
 - **Aplicação automática do saldo** (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…) não conta mais como receita nem despesa, e nem aparece na conferência: entra sozinha, sem somar. Ao abrir, o app corrige uma vez o que ele mesmo havia classificado errado (com cópia de segurança e Desfazer). O rendimento continua sendo renda.
 - **Vaivém de nome desconhecido:** a mesma descrição entrando e saindo várias vezes da mesma conta é tratada como provável aplicação automática, para confirmar.
