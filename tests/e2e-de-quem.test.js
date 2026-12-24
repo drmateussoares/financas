@@ -1,0 +1,33 @@
+// v1.33.1: conta que a pessoa não reconhece e aplicação automática do banco. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const st = f => p.evaluate(f);
+  await st(() => MF.app.mutate('cenário', s => { s.profile = { ...(s.profile || {}), name: 'Pessoa Exemplo' }; s.transactions = []; s.medEntries = []; s.accounts = [{ id: 'a', name: 'Minha', kind: 'conta', holder: 'pf', balance: 100 }, { id: 'x', name: 'Banco Exemplo ••1234', kind: 'conta', holder: 'pf', balance: 700 }]; s.bank = { enabled: true, links: { bx: 'account:x' } }; }));
+  const T = await st(() => MF.util.today()), list = [[-8000, 'BB Rende Fácil RENDE FACIL Rende Facil'], [4000, 'BB Rende Fácil'], [3, 'Rendimento BB Rende Fácil'], [-500, 'Pix - Enviado FULANO DE TAL'], [-20, 'Padaria']].map(([amount, desc], i) => ({ date: T, desc, amount, fitid: 'pluggy:q' + i }));
+  const open = () => { p.evaluate(l => MF.importer.reviewOFX('B', l, 'Lançamentos novos do banco — Banco Exemplo ••1234', { loose: true, accountId: 'x' }), list).catch(() => {}); return p.waitForSelector('.modal >> text=Lançamentos novos do banco'); };
+  await open(); await p.waitForTimeout(300);
+  const kinds = await p.locator('.modal td[data-k=kind] select').evaluateAll(x => x.map(o => o.value)); ok('Rende Fácil não é gasto nem renda; o rendimento é renda', kinds.join() === 'transferencia,transferencia,receita,despesa,despesa', kinds.join());
+  await p.click('.whose summary'); const tx = await p.locator('.whose').innerText(); ok('pistas: final da conta, saldo e pagamentos, sem a aplicação automática', /1234/.test(tx) && /123-4/.test(tx) && /700,00/.test(tx) && /FULANO/.test(tx) && !/Rende/.test(tx), tx);
+  ok('iPhone: cabe na largura', await st(() => { const m = document.querySelector('.modal'); return m.scrollWidth <= m.clientWidth + 1; })); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/dequem.png' });
+  await p.click('.whose button:has-text("Só a outra pessoa usa")'); await p.waitForTimeout(300); ok('marca como de outra pessoa e avisa', await st(() => MF.session.state.accounts[1].holder) === 'outro' && await p.locator('.modal >> text=Nada desta conta soma').count() === 1);
+  await modalBtn('Cancelar'); await p.waitForTimeout(300); ok('nada importado e o saldo não soma', await st(() => MF.session.state.transactions.length === 0 && MF.engine.balances(MF.session.state).cash === 100));
+  await st(() => MF.app.mutate('x', s => { s.accounts[1].holder = 'pf'; })); const d = T;
+  await p.evaluate(d => MF.app.mutate('x', s => { const t = (id, desc, dir, kind, o = {}) => s.transactions.push({ id, date: d, desc, amount: 4000, dir, kind, accountId: 'x', category: 'compras', ...o }); t('r1', 'BB Rende Fácil', 'entrada', 'receita'); t('r2', 'BB Rende Fácil RENDE FACIL', 'saida', 'despesa'); t('r3', 'BB Rende Fácil', 'entrada', 'receita', { catOk: true }); }), d);
+  ok('Conferência acha os antigos e respeita o que a pessoa escolheu', await st(() => MF.importer.badAuto(MF.session.state).map(t => t.id).join()) === 'r1,r2');
+  await st(() => MF.importer.fixAuto()); ok('"Corrigir" tira da soma sem apagar', await st(() => { const s = MF.session.state; return s.transactions.length === 3 && s.transactions.filter(t => t.kind === 'transferencia').length === 2; }));
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes de "de quem é a conta" passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

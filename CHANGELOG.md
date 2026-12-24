@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.33.1 — aguardando aprovação
+- **Descobrir de quem é a conta:** na conferência dos lançamentos do banco, "Não reconhece estes lançamentos?" mostra final da conta, saldo, maiores pagamentos e transferências com o seu nome, e três respostas: só minha, conjunta, ou só a outra pessoa usa.
+- **Aplicação automática do saldo** (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…) não entra mais como receita nem despesa; os já importados errados aparecem na Conferência com "Corrigir". O rendimento continua sendo renda.
+
 ## v1.33.0 — 24/12/2026
 - **O app se molda a qualquer trabalho** (Configurações → Meu trabalho): modelos por profissão, nome da área, como chamar quem paga e tipos de recebimento próprios. As telas, avisos e a Ajuda usam essas palavras; os dados da pessoa nunca são alterados. Cofre novo pergunta a área no início.
 - **Divisões com outras pessoas:** regras com porcentagem ou valor fixo, sobre o valor cheio, depois da taxa ou depois do imposto, com até 8 pessoas ou empresas, exemplo ao vivo e ligação com um tipo de recebimento. Também dá para dividir um recebimento só.

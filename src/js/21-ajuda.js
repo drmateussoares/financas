@@ -74,6 +74,12 @@ MF.help = (() => {
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
       'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
       'Conta que já vem pelo banco conectado não precisa de extrato.'] },
+    { id: 'de-quem', title: 'Conta conjunta ou de outra pessoa apareceu no meu app', page: 'liquidez', steps: [
+      'Alguns bancos entregam todas as contas em que o seu CPF aparece, inclusive a conjunta que só a outra pessoa usa.',
+      'Na conferência dos lançamentos, toque em "Não reconhece estes lançamentos?" e compare o final da conta e os pagamentos com o aplicativo do banco.',
+      'Só a outra pessoa usa? Escolha essa opção: nada da conta soma na sua renda, nos seus gastos nem no seu patrimônio, e ela para de pedir conferência.',
+      'Usada pelos dois? Escolha "Conjunta" e ajuste a sua parte (%) em Liquidez → Contas.',
+      'Mudou de ideia? Liquidez → Contas → "De quem é".'] },
     { id: 'bancos', title: 'Conectar bancos (Open Finance pelo Meu Pluggy)', page: 'config', steps: [
       'No navegador, entre em passport.pluggy.ai e crie sua conta gratuita do Meu Pluggy.',
       'Na aba "Carteira", toque em "+ Adicionar conexão" e conecte seus bancos (a autorização é feita no app do próprio banco).',

@@ -580,3 +580,5 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .split-v{text-align:right}.split-v b{font-family:var(--display);font-weight:500;font-size:19px}
 @media (max-width:560px){.split-p{grid-template-columns:minmax(0,1fr) auto}.split-p>:first-child{grid-column:1/-1}}
 .tbl.stack td[data-k=split]{flex-wrap:wrap;gap:4px}.tbl.stack td[data-k=split] .inp{width:100%}
+
+.whose{margin:6px 0 12px}.whose summary{cursor:pointer;color:var(--brand);font-weight:600;padding:8px 0}.whose ul{margin:4px 0 10px;padding-left:18px}.whose li{overflow-wrap:anywhere}.whose p{margin:6px 0}
