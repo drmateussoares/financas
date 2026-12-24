@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.29.1 — aguardando aprovação
+## v1.29.1 — 2026-12-24
 - **Contas repetidas do banco:** o app reconhece quando a busca criou uma cópia de uma conta que você já tinha com outro nome (ex.: "XP — conta digital" e "XP · XP ••3198"). Distingue digital de investimento pelo nome, tipo e lançamentos, e propõe juntar, sem perder lançamentos nem a ligação com o banco.
 - Depois de reconectar um banco, o código antigo não impede mais a conta juntada de atualizar.
 - Liquidez → Contas: botão **"É repetida?"** para juntar à mão.
