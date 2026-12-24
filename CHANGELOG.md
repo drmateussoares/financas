@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.29.2 — aguardando aprovação
+## v1.29.2 — 2026-12-24
 - **Corrigido:** entrada do banco classificada como "Outra receita" agora soma em "Entradas do mês" (Painel, Mês a mês e Relatórios do mês atual). Antes só aparecia nos relatórios de meses passados. Salário e receita extra marcados assim por engano não somam em dobro.
 - **Painel → "O que entrou no mês":** mostra o que soma, o que entrou no banco e não soma, e o motivo. "Ver" abre os lançamentos para corrigir.
 - "Medicina (estimativa)" aparece quando não há consulta lançada no mês e o valor é só previsão.

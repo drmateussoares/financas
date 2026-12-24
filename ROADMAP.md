@@ -51,7 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
-- 🧪 Receitas do banco nas entradas do mês e quadro "O que entrou" (v1.29.2)
+- 🚀 Receitas do banco nas entradas do mês e quadro "O que entrou" (v1.29.2)
 - 🚀 Contas repetidas do banco e os dois lados da transferência (v1.29.1)
 - 🚀 Botão de banco no topo e cadastro das suas empresas; quadros que abrem ao toque (v1.29.0)
 - 🚀 Entradas do banco com opções de renda e lucros da empresa (v1.28.0)
