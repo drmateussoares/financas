@@ -273,7 +273,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media (max-width:860px){.my-row{grid-template-columns:repeat(6,minmax(0,1fr))}.month-big{font-size:18px}}
 
 /* ocultar valores (modo privacidade) */
-.hide-values .money,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
+.hide-values .money,.hide-values .inc-v,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
 .hide-values .tbl td .inp.t-money{filter:blur(6px)}
 .tbl tr.neg-row td{background:var(--red-s)}
 
@@ -394,6 +394,10 @@ td .date-wrap .inp{min-width:6.8em}
 .um-foot .um-i{width:auto}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
+/* o que entrou no mês */
+.inc-list{list-style:none;margin:0;padding:0}.inc-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.inc-list li:last-child{border-bottom:0}
+.inc-list li>div{flex:1 1 auto;min-width:0}.inc-list small{display:block;color:var(--muted);overflow-wrap:anywhere}.inc-v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.inc-list.yes .inc-v{color:var(--green)}.inc-list.no .inc-v{color:var(--muted)}
 /* quadros que abrem ao toque */
 .card.fold>.card-h{cursor:pointer}.card.fold>.card-h h3{flex:1 1 60%;min-width:0}
 .fold-b{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px;cursor:pointer}

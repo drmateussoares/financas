@@ -1,0 +1,46 @@
+// v1.29.2: entradas do banco no Painel, o que soma e o que não soma. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const r = await p.evaluate(() => { const E = MF.engine, U = MF.util, ym = U.ymNow(), d = U.today();
+    MF.app.mutate('cenário', st => { st.transactions = []; st.medEntries = []; st.extraIncomes = []; st.accounts = [{ id: 'pf', name: 'Banco', kind: 'conta', holder: 'pf', balance: 0 }, { id: 'pj', name: 'PJ', kind: 'conta', holder: 'pj', balance: 0 }]; });
+    const S = () => MF.session.state, inflow = () => U.r2(E.monthCalc(S(), ym).inflow), base = inflow(), sal = E.salaryFor(S(), ym).net, out = { base, est: E.monthCalc(S(), ym).med.source };
+    const add = (id, kind, amount, desc, o = {}) => MF.app.mutate('x', st => st.transactions.push({ id, date: d, desc, amount, dir: 'entrada', kind, method: 'transferencia', accountId: 'pf', ...o }));
+    add('a', 'receita', 250, 'Reembolso exemplo'); out.receita = U.r2(inflow() - base);
+    add('b', 'lucro', 4000, 'Pix empresa'); add('c', 'transferencia', 900, 'Transferência'); add('e', 'ja_renda', 10, 'x'); out.neutros = U.r2(inflow() - base);
+    add('f', 'receita', 500, 'Venda', { accountId: 'pj' }); out.pj = U.r2(inflow() - base);
+    add('g', 'receita', sal, 'CREDITO'); add('h', 'receita', 123, 'SALARIO EXEMPLO'); out.salario = U.r2(inflow() - base);
+    out.next = E.monthCalc(S(), U.addM(ym, 1)).bankIn; out.gap = E.profitGap(S(), ym);
+    MF.app.mutate('x', st => st.medEntries.push({ id: 'm1', date: d, gross: 1000, status: 'recebido', feePct: 0, taxPct: 0 })); out.gap2 = E.profitGap(S(), ym).gap; out.src = E.monthCalc(S(), ym).med.source;
+    const B = E.incomeBreakdown(S(), ym); out.sum = U.r2(U.sum(B.in, x => x.v)); out.tot = U.r2(B.total); out.out = B.out.map(x => x.k + ':' + x.v).join(); out.chk = MF.checks.run(S()).some(f => f.id.startsWith('profit:'));
+    MF.app.mutate('x', st => { st.medEntries[0].gross = 4000; }); out.gap3 = E.profitGap(S(), ym); return { ...out, sal }; });
+  ok('"Outra receita" do banco soma nas entradas do mês', r.receita === 250, JSON.stringify(r));
+  ok('lucros, transferência e "já em Rendas" não somam', r.neutros === 250); ok('entrada na conta da empresa não soma', r.pj === 250);
+  ok('salário marcado como "Outra receita" não soma em dobro', r.salario === 250); ok('mês futuro não usa extrato', r.next === 0);
+  ok('quadro: as partes somam o total, e o resto aparece com o motivo', r.sum === r.tot && r.out === `lucro:4000,ja_renda:${Math.round((10 + r.sal + 123) * 100) / 100},transferencia:900`, r.out);
+  ok('avisa lucro maior que a Medicina lançada; para quando as consultas entram', r.gap.gap === 4000 && r.gap2 === 3000 && r.chk && r.gap3 === null);
+  ok('sem consulta lançada a Medicina é estimativa; com consulta, é o lançado', /cenário/.test(r.est) && r.src === 'lançado');
+  await p.evaluate(() => { MF.app.mutate('x', st => { st.medEntries = []; }); MF.app.go('painel'); }); await p.waitForTimeout(300);
+  ok('Painel diz "(estimativa)"', await p.locator('.kpi:has-text("Entradas do mês")', { hasText: '(estimativa)' }).count() === 1);
+  const c = p.locator('[data-anchor="entradas"]'); ok('quadro "O que entrou" vem aberto', await c.locator('.inc-list').count() === 2);
+  ok('iPhone: nada escapa para o lado', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && ![...document.querySelectorAll('[data-anchor=entradas] *')].some(e => e.getBoundingClientRect().right > innerWidth)));
+  if (process.env.SHOTS) { await c.scrollIntoViewIfNeeded(); await p.waitForTimeout(4000); await c.screenshot({ path: process.env.SHOTS + '/entrou.png' }); }
+  await c.locator('li:has-text("Transferências") button').click(); await p.waitForTimeout(400);
+  ok('"Ver" abre o lançamento certo para corrigir', await p.locator('tr[data-row="c"] td[data-k=kind] select').isVisible());
+  await p.locator('tr[data-row="c"] td[data-k=kind] select').selectOption('receita'); await p.waitForTimeout(200);
+  ok('corrigir para receita atualiza as entradas na hora', await p.evaluate(() => MF.engine.monthCalc(MF.session.state, MF.util.ymNow()).bankIn) === 1150);
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes de "O que entrou" passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

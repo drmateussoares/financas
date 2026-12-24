@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.29.2 — aguardando aprovação
+- **Corrigido:** entrada do banco classificada como "Outra receita" agora soma em "Entradas do mês" (Painel, Mês a mês e Relatórios do mês atual). Antes só aparecia nos relatórios de meses passados. Salário e receita extra marcados assim por engano não somam em dobro.
+- **Painel → "O que entrou no mês":** mostra o que soma, o que entrou no banco e não soma, e o motivo. "Ver" abre os lançamentos para corrigir.
+- "Medicina (estimativa)" aparece quando não há consulta lançada no mês e o valor é só previsão.
+- **Saúde dos dados:** avisa quando os lucros recebidos da empresa passam da renda lançada em Medicina (provável consulta faltando).
+
 ## v1.29.1 — 2026-12-24
 - **Contas repetidas do banco:** o app reconhece quando a busca criou uma cópia de uma conta que você já tinha com outro nome (ex.: "XP — conta digital" e "XP · XP ••3198"). Distingue digital de investimento pelo nome, tipo e lançamentos, e propõe juntar, sem perder lançamentos nem a ligação com o banco.
 - Depois de reconectar um banco, o código antigo não impede mais a conta juntada de atualizar.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AdYqHbX7fN5g6L1f4L2ZmuN9pfQJyC4r7L+do8gA4DU='; style-src 'sha256-Pd1yQI4TaoKynypCQCGZ06BayUGxgZp68e/hu3Aqdx0='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/OfyiL92uJwHhOcej1zLWZB0ZIFpNYSOxeQMx/CWQs0='; style-src 'sha256-HDBEasK/5tVItgbnaPkMnriB4ovDW3ZC2gCeUOmVfUc='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -295,7 +295,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media (max-width:860px){.my-row{grid-template-columns:repeat(6,minmax(0,1fr))}.month-big{font-size:18px}}
 
 /* ocultar valores (modo privacidade) */
-.hide-values .money,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
+.hide-values .money,.hide-values .inc-v,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
 .hide-values .tbl td .inp.t-money{filter:blur(6px)}
 .tbl tr.neg-row td{background:var(--red-s)}
 
@@ -416,6 +416,10 @@ td .date-wrap .inp{min-width:6.8em}
 .um-foot .um-i{width:auto}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
+/* o que entrou no mês */
+.inc-list{list-style:none;margin:0;padding:0}.inc-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.inc-list li:last-child{border-bottom:0}
+.inc-list li>div{flex:1 1 auto;min-width:0}.inc-list small{display:block;color:var(--muted);overflow-wrap:anywhere}.inc-v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.inc-list.yes .inc-v{color:var(--green)}.inc-list.no .inc-v{color:var(--muted)}
 /* quadros que abrem ao toque */
 .card.fold>.card-h{cursor:pointer}.card.fold>.card-h h3{flex:1 1 60%;min-width:0}
 .fold-b{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:28px;cursor:pointer}
@@ -546,8 +550,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'b5ce5a691fa3';
-MF.APP_VERSION = '1.29.1';
+MF.BUILD = '00e5bcacfc90';
+MF.APP_VERSION = '1.29.2';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1344,17 +1348,44 @@ MF.engine = (() => {
   }
 
   /* ------------------------- MÊS CONSOLIDADO ------------------------- */
+  /** Entradas do extrato pessoal no mês (até o mês atual: o futuro é previsão, não extrato). */
+  const bankIns = (s, ym) => { if (ym > U.ymNow()) return []; const pj = pjAccountIds(s); return s.transactions.filter(t => !t.planned && t.dir === 'entrada' && U.ymOf(t.date) === ym && t.method !== 'cartao' && !pj.has(t.accountId)); };
+  /** "Outra receita" vinda do banco: soma nas entradas do mês. O que já está em Rendas ou Medicina tem outra classificação e não entra aqui. */
+  const bankIncome = (s, ym) => U.r2(U.sum(bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita'), t => t.amount));
+  /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
+  function inKind(s, ym, t) {
+    if (t.kind !== 'receita') return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
+    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
+    return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
+  }
+  /** De onde vêm as entradas do mês e o que entrou no banco sem somar (com o motivo). */
+  function incomeBreakdown(s, ym) {
+    const m = monthCalc(s, ym), I = bankIns(s, ym), ofK = k => I.filter(t => inKind(s, ym, t) === k), real = m.med.source === 'lançado', in_ = [], out = [];
+    const nMed = medEntriesOf(s, ym).length;
+    if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
+    if (m.med.net) in_.push({ n: 'Medicina', v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas` : 'estimativa: ainda não há consulta lançada neste mês' });
+    if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
+    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', 'a renda já conta em Medicina, consulta por consulta'], ['medicina', 'Pagamentos de pacientes', 'já somados acima, em Medicina'], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija']]) {
+      const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(U.sum(L, t => t.amount)), why, ids: L.map(t => t.id) }); }
+    return { total: m.inflow, in: in_, out };
+  }
+  /** Lucros recebidos no mês acima do que há lançado em Medicina: provável consulta faltando. null = nada a apontar. */
+  function profitGap(s, ym) {
+    const lucro = U.sum(bankIns(s, ym).filter(t => t.kind === 'lucro'), t => t.amount); if (!lucro) return null;
+    const med = medFor(s, ym), net = med.source === 'lançado' ? med.net : 0, gap = U.r2(lucro - net); return gap > Math.max(50, lucro * 0.02) ? { lucro: U.r2(lucro), net: U.r2(net), gap } : null;
+  }
   function monthCalc(s, ym, scenario, startYM) {
-    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym);
+    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym), bankIn = bankIncome(s, ym);
     const exp = expensesFor(s, ym, startYM), debts = debtsOutFor(s, ym), cons = consortiaFor(s, ym, startYM), cards = cardsFor(s, ym);
     const A = s.assumptions;
     const variable = A.includeVariableBudget && U.isNum(A.variableBudget) ? A.variableBudget * Math.pow(1 + pctv(A.inflationPct), yearSteps(startYM || U.ymNow(), ym, null)) : 0;
-    const inflow = sal.net + med.net + extras;
+    const inflow = sal.net + med.net + extras + bankIn;
     const outflow = exp.net + debts.total + cons.total + cards.total + variable;
     const result = inflow - outflow;
     const tax = pctv(A.medTaxPct);
-    const medNeededGross = Math.max(0, (outflow - sal.net - extras) / (1 - tax - medFeeAvgPct(s).pct / 100));
-    return { ym, sal, med, extras, exp, debts, cons, cards, variable, inflow, outflow, result, medNeededGross, partnerShare: exp.partner };
+    const medNeededGross = Math.max(0, (outflow - sal.net - extras - bankIn) / (1 - tax - medFeeAvgPct(s).pct / 100));
+    return { ym, sal, med, extras, bankIn, exp, debts, cons, cards, variable, inflow, outflow, result, medNeededGross, partnerShare: exp.partner };
   }
 
   /* --------------------- SALDOS / PATRIMÔNIO ATUAL ------------------- */
@@ -1665,7 +1696,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* =====================================================================
@@ -2168,7 +2199,7 @@ MF.qr = (() => {
 MF.folds = (() => {
   const U = MF.util, UI = MF.ui, { h, icon } = UI, KEY = 'mf:quadros', ALL = 'mf:quadros-abertos';
   /** Quantos quadros (de cima para baixo) já vêm abertos em cada tela; false = tela em sequência, não dobra. */
-  const OPEN = { config: 0, painel: 2, simulador: false, ajuda: false }, KEEP = { mes: /^(linha do tempo|entradas|saidas)/, conferencia: /^(saude dos dados|pendencias)/ };
+  const OPEN = { config: 0, painel: 2, simulador: false, ajuda: false }, KEEP = { painel: /^(saude financeira|o que entrou)/, mes: /^(linha do tempo|entradas|saidas)/, conferencia: /^(saude dos dados|pendencias)/ };
   const ABOUT = [[/^seguranca/, 'Senha, bloqueio automático e manter conectado'], [/^backup/, 'Guardar uma cópia e restaurar'], [/^sincronizacao/, 'Manter os aparelhos com os mesmos dados'], [/^versoes anteriores/, 'Voltar os dados a um momento anterior'], [/^versao do app/, 'Ver e instalar atualização'],
     [/^aparencia/, 'Diurno, noturno e quadros da tela'], [/^perfil/, 'Seu nome, suas empresas e parceiro(a)'], [/^usar no iphone/, 'Pôr o ícone na tela de início'], [/^atalhos/, 'Teclas para usar no computador'], [/^servidor proprio/, 'Leitura de documentos por IA e sincronização'],
     [/^conta e acesso/, 'Usuário, senha e código de 6 dígitos'], [/^bancos/, 'Conectar, buscar e vincular suas contas'], [/^aparelhos/, 'Ver, renomear e remover aparelhos']];
@@ -2910,7 +2941,7 @@ MF.app = (() => {
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
       kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
@@ -2920,6 +2951,13 @@ MF.app = (() => {
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
       { icon: 'target', actions: formula('Como calculamos (0 a 100)', [`Média ponderada de 6 componentes, cada um de 0 a 100 pontos (mês ${U.ymLabel(ym)}):`, ...H.components.map(c => `• ${c.k} (peso ${c.w}): ${c.f} Valor: ${c.v} → ${Math.round(c.score)} pts.`)]) }));
+    if (!ui.dashMonth) { const D = E.incomeBreakdown(s, ym), see = r => r.ids ? btn('Ver', () => MF.app.goTo('despesas', { ids: r.ids, cell: 'kind', ui: { despTab: 'lanc', txMonth: ym }, label: r.n, hint: 'Se algum estiver errado, mude em "O que é".' }), 'sm ghost') : null;
+      const list = (L, cls) => h('ul', { class: 'inc-list ' + cls }, L.map(r => h('li', null, h('div', null, h('b', null, r.n), h('small', null, r.why)), h('span', { class: 'inc-v' }, U.brl(r.v)), see(r))));
+      grid.appendChild(card(`O que entrou em ${U.ymLong(ym).split(' ')[0].toLowerCase()}`, [
+        h('h4', null, `Soma nas entradas: ${U.brl(D.total)}`), D.in.length ? list(D.in, 'yes') : h('p', { class: 'muted' }, 'Nada lançado ainda.'),
+        ...(D.out.length ? [h('h4', null, 'Entrou no banco, mas não soma de novo'), list(D.out, 'no')] : []),
+        h('p', { class: 'muted' }, 'Consulta paga na conta da empresa: junte o extrato dela e o app lança em Medicina, sem digitar uma por uma.'),
+        h('div', { class: 'btns' }, btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
     const ins = E.insights(s);
     grid.appendChild(card('Alertas e insights', h('ul', { class: 'insights' }, ins.length ? ins.map(i => h('li', { class: 'ins-' + i.level, title: i.why }, icon(i.level === 'bad' ? 'alert' : i.level === 'good' ? 'check' : i.level === 'warn' ? 'alert' : 'info', 18), h('div', null, h('span', null, i.text), h('small', null, 'Cálculo: ' + i.why)))) : h('li', null, 'Sem alertas.')), { icon: 'alert' }));
     // próximos vencimentos
@@ -3691,12 +3729,12 @@ MF.app = (() => {
     const s = S(); ui.repYM = ui.repYM || U.ymNow(); const ym = ui.repYM; const y = ym.slice(0, 4);
     const m = E.monthCalc(s, ym); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym);
     root.appendChild(h('div', { class: 'row-between no-print' }, h('div', { class: 'btns' }, btn('◀', () => { ui.repYM = U.addM(ym, -1); MF.app.render(); }, 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', () => { ui.repYM = U.addM(ym, 1); MF.app.render(); }, 'sm ghost')),
-      h('div', { class: 'btns' }, btn('Imprimir / salvar PDF', () => window.print(), 'sm primary', 'print'), btn('CSV do mês', () => UI.download(`resumo-${ym}.csv`, U.csv([['Item', 'Valor'], ['Salário líquido', U.num(m.sal.net)], ['Medicina líquida', U.num(m.med.net)], ['Extras', U.num(m.extras)], ['Entradas', U.num(m.inflow)], ['Despesas fixas líquidas', U.num(m.exp.net)], ['Dívidas', U.num(m.debts.total)], ['Consórcios', U.num(m.cons.total)], ['Cartões', U.num(m.cards.total)], ['Variáveis (orçamento)', U.num(m.variable)], ['Saídas', U.num(m.outflow)], ['Saldo', U.num(m.result)], [], ['Lançamentos realizados'], ...tx.map(t => [`${U.fmtDate(t.date)} ${t.desc}`, U.num(t.dir === 'saida' ? -t.amount : t.amount)])]), 'text/csv'), 'sm ghost', 'download'))));
+      h('div', { class: 'btns' }, btn('Imprimir / salvar PDF', () => window.print(), 'sm primary', 'print'), btn('CSV do mês', () => UI.download(`resumo-${ym}.csv`, U.csv([['Item', 'Valor'], ['Salário líquido', U.num(m.sal.net)], ['Medicina líquida', U.num(m.med.net)], ['Extras', U.num(m.extras)], ['Outras receitas do banco', U.num(m.bankIn)], ['Entradas', U.num(m.inflow)], ['Despesas fixas líquidas', U.num(m.exp.net)], ['Dívidas', U.num(m.debts.total)], ['Consórcios', U.num(m.cons.total)], ['Cartões', U.num(m.cards.total)], ['Variáveis (orçamento)', U.num(m.variable)], ['Saídas', U.num(m.outflow)], ['Saldo', U.num(m.result)], [], ['Lançamentos realizados'], ...tx.map(t => [`${U.fmtDate(t.date)} ${t.desc}`, U.num(t.dir === 'saida' ? -t.amount : t.amount)])]), 'text/csv'), 'sm ghost', 'download'))));
     root.appendChild(h('div', { class: 'print-only print-h' }, h('h2', null, `${MF.APP_NAME} — Relatório de ${U.ymLong(ym)}`), h('small', null, `Gerado em ${new Date().toLocaleString('pt-BR')}`)));
     const cur = U.ymNow(); const past = ym < cur; const R = realized(s, ym);
     if (past) root.appendChild(card('Resumo do mês (realizado — só o que foi registrado)', R.count ? table({ rows: [['Salário (contracheque do mês)', R.salary], ['Receitas profissionais recebidas', R.pro], ['Receitas extras recebidas', R.extras], ['Outras entradas lançadas', R.otherIn], ['= Entradas registradas', R.inflow], ['Despesas lançadas', -R.outflow], ['= Saldo registrado', R.inflow - R.outflow]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] })
       : note('Nenhum dado registrado neste mês. O app não inventa meses passados: o ponto de partida das projeções é o seu saldo atual (contas, investimentos e dívidas de hoje).'), { icon: 'file' }));
-    else root.appendChild(card(ym === cur ? 'Resumo do mês (previsto — mês em andamento)' : 'Resumo do mês (previsto)', table({ rows: [['Salário líquido (Justiça Federal)', m.sal.net], [`Medicina líquida (${m.med.source})`, m.med.net], ['Receitas extraordinárias', m.extras], ['= Entradas', m.inflow], ['Despesas fixas (líquidas da parte do parceiro)', -m.exp.net], ['Parcelas de dívidas (fora da folha)', -m.debts.total], ['Consórcios', -m.cons.total], ['Cartões (faturas/parcelas)', -m.cards.total], ['Gastos variáveis (orçamento)', -m.variable], ['= Saldo do mês', m.result], ['Faturamento médico de equilíbrio (bruto)', m.medNeededGross]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'file' }));
+    else root.appendChild(card(ym === cur ? 'Resumo do mês (previsto — mês em andamento)' : 'Resumo do mês (previsto)', table({ rows: [['Salário líquido (Justiça Federal)', m.sal.net], [`Medicina líquida (${m.med.source})`, m.med.net], ['Receitas extraordinárias', m.extras], ...(m.bankIn ? [['Outras receitas do banco', m.bankIn]] : []), ['= Entradas', m.inflow], ['Despesas fixas (líquidas da parte do parceiro)', -m.exp.net], ['Parcelas de dívidas (fora da folha)', -m.debts.total], ['Consórcios', -m.cons.total], ['Cartões (faturas/parcelas)', -m.cards.total], ['Gastos variáveis (orçamento)', -m.variable], ['= Saldo do mês', m.result], ['Faturamento médico de equilíbrio (bruto)', m.medNeededGross]].map(([n, v]) => ({ n, v })), search: false, compact: true, rowClass: r => r.n.startsWith('=') ? 'total' : '', columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'file' }));
     const spent = E.spentByCategory(s, ym);
     root.appendChild(card('Realizado por categoria (lançamentos)', Object.keys(spent).length ? UI.donut(Object.entries(spent).map(([k, v]) => ({ label: MF.viewHelpers.catName(k), value: v, color: MF.viewHelpers.catColor(k) })), [U.brlShort(U.sum(Object.values(spent))), 'lançado']) : note('Nenhum lançamento realizado neste mês.'), { icon: 'pie' }));
     const months = []; for (let k = 1; k <= 12; k++) months.push(`${y}-${U.pad(k)}`);
@@ -4207,6 +4245,7 @@ MF.patchUI = (() => {
       { n: '(−) Impostos da medicina', v: -m.med.tax },
       { n: '= Medicina líquida', v: m.med.net, total: true },
       ...(m.extras ? [{ n: 'Receitas extraordinárias', v: m.extras }] : []),
+      ...(m.bankIn ? [{ n: 'Outras receitas do banco', v: m.bankIn }] : []),
       { n: 'TOTAL DE ENTRADAS', v: m.inflow, total: true },
     ];
     // Saídas: cada item
@@ -6396,6 +6435,7 @@ MF.checks = (() => {
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: null, items: qtyOff.map(i => ({ ...place('investments', i, { cell: 'qty', hint: 'Confira a quantidade com a da corretora.' }), ...one('qty', i.id, i.qty) })) });
 
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
+    { const y = U.ymNow(), g = E.profitGap(s, y); if (g) add({ id: 'profit:' + y, key: fp(g.lucro, g.net), level: 'media', title: `Lucros da empresa maiores que a renda lançada em Medicina (diferença de ${U.brl(g.gap)})`, text: `Neste mês você recebeu ${U.brl(g.lucro)} da sua empresa, mas em Rendas → Medicina há ${U.brl(g.net)} líquidos lançados. Lucro não soma como renda; então, se faltam consultas, suas entradas estão menores do que a realidade. Junte o extrato da conta da empresa. Se o dinheiro é de consultas de meses anteriores, está certo assim.`, fix: ['Juntar extratos', () => MF.statements.open()] }); }
     const late = MF.statements ? MF.statements.stale(s) : [];
     if (late.length) add({ id: 'stmt', key: fp(U.today().slice(0, 7), ...late.map(a => a.id + a.stmtUntil)), level: 'media', title: `Hora de juntar os extratos (${late.length} conta(s))`, text: `${late.map(a => `${a.name}: até ${U.fmtDate(a.stmtUntil)}`).join('; ')}. Escolha todos os arquivos de uma vez: o app organiza e só pergunta as dúvidas.`, fix: ['Juntar extratos', () => MF.statements.open()] });
     const inv = open('invoices', MF.bank && MF.bank.staleInvoices ? MF.bank.staleInvoices(s) : [], v => v.id, v => v.amount);

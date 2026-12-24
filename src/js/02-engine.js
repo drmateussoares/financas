@@ -263,17 +263,44 @@ MF.engine = (() => {
   }
 
   /* ------------------------- MÊS CONSOLIDADO ------------------------- */
+  /** Entradas do extrato pessoal no mês (até o mês atual: o futuro é previsão, não extrato). */
+  const bankIns = (s, ym) => { if (ym > U.ymNow()) return []; const pj = pjAccountIds(s); return s.transactions.filter(t => !t.planned && t.dir === 'entrada' && U.ymOf(t.date) === ym && t.method !== 'cartao' && !pj.has(t.accountId)); };
+  /** "Outra receita" vinda do banco: soma nas entradas do mês. O que já está em Rendas ou Medicina tem outra classificação e não entra aqui. */
+  const bankIncome = (s, ym) => U.r2(U.sum(bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita'), t => t.amount));
+  /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
+  function inKind(s, ym, t) {
+    if (t.kind !== 'receita') return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
+    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
+    return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
+  }
+  /** De onde vêm as entradas do mês e o que entrou no banco sem somar (com o motivo). */
+  function incomeBreakdown(s, ym) {
+    const m = monthCalc(s, ym), I = bankIns(s, ym), ofK = k => I.filter(t => inKind(s, ym, t) === k), real = m.med.source === 'lançado', in_ = [], out = [];
+    const nMed = medEntriesOf(s, ym).length;
+    if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
+    if (m.med.net) in_.push({ n: 'Medicina', v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas` : 'estimativa: ainda não há consulta lançada neste mês' });
+    if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
+    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', 'a renda já conta em Medicina, consulta por consulta'], ['medicina', 'Pagamentos de pacientes', 'já somados acima, em Medicina'], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija']]) {
+      const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(U.sum(L, t => t.amount)), why, ids: L.map(t => t.id) }); }
+    return { total: m.inflow, in: in_, out };
+  }
+  /** Lucros recebidos no mês acima do que há lançado em Medicina: provável consulta faltando. null = nada a apontar. */
+  function profitGap(s, ym) {
+    const lucro = U.sum(bankIns(s, ym).filter(t => t.kind === 'lucro'), t => t.amount); if (!lucro) return null;
+    const med = medFor(s, ym), net = med.source === 'lançado' ? med.net : 0, gap = U.r2(lucro - net); return gap > Math.max(50, lucro * 0.02) ? { lucro: U.r2(lucro), net: U.r2(net), gap } : null;
+  }
   function monthCalc(s, ym, scenario, startYM) {
-    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym);
+    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym), bankIn = bankIncome(s, ym);
     const exp = expensesFor(s, ym, startYM), debts = debtsOutFor(s, ym), cons = consortiaFor(s, ym, startYM), cards = cardsFor(s, ym);
     const A = s.assumptions;
     const variable = A.includeVariableBudget && U.isNum(A.variableBudget) ? A.variableBudget * Math.pow(1 + pctv(A.inflationPct), yearSteps(startYM || U.ymNow(), ym, null)) : 0;
-    const inflow = sal.net + med.net + extras;
+    const inflow = sal.net + med.net + extras + bankIn;
     const outflow = exp.net + debts.total + cons.total + cards.total + variable;
     const result = inflow - outflow;
     const tax = pctv(A.medTaxPct);
-    const medNeededGross = Math.max(0, (outflow - sal.net - extras) / (1 - tax - medFeeAvgPct(s).pct / 100));
-    return { ym, sal, med, extras, exp, debts, cons, cards, variable, inflow, outflow, result, medNeededGross, partnerShare: exp.partner };
+    const medNeededGross = Math.max(0, (outflow - sal.net - extras - bankIn) / (1 - tax - medFeeAvgPct(s).pct / 100));
+    return { ym, sal, med, extras, bankIn, exp, debts, cons, cards, variable, inflow, outflow, result, medNeededGross, partnerShare: exp.partner };
   }
 
   /* --------------------- SALDOS / PATRIMÔNIO ATUAL ------------------- */
@@ -584,5 +611,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

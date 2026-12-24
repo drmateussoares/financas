@@ -79,6 +79,7 @@
       { n: '(−) Impostos da medicina', v: -m.med.tax },
       { n: '= Medicina líquida', v: m.med.net, total: true },
       ...(m.extras ? [{ n: 'Receitas extraordinárias', v: m.extras }] : []),
+      ...(m.bankIn ? [{ n: 'Outras receitas do banco', v: m.bankIn }] : []),
       { n: 'TOTAL DE ENTRADAS', v: m.inflow, total: true },
     ];
     // Saídas: cada item

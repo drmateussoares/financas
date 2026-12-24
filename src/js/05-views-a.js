@@ -132,7 +132,7 @@
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}` }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
       kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
@@ -142,6 +142,13 @@
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
       { icon: 'target', actions: formula('Como calculamos (0 a 100)', [`Média ponderada de 6 componentes, cada um de 0 a 100 pontos (mês ${U.ymLabel(ym)}):`, ...H.components.map(c => `• ${c.k} (peso ${c.w}): ${c.f} Valor: ${c.v} → ${Math.round(c.score)} pts.`)]) }));
+    if (!ui.dashMonth) { const D = E.incomeBreakdown(s, ym), see = r => r.ids ? btn('Ver', () => MF.app.goTo('despesas', { ids: r.ids, cell: 'kind', ui: { despTab: 'lanc', txMonth: ym }, label: r.n, hint: 'Se algum estiver errado, mude em "O que é".' }), 'sm ghost') : null;
+      const list = (L, cls) => h('ul', { class: 'inc-list ' + cls }, L.map(r => h('li', null, h('div', null, h('b', null, r.n), h('small', null, r.why)), h('span', { class: 'inc-v' }, U.brl(r.v)), see(r))));
+      grid.appendChild(card(`O que entrou em ${U.ymLong(ym).split(' ')[0].toLowerCase()}`, [
+        h('h4', null, `Soma nas entradas: ${U.brl(D.total)}`), D.in.length ? list(D.in, 'yes') : h('p', { class: 'muted' }, 'Nada lançado ainda.'),
+        ...(D.out.length ? [h('h4', null, 'Entrou no banco, mas não soma de novo'), list(D.out, 'no')] : []),
+        h('p', { class: 'muted' }, 'Consulta paga na conta da empresa: junte o extrato dela e o app lança em Medicina, sem digitar uma por uma.'),
+        h('div', { class: 'btns' }, btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
     const ins = E.insights(s);
     grid.appendChild(card('Alertas e insights', h('ul', { class: 'insights' }, ins.length ? ins.map(i => h('li', { class: 'ins-' + i.level, title: i.why }, icon(i.level === 'bad' ? 'alert' : i.level === 'good' ? 'check' : i.level === 'warn' ? 'alert' : 'info', 18), h('div', null, h('span', null, i.text), h('small', null, 'Cálculo: ' + i.why)))) : h('li', null, 'Sem alertas.')), { icon: 'alert' }));
     // próximos vencimentos
