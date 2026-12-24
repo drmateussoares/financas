@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.34.0 — aguardando aprovação
+## v1.34.0 — 24/12/2026
 - **Contas da empresa visíveis em Configurações → Bancos:** quantos lançamentos entraram, de que data a que data, saldo e última importação, com "Importar extrato", "Ver lançamentos" e "Cofrinhos".
 - **Cofrinhos, caixinhas e reservas:** o total guardado fica ligado à conta e entra no caixa dela. Extratos novos com dinheiro guardado ou retirado ajustam o total.
 - **O mesmo extrato não entra duas vezes:** a busca por repetidos olha as outras contas da empresa no mesmo banco, e adicionar uma conta que já existe oferece usar a atual.
