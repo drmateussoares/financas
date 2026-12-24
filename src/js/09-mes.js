@@ -53,9 +53,9 @@
     const ending = E.milestones(s).filter(x => x.ym === pm.ym);
     const freed = E.milestones(s).filter(x => x.freeFrom === pm.ym);
     root.appendChild(h('div', { class: 'row-between' },
-      btn('◀ ' + (prev ? U.ymLabel(prev.ym) : ''), () => { if (prev) { ui.mesSel = prev.ym; MF.app.render(); } }, 'sm ghost'),
+      btn('‹ ' + (prev ? U.ymLabel(prev.ym) : ''), () => { if (prev) { ui.mesSel = prev.ym; MF.app.render(); } }, 'sm ghost'),
       h('h2', { class: 'month-big' }, (t => t[0].toUpperCase() + t.slice(1))(U.ymLong(pm.ym))),
-      btn((months[idx + 1] ? U.ymLabel(months[idx + 1].ym) : '') + ' ▶', () => { if (months[idx + 1]) { ui.mesSel = months[idx + 1].ym; MF.app.render(); } }, 'sm ghost')));
+      btn((months[idx + 1] ? U.ymLabel(months[idx + 1].ym) : '') + ' ›', () => { if (months[idx + 1]) { ui.mesSel = months[idx + 1].ym; MF.app.render(); } }, 'sm ghost')));
     if (ending.length || freed.length) root.appendChild(h('div', { class: 'banner info' }, icon('check', 18), h('span', null,
       ending.length ? 'Última parcela neste mês: ' + ending.map(x => `${x.label.replace(/^Fim( parcelamento)?: /, '')} (${U.brl(x.amount)})`).join('; ') + '. ' : '',
       freed.length ? 'Liberado a partir deste mês: ' + freed.map(x => `${x.label.replace(/^Fim( parcelamento)?: /, '')} +${U.brl(x.amount)}/mês`).join('; ') + '.' : '')));

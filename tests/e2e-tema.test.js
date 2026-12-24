@@ -19,10 +19,10 @@ const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinu
 
   // 1) padrão: segue o aparelho
   ok('padrão é "Automático — segue o aparelho"', await p.evaluate(() => MF.session.state.settings.theme) === 'auto');
-  ok('aparelho claro → diurno (fundo marfim)', await theme() === 'light' && await bg() === 'rgb(246, 244, 239)', await bg());
+  ok('aparelho claro → diurno (papel frio)', await theme() === 'light' && await bg() === 'rgb(243, 244, 246)', await bg());
   await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(150);
-  ok('aparelho passa para escuro → app vira noturno sozinho (grafite)', await theme() === 'dark' && await bg() === 'rgb(17, 20, 24)', await bg());
-  ok('cor da barra do navegador acompanha (grafite)', await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content) === '#111418');
+  ok('aparelho passa para escuro → app vira noturno sozinho (grafite)', await theme() === 'dark' && await bg() === 'rgb(18, 22, 27)', await bg());
+  ok('cor da barra do navegador acompanha (grafite)', await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content) === '#12161b');
   await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(150);
   ok('aparelho volta ao claro → diurno', await theme() === 'light');
 

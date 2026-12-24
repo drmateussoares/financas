@@ -37,7 +37,8 @@ MF.folds = (() => {
       c.querySelector(':scope > .card-h').addEventListener('click', e => { if (!e.target.closest('.card-actions')) set(c, c.classList.contains('shut'), true); });
     });
     const all = on => () => { cards.forEach(c => set(c, on, false)); for (const c of cards) mem[c.dataset.fold] = on ? 1 : 0; keep(); };
-    if (cards.length > 2) cards[0].before(h('div', { class: 'fold-all no-print' }, h('button', { type: 'button', class: 'linkbtn', on: { click: all(true) } }, 'Abrir todos'), h('button', { type: 'button', class: 'linkbtn', on: { click: all(false) } }, 'Fechar todos')));
+    const top = cards[0].parentElement === main ? cards[0] : [...main.children].find(x => x.contains(cards[0])); // fora da grade, para não ocupar o lugar de um quadro
+    if (cards.length > 2) top.before(h('div', { class: 'fold-all no-print' }, h('button', { type: 'button', class: 'linkbtn', on: { click: all(true) } }, 'Abrir todos'), h('button', { type: 'button', class: 'linkbtn', on: { click: all(false) } }, 'Fechar todos')));
   }
   return { apply, reveal, always, setAlways };
 })();

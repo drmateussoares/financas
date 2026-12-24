@@ -116,7 +116,7 @@ MF.app = (() => {
     const changed = document.documentElement.dataset.theme !== (dark ? 'dark' : 'light');
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { localStorage.setItem('mf:theme', t); localStorage.setItem('mf:themeNight', JSON.stringify(night)); } catch (e) { }
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#111418' : '#f6f4ef');
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#12161b' : '#f3f4f6');
     const tb = document.querySelector('[data-theme-btn]'); if (tb && changed) { tb.replaceChildren(icon(dark ? 'sun' : 'moon', 18)); }
     return dark;
   }

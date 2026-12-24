@@ -11,10 +11,12 @@ js = js.replace("if (typeof module !== 'undefined') module.exports = MF;", '') +
 BUILD = hashlib.sha256((js + open(os.path.join(SRC, 'styles.css'), encoding='utf-8').read()).encode()).hexdigest()[:12]
 js = js.replace("MF.APP_NAME = 'Lobeira';", "MF.APP_NAME = 'Lobeira';\nMF.BUILD = '" + BUILD + "';", 1)
 css = open(os.path.join(SRC, 'styles.css'), encoding='utf-8').read()
+for w in ('300', '500'):  # Spectral (licença OFL, src/fonts): embutida para funcionar sem internet e igual em todos os aparelhos
+    css = css.replace(f'__SPECTRAL_{w}__', 'data:font/woff2;base64,' + base64.b64encode(open(os.path.join(SRC, 'fonts', f'spectral-{w}.woff2'), 'rb').read()).decode())
 assert '</script' not in js.lower() and '</style' not in css.lower()
 h = lambda s: "'sha256-" + base64.b64encode(hashlib.sha256(s.encode('utf-8')).digest()).decode() + "'"
 CONNECT = "'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com"
-csp_meta = (f"default-src 'none'; script-src 'self' {h(js)}; style-src {h(css)}; img-src 'self' data: blob:; font-src 'none'; "
+csp_meta = (f"default-src 'none'; script-src 'self' {h(js)}; style-src {h(css)}; img-src 'self' data: blob:; font-src data:; "
             f"connect-src {CONNECT}; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'")
 html = open(os.path.join(SRC, 'template.html'), encoding='utf-8').read()
 html = html.replace('__CSP__', csp_meta).replace('__CSS__', css).replace('__JS__', js)

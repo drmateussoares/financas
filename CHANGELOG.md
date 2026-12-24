@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.32.0 — aguardando aprovação
+- **Novo desenho ("extrato privado")**, nos dois modos. Painel com um número principal (Saldo livre), entradas e saídas em barras na mesma escala e os demais indicadores em linhas finas, no lugar das sete caixas coloridas.
+- **Noturno:** grafite em camadas, texto claro quente e destaque azul de geada; cores de sinal suaves, usadas só quando informam.
+- **Diurno:** papel frio, marinho e champanhe.
+- Números e títulos na fonte Spectral (licença OFL, embutida: funciona sem internet e fica igual em iPhone, Mac e Windows). Só a regra de fontes da CSP mudou (`font-src data:`).
+- Gráficos em tons minerais nos dois modos; as cores gravadas nos dados não mudam.
+- Corrigido: "Abrir todos/Fechar todos" ocupava o lugar de um quadro no Painel do computador; setas do mês padronizadas.
+
 ## v1.31.0 — aguardando aprovação
 - **Corrigido:** retiradas de cofrinho/reserva e venda de dólar do Mercado Pago entravam como consulta. Agora são transferência; um botão corrige as que já entraram.
 - **Reclassificar em Rendas → Entradas:** nome editável e "O que é" em cada recebimento (consulta, implante, tecnologia…), ou tirar da renda sem apagar do extrato, ou juntar com o que já foi lançado.

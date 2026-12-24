@@ -125,20 +125,22 @@
     const maxOff = U.diffM(U.ymNow(), U.addM(lastYM, 1)); ui.dashMonth = Math.min(ui.dashMonth, maxOff);
     const setOff = k => { ui.dashMonth = U.clamp(k, 0, maxOff); MF.app.render(); };
     const opts = []; for (let k = 0; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
-    const picker = h('div', { class: 'month-pick' }, btn('◀', () => setOff(ui.dashMonth - 1), 'sm ghost'), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), btn('▶', () => setOff(ui.dashMonth + 1), 'sm ghost'),
+    const picker = h('div', { class: 'month-pick' }, UI.monthBtn(-1, () => setOff(ui.dashMonth - 1)), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), UI.monthBtn(1, () => setOff(ui.dashMonth + 1)),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
     root.appendChild(h('div', { class: 'row-between' }, picker,
       h('div', { class: 'btns' }, (() => { const c = MF.checks.run(s); const hi = c.filter(f => f.level === 'alta').length; return c.length ? h('button', { type: 'button', class: 'pill ' + (hi ? 'bad' : 'warn'), on: { click: () => MF.app.goTo('conferencia', { anchor: 'saude' }) } }, icon('check', 16), `${c.length} ponto(s) para conferir`) : null; })(),
         miss.length ? h('button', { type: 'button', class: 'pill warn', on: { click: () => MF.app.goTo('conferencia', { anchor: 'pendencias' }) } }, icon('alert', 16), `${miss.length} dados pendentes`) : null)));
     const grossIn = m.sal.gross + m.med.gross - (m.med.partners || 0) + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
-    root.appendChild(h('div', { class: 'kpis' },
+    // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
+    const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));
+    root.appendChild(h('div', { class: 'kpis stmt' },
+      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: 'hero', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half', extra: flow('Entradas', m.inflow, 'in', [['Salário', m.sal.net], ['Medicina', m.med.net], ['Extras', m.extras], ['Outras receitas', m.bankIn]]), sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
+      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
-      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
-      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
+      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${s.accounts.some(E.isPJ) && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` }),
       kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
-      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
-      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${s.accounts.some(E.isPJ) && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` })));
+      kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
@@ -186,7 +188,7 @@
   function entradas(root) {
     const s = S(), cur = U.ymNow(), ym = ui.incYM = ui.incYM || cur, D = E.incomeBreakdown(s, ym), m = E.monthCalc(s, ym), F = E.incomeFlags(s, ym), twins = E.netTwins(s, ym), own = MF.importer.badOwn(s), I = E.bankIns(s, ym), share = E.accShare(s), nav = d => () => { ui.incYM = U.addM(ym, d); MF.app.render(); };
     const accName = id => (s.accounts.find(a => a.id === id) || {}).name || 'conta não informada', flagged = Object.keys(F).length;
-    root.appendChild(h('div', { class: 'month-pick' }, btn('◀', nav(-1), 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', nav(1), 'sm ghost')));
+    root.appendChild(h('div', { class: 'month-pick' }, UI.monthBtn(-1, nav(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), UI.monthBtn(1, nav(1))));
     root.appendChild(h('div', { class: 'kpis' }, kpi('Entradas do mês', money(D.total), { tone: 'green', sub: 'a soma dos itens abaixo' }), ...D.in.map(x => kpi(x.n, money(x.v), { tone: 'blue', sub: x.why }))));
     if (own.length) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, `${own.length} retirada(s) de cofrinho ou reserva entraram como consulta (${U.brl(U.sum(own, e => e.gross))}). É dinheiro seu, não é renda.`), btn('Corrigir', () => MF.importer.fixOwn(), 'sm primary')));
     if (flagged) root.appendChild(note(`${flagged} item(ns) podem estar contados errado. Eles vêm primeiro, com o motivo em "Atenção".`, 'warn'));
@@ -433,7 +435,7 @@
     const s = S(); ui.calMonth = ui.calMonth || U.ymNow(); const ym = ui.calMonth;
     const first = U.dateOf(ym, 1); const L = E.liquidity({ ...s, paidMarks: {} }, first < U.today() ? first : U.today(), U.diffM(U.ymOf(U.today()), ym) * 31 + 62);
     const evs = L.events.filter(e => U.ymOf(e.date) === ym && !e.spread);
-    const nav = h('div', { class: 'btns' }, btn('◀', () => { ui.calMonth = U.addM(ym, -1); MF.app.render(); }, 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', () => { ui.calMonth = U.addM(ym, 1); MF.app.render(); }, 'sm ghost'));
+    const nav = h('div', { class: 'btns' }, UI.monthBtn(-1, () => { ui.calMonth = U.addM(ym, -1); MF.app.render(); }), h('b', { class: 'month-lbl' }, U.ymLong(ym)), UI.monthBtn(1, () => { ui.calMonth = U.addM(ym, 1); MF.app.render(); }));
     const grid = h('div', { class: 'calgrid' }, ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => h('div', { class: 'cal-h' }, d)));
     for (let i = 0; i < U.weekday(first); i++) grid.appendChild(h('div', { class: 'cal-d empty' }));
     for (let d = 1; d <= U.daysInMonth(ym); d++) {
@@ -492,7 +494,7 @@
     const iOwe = U.sum(ents.filter(e => e.payer === 'parceiro'), e => e.total * (U.isNum(e.pctMe) ? e.pctMe : 50) / 100);
     const recv = U.sum(tr.filter(t => t.dir === 'in'), t => t.value), sent = U.sum(tr.filter(t => t.dir === 'out'), t => t.value);
     const pending = owesMe - iOwe - recv + sent;
-    root.appendChild(h('div', { class: 'row-between' }, h('div', { class: 'btns' }, btn('◀', () => { ui.shMonth = U.addM(ym, -1); MF.app.render(); }, 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', () => { ui.shMonth = U.addM(ym, 1); MF.app.render(); }, 'sm ghost')),
+    root.appendChild(h('div', { class: 'row-between' }, h('div', { class: 'btns' }, UI.monthBtn(-1, () => { ui.shMonth = U.addM(ym, -1); MF.app.render(); }), h('b', { class: 'month-lbl' }, U.ymLong(ym)), UI.monthBtn(1, () => { ui.shMonth = U.addM(ym, 1); MF.app.render(); })),
       h('div', { class: 'btns' }, btn('Despesa compartilhada', MF.forms.casal, 'sm primary', 'plus'), btn('Registrar acerto', MF.forms.transfer, 'sm', 'refresh'))));
     root.appendChild(h('div', { class: 'kpis' }, kpi(`${P} me deve`, money(owesMe), { tone: 'green', sub: 'partes fixas + compras que eu paguei' }), kpi(`Eu devo a ${P}`, money(iOwe), { tone: 'red', sub: 'compras que ele(a) pagou' }),
       kpi('Transferências no mês', money(recv - sent), { sub: `recebido ${U.brl(recv)} · enviado ${U.brl(sent)}` }), kpi('Saldo pendente', money(pending), { tone: Math.abs(pending) < 1 ? 'green' : 'amber', sub: pending > 0 ? `${P} ainda deve transferir` : pending < 0 ? `você deve a ${P}` : 'acertado' })));

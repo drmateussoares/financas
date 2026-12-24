@@ -11,7 +11,7 @@ MF.ui = (() => {
       if (k === 'class') el.className = v;
       else if (k === 'text') el.textContent = v;
       else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
-      else if (k === 'style') Object.assign(el.style, v);
+      else if (k === 'style') Object.assign(el.style, v.background ? { ...v, background: tone(v.background) } : v);
       else if (k === 'dataset') Object.assign(el.dataset, v);
       else if (k in el && k !== 'list' && k !== 'form' && typeof v !== 'string') el[k] = v;
       else el.setAttribute(k, v === true ? '' : v);
@@ -22,9 +22,12 @@ MF.ui = (() => {
     for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; el.appendChild(c instanceof Node ? c : document.createTextNode(String(c))); }
     return el;
   }
+  /** Paleta dos gráficos: tons minerais, legíveis no diurno e no noturno (as cores gravadas nos dados não mudam). */
+  const TONES = {'#2563eb':'#5b83a6','#1e3a8a':'#4a6c90','#60a5fa':'#86a9c4','#93c5fd':'#a3bfd2','#0ea5e9':'#6fa3b5','#0891b2':'#5c93a3','#0d9488':'#5e9a90','#14b8a6':'#79afa4','#0f766e':'#4b8279','#059669':'#5c9574','#16a34a':'#6fa585','#22c55e':'#6fa585','#65a30d':'#8e9f62','#ca8a04':'#b59550','#eab308':'#cdb06a','#f59e0b':'#c9a25e','#f97316':'#c98a5e','#ea580c':'#ba7350','#dc2626':'#c0705f','#ef4444':'#c0705f','#db2777':'#ad6b85','#9333ea':'#8b74a8','#7c3aed':'#7d6fa6','#8b5cf6':'#9787b8','#6366f1':'#7480ae','#4f46e5':'#6470a0','#94a3b8':'#98a2ae','#a78bfa':'#9787b8'};
+  const tone = c => TONES[String(c).toLowerCase()] || c;
   function s(tag, attrs, ...kids) {
     const el = document.createElementNS(SVGNS, tag);
-    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) { if (k === 'text') el.textContent = v; else if (k === 'on') for (const [e, f] of Object.entries(v)) el.addEventListener(e, f); else el.setAttribute(k, v); }
+    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) { if (k === 'text') el.textContent = v; else if (k === 'on') for (const [e, f] of Object.entries(v)) el.addEventListener(e, f); else el.setAttribute(k, k === 'fill' || k === 'stroke' ? tone(v) : v); }
     for (const c of kids.flat()) if (c) el.appendChild(c); return el;
   }
   const clear = el => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
@@ -54,12 +57,13 @@ MF.ui = (() => {
   const badge = (text, kind = '') => h('span', { class: 'badge ' + kind }, text);
   const btn = (label, onClick, cls = '', ic) => h('button', { type: 'button', class: 'btn ' + cls, on: { click: onClick } }, ic ? icon(ic, 18) : null, label ? h('span', null, label) : null);
   const iconBtn = (ic, title, onClick, cls = '') => h('button', { type: 'button', class: 'icon-btn ' + cls, title, 'aria-label': title, on: { click: onClick } }, icon(ic, 18));
+  const monthBtn = (dir, onClick) => { const b = iconBtn('chev', dir < 0 ? 'Mês anterior' : 'Próximo mês', onClick, 'month-b'); if (dir < 0) b.classList.add('prev'); return b; };
   const card = (title, body, opts = {}) => h('section', { class: 'card ' + (opts.cls || ''), ...(opts.anchor ? { 'data-anchor': opts.anchor } : {}) },
     title ? h('header', { class: 'card-h' }, h('h3', null, opts.icon ? icon(opts.icon, 18) : null, title), opts.actions ? h('div', { class: 'card-actions' }, opts.actions) : null) : null,
     h('div', { class: 'card-b' }, body));
   /** Quadro de número. opts.go = 'tela' ou 'tela#âncora' → o quadro vira um botão que abre a tela (e rola até a âncora). */
   const kpi = (label, value, opts = {}) => {
-    const kids = [h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null];
+    const kids = [h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.extra || null, opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null];
     if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
     const [route, anchor] = String(opts.go).split('#');
     return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
@@ -342,5 +346,5 @@ MF.ui = (() => {
   function pickFile(accept) {
     return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
   }
-  return { put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, pickFiles, hideTip };
+  return { monthBtn, put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, pickFiles, hideTip };
 })();
