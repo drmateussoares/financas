@@ -77,6 +77,8 @@
       { n: '= Salário líquido', v: m.sal.net, total: true },
       { n: `Medicina — faturamento (${m.med.source})`, v: m.med.gross },
       { n: '(−) Impostos da medicina', v: -m.med.tax },
+      ...(m.med.fee ? [{ n: '(−) Taxas da maquininha', v: -m.med.fee }] : []),
+      ...(m.med.partners ? [{ n: '(−) Parte dos sócios (tecnologias)', v: -m.med.partners }] : []),
       { n: '= Medicina líquida', v: m.med.net, total: true },
       ...(m.extras ? [{ n: 'Receitas extraordinárias', v: m.extras }] : []),
       ...(m.bankIn ? [{ n: 'Outras receitas do banco', v: m.bankIn }] : []),

@@ -24,7 +24,7 @@ MF.freedom = (() => {
     const base = commitments(s, startYM).total; const out = [];
     for (let ym = startYM; ym <= endYM; ym = U.addM(ym, 1)) {
       const c = commitments(s, ym); const sal = E.salaryFor(s, ym), med = E.medFor(s, ym, null, startYM);
-      const gross = sal.gross + med.gross;
+      const gross = sal.gross + med.gross - (med.partners || 0);
       out.push({ ym, ...c, freed: Math.max(0, base - c.total), pct: gross ? c.total / gross : null });
     }
     return { base, months: out };

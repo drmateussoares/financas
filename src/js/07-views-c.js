@@ -143,7 +143,7 @@
   function realized(s, ym) {
     const ps = s.payslips.filter(p => p.comp === ym && p.kind !== 'natalina'); const nat = s.payslips.filter(p => p.comp === ym && p.kind === 'natalina');
     const salary = U.sum([...ps, ...nat], p => U.isNum(p.net) ? p.net : 0);
-    const pro = U.sum(s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym), e => U.isNum(e.net) ? e.net : (e.gross || 0));
+    const pro = U.sum(s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym), e => E.entryNet(s, e).net);
     const extras = U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && e.status === 'recebido' && U.ymOf(e.date) === ym), e => e.value);
     const pj = E.offAccountIds(s), sh = E.accShare(s); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym && !pj.has(t.accountId));
     const otherIn = U.sum(tx.filter(t => t.dir === 'entrada' && E.inKind(s, ym, t) === 'receita'), t => t.amount * sh(t.accountId));

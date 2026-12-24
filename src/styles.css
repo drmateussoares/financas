@@ -395,6 +395,7 @@ td .date-wrap .inp{min-width:6.8em}
 .um-ver{color:var(--muted);font-size:12px;padding-right:10px;white-space:nowrap}
 #main .card{scroll-margin-top:88px}
 /* o que entrou no mês */
+.flag-b{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:420px}.tbl.stack .flag-b .btn{min-height:32px}
 .inc-list{list-style:none;margin:0;padding:0}.inc-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.inc-list li:last-child{border-bottom:0}
 .inc-list li>div{flex:1 1 auto;min-width:0}.inc-list small{display:block;color:var(--muted);overflow-wrap:anywhere}.inc-v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .inc-list.yes .inc-v{color:var(--green)}.inc-list.no .inc-v{color:var(--muted)}

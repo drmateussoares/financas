@@ -323,6 +323,24 @@ MF.importer = (() => {
       { key: 'soma', label: out ? 'Conta como gasto seu?' : 'Conta como renda sua?', type: 'select', options: [['nao', 'Não, não soma'], ['sim', out ? 'Sim, soma nos gastos' : 'Sim, soma nas entradas']] }], { t: r.kindNote || '', soma: 'nao' });
     return f ? { kind: f.soma === 'sim' ? (out ? 'despesa' : 'receita') : 'neutro', kindNote: U.clean(f.t, 60).trim() } : null;
   }
+  /** Dinheiro seu saindo ou entrando em cofrinho, reserva ou conta em dólar do próprio banco: não é venda nem consulta. */
+  const OWNMOVE = /dinheiro (retirado|reservado|guardado)|\bcofrinho|\bcaixinha|\bporquinho|\bmeli ?dolar|\breserva (de|por) /;
+  /** Já lançados como recebimento de paciente antes desta versão. */
+  const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
+  /**
+   * Muda o que um recebimento de Medicina é. v: tipo de MED_TYPES, ou 'x:transferencia' | 'x:estorno' | 'x:receita' (sai de Medicina)
+   * ou 'x:igual' (é o mesmo que keepId: fica um só, com a taxa real).
+   */
+  function reclassMed(st, id, v, keepId) {
+    const e = st.medEntries.find(x => x.id === id); if (!e) return; const T = st.transactions.filter(t => t.medEntryId === id);
+    if (!v.startsWith('x:')) { e.type = v; if (v === 'tecnologia') { if (!U.isNum(e.myPct)) e.myPct = MF.engine.techPct(st); } else delete e.myPct; return; }
+    if (v === 'x:igual') { const k = st.medEntries.find(x => x.id === keepId); if (!k || k === e) return; if (k.gross > e.gross && e.gross > 0) k.feePct = U.r2((1 - e.gross / k.gross) * 100); for (const t of T) { t.kind = 'ja_medicina'; t.medEntryId = k.id; } }
+    else for (const t of T) { t.kind = v.slice(2); t.catOk = true; delete t.medEntryId; }
+    st.medEntries = st.medEntries.filter(x => x.id !== id);
+  }
+  function fixOwn() { const L = badOwn(S()); if (!L.length) return;
+    MF.app.mutate(`Cofrinhos e reservas retirados da renda (${L.length})`, st => { for (const e of badOwn(st)) reclassMed(st, e.id, 'x:transferencia'); });
+    UI.toast(`${L.length} corrigido(s): ${U.brl(U.sum(L, e => e.gross))} saíram da renda. Se algo saiu errado, toque em Desfazer.`, 'ok', 7000); }
   /** Pix recusado/estorno: marca a volta e a saída que ela anula (na mesma lista ou já no app). */
   function pairBacks(st, rows, accId) {
     const used = new Set(), eq = (x, r) => x.dir === 'saida' && Math.abs(x.amount - r.amount) < 0.005 && x.date <= r.date && U.daysBetween(x.date, r.date) <= 5, gap = (x, r) => Math.abs(U.daysBetween(x.date, r.date));
@@ -362,7 +380,9 @@ MF.importer = (() => {
     for (const t of [...st.transactions].sort((a, b) => a.date < b.date ? -1 : 1)) {
       if (t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda|estorno/.test(t.kind) || MF.engine.BACK.test(U.norm(t.desc || ''))) continue;
       if (!t.catOk && (t.dir === 'entrada' || t.kind !== 'despesa' || ['compras', 'outros'].includes(t.category))) continue;
-      const k = descKey(t.desc); if (k.length >= 4) m.set(t.dir + '|' + k, { kind: t.kind, category: t.category, ok: !!t.catOk, note: t.kindNote || '' });
+      const k = descKey(t.desc);
+      if (pj && t.dir === 'entrada' && /^(liberacao|venda|recebimento|pagamento|pix|transferencia|credito|deposito)\b/.test(k) && !OWNMOVE.test(k)) continue; // texto genérico da maquininha: cada pagamento é um caso, não se aprende pela descrição
+      if (k.length >= 4) m.set(t.dir + '|' + k, { kind: t.kind, category: t.category, ok: !!t.catOk, note: t.kindNote || '' });
     }
     return m;
   }
@@ -421,7 +441,7 @@ MF.importer = (() => {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
         const side = r.dup ? null : otherSide(st, r, accId);
         if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
-        if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
+        if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
         if (L) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
@@ -439,6 +459,7 @@ MF.importer = (() => {
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
       if (L && L.ok) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
+      if (OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'seu dinheiro em cofrinho ou reserva: não é renda nem gasto'; continue; }
       if (/\bpix\b|transf|\bted\b|\bdoc\b/.test(n) && ownName(st, r.desc)) { r.kind = 'transferencia'; r.hint = out ? 'para você ou outra empresa sua' : 'veio de você ou de outra empresa sua'; continue; }
       if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; r.doubt = r.kind === 'transferencia' || (r.kind === 'despesa' && ['compras', 'outros'].includes(r.category)); continue; }
       if (/rendimento|transfer|aporte|deposito|\bted\b|\bdoc\b|estorno|devolu/.test(n)) { r.kind = /rendimento/.test(n) ? 'receita' : 'transferencia'; continue; }
@@ -544,5 +565,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

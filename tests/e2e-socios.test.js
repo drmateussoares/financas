@@ -1,0 +1,47 @@
+// v1.31: reclassificar recebimentos, parte dos sócios, avisos confirmáveis, cofrinhos fora da renda. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const T = await p.evaluate(() => { const U = MF.util, d = U.today(); MF.app.mutate('cenário', st => { st.transactions = []; st.medEntries = []; st.extraIncomes = []; st.taxPayments = []; st.taxMonths = {}; st.assumptions.medTaxPct = 8; st.accounts = [{ id: 'pj', name: 'MP PJ', kind: 'conta', holder: 'pj', balance: 0 }, { id: 'pf', name: 'Banco', kind: 'conta', holder: 'pf', balance: 0 }];
+    const add = (id, source, gross, o = {}) => { st.medEntries.push({ id, date: d, source, gross, status: 'recebido', type: 'consulta', feePct: 0, ...o }); if (o.importId) st.transactions.push({ id: 't' + id, date: d, desc: source, amount: gross, dir: 'entrada', kind: 'medicina', accountId: 'pj', medEntryId: id, importId: o.importId, category: 'outros' }); };
+    add('a', 'Consulta A', 400); add('b', 'Consulta B', 400); add('hand', 'Paciente X', 1500); add('net', 'Liberação de dinheiro', 1402.95, { importId: 'i' }); add('tec', 'Aparelho', 1000, { importId: 'i' });
+    add('c1', 'Dinheiro retirado Cofrinho exemplo', 5000, { importId: 'i' }); add('c2', 'Venda de Meli Dólar', 100, { importId: 'i' }); add('z', 'Liberação de dinheiro', 777, { importId: 'i' }); }); return { d, ym: U.ymNow() }; });
+  const net = () => p.evaluate(ym => { const m = MF.engine.monthCalc(MF.session.state, ym).med; return { net: MF.util.r2(m.net), partners: MF.util.r2(m.partners), gross: MF.util.r2(m.gross) }; }, T.ym);
+  await p.evaluate(() => { MF.uiState.rendasTab = 'entradas'; MF.app.go('rendas'); }); await p.waitForTimeout(300);
+  ok('avisa cofrinho contado como consulta', await p.locator('.banner:has-text("cofrinho")').count() === 1); await p.click('.banner >> text=Corrigir'); await p.waitForTimeout(300);
+  let r = await net(); ok('"Corrigir" tira cofrinho e dólar da renda', r.gross === 5479.95, JSON.stringify(r));
+  ok('os lançamentos continuam no extrato como transferência', await p.evaluate(() => ['tc1', 'tc2'].every(i => { const t = MF.session.state.transactions.find(x => x.id === i); return t && t.kind === 'transferencia' && !t.medEntryId; })));
+  const row = i => p.locator(`[data-anchor="inc-med"] tr[data-row="${i}"]`), sel = i => row(i).locator('td[data-k=type] select');
+  const before = (await net()).net; await sel('tec').selectOption('tecnologia'); await p.waitForTimeout(300); r = await net();
+  ok('tecnologia: depois do imposto, conta só os meus 50%', r.partners === 460 && Math.abs(before - r.net - 460) < 0.01, JSON.stringify(r));
+  await row('tec').locator('td[data-k=myPct] input').fill('30'); await row('tec').locator('td[data-k=myPct] input').press('Tab'); await p.waitForTimeout(300); ok('dá para mudar a minha parte (30%)', (await net()).partners === 644);
+  await row('tec').locator('td[data-k=source] input').fill('Linear - cliente'); await row('tec').locator('td[data-k=source] input').press('Tab'); await p.waitForTimeout(200); ok('dá para renomear', await p.evaluate(() => MF.session.state.medEntries.find(e => e.id === 'tec').source === 'Linear - cliente'));
+  await sel('z').selectOption('implante'); await p.waitForTimeout(200); ok('implante: conta inteiro', await p.evaluate(() => { const e = MF.session.state.medEntries.find(e => e.id === 'z'); return e.type === 'implante' && e.myPct === undefined; }));
+  // avisos
+  ok('avisa valores iguais, com botões', await row('b').locator('.flag-b button').count() + await row('a').locator('.flag-b button').count() === 2); const w = await row('b').locator('.flag-b').count() ? 'b' : 'a';
+  await row(w).locator('text=Está certo').click(); await p.waitForTimeout(300); ok('"Está certo" tira o aviso e não muda o valor', await row(w).locator('.flag-b').count() === 0 && (await net()).gross === 5479.95);
+  await p.evaluate(() => MF.app.render()); ok('o aviso não volta', await row(w).locator('.flag-b').count() === 0);
+  ok('reconhece o mesmo pagamento já sem a taxa', /Paciente X/.test(await row('net').locator('.flag-b').textContent())); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/socios.png', fullPage: true });
+  await row('net').locator('text=É o mesmo').click(); await modalBtn('Juntar'); await p.waitForTimeout(300);
+  ok('"É o mesmo": conta uma vez, pelo valor cheio, com a taxa real', await p.evaluate(() => { const s = MF.session.state, e = s.medEntries.find(x => x.id === 'hand'); return !s.medEntries.some(x => x.id === 'net') && e.feePct === 6.47 && s.transactions.find(t => t.id === 'tnet').medEntryId === 'hand'; }));
+  await sel('z').selectOption('x:transferencia'); await p.waitForTimeout(300); ok('"Não é renda" tira da soma sem apagar do extrato', await p.evaluate(() => { const s = MF.session.state; return !s.medEntries.some(e => e.id === 'z') && s.transactions.find(t => t.id === 'tz').kind === 'transferencia'; }));
+  await sel('a').selectOption('x:repetido'); await p.waitForSelector('text=É o mesmo que qual?'); await p.locator('.modal').last().locator('footer .primary').click(); await p.waitForTimeout(200); await modalBtn('Juntar'); await p.waitForTimeout(300); ok('"Repetido": escolhe qual fica', await p.evaluate(() => MF.session.state.medEntries.filter(e => e.gross === 400).length) === 1);
+  const cl = await p.evaluate(d => { const mk = (desc, dir) => ({ date: d, desc, dir, amount: 12.34 }), L = [mk('Dinheiro retirado Meta Exemplo', 'entrada'), mk('Dinheiro reservado Cofrinho', 'saida'), mk('Liberação de dinheiro', 'entrada'), mk('Venda com Pix', 'entrada')]; MF.importer.classify(MF.session.state, L, 'pj'); return L.map(r => r.kind).join(); }, T.d);
+  ok('próximos extratos: cofrinho já entra como transferência; venda continua consulta', cl === 'transferencia,transferencia,medicina,medicina', cl);
+  const g = await p.evaluate(ym => { const s = MF.util.clone(MF.session.state); s.medEntries = [{ id: '1', date: ym + '-05', gross: 1000, feePct: 0, status: 'recebido' }, { id: '2', date: ym + '-05', gross: 1000, feePct: 10, myPct: 50, status: 'recebido' }]; s.taxPayments = [{ ym, type: 'DAS Simples', total: 200, items: [] }]; const m = MF.engine.medFor(s, ym); return [m.taxSource, MF.util.r2(m.partners), MF.util.r2(m.net)]; }, T.ym);
+  ok('com guia real: sócios dividem o imposto pago de verdade', g.join() === 'guias,400,1300', g.join());
+  ok('iPhone: nada escapa para o lado', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes dos sócios passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

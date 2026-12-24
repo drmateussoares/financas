@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.31.0 — aguardando aprovação
+- **Corrigido:** retiradas de cofrinho/reserva e venda de dólar do Mercado Pago entravam como consulta. Agora são transferência; um botão corrige as que já entraram.
+- **Reclassificar em Rendas → Entradas:** nome editável e "O que é" em cada recebimento (consulta, implante, tecnologia…), ou tirar da renda sem apagar do extrato, ou juntar com o que já foi lançado.
+- **Parte dos sócios** (`medEntries[].myPct`): em Tecnologia conta só a sua parte, depois do imposto e da taxa (padrão 50%, em Medicina → Cenários e premissas). A parte dos sócios aparece separada e não soma na sua renda.
+- **Avisos com resposta:** "Está certo" (não volta mais) e "É o mesmo" (conta uma vez, com a taxa real). Reconhece o recebimento do extrato, já sem a taxa, igual ao lançado à mão pelo valor cheio.
+- Texto genérico da maquininha ("Liberação de dinheiro") não é mais aprendido como regra na conta da empresa.
+- Relatórios do realizado usam a Medicina líquida (antes, o valor bruto).
+
 ## v1.30.0 — 2026-12-24
 - **Rendas → Entradas (nova aba):** tudo o que forma "Entradas do mês", item por item, com correção na hora. O número do Painel agora abre essa lista. Itens suspeitos (devolução, transferência, possível consulta em dobro) vêm primeiro, com o motivo.
 - **Pix recusado, estorno e devolução:** reconhecidos sozinhos; a volta anula a saída de mesmo valor, sem virar renda nem gasto. Saúde dos dados corrige os que já tinham entrado como receita.
