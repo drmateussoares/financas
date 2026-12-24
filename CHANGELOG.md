@@ -2,7 +2,11 @@
 
 ## v1.33.1 — aguardando aprovação
 - **Descobrir de quem é a conta:** na conferência dos lançamentos do banco, "Não reconhece estes lançamentos?" mostra final da conta, saldo, maiores pagamentos e transferências com o seu nome, e três respostas: só minha, conjunta, ou só a outra pessoa usa.
-- **Aplicação automática do saldo** (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…) não entra mais como receita nem despesa; os já importados errados aparecem na Conferência com "Corrigir". O rendimento continua sendo renda.
+- **Aplicação automática do saldo** (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…) não conta mais como receita nem despesa, e nem aparece na conferência: entra sozinha, sem somar. Ao abrir, o app corrige uma vez o que ele mesmo havia classificado errado (com cópia de segurança e Desfazer). O rendimento continua sendo renda.
+- **Vaivém de nome desconhecido:** a mesma descrição entrando e saindo várias vezes da mesma conta é tratada como provável aplicação automática, para confirmar.
+- **Na dúvida, não soma:** entrada a partir de R$ 1.000 que o app não reconhece só vira renda depois do seu "Sim"; senão fica "A confirmar".
+- Corrigido: um pagamento real de mesmo valor e data de uma aplicação automática era tomado como repetido e ficava de fora. Avisos falsos de "o mesmo valor saiu da conta" pelo mesmo motivo também acabaram.
+- O valor aplicado que o banco informa à parte aparece na Conferência, para somar ao saldo ou confirmar que já está incluído.
 
 ## v1.33.0 — 24/12/2026
 - **O app se molda a qualquer trabalho** (Configurações → Meu trabalho): modelos por profissão, nome da área, como chamar quem paga e tipos de recebimento próprios. As telas, avisos e a Ajuda usam essas palavras; os dados da pessoa nunca são alterados. Cofre novo pergunta a área no início.

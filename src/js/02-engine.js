@@ -352,9 +352,19 @@ MF.engine = (() => {
     }
     return out;
   }
+  /* Aplicação automática do saldo parado (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…): o banco aplica e resgata sozinho.
+     É o mesmo dinheiro indo e voltando; só o rendimento é renda. */
+  const AUTOINV = /\brende facil|\binvest ?facil|\baplic(acao)? ?aut|\bresg(ate)? ?aut|\baut ?mais\b|\bconta ?max\b/;
+  const isAuto = d => { const n = U.norm(d || ''); return AUTOINV.test(n) && !/rendiment|juros|\brend pago/.test(n); };
+  /** Vaivém de nome desconhecido: a mesma descrição entra e sai várias vezes da MESMA conta, em volumes parecidos, sem ser Pix, compra ou pagamento. */
+  const sweepKey = d => { const n = U.norm(d || ''); return /\bpix\b|\bted\b|\bdoc\b|transf|pag|pgto|compra|boleto|deposito|saque|estorn|devol|liberacao|venda|receb|tarifa|salario|provento|ordem|rendiment|juros/.test(n) ? '' : n.replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' '); };
+  function sweepKeys(list) {
+    const m = new Map(), out = new Set(); for (const t of list) { const k = sweepKey(t.desc); if (k.length < 5) continue; const x = m.get(k) || { entrada: 0, saida: 0, ni: 0, no: 0 }; x[t.dir] += t.amount; x[t.dir === 'saida' ? 'no' : 'ni']++; m.set(k, x); }
+    for (const [k, x] of m) if (x.ni >= 2 && x.no >= 2 && Math.min(x.entrada, x.saida) >= 1000 && Math.max(x.entrada, x.saida) <= 3 * Math.min(x.entrada, x.saida)) out.add(k); return out;
+  }
   function incomeFlags(s, ym) {
     const f = {}, near = (a, b, d) => Math.abs(U.daysBetween(a, b)) <= d, eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.005;
-    const outs = s.transactions.filter(t => !t.planned && t.dir === 'saida' && t.method !== 'cartao');
+    const outs = s.transactions.filter(t => !t.planned && t.dir === 'saida' && t.method !== 'cartao' && !isAuto(t.desc));
     for (const t of bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')) {
       if (BACK.test(U.norm(t.desc || ''))) { f[t.id] = 'parece Pix recusado ou devolução: não é receita'; continue; }
       if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = MF.w('mesmo valor de um recebimento em Medicina: pode estar em dobro'); continue; }
@@ -699,7 +709,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

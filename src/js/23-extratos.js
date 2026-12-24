@@ -64,7 +64,7 @@ MF.statements = (() => {
   const day = (a, b) => Math.abs(U.daysBetween(a, b));
   /** Cada lançamento existente "gasta" uma linha só: dois pagamentos reais iguais no mesmo dia continuam sendo dois. */
   function markDups(rows, pool) {
-    const used = new Set(), same = (t, r) => !used.has(t) && t.dir === r.dir && Math.abs(t.amount - r.amount) < 0.005; for (const r of rows) r.dup = false;
+    const used = new Set(), same = (t, r) => !used.has(t) && t.dir === r.dir && MF.engine.isAuto(t.desc) === MF.engine.isAuto(r.desc) && Math.abs(t.amount - r.amount) < 0.005; for (const r of rows) r.dup = false;
     const pass = f => { for (const r of rows) if (!r.dup) { const t = pool.find(x => !used.has(x) && f(x, r)); if (t) { used.add(t); r.dup = true; } } };
     pass((t, r) => t.extId === r.extId); pass((t, r) => same(t, r) && t.date === r.date); pass((t, r) => same(t, r) && day(t.date, r.date) <= (t.accountId ? 1 : 2) && !(t.fit && r.fitid));
   }

@@ -325,13 +325,20 @@ MF.importer = (() => {
   }
   /** Dinheiro seu saindo ou entrando em cofrinho, reserva ou conta em dólar do próprio banco: não é venda nem consulta. */
   const OWNMOVE = /dinheiro (retirado|reservado|guardado)|\bcofrinho|\bcaixinha|\bporquinho|\bmeli ?dolar|\breserva (de|por) /;
-  /** Aplicação e resgate que o banco faz sozinho com o saldo parado (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…): é o mesmo dinheiro indo e voltando. O rendimento em si continua sendo renda. */
-  const AUTOINV = /\brende facil|\binvest ?facil|\baplic(acao)? ?aut|\bresg(ate)? ?aut|\baut ?mais\b|\bconta ?max\b/;
-  const isAuto = d => { const n = U.norm(d || ''); return AUTOINV.test(n) && !/rendiment|juros|\brend pago/.test(n); };
-  const badAuto = st => st.transactions.filter(t => !t.catOk && !t.planned && (t.kind === 'receita' || t.kind === 'despesa' || !t.kind) && isAuto(t.desc));
-  function fixAuto() { const n = badAuto(S()).length; if (!n) return;
-    MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${n})`, st => { for (const t of badAuto(st)) { t.kind = 'transferencia'; t.category = 'outros'; } });
-    UI.toast(`${n} lançamento(s) corrigido(s). Se algo saiu errado, toque em Desfazer.`, 'ok', 7000); }
+  const isAuto = d => MF.engine.isAuto(d);
+  /** Aplicação automática já importada como renda ou gasto. onlyMine: só o que o app decidiu sozinho (não mexe no que você escolheu). */
+  const badAuto = (st, onlyApp) => st.transactions.filter(t => !t.planned && !t.flagOk && !(onlyApp && t.catOk) && t.method !== 'cartao' && (t.kind === 'receita' || t.kind === 'despesa' || !t.kind) && isAuto(t.desc));
+  /** Vaivém de nome desconhecido, já importado: só sugere, a pessoa confirma. */
+  function badSweep(st) { const out = []; for (const a of st.accounts) { const L = st.transactions.filter(t => t.accountId === a.id && !t.planned && t.method !== 'cartao'), K = MF.engine.sweepKeys(L); if (K.size) out.push(...L.filter(t => !t.catOk && !t.flagOk && (t.kind === 'receita' || t.kind === 'despesa') && !isAuto(t.desc) && K.has(MF.engine.sweepKey(t.desc)))); } return out; }
+  const toMove = (st, ids) => { for (const t of st.transactions) if (ids.has(t.id)) { t.kind = 'transferencia'; t.category = 'outros'; delete t.kindNote; } };
+  const idsOf = L => new Set(L.map(t => t.id));
+  function fixAuto(L = badAuto(S())) { if (!L.length) return; const inn = U.sum(L.filter(t => t.dir === 'entrada'), t => t.amount), out = U.sum(L.filter(t => t.dir === 'saida'), t => t.amount), ids = idsOf(L);
+    MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${L.length})`, st => toMove(st, ids));
+    UI.toast(`Aplicação automática do banco: ${U.brl(inn)} saíram das entradas e ${U.brl(out)} dos gastos. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 10000); }
+  /** Uma vez, ao abrir: corrige sozinho o que o próprio app tinha classificado errado, com cópia de segurança antes. */
+  async function autoFixOnce() { const s = S(); if (!s || (s.meta || {}).autoInvFix) return; const L = badAuto(s, true);
+    if (L.length) { await MF.session.snapshot('Antes de corrigir as aplicações automáticas'); if (S() !== s && !S()) return; fixAuto(badAuto(S(), true)); }
+    MF.app.mutate('Aplicações automáticas conferidas', st => { st.meta.autoInvFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
@@ -385,7 +392,7 @@ MF.importer = (() => {
   function learnedMap(st, pj) {
     const PJ = new Set(st.accounts.filter(a => a.holder === 'pj').map(a => a.id)), m = new Map();
     for (const t of [...st.transactions].sort((a, b) => a.date < b.date ? -1 : 1)) {
-      if (t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda|estorno/.test(t.kind) || MF.engine.BACK.test(U.norm(t.desc || ''))) continue;
+      if (t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda|estorno/.test(t.kind) || isAuto(t.desc) || MF.engine.BACK.test(U.norm(t.desc || ''))) continue;
       if (!t.catOk && (t.dir === 'entrada' || t.kind !== 'despesa' || ['compras', 'outros'].includes(t.category))) continue;
       const k = descKey(t.desc);
       if (pj && t.dir === 'entrada' && /^(liberacao|venda|recebimento|pagamento|pix|transferencia|credito|deposito)\b/.test(k) && !OWNMOVE.test(k)) continue; // texto genérico da maquininha: cada pagamento é um caso, não se aprende pela descrição
@@ -437,18 +444,19 @@ MF.importer = (() => {
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
-    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [], known = learnedMap(st, pj);
+    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
       r.hint = ''; r.doubt = false; r.kindNote = '';
-      r.dup = opt.keepDup ? !!r.dup : r.dup0 || mine.some(x => x.dir === r.dir && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
+      r.dup = opt.keepDup ? !!r.dup : r.dup0 || mine.some(x => x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
       r.inc = !r.dup; r.medId = null; r.medHint = '';
       const L = known.get(r.dir + '|' + descKey(r.desc));
+      r.auto = isAuto(r.desc); if (r.auto) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: o saldo parado vai e volta, não é gasto nem renda'; continue; }
+      if (!(L && L.ok) && sweeps.has(MF.engine.sweepKey(r.desc))) { r.kind = 'transferencia'; r.category = 'outros'; r.doubt = !r.dup; r.hint = 'entra e sai várias vezes desta conta: parece aplicação automática. Se não for, mude em "O que é"'; continue; }
       if (!pj) {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
         const side = r.dup ? null : otherSide(st, r, accId);
         if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
-        if (isAuto(r.desc)) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: o saldo parado vai e volta, não é gasto nem renda'; continue; }
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
@@ -467,7 +475,6 @@ MF.importer = (() => {
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
       if (L && L.ok) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
-      if (isAuto(r.desc)) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: não é gasto nem renda'; continue; }
       if (OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'seu dinheiro em cofrinho ou reserva: não é renda nem gasto'; continue; }
       if (/\bpix\b|transf|\bted\b|\bdoc\b/.test(n) && ownName(st, r.desc)) { r.kind = 'transferencia'; r.hint = out ? 'para você ou outra empresa sua' : 'veio de você ou de outra empresa sua'; continue; }
       if (out) { r.kind = /\bdas\b|darf|simples nacional|imposto|receita federal|\biss\b|tributo/.test(n) ? 'imposto' : /tarifa|taxa|comiss|\bmdr\b/.test(n) ? 'taxa' : /transfer|pix enviado|\bted\b|\bdoc\b|saque|retirada/.test(n) ? 'transferencia' : 'despesa'; if (r.kind === 'imposto') r.category = 'impostos'; r.doubt = r.kind === 'transferencia' || (r.kind === 'despesa' && ['compras', 'outros'].includes(r.category)); continue; }
@@ -504,7 +511,7 @@ MF.importer = (() => {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
-      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
+      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && isAuto(x.desc) === isAuto(t.desc) && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup0, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada' }; });
     const stm = opt.statement && (U.isNum(opt.statement.closing) || U.isNum(opt.statement.opening) || U.isNum(opt.statement.totalIn) || U.isNum(opt.statement.totalOut)) ? opt.statement : null;
     const rc = reconcile(list, stm);
@@ -537,7 +544,7 @@ MF.importer = (() => {
       // categoria só existe para gasto: entrada, transferência e fatura não têm categoria a escolher
       cols.push({ key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: catOpts, editable: r => r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' });
       cols.push({ key: 'hint', label: 'Por quê', cls: 'opt', fmt: r => r.dup ? 'já está no app' : r.doubt ? h('b', { class: 'warn-t' }, r.hint || 'confira') : r.hint || '' });
-      const nDoubt = rows.filter(r => r.inc && r.doubt).length;
+      const nDoubt = rows.filter(r => r.inc && r.doubt).length, nAuto = rows.filter(r => r.auto && !r.dup);
       const setHold = v => { MF.app.mutate(`Conta ${A.name}: titular`, st => { const a = st.accounts.find(x => x.id === A.id); if (a) a.holder = v; }); reclass(); draw(); };
       const own = A ? h('div', { class: 'own-box' }, h('label', { class: 'fld' }, h('span', null, 'De quem é esta conta?'), UI.input('select', A.holder || 'pf', setHold, { options: HOLD, label: 'De quem é esta conta?' }),
         A.holder === 'outro' ? h('small', { class: 'warn-t' }, 'Nada desta conta soma na sua renda, nos seus gastos nem no seu patrimônio. Pode fechar em "Cancelar": a escolha já foi salva e ela não volta a pedir conferência.') : A.holder === 'conj' ? h('small', { class: 'muted' }, `Conta ${U.numMax(U.isNum(A.myPct) ? A.myPct : 50, 2)}% como sua. Mude a porcentagem em Liquidez → Contas.`) : null),
@@ -547,7 +554,8 @@ MF.importer = (() => {
       box.replaceChildren(own || '', reconBox(rc) || '', balRow || '',
         pj ? UI.note(MF.w`Recebimentos de pacientes contam uma vez só, em Rendas → Medicina (com o imposto e a taxa da maquininha). ${nMed ? `Os já lançados (${nMed}) não somam de novo; ` : ''}os novos entram lá. Impostos e taxas pagos pela conta não são descontados outra vez.`) : '',
         nDoubt ? UI.note(`${nDoubt === 1 ? '1 lançamento precisa' : nDoubt + ' lançamentos precisam'} da sua confirmação: veja os marcados em "Por quê". O que você escolher fica lembrado.`, 'warn') : '',
-        UI.table({ rows, compact: true, stack: true, search: rows.length > 15, onEdit: async (r, k, v) => { if (k === 'inc') { r.inc = v; return; } if (k === 'kind') { const a = await askKind(r, v); if (a) { r.kindNote = a.kindNote; choose(r, 'kind', a.kind); } } else choose(r, k, v); draw(); }, columns: cols }),
+        nAuto.length ? UI.note(`${nAuto.length} movimentação(ões) da aplicação automática do banco (o saldo parado que vai e volta) entram sozinhas no extrato, sem somar na renda nem nos gastos. Não precisa conferir.`, 'ok') : '',
+        UI.table({ rows: rows.filter(r => !r.auto || r.dup), compact: true, stack: true, search: rows.length > 15, onEdit: async (r, k, v) => { if (k === 'inc') { r.inc = v; return; } if (k === 'kind') { const a = await askKind(r, v); if (a) { r.kindNote = a.kindNote; choose(r, 'kind', a.kind); } } else choose(r, k, v); draw(); }, columns: cols }),
         UI.note(pj ? MF.w('Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.') : MF.w('Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.')));
     };
     const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, accLabel(s.accounts, a)])] }),
@@ -559,6 +567,10 @@ MF.importer = (() => {
       if (rc && rc.ok === false && !(await UI.confirmBox('A conta deste extrato não fecha: faltaram lançamentos na leitura. Importar mesmo assim só o que foi lido?', { ok: 'Importar mesmo assim', cancel: 'Voltar' }))) continue;
       break;
     }
+    // Na dúvida, não soma: entrada grande que ninguém confirmou não vira renda sozinha
+    const big = pj ? [] : rows.filter(r => r.inc && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= 1000);
+    if (big.length) { const yes = await UI.modal('Isto é renda sua?', h('div', null, h('p', null, `${big.length === 1 ? 'Esta entrada é grande' : 'Estas entradas são grandes'} e o app não sabe o que ${big.length === 1 ? 'é' : 'são'}:`), h('ul', null, big.slice(0, 8).map(r => h('li', null, `${U.fmtDate(r.date)} · ${r.desc} · ${U.brl(r.amount)}`)), big.length > 8 ? h('li', null, `e mais ${big.length - 8}`) : null), h('p', null, 'Se deixar para depois, elas ficam guardadas em Rendas → Entradas como "A confirmar", sem somar.')), [{ label: 'Confirmar depois', value: false }, { label: 'Sim, é renda', value: true, cls: 'primary' }]);
+      if (!yes) for (const r of big) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; } }
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let n = 0, nMed = 0, prev = null;
     MF.app.mutate(`Importação: extrato (${file})`, st => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
@@ -590,5 +602,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, fixAuto, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
