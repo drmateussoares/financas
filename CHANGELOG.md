@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.34.0 — aguardando aprovação
+- **Contas da empresa visíveis em Configurações → Bancos:** quantos lançamentos entraram, de que data a que data, saldo e última importação, com "Importar extrato", "Ver lançamentos" e "Cofrinhos".
+- **Cofrinhos, caixinhas e reservas:** o total guardado fica ligado à conta e entra no caixa dela. Extratos novos com dinheiro guardado ou retirado ajustam o total.
+- **O mesmo extrato não entra duas vezes:** a busca por repetidos olha as outras contas da empresa no mesmo banco, e adicionar uma conta que já existe oferece usar a atual.
+- **Correção do que já entrou em dobro:** aviso em Rendas → Entradas e na Conferência, com a lista dos pares antes de confirmar. Fica uma cópia, as contas repetidas viram uma e os ajustes são mantidos.
+- Dois pagamentos reais de mesmo valor e dia contam como dois ao completar um extrato.
+
 ## v1.33.2 — 24/12/2026
 - **Venda, resgate, amortização e compra de investimento não são renda nem gasto:** novo tipo "Venda ou resgate de investimento". Dividendos, juros sobre capital, cupons e rendimentos continuam somando. O que o app já tinha classificado errado é corrigido uma vez ao abrir, com cópia de segurança e Desfazer.
 - **Pix de você para você:** o seu nome é reconhecido mesmo quando o banco corta o fim ("PESSOA DE EXEMP").

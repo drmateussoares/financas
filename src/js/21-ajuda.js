@@ -74,6 +74,11 @@ MF.help = (() => {
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
       'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
       'Conta que já vem pelo banco conectado não precisa de extrato.'] },
+    { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
+      'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
+      'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',
+      'Quando um extrato novo mostrar dinheiro guardado ou retirado, o app ajusta o total. O rendimento não vem no extrato: atualize o valor de vez em quando.',
+      'Guardar e retirar não contam como gasto nem renda.'] },
     { id: 'de-quem', title: 'Conta conjunta ou de outra pessoa apareceu no meu app', page: 'liquidez', steps: [
       'Alguns bancos entregam todas as contas em que o seu CPF aparece, inclusive a conjunta que só a outra pessoa usa.',
       'Na conferência dos lançamentos, toque em "Não reconhece estes lançamentos?" e compare o final da conta e os pagamentos com o aplicativo do banco.',

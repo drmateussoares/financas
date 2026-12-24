@@ -351,6 +351,7 @@ MF.importer = (() => {
     if (badAuto(s, true).length || badMoves(s, true).length) { await MF.session.snapshot('Antes de corrigir aplicações e vendas de investimentos'); if (!S()) return; if (!S().meta.autoInvFix) fixAuto(badAuto(S(), true)); if (!S().meta.autoMoveFix) fixMoves(true); }
     MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
+  const isPotMove = d => { const n = U.norm(d || ''); return OWNMOVE.test(n) && !/rendiment/.test(n); };
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
    * Muda o que um recebimento de Medicina é. v: tipo de recebimento (E.workTypes), ou 'x:transferencia' | 'x:estorno' | 'x:receita' (sai de Medicina)
@@ -455,11 +456,14 @@ MF.importer = (() => {
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
-    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
+    const sib = accId && MF.pj ? MF.pj.siblings(st, accId) : new Set(), mine = accId ? st.transactions.filter(t => t.accountId === accId || sib.has(t.accountId)) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
+    // cada lançamento do app "gasta" uma linha só do extrato: dois pagamentos reais iguais no mesmo dia continuam sendo dois
+    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005;
+      pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); }
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
       r.hint = ''; r.doubt = false; r.kindNote = '';
-      r.dup = opt.keepDup ? !!r.dup : r.dup0 || mine.some(x => x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
+      r.dup = opt.keepDup ? !!r.dup : !!r.dup0 || already.has(r);
       r.inc = !r.dup; r.medId = null; r.medHint = '';
       const L = known.get(r.dir + '|' + descKey(r.desc));
       r.auto = isAuto(r.desc); if (r.auto) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: o saldo parado vai e volta, não é gasto nem renda'; continue; }
@@ -592,9 +596,10 @@ MF.importer = (() => {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
         if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); applyPair(st, r, id); n++; }
+      if (A && MF.pj) MF.pj.movePots(st, A.id, rows.filter(r => r.inc));
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? MF.w`, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
-    UI.toast(`Importados ${n} lançamentos${nMed ? MF.w` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
+    UI.toast(`Importados ${n} lançamentos${nMed ? MF.w` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}${rows.some(r => r.dup) ? `; ${rows.filter(r => r.dup).length} já estavam no app` : ''}.`, 'ok', 8000);
   }
 
   /** Desfaz uma importação inteira (remove o que ela criou e restaura o que ela alterou). */
@@ -616,5 +621,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

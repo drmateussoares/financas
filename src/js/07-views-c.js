@@ -115,7 +115,7 @@
       h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
       h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
       h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.'),
-      h('div', { class: 'btns' }, ...s.accounts.filter(E.isPJ).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
+      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -381,7 +381,8 @@
         MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'),
         btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
         b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
-      h('div', { class: 'btns' }, btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
+      MF.pj.list(s),
+      h('div', { class: 'btns' }, btn(s.accounts.some(a => a.holder === 'pj') ? 'Adicionar outra conta da empresa (PJ)' : 'Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados no Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',

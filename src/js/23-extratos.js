@@ -49,7 +49,7 @@ MF.statements = (() => {
 
   /* ----------------------- de que conta é? ----------------------- */
   function pickAccount(st, x) {
-    const A = st.accounts, k = x.key && A.filter(a => (a.stmtKeys || []).includes(x.key)); if (k && k.length === 1) return { id: k[0].id, sure: true };
+    const A = st.accounts.filter(a => !a.potOf), k = x.key && A.filter(a => (a.stmtKeys || []).includes(x.key)); if (k && k.length === 1) return { id: k[0].id, sure: true };
     let c = x.bank ? A.filter(a => bankOf(a.name) === x.bank) : [];
     if (x.savings) c = c.filter(a => isSav(a.name) || a.kind === 'poupanca'); else if (c.length > 1) c = c.filter(a => !isSav(a.name) && a.kind !== 'poupanca');
     if (x.holder) c = c.filter(a => (a.holder === 'pj' ? 'pj' : 'pf') === x.holder);
@@ -73,7 +73,7 @@ MF.statements = (() => {
     const st = S(), used = new Set(), done = [];
     for (const f of P.files) {
       f.newHolder = f.acc === 'new:pj' ? 'pj' : f.acc === 'new:pf' ? 'pf' : null; const A = st.accounts.find(a => a.id === f.acc); f.pj = f.newHolder ? f.newHolder === 'pj' : !!(A && A.holder === 'pj');
-      const mine = f.newHolder ? [] : st.transactions.filter(t => !t.planned && (t.accountId === f.acc || (!t.accountId && t.method !== 'cartao')));
+      const sib = f.pj ? MF.pj.siblings(st, f.newHolder ? null : f.acc, f.bank) : new Set(), mine = f.newHolder ? st.transactions.filter(t => !t.planned && sib.has(t.accountId)) : st.transactions.filter(t => !t.planned && (t.accountId === f.acc || sib.has(t.accountId) || (!t.accountId && t.method !== 'cartao')));
       const before = f.newHolder ? [] : done.filter(d => d.acc === f.acc).flatMap(d => d.rows.map(r => ({ ...r, accountId: f.acc, fit: !!r.fitid })));
       if (f.acc) markDups(f.rows, [...mine, ...before]); else for (const r of f.rows) r.dup = false;
       I.classify(st, f.rows, f.newHolder ? null : f.acc, { pj: f.pj, used, keepDup: true }); done.push(f);
@@ -192,6 +192,7 @@ MF.statements = (() => {
         for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
           if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net || !f.pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); I.applyPair(st, r, id); k++; }
+        MF.pj.movePots(st, A.id, f.rows.filter(r => r.inc && !r.dup));
         const end = f.meta.periodEnd || f.to; let prev = null;
         const KEEP = ['balance', 'balanceDate', 'prov', 'stmtUntil', 'stmtKeys'], old = Object.fromEntries(KEEP.filter(x => x in A).map(x => [x, U.clone(A[x])]));
         prev = { id: A.id, had: Object.keys(old), ...old };

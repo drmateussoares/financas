@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SGmhk2nfKa8ytNIPn9YdIOEbVZ02LKzQ/zpWFpYDoxo='; style-src 'sha256-VtSyJnsmS7PO7l6YRpW3Zyn7ti4aRkc+XLZRrMYzxJI='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-2fPFfLNTMrgUJT99thjXXuJQnMl5LnzpbBE0EIyAxaU='; style-src 'sha256-eUvnp1PgKq2dUh29V32IFOIxxyB0myt/Uxw6o0vFVqA='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -604,6 +604,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .tbl.stack td[data-k=split]{flex-wrap:wrap;gap:4px}.tbl.stack td[data-k=split] .inp{width:100%}
 
 .whose{margin:6px 0 12px}.whose summary{cursor:pointer;color:var(--brand);font-weight:600;padding:8px 0}.whose ul{margin:4px 0 10px;padding-left:18px}.whose li{overflow-wrap:anywhere}.whose p{margin:6px 0}
+
+.pj-list{margin:14px 0}.pj-row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pj-row>div:first-child{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -621,8 +623,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '605dbcc8d537';
-MF.APP_VERSION = '1.33.2';
+MF.BUILD = '27c0747b7e7a';
+MF.APP_VERSION = '1.34.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -3219,6 +3221,7 @@ MF.app = (() => {
     root.appendChild(h('div', { class: 'month-pick' }, UI.monthBtn(-1, nav(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), UI.monthBtn(1, nav(1))));
     root.appendChild(h('div', { class: 'kpis' }, kpi('Entradas do mês', money(D.total), { tone: 'green', sub: 'a soma dos itens abaixo' }), ...D.in.map(x => kpi(x.n, money(x.v), { tone: 'blue', sub: x.why }))));
     if (own.length) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, MF.w`${own.length} retirada(s) de cofrinho ou reserva entraram como consulta (${U.brl(U.sum(own, e => e.gross))}). É dinheiro seu, não é renda.`), btn('Corrigir', () => MF.importer.fixOwn(), 'sm primary')));
+    { const b = MF.same.banner(s); if (b) root.appendChild(b); }
     if (flagged) root.appendChild(note(`${flagged} item(ns) podem estar contados errado. Eles vêm primeiro, com o motivo em "Atenção".`, 'warn'));
     const first = (a, b) => (!!F[b.id] - !!F[a.id]) || (a.date < b.date ? 1 : -1), warn = { key: 'flag', label: 'Atenção', cls: 'opt', fmt: r => { if (!F[r.id]) return ''; const med = s.medEntries.some(e => e.id === r.id), pair = med && (twins.get(r.id) || s.medEntries.find(x => x.id !== r.id && Math.abs(x.gross - r.gross) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1));
       return h('div', { class: 'flag-b' }, h('b', { class: 'warn-t' }, F[r.id]), h('div', { class: 'btns' }, btn('Está certo', () => M('Conferido: está certo', st => { const x = (med ? st.medEntries : st.transactions).find(z => z.id === r.id); if (x) x.flagOk = true; }), 'sm', 'check'), pair ? btn('É o mesmo', () => joinMed(r, pair), 'sm ghost') : null)); } };
@@ -3573,7 +3576,7 @@ MF.app = (() => {
       root.appendChild(card(ui.liqMode === 'mes' ? 'Resumo mensal' : 'Resumo semanal (semanas começando na segunda)', table({ rows: Object.values(groups), search: false, compact: true, rowClass: r => r.min < 0 ? 'neg-row' : '', columns: [{ key: 'k', label: ui.liqMode === 'mes' ? 'Mês' : 'Semana de', fmt: r => ui.liqMode === 'mes' ? U.ymLabel(r.k) : U.fmtDate(r.k) }, { key: 'start', label: 'Saldo inicial', type: 'money' }, { key: 'inflow', label: 'Entradas', type: 'money' }, { key: 'outflow', label: 'Saídas', type: 'money' }, { key: 'end', label: 'Saldo final', type: 'money' }, { key: 'min', label: 'Menor saldo', type: 'money' }, { key: 'minDate', label: 'Em', type: 'date' }] }), { icon: 'calendar' }));
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
-    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => [r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null],
+    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: (r, k, v) => { editRow('accounts', 'Conta')(r, k, v); if (/^(holder|myPct)$/.test(k) && MF.pj.potFor(s, r.id)) M('Cofrinhos: mesmo titular da conta', st => { const p = MF.pj.potFor(st, r.id); if (p) p[k] = v; }); }, onDelete: delRow('accounts', 'Conta'), actions: r => r.potOf ? [] : [r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null, btn('Cofrinhos', () => MF.pj.askPot(r), 'sm ghost')],
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD, get: r => r.holder || 'pf' }, { key: 'myPct', label: 'Minha parte (%)', type: 'pct', get: r => r.holder === 'conj' ? (U.isNum(r.myPct) ? r.myPct : 50) : null, editable: r => r.holder === 'conj', fmt: () => '' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
       { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
@@ -3954,7 +3957,7 @@ MF.app = (() => {
       h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
       h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
       h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.'),
-      h('div', { class: 'btns' }, ...s.accounts.filter(E.isPJ).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
+      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -4220,7 +4223,8 @@ MF.app = (() => {
         MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'),
         btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
         b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
-      h('div', { class: 'btns' }, btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
+      MF.pj.list(s),
+      h('div', { class: 'btns' }, btn(s.accounts.some(a => a.holder === 'pj') ? 'Adicionar outra conta da empresa (PJ)' : 'Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados no Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
@@ -4894,6 +4898,7 @@ MF.importer = (() => {
     if (badAuto(s, true).length || badMoves(s, true).length) { await MF.session.snapshot('Antes de corrigir aplicações e vendas de investimentos'); if (!S()) return; if (!S().meta.autoInvFix) fixAuto(badAuto(S(), true)); if (!S().meta.autoMoveFix) fixMoves(true); }
     MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
+  const isPotMove = d => { const n = U.norm(d || ''); return OWNMOVE.test(n) && !/rendiment/.test(n); };
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
    * Muda o que um recebimento de Medicina é. v: tipo de recebimento (E.workTypes), ou 'x:transferencia' | 'x:estorno' | 'x:receita' (sai de Medicina)
@@ -4998,11 +5003,14 @@ MF.importer = (() => {
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
-    const mine = accId ? st.transactions.filter(t => t.accountId === accId) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
+    const sib = accId && MF.pj ? MF.pj.siblings(st, accId) : new Set(), mine = accId ? st.transactions.filter(t => t.accountId === accId || sib.has(t.accountId)) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
+    // cada lançamento do app "gasta" uma linha só do extrato: dois pagamentos reais iguais no mesmo dia continuam sendo dois
+    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005;
+      pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); }
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
       r.hint = ''; r.doubt = false; r.kindNote = '';
-      r.dup = opt.keepDup ? !!r.dup : r.dup0 || mine.some(x => x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(x.date, r.date)) <= 1);
+      r.dup = opt.keepDup ? !!r.dup : !!r.dup0 || already.has(r);
       r.inc = !r.dup; r.medId = null; r.medHint = '';
       const L = known.get(r.dir + '|' + descKey(r.desc));
       r.auto = isAuto(r.desc); if (r.auto) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: o saldo parado vai e volta, não é gasto nem renda'; continue; }
@@ -5135,9 +5143,10 @@ MF.importer = (() => {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
         if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); applyPair(st, r, id); n++; }
+      if (A && MF.pj) MF.pj.movePots(st, A.id, rows.filter(r => r.inc));
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? MF.w`, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
-    UI.toast(`Importados ${n} lançamentos${nMed ? MF.w` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
+    UI.toast(`Importados ${n} lançamentos${nMed ? MF.w` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}${rows.some(r => r.dup) ? `; ${rows.filter(r => r.dup).length} já estavam no app` : ''}.`, 'ok', 8000);
   }
 
   /** Desfaz uma importação inteira (remove o que ela criou e restaura o que ela alterou). */
@@ -5159,7 +5168,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -6593,7 +6602,7 @@ MF.dups = (() => {
   }
   function accountTwins(s) {
     const out = [], by = new Map(), hold = a => a.holder === 'pj' ? 'pj' : 'pf';
-    for (const a of s.accounts) { const b = bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
+    for (const a of s.accounts) { const b = a.potOf ? null : bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
     for (const g of by.values()) {
       const R = new Map([...g.own, ...g.bank].map(a => [a, accRole(s, a)]));
       // duas contas iguais do banco: sabendo qual é uma, a outra é a que sobra
@@ -6826,6 +6835,8 @@ MF.checks = (() => {
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
     { const L = MF.importer.badBacks(s); if (L.length) add({ id: 'backs', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} Pix recusado(s) ou devolução(ões) contado(s) como receita`, text: `Somam ${U.brl(U.sum(L, t => t.amount))} nas suas entradas, mas é dinheiro seu que voltou. "Corrigir" tira da receita e, quando acha a saída de mesmo valor, tira também do gasto.`, fix: ['Corrigir', () => MF.importer.fixBacks()], items: L.map(t => place('transactions', t)) }); }
     { const L = MF.importer.badAuto(s); if (L.length) add({ id: 'autoinv', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} aplicação(ões) automática(s) do banco contada(s) como renda ou gasto`, text: `É o saldo parado indo e voltando sozinho (ex.: BB Rende Fácil), não é dinheiro novo nem gasto. "Corrigir" tira ${U.brl(U.sum(L, t => t.amount))} dessa soma; os lançamentos continuam no extrato.`, fix: ['Corrigir', () => MF.importer.fixAuto()], items: L.map(t => place('transactions', t)) }); }
+    for (const g of MF.same.find(s)) add({ id: 'same:' + g.a + g.b, key: 'v1', level: 'alta', title: `O mesmo extrato parece ter entrado duas vezes (${g.pairs.length} lançamentos)`, text: g.med.length ? MF.w`${g.med.length} recebimento(s) contam em dobro em Medicina: ${U.brl(g.total)}.` : 'Os lançamentos estão em dobro no extrato.', fix: ['Conferir e corrigir', () => MF.same.review(g)] });
+    for (const a of s.accounts) if (!a.potOf && a.holder !== 'outro' && !MF.pj.potFor(s, a.id) && s.transactions.some(t => t.accountId === a.id && !t.planned && MF.importer.isPotMove(t.desc) && U.daysBetween(t.date, U.today()) <= 120)) add({ id: 'pot:' + a.id, key: 'v1', level: 'media', title: `${a.name}: tem dinheiro em cofrinhos?`, text: 'O extrato mostra dinheiro guardado ou retirado de cofrinho, mas o saldo da conta não inclui essa parte. Informe o total guardado.', fix: ['Informar', () => MF.pj.askPot(a)] });
     { const L = MF.importer.badMoves(s).map(x => x.t); if (L.length) add({ id: 'moves', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} venda(s) de investimento ou transferência(s) sua(s) contada(s) como renda ou gasto`, text: `Somam ${U.brl(U.sum(L, t => t.amount))}. É dinheiro que já era seu. Dividendos, juros e rendimentos continuam contando como renda.`, fix: ['Corrigir', () => MF.importer.fixMoves()], items: L.map(t => place('transactions', t)) }); }
     { const L = MF.importer.badSweep(s); if (L.length) add({ id: 'sweep', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} lançamento(s) que entram e saem da mesma conta: aplicação automática?`, text: `${[...new Set(L.map(t => t.desc))].slice(0, 2).join('; ')}. Se é o banco aplicando o saldo parado, toque em "Corrigir": sai da renda e dos gastos, sem apagar nada. Se não é, abra cada um e escolha o que é.`, fix: ['Corrigir', () => MF.importer.fixAuto(MF.importer.badSweep(S()))], items: L.map(t => place('transactions', t)) }); }
     { const L = s.transactions.filter(t => t.dir === 'entrada' && t.kind === 'neutro' && t.kindNote === 'A confirmar'); if (L.length) add({ id: 'toconfirm', key: fp(...L.map(t => t.id)), level: 'media', title: `${L.length} entrada(s) a confirmar (${U.brl(U.sum(L, t => t.amount))})`, text: 'Não estão somando na sua renda até você dizer o que são, em "O que é".', fix: null, items: L.map(t => place('transactions', t)) }); }
@@ -6892,6 +6903,42 @@ MF.pj = (() => {
     outro: { name: '', how: ['No internet banking da empresa, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Escolha o arquivo no botão abaixo.'] }
   };
   const which = a => { const n = U.norm((a && a.name) || ''); return /mercado ?pago/.test(n) ? 'mercadopago' : /pag ?bank|pagseguro/.test(n) ? 'pagbank' : (a && a.pjBank) || 'outro'; };
+  const bankName = a => (a.pjBank && a.pjBank !== 'outro' && BANKS[a.pjBank] ? BANKS[a.pjBank].name : null) || (MF.statements && MF.statements.bankOf(a.name)) || null;
+  const mainAcc = s => s.accounts.filter(a => a.holder === 'pj' && !a.potOf);
+  /** Outras contas da empresa que podem ser a mesma (mesmo banco) e contas que já não existem. Serve para não importar o mesmo extrato de novo. */
+  function siblings(st, accId, bank) {
+    const A = st.accounts.find(a => a.id === accId), pj = A ? A.holder === 'pj' : !!bank; if (!pj || (A && A.otherAcc)) return new Set(); const b = A ? bankName(A) : bank, ids = new Set(st.accounts.map(a => a.id));
+    return new Set([...mainAcc(st).filter(a => a.id !== accId && !a.otherAcc && b && bankName(a) === b).map(a => a.id), ...st.transactions.map(t => t.accountId).filter(id => id && !ids.has(id))]);
+  }
+  /* ---------------- cofrinhos, caixinhas e reservas dentro da conta ---------------- */
+  const potFor = (s, id) => s.accounts.find(a => a.potOf === id) || null;
+  function setPot(st, accId, value) {
+    const a = st.accounts.find(x => x.id === accId); if (!a) return; let p = potFor(st, accId);
+    if (!p) { p = { id: U.uid(), name: `Cofrinhos · ${a.name}`, kind: a.kind || 'conta', potOf: accId }; st.accounts.splice(st.accounts.indexOf(a) + 1, 0, p); }
+    p.holder = a.holder || 'pf'; if (U.isNum(a.myPct)) p.myPct = a.myPct; p.balance = U.r2(value); p.balanceDate = U.today();
+  }
+  async function askPot(a) {
+    const p = potFor(S(), a.id), r = await UI.form(`Cofrinhos de ${a.name}`, [{ key: 'v', label: 'Total guardado hoje (R$)', type: 'money', required: true, full: true, help: 'Some todos os cofrinhos, caixinhas ou reservas que aparecem no aplicativo do banco. Esse dinheiro fica fora do saldo do extrato. Quando um extrato novo mostrar dinheiro guardado ou retirado, o app ajusta o total. O rendimento pode não aparecer: atualize o valor de vez em quando.' }], { v: p ? p.balance : null });
+    if (!r || !U.isNum(r.v)) return; MF.app.mutate(`Cofrinhos de ${a.name}: ${U.brl(r.v)}`, st => setPot(st, a.id, r.v)); UI.toast(`Cofrinhos de ${a.name}: ${U.brl(r.v)}.`, 'ok');
+  }
+  /** Extrato novo com dinheiro guardado ou retirado depois do último valor informado: ajusta o total. */
+  function movePots(st, accId, rows) {
+    const p = potFor(st, accId); if (!p) return; const L = rows.filter(r => r.date > (p.balanceDate || '') && r.kind === 'transferencia' && MF.importer.isPotMove(r.desc)); if (!L.length) return;
+    p.balance = Math.max(0, U.r2(p.balance + U.sum(L, r => r.dir === 'saida' ? r.amount : -r.amount))); p.balanceDate = L.map(r => r.date).sort().pop();
+  }
+  /** O que já foi trazido de cada conta da empresa: responde "os dados entraram?". */
+  function status(s, a) {
+    const T = s.transactions.filter(t => t.accountId === a.id && !t.planned), d = T.map(t => t.date).sort(), ids = new Set(T.map(t => t.importId)), imp = (s.imports || []).filter(x => ids.has(x.id)).pop();
+    return { n: T.length, from: d[0], to: d[d.length - 1], at: imp ? imp.at : null, pot: potFor(s, a.id) };
+  }
+  const showTx = a => { const T = S().transactions.filter(t => t.accountId === a.id && !t.planned).sort((x, y) => x.date < y.date ? 1 : -1); return UI.modal(`Lançamentos de ${a.name} (${T.length})`, h('div', null, UI.table({ rows: T, compact: true, stack: true, search: true, columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: t => t.dir === 'saida' ? -t.amount : t.amount }, { key: 'kind', label: 'O que é', fmt: t => (MF.importer.natRow(true, t).find(k => k[0] === MF.importer.kindVal(t)) || ['', t.kind])[1] }] })), [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true }); };
+  function list(s) {
+    const L = mainAcc(s); if (!L.length) return null;
+    return h('div', { class: 'pj-list' }, h('b', null, 'Contas da empresa (entram por extrato)'), L.map(a => { const x = status(s, a);
+      return h('div', { class: 'pj-row', 'data-acc': a.id }, h('div', null, h('span', null, `${x.n ? '✓' : '⚠'} ${a.name} — `, x.n ? `${x.n} lançamento(s), de ${U.fmtDate(x.from)} a ${U.fmtDate(x.to)}` : h('b', { class: 'warn-t' }, 'conta criada, mas nenhum extrato foi importado ainda')),
+        h('small', { class: 'muted d-block' }, [`Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
+        h('div', { class: 'btns' }, UI.btn('Importar extrato', () => importGuide(a), 'sm', 'upload'), x.n ? UI.btn('Ver lançamentos', () => showTx(a), 'sm ghost', 'eye') : null, UI.btn('Cofrinhos', () => askPot(a), 'sm ghost'))); }));
+  }
   /** Tela "como baixar o extrato" com o botão que já abre a importação ligada à conta. */
   function importGuide(acc) {
     const b = BANKS[which(acc)];
@@ -6909,6 +6956,7 @@ MF.pj = (() => {
     let bank = 'mercadopago';
     const nameIn = h('input', { class: 'inp', type: 'text', 'aria-label': 'Nome da conta', value: 'Mercado Pago PJ', maxlength: '60' });
     const balIn = h('input', { class: 'inp', type: 'text', inputmode: 'decimal', 'aria-label': 'Saldo atual', placeholder: 'ex.: 1.250,00 (pode deixar em branco)' });
+    const potIn = h('input', { class: 'inp', type: 'text', inputmode: 'decimal', 'aria-label': 'Guardado em cofrinhos', placeholder: 'ex.: 500,00 (se não usa, deixe em branco)' });
     const compIn = h('input', { class: 'inp', type: 'text', 'aria-label': 'Nome da empresa no extrato', placeholder: 'ex.: Exemplo Serviços Ltda', value: (S().profile.companies || []).join('; '), maxlength: '300' });
     const choice = h('div', { class: 'pick-seg' }, Object.entries({ mercadopago: 'Mercado Pago', pagbank: 'PagBank', outro: 'Outro banco' }).map(([k, label]) => h('button', { type: 'button', class: 'pick-b' + (k === bank ? ' on' : ''), 'data-k': k, on: { click: e => { bank = k; e.currentTarget.parentNode.querySelectorAll('.pick-b').forEach(b => b.classList.toggle('on', b.dataset.k === k)); nameIn.value = k === 'outro' ? '' : BANKS[k].name + ' PJ'; if (k === 'outro') nameIn.focus(); } } }, label)));
     const body = h('div', null,
@@ -6917,17 +6965,24 @@ MF.pj = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Nome da conta no app'), nameIn),
       h('label', { class: 'fld' }, h('span', null, 'Nome da empresa, como aparece no Pix (opcional)'), compIn, h('small', { class: 'muted' }, 'Pode ser bem diferente do seu nome. Com ele, o dinheiro que a empresa passa para você é reconhecido como lucro. Mais de uma: separe com ponto e vírgula.')),
       h('label', { class: 'fld' }, h('span', null, 'Saldo atual (opcional)'), balIn),
+      h('label', { class: 'fld' }, h('span', null, 'Guardado em cofrinhos (opcional)'), potIn, h('small', { class: 'muted' }, 'O extrato do banco não inclui esse dinheiro no saldo.')),
       h('p', { class: 'muted' }, 'O dinheiro da empresa fica à parte dos seus totais pessoais (dá para somar em Patrimônio → Empresa (PJ)).'));
     const ok = await UI.modal('Adicionar conta da empresa (PJ)', body, [{ label: 'Cancelar', value: false }, { label: 'Criar a conta', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return;
-    const name = nameIn.value.trim() || (BANKS[bank].name ? BANKS[bank].name + ' PJ' : 'Conta da empresa'); const bal = U.parseNum(balIn.value);
+    const name = nameIn.value.trim() || (BANKS[bank].name ? BANKS[bank].name + ' PJ' : 'Conta da empresa'); const bal = U.parseNum(balIn.value), pot = U.parseNum(potIn.value);
+    const same = mainAcc(S()).filter(a => bank === 'outro' ? U.norm(a.name) === U.norm(name) : which(a) === bank); let other = false;
+    if (same.length) {
+      const r = await UI.modal('Você já tem esta conta', h('div', null, h('p', null, `"${same[0].name}" já está no app${status(S(), same[0]).n ? `, com ${status(S(), same[0]).n} lançamento(s)` : ''}.`), h('p', { class: 'muted' }, 'Para trazer lançamentos novos, use a conta que já existe. Criar outra repetiria os recebimentos.')), [{ label: 'Cancelar', value: false }, { label: 'É outra conta', value: 'new' }, { label: 'Usar a que já existe', value: 'use', cls: 'primary' }]);
+      if (!r) return; other = r === 'new';
+      if (r === 'use') { const a0 = same[0]; MF.app.mutate(`Conta da empresa: ${a0.name}`, st => { st.profile.companies = splitNames(compIn.value); const a = st.accounts.find(x => x.id === a0.id); if (U.isNum(bal)) { a.balance = bal; a.balanceDate = U.today(); } if (U.isNum(pot)) setPot(st, a.id, pot); }); return importGuide(S().accounts.find(a => a.id === a0.id)); }
+    }
     const id = U.uid();
-    MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.profile.companies = splitNames(compIn.value); st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}) }); });
+    MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.profile.companies = splitNames(compIn.value); st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}), ...(other ? { otherAcc: true } : {}) }); if (U.isNum(pot)) setPot(st, id, pot); });
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
-  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
-  return { wizard, splitNames, importGuide, stale, which };
+  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
+  return { bankName, siblings, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();
 
 /* ==========================================================================
@@ -7006,6 +7061,11 @@ MF.help = (() => {
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
       'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
       'Conta que já vem pelo banco conectado não precisa de extrato.'] },
+    { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
+      'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
+      'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',
+      'Quando um extrato novo mostrar dinheiro guardado ou retirado, o app ajusta o total. O rendimento não vem no extrato: atualize o valor de vez em quando.',
+      'Guardar e retirar não contam como gasto nem renda.'] },
     { id: 'de-quem', title: 'Conta conjunta ou de outra pessoa apareceu no meu app', page: 'liquidez', steps: [
       'Alguns bancos entregam todas as contas em que o seu CPF aparece, inclusive a conjunta que só a outra pessoa usa.',
       'Na conferência dos lançamentos, toque em "Não reconhece estes lançamentos?" e compare o final da conta e os pagamentos com o aplicativo do banco.',
@@ -7266,7 +7326,7 @@ MF.statements = (() => {
 
   /* ----------------------- de que conta é? ----------------------- */
   function pickAccount(st, x) {
-    const A = st.accounts, k = x.key && A.filter(a => (a.stmtKeys || []).includes(x.key)); if (k && k.length === 1) return { id: k[0].id, sure: true };
+    const A = st.accounts.filter(a => !a.potOf), k = x.key && A.filter(a => (a.stmtKeys || []).includes(x.key)); if (k && k.length === 1) return { id: k[0].id, sure: true };
     let c = x.bank ? A.filter(a => bankOf(a.name) === x.bank) : [];
     if (x.savings) c = c.filter(a => isSav(a.name) || a.kind === 'poupanca'); else if (c.length > 1) c = c.filter(a => !isSav(a.name) && a.kind !== 'poupanca');
     if (x.holder) c = c.filter(a => (a.holder === 'pj' ? 'pj' : 'pf') === x.holder);
@@ -7290,7 +7350,7 @@ MF.statements = (() => {
     const st = S(), used = new Set(), done = [];
     for (const f of P.files) {
       f.newHolder = f.acc === 'new:pj' ? 'pj' : f.acc === 'new:pf' ? 'pf' : null; const A = st.accounts.find(a => a.id === f.acc); f.pj = f.newHolder ? f.newHolder === 'pj' : !!(A && A.holder === 'pj');
-      const mine = f.newHolder ? [] : st.transactions.filter(t => !t.planned && (t.accountId === f.acc || (!t.accountId && t.method !== 'cartao')));
+      const sib = f.pj ? MF.pj.siblings(st, f.newHolder ? null : f.acc, f.bank) : new Set(), mine = f.newHolder ? st.transactions.filter(t => !t.planned && sib.has(t.accountId)) : st.transactions.filter(t => !t.planned && (t.accountId === f.acc || sib.has(t.accountId) || (!t.accountId && t.method !== 'cartao')));
       const before = f.newHolder ? [] : done.filter(d => d.acc === f.acc).flatMap(d => d.rows.map(r => ({ ...r, accountId: f.acc, fit: !!r.fitid })));
       if (f.acc) markDups(f.rows, [...mine, ...before]); else for (const r of f.rows) r.dup = false;
       I.classify(st, f.rows, f.newHolder ? null : f.acc, { pj: f.pj, used, keepDup: true }); done.push(f);
@@ -7409,6 +7469,7 @@ MF.statements = (() => {
         for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
           if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net || !f.pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); I.applyPair(st, r, id); k++; }
+        MF.pj.movePots(st, A.id, f.rows.filter(r => r.inc && !r.dup));
         const end = f.meta.periodEnd || f.to; let prev = null;
         const KEEP = ['balance', 'balanceDate', 'prov', 'stmtUntil', 'stmtKeys'], old = Object.fromEntries(KEEP.filter(x => x in A).map(x => [x, U.clone(A[x])]));
         prev = { id: A.id, had: Object.keys(old), ...old };
@@ -7526,6 +7587,70 @@ MF.trabalho = (() => {
     M('Divisão do recebimento', st => { const e = st.medEntries.find(x => x.id === r.id); if (e) E.setSplit(st, e, c || v || null); });
   }
   return { configCard, acertos, splitOpts, splitVal, setSplit, showFunp, editRule, own };
+})();
+
+/* =====================================================================
+ * O MESMO EXTRATO DUAS VEZES — por exemplo, a conta da empresa criada de
+ * novo, ou o PDF e a planilha do mesmo mês. Compara importações inteiras
+ * (não um lançamento solto): dois pagamentos reais iguais continuam dois.
+ * Só sugere; quem confirma é a pessoa.
+ * ===================================================================== */
+MF.same = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI, S = () => MF.session.state;
+  const bankOf = a => a ? MF.pj.bankName(a) : null, eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.005, day = (a, b) => Math.abs(U.daysBetween(a, b));
+  const realId = t => !!t.extId && !t.extId.includes('|');
+  /** Pares um a um: primeiro o mesmo dia, depois um dia de diferença. */
+  function match(A, B, sameAcc) {
+    const used = new Set(), out = [], left = new Set(B);
+    const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
+    pass((x, b) => x.extId && x.extId === b.extId); pass((x, b) => x.date === b.date); pass((x, b) => day(x.date, b.date) <= 1); return out;
+  }
+  const key = g => 'same#' + g.a + '+' + g.b;
+  function find(s = S()) {
+    const by = new Map(), acc = new Map(s.accounts.map(a => [a.id, a])), med = new Map(s.medEntries.map(e => [e.id, e])), ok = (s.meta && s.meta.checksOk) || {}, out = [], gone = new Set();
+    for (const t of s.transactions) if (t.importId && !t.planned && t.method !== 'cartao' && t.date && t.dir) { if (!by.has(t.importId)) by.set(t.importId, []); by.get(t.importId).push(t); }
+    const G = [...by].map(([id, list]) => { const d = list.map(t => t.date).sort(); return { id, list, from: d[0], to: d[d.length - 1], acc: list[0].accountId || null, A: acc.get(list[0].accountId) || null }; });
+    for (let j = 1; j < G.length; j++) for (let i = 0; i < j; i++) {
+      const a = G[i], b = G[j]; if (gone.has(a.id) || a.from > U.addDays(b.to, 1) || b.from > U.addDays(a.to, 1)) continue;
+      const ba = bankOf(a.A), bb = bankOf(b.A); if (a.A && b.A && a.acc !== b.acc && (!ba || ba !== bb || (a.A.holder === 'pj') !== (b.A.holder === 'pj') || a.A.otherAcc || b.A.otherAcc)) continue;
+      const lo = U.addDays(a.from > b.from ? a.from : b.from, -1), hi = U.addDays(a.to < b.to ? a.to : b.to, 1), inn = L => L.filter(t => t.dir === 'entrada' && t.date >= lo && t.date <= hi).length;
+      const P = match(a.list, b.list, a.acc === b.acc), n = P.filter(x => x.drop.dir === 'entrada').length, min = Math.min(inn(a.list), inn(b.list)); if (n < 2 || n / min < 0.6) continue;
+      const g = { a: a.id, b: b.id, pairs: P, accKeep: a.A, accDrop: b.A && b.acc !== a.acc ? b.A : null }; if (ok[key(g)]) continue;
+      g.med = P.filter(x => x.drop.medEntryId && x.drop.medEntryId !== x.keep.medEntryId && med.has(x.drop.medEntryId)).map(x => med.get(x.drop.medEntryId)); g.total = U.r2(U.sum(g.med, e => e.gross)); out.push(g); gone.add(b.id);
+    }
+    return out;
+  }
+  const edited = e => !!(e && (e.flagOk || e.split || U.isNum(e.myPct) || (e.type && e.type !== 'consulta')));
+  function fix(st, g) {
+    const drop = new Set(g.pairs.map(x => x.drop.id)), meds = new Set();
+    for (const { keep, drop: d } of g.pairs) { if (!d.medEntryId || d.medEntryId === keep.medEntryId) continue; const de = st.medEntries.find(e => e.id === d.medEntryId), ke = st.medEntries.find(e => e.id === keep.medEntryId); if (!de) continue; meds.add(de.id);
+      if (ke && edited(de) && !edited(ke)) for (const k of ['type', 'split', 'myPct', 'flagOk', 'source']) if (de[k] !== undefined) ke[k] = de[k]; } // o que você ajustou na cópia não se perde
+    st.transactions = st.transactions.filter(t => !drop.has(t.id)); const still = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); st.medEntries = st.medEntries.filter(e => !meds.has(e.id) || still.has(e.id));
+    const k = g.accKeep && st.accounts.find(a => a.id === g.accKeep.id), x = g.accDrop && st.accounts.find(a => a.id === g.accDrop.id);
+    if (k && x) { // era a mesma conta criada de novo: fica uma, com o saldo mais recente
+      if (String(x.balanceDate || '') > String(k.balanceDate || '')) { k.balance = x.balance; k.balanceDate = x.balanceDate; if (x.prov) k.prov = x.prov; }
+      if (x.stmtUntil && !(k.stmtUntil >= x.stmtUntil)) k.stmtUntil = x.stmtUntil; if (x.stmtKeys) k.stmtKeys = [...new Set([...(k.stmtKeys || []), ...x.stmtKeys])];
+      const hasPot = st.accounts.some(a => a.potOf === k.id); for (const p of st.accounts) if (p.potOf === x.id) { if (hasPot) p.potDrop = true; else p.potOf = k.id; } st.accounts = st.accounts.filter(a => !a.potDrop);
+      MF.dups.merge(st, 'accounts', k.id, x.id);
+    }
+  }
+  const label = g => (g.accKeep || g.accDrop || {}).name || 'sua conta';
+  async function review(g = find()[0]) {
+    if (!g) return UI.alertBox('Nenhum extrato repetido', 'Não encontrei o mesmo extrato importado duas vezes.');
+    const r = await UI.modal('O mesmo extrato entrou duas vezes?', h('div', null,
+      h('p', null, `Encontrei ${g.pairs.length} lançamento(s) de ${label(g)} que já estavam no app, com o mesmo valor e a mesma data (ou um dia de diferença).`),
+      g.med.length ? h('p', null, h('b', null, MF.w`${g.med.length} recebimento(s) contados em dobro em Medicina: ${U.brl(g.total)}.`)) : null,
+      h('p', { class: 'muted' }, `Ao corrigir, fica uma cópia só de cada um.${g.accDrop ? ` As contas "${g.accKeep ? g.accKeep.name : 'anterior'}" e "${g.accDrop.name}" viram uma.` : ''} O que você já tinha ajustado é mantido, e dá para desfazer.`),
+      UI.table({ rows: g.pairs.map((x, i) => ({ id: 'p' + i, ...x })), compact: true, stack: true, search: false, columns: [{ key: 'd1', label: 'Fica', fmt: x => U.fmtDate(x.keep.date) + ' · ' + x.keep.desc }, { key: 'd2', label: 'Sai (repetido)', fmt: x => U.fmtDate(x.drop.date) + ' · ' + x.drop.desc }, { key: 'v', label: 'Valor', fmt: x => U.brl(x.drop.amount) }] })),
+      [{ label: 'Agora não', value: false }, { label: 'São diferentes', value: 'diff' }, { label: 'Tirar os repetidos', value: 'fix', cls: 'primary' }], { wide: true });
+    if (r === 'diff') return MF.app.mutate('Conferido: extratos diferentes', st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), [key(g)]: 'ok' }; });
+    if (r !== 'fix') return;
+    await MF.session.snapshot('Antes de tirar o extrato repetido'); MF.app.mutate(`Extrato repetido corrigido (${g.pairs.length})`, st => fix(st, g));
+    UI.toast(`Pronto: ${g.pairs.length} repetido(s) a menos${g.med.length ? `, ${U.brl(g.total)} fora da soma` : ''}. Se algo saiu errado, toque em Desfazer.`, 'ok', 9000);
+  }
+  const banner = s => { const L = find(s); return L.length ? h('div', { class: 'banner warn', 'data-anchor': 'mesmo-extrato' }, UI.icon('alert', 18), h('span', null, MF.w`O mesmo extrato de ${label(L[0])} parece ter entrado duas vezes: ${L[0].med.length} recebimento(s) em dobro (${U.brl(L[0].total)}).`), UI.btn('Conferir e corrigir', () => review(L[0]), 'sm primary')) : null; };
+  return { find, fix, review, banner };
 })();
 
 MF.app.boot();

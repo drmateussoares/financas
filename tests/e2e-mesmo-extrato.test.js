@@ -1,0 +1,43 @@
+// v1.34: conta da empresa visível, cofrinhos e o mesmo extrato importado duas vezes. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`, FX = p => path.resolve(__dirname, 'fixtures', p);
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
+  const st = f => p.evaluate(f), shot = async n => { if (process.env.SHOTS) { await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }); } };
+  const T = await p.evaluate(() => { const U = MF.util, d = U.today(), y = U.addDays(d, -1), t = (id, imp, acc, date, amount, desc, o = {}) => ({ id, importId: imp, accountId: acc, date, amount, desc, dir: 'entrada', kind: 'medicina', method: 'transferencia', category: 'outros', extId: 'ofx:' + [date, amount, desc, imp].join('|'), medEntryId: 'm' + id, ...o });
+    MF.app.mutate('cenário', s => { s.accounts = [{ id: 'a', name: 'Mercado Pago PJ', kind: 'conta', holder: 'pj', balance: 100, balanceDate: y }, { id: 'b', name: 'Mercado Pago PJ', pjBank: 'mercadopago', kind: 'conta', holder: 'pj', balance: 250, balanceDate: d }]; s.bank = { enabled: true, links: {}, lastSyncAt: new Date().toISOString() }; s.settings.server = { ...(s.settings.server || {}), token: 'x' };
+      s.transactions = [t('1', 'A', 'a', d, 1000, 'Liberação de dinheiro'), t('2', 'A', 'a', d, 1000, 'Liberação de dinheiro'), t('3', 'A', 'a', y, 700, 'Liberação de dinheiro'), t('4', 'A', 'a', y, 60, 'Tarifa', { dir: 'saida', kind: 'taxa', medEntryId: undefined }), t('5', 'B', 'b', d, 1000, 'Liberacao'), t('6', 'B', 'b', d, 1000, 'Liberacao'), t('7', 'B', 'b', d, 700, 'Liberacao'), t('8', 'B', 'b', d, 333, 'Liberacao')];
+      s.imports = [{ id: 'A', at: new Date().toISOString(), kind: 'Extrato', file: 'a.pdf', summary: '' }, { id: 'B', at: new Date().toISOString(), kind: 'Extrato', file: 'b.csv', summary: '' }];
+      s.medEntries = s.transactions.filter(x => x.medEntryId).map(x => ({ id: x.medEntryId, date: x.date, gross: x.amount, status: 'recebido', type: x.id === '7' ? 'tecnologia' : 'consulta', feePct: 0, source: x.desc, importId: x.importId })); }); return { d, y }; });
+  // lista das contas da empresa
+  await p.evaluate(() => MF.app.go('config')); await p.waitForTimeout(300); const pj = await p.locator('.pj-list').innerText(); ok('Bancos mostra a conta da empresa, quantos lançamentos e o período', /Mercado Pago PJ — 4 lançamento\(s\), de \d/.test(pj) && /última importação/.test(pj), pj.slice(0, 160)); await p.locator('.pj-list').scrollIntoViewIfNeeded(); await shot('pj-lista');
+  ok('iPhone: sem rolagem lateral', await st(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  // mesmo extrato
+  const g = await st(() => { const g = MF.same.find(); return [g.length, g[0].pairs.length, g[0].med.length, g[0].total].join(); }); ok('acha o extrato repetido e deixa de fora o que é novo', g === '1,3,3,2700', g);
+  await p.evaluate(() => { MF.uiState.rendasTab = 'entradas'; MF.app.go('rendas'); }); await p.click('[data-anchor="mesmo-extrato"] button'); await p.waitForSelector('text=O mesmo extrato entrou duas vezes?'); await shot('mesmo-extrato'); await modalBtn('Tirar os repetidos'); await p.waitForTimeout(600);
+  const r = await st(() => { const s = MF.session.state; return { med: s.medEntries.map(e => e.gross).sort((a, b) => a - b).join(), acc: s.accounts.map(a => a.id + a.balance).join(), t: s.transactions.map(t => t.id + t.accountId).join(), type: s.medEntries.find(e => e.gross === 700).type, left: MF.same.find().length }; });
+  ok('fica uma cópia; os dois pagamentos reais iguais continuam dois; o novo fica', r.med === '333,700,1000,1000' && r.t === '1a,2a,3a,4a,8a' && r.left === 0, JSON.stringify(r)); ok('as duas contas viram uma, com o saldo mais recente; o ajuste feito na cópia é mantido', r.acc === 'a250' && r.type === 'tecnologia');
+  // reimportar em conta nova do mesmo banco não duplica
+  const cl = await p.evaluate(({ d }) => { const s = MF.util.clone(MF.session.state); s.accounts.push({ id: 'n', name: 'Mercado Pago PJ', kind: 'conta', holder: 'pj', balance: 0 }); const mk = () => [1000, 1000, 1000].map((amount, i) => ({ date: d, amount, desc: 'Liberação', dir: 'entrada', extId: 'z' + i })); const a = mk(); MF.importer.classify(s, a, 'n'); s.accounts.find(x => x.id === 'n').otherAcc = true; const b = mk(); MF.importer.classify(s, b, 'n'); return a.map(r => r.dup).join() + '|' + b.map(r => r.dup).join(); }, T);
+  ok('extrato em conta nova do mesmo banco: reconhece os dois que já estão e traz só o terceiro; outra conta de verdade não é bloqueada', cl === 'true,true,false|false,false,false', cl);
+  const two = await st(() => { const s = MF.util.clone(MF.session.state); s.accounts.push({ id: 'pg', name: 'PagBank PJ', kind: 'conta', holder: 'pj', balance: 0 }); s.transactions.push(...s.transactions.filter(t => t.dir === 'entrada').map(t => ({ ...t, id: 'x' + t.id, accountId: 'pg', importId: 'C' }))); return MF.same.find(s).length; }); ok('valores iguais em bancos diferentes não são o mesmo extrato', two === 0);
+  // assistente
+  p.evaluate(() => MF.pj.wizard()).catch(() => {}); await p.waitForSelector('text=Adicionar conta da empresa (PJ)'); await p.locator('.modal input[aria-label="Guardado em cofrinhos"]').fill('3.000,00'); await modalBtn('Criar a conta'); await p.waitForSelector('text=Você já tem esta conta'); await modalBtn('Usar a que já existe'); await p.waitForSelector('text=Extrato de Mercado Pago PJ'); await modalBtn('Fechar');
+  const c = await st(() => { const s = MF.session.state; return [s.accounts.length, s.accounts[1].potOf, s.accounts[1].balance, s.accounts[1].holder, MF.engine.balances(s).pjCash].join(); }); ok('não cria conta repetida; o cofrinho entra no caixa da empresa', c === '2,a,3000,pj,3250', c);
+  // extrato novo movimenta o cofrinho
+  const mv = await p.evaluate(({ d }) => { const s = MF.util.clone(MF.session.state), n = MF.util.addDays(d, 1); MF.pj.movePots(s, 'a', [{ date: n, dir: 'saida', amount: 500, desc: 'Dinheiro reservado Cofrinho', kind: 'transferencia' }, { date: n, dir: 'entrada', amount: 200, desc: 'Dinheiro retirado Cofrinho', kind: 'transferencia' }, { date: d, dir: 'saida', amount: 900, desc: 'Dinheiro reservado Cofrinho', kind: 'transferencia' }]); return s.accounts[1].balance; }, T); ok('guardar soma, retirar diminui, e o que é anterior ao valor informado não conta de novo', mv === 3300, String(mv));
+  await p.evaluate(() => MF.app.go('liquidez')); await p.waitForTimeout(300); await p.locator('[data-anchor="contas"] button:has-text("Cofrinhos")').first().click(); await p.waitForSelector('text=Total guardado hoje'); ok('explica o que somar', await p.locator('.modal >> text=Some todos os cofrinhos').count() === 1); await p.locator('.modal input').first().fill('3.100,00'); await modalBtn('Salvar'); await p.waitForTimeout(300); ok('o total pode ser atualizado em Liquidez', await st(() => MF.session.state.accounts[1].balance) === 3100);
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do extrato repetido passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

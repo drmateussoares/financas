@@ -582,3 +582,5 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .tbl.stack td[data-k=split]{flex-wrap:wrap;gap:4px}.tbl.stack td[data-k=split] .inp{width:100%}
 
 .whose{margin:6px 0 12px}.whose summary{cursor:pointer;color:var(--brand);font-weight:600;padding:8px 0}.whose ul{margin:4px 0 10px;padding-left:18px}.whose li{overflow-wrap:anywhere}.whose p{margin:6px 0}
+
+.pj-list{margin:14px 0}.pj-row{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pj-row>div:first-child{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}

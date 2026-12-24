@@ -40,7 +40,7 @@ MF.dups = (() => {
   }
   function accountTwins(s) {
     const out = [], by = new Map(), hold = a => a.holder === 'pj' ? 'pj' : 'pf';
-    for (const a of s.accounts) { const b = bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
+    for (const a of s.accounts) { const b = a.potOf ? null : bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
     for (const g of by.values()) {
       const R = new Map([...g.own, ...g.bank].map(a => [a, accRole(s, a)]));
       // duas contas iguais do banco: sabendo qual é uma, a outra é a que sobra
