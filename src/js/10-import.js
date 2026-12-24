@@ -305,8 +305,8 @@ MF.importer = (() => {
   }
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
-  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
-  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (rendimento, reembolso, venda…)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
+  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (dividendo, rendimento, reembolso…)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
@@ -335,10 +335,21 @@ MF.importer = (() => {
   function fixAuto(L = badAuto(S())) { if (!L.length) return; const inn = U.sum(L.filter(t => t.dir === 'entrada'), t => t.amount), out = U.sum(L.filter(t => t.dir === 'saida'), t => t.amount), ids = idsOf(L);
     MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${L.length})`, st => toMove(st, ids));
     UI.toast(`Aplicação automática do banco: ${U.brl(inn)} saíram das entradas e ${U.brl(out)} dos gastos. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 10000); }
+  /** Dinheiro que já era seu, contado como renda ou gasto: venda/resgate/compra de investimento e transferência com o seu próprio nome. */
+  function badMoves(st, onlyApp) {
+    const off = MF.engine.pjAccountIds(st), out = [];
+    for (const t of st.transactions) { if (t.planned || t.flagOk || (onlyApp && t.catOk) || t.method === 'cartao' || off.has(t.accountId) || !(t.kind === 'receita' || t.kind === 'despesa')) continue;
+      if (MF.engine.invKind(t.desc, t.dir) === 'principal') out.push({ t, to: 'investimento' });
+      else if (t.dir === 'entrada' && /\bpix\b|transf|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) && ownName(st, t.desc) === 'eu') out.push({ t, to: 'transferencia' }); }
+    return out;
+  }
+  function fixMoves(onlyApp) { const L = badMoves(S(), onlyApp); if (!L.length) return; const to = new Map(L.map(x => [x.t.id, x.to])), v = d => U.brl(U.sum(L.filter(x => x.t.dir === d), x => x.t.amount)), inn = L.some(x => x.t.dir === 'entrada'), out = L.some(x => x.t.dir === 'saida');
+    MF.app.mutate(`Investimentos e transferências próprias fora da renda e dos gastos (${L.length})`, st => { for (const t of st.transactions) if (to.has(t.id)) { t.kind = to.get(t.id); t.category = 'outros'; delete t.kindNote; } });
+    UI.toast(`Venda de investimento e transferência sua não são renda: ${[inn ? v('entrada') + ' saíram das entradas' : '', out ? v('saida') + ' saíram dos gastos' : ''].filter(Boolean).join(' e ')}. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 12000); }
   /** Uma vez, ao abrir: corrige sozinho o que o próprio app tinha classificado errado, com cópia de segurança antes. */
-  async function autoFixOnce() { const s = S(); if (!s || (s.meta || {}).autoInvFix) return; const L = badAuto(s, true);
-    if (L.length) { await MF.session.snapshot('Antes de corrigir as aplicações automáticas'); if (S() !== s && !S()) return; fixAuto(badAuto(S(), true)); }
-    MF.app.mutate('Aplicações automáticas conferidas', st => { st.meta.autoInvFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
+  async function autoFixOnce() { const s = S(); if (!s || ((s.meta || {}).autoInvFix && s.meta.autoMoveFix)) return;
+    if (badAuto(s, true).length || badMoves(s, true).length) { await MF.session.snapshot('Antes de corrigir aplicações e vendas de investimentos'); if (!S()) return; if (!S().meta.autoInvFix) fixAuto(badAuto(S(), true)); if (!S().meta.autoMoveFix) fixMoves(true); }
+    MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
@@ -422,8 +433,8 @@ MF.importer = (() => {
    */
   function ownName(st, desc) {
     if (companyNames(st).some(c => hasCompany(desc, c))) return 'empresa';
-    const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/));
-    if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x))) return null;
+    const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/)), last = n.split(/[^a-z]+/).filter(Boolean).pop() || '';
+    if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x) || (last.length >= 3 && x.startsWith(last)))) return null; // o banco costuma cortar o fim do nome
     return /\bltda\b|\beireli\b|\bslu\b|\bs\/?s\b|\binstituto\b|\bclinica\b|\bconsultorio\b|servicos medicos|\bsociedade\b/.test(n) ? 'empresa' : 'eu';
   }
   /** Saída que é parcela cadastrada (dívida ou consórcio): mesmo valor, com folga de 1% para reajuste. */
@@ -457,6 +468,9 @@ MF.importer = (() => {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
         const side = r.dup ? null : otherSide(st, r, accId);
         if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
+        const iv = MF.engine.invKind(r.desc, r.dir);
+        if (iv === 'renda') { r.kind = 'receita'; r.category = 'outros'; r.hint = 'ganho do investimento (dividendo, juros ou rendimento): conta como renda'; continue; }
+        if (iv === 'principal') { r.kind = 'investimento'; r.category = 'outros'; r.hint = out ? 'compra ou aplicação: não é gasto, vira patrimônio' : 'venda, resgate ou amortização: já era seu, não é renda'; continue; }
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
@@ -602,5 +616,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

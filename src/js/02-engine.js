@@ -337,7 +337,7 @@ MF.engine = (() => {
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
   }
@@ -356,6 +356,18 @@ MF.engine = (() => {
      É o mesmo dinheiro indo e voltando; só o rendimento é renda. */
   const AUTOINV = /\brende facil|\binvest ?facil|\baplic(acao)? ?aut|\bresg(ate)? ?aut|\baut ?mais\b|\bconta ?max\b/;
   const isAuto = d => { const n = U.norm(d || ''); return AUTOINV.test(n) && !/rendiment|juros|\brend pago/.test(n); };
+  /**
+   * Lançamento de investimento pelo texto: 'renda' (dividendo, JCP, juros, cupom, rendimento) ou 'principal'
+   * (venda, resgate, amortização, vencimento, compra: patrimônio que virou saldo, ou o contrário). null = não é de investimento.
+   */
+  function invKind(d, dir) {
+    const n = U.norm(d || ''); if (isAuto(d) || /bolsa (familia|de estudo|estudant|auxilio|atleta|capes|cnpq|pesquisa)|\bfinanciamento|\bemprestimo|consorcio/.test(n)) return null;
+    const asset = /\bcdb\b|\brdb\b|\blci\b|\blca\b|\bcri\b|\bcra\b|debenture|tesouro direto|tesouro (selic|ipca|prefixado|renda|educa)|\bntn|\blft\b|\bltn\b|\bbolsa\b|\bpregao\b|\bacoes\b|\bcotas?\b|\bfii\b|\betfs?\b|\bfundos?\b|renda fixa|\bativos?\b|\btitulos?\b/.test(n);
+    const back = /amortizac|\bresgate|venciment|\bvenda|\bcompra|operac\w* em bolsa|liquidac|nota de (corretagem|negociacao)/.test(n);
+    if (dir === 'entrada' && !back && (/dividendo|\bjcp\b|juros (s\/?|sobre) ?(o )?capital|\bcupo[mn]/.test(n) || (asset && /rendiment|\bjuros\b|\bprovento/.test(n)))) return 'renda';
+    if (/operac\w* em bolsa|nota de (corretagem|negociacao)|\bpregao\b/.test(n) || (asset && (back || /\baplicac/.test(n)))) return 'principal';
+    return null;
+  }
   /** Vaivém de nome desconhecido: a mesma descrição entra e sai várias vezes da MESMA conta, em volumes parecidos, sem ser Pix, compra ou pagamento. */
   const sweepKey = d => { const n = U.norm(d || ''); return /\bpix\b|\bted\b|\bdoc\b|transf|pag|pgto|compra|boleto|deposito|saque|estorn|devol|liberacao|venda|receb|tarifa|salario|provento|ordem|rendiment|juros/.test(n) ? '' : n.replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' '); };
   function sweepKeys(list) {
@@ -650,7 +662,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento']);
   /** Quanto de cada conta é seu: 1 = tudo; conjunta = sua porcentagem (50% se não informada); de outra pessoa ou da empresa = 0. */
   const accShare = s => { const m = new Map(s.accounts.map(a => [a.id, a.holder === 'pj' || a.holder === 'outro' ? 0 : a.holder === 'conj' ? U.clamp(U.isNum(a.myPct) ? a.myPct : 50, 0, 100) / 100 : 1])); return id => m.has(id) ? m.get(id) : 1; };
   /** Contas cujos lançamentos não entram na sua renda nem nos seus gastos: da empresa e de outra pessoa. */
@@ -709,7 +721,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

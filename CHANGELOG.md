@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.33.2 — aguardando aprovação
+- **Venda, resgate, amortização e compra de investimento não são renda nem gasto:** novo tipo "Venda ou resgate de investimento". Dividendos, juros sobre capital, cupons e rendimentos continuam somando. O que o app já tinha classificado errado é corrigido uma vez ao abrir, com cópia de segurança e Desfazer.
+- **Pix de você para você:** o seu nome é reconhecido mesmo quando o banco corta o fim ("PESSOA DE EXEMP").
+- **Repetidos:** o mesmo lançamento vindo do banco e de um extrato sem conta agora aparece em "Possíveis repetidos".
+
 ## v1.33.1 — 24/12/2026
 - **Descobrir de quem é a conta:** na conferência dos lançamentos do banco, "Não reconhece estes lançamentos?" mostra final da conta, saldo, maiores pagamentos e transferências com o seu nome, e três respostas: só minha, conjunta, ou só a outra pessoa usa.
 - **Aplicação automática do saldo** (BB Rende Fácil, Invest Fácil, Aplic Aut Mais, ContaMax…) não conta mais como receita nem despesa, e nem aparece na conferência: entra sozinha, sem somar. Ao abrir, o app corrige uma vez o que ele mesmo havia classificado errado (com cópia de segurança e Desfazer). O rendimento continua sendo renda.

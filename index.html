@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-f7dZxrM2Qr+AbThwYoQjNacejEq3Ezuk/aifUeFBfd8='; style-src 'sha256-VtSyJnsmS7PO7l6YRpW3Zyn7ti4aRkc+XLZRrMYzxJI='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SGmhk2nfKa8ytNIPn9YdIOEbVZ02LKzQ/zpWFpYDoxo='; style-src 'sha256-VtSyJnsmS7PO7l6YRpW3Zyn7ti4aRkc+XLZRrMYzxJI='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -621,8 +621,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '4164c921407b';
-MF.APP_VERSION = '1.33.1';
+MF.BUILD = '605dbcc8d537';
+MF.APP_VERSION = '1.33.2';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1495,7 +1495,7 @@ MF.engine = (() => {
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
   }
@@ -1514,6 +1514,18 @@ MF.engine = (() => {
      É o mesmo dinheiro indo e voltando; só o rendimento é renda. */
   const AUTOINV = /\brende facil|\binvest ?facil|\baplic(acao)? ?aut|\bresg(ate)? ?aut|\baut ?mais\b|\bconta ?max\b/;
   const isAuto = d => { const n = U.norm(d || ''); return AUTOINV.test(n) && !/rendiment|juros|\brend pago/.test(n); };
+  /**
+   * Lançamento de investimento pelo texto: 'renda' (dividendo, JCP, juros, cupom, rendimento) ou 'principal'
+   * (venda, resgate, amortização, vencimento, compra: patrimônio que virou saldo, ou o contrário). null = não é de investimento.
+   */
+  function invKind(d, dir) {
+    const n = U.norm(d || ''); if (isAuto(d) || /bolsa (familia|de estudo|estudant|auxilio|atleta|capes|cnpq|pesquisa)|\bfinanciamento|\bemprestimo|consorcio/.test(n)) return null;
+    const asset = /\bcdb\b|\brdb\b|\blci\b|\blca\b|\bcri\b|\bcra\b|debenture|tesouro direto|tesouro (selic|ipca|prefixado|renda|educa)|\bntn|\blft\b|\bltn\b|\bbolsa\b|\bpregao\b|\bacoes\b|\bcotas?\b|\bfii\b|\betfs?\b|\bfundos?\b|renda fixa|\bativos?\b|\btitulos?\b/.test(n);
+    const back = /amortizac|\bresgate|venciment|\bvenda|\bcompra|operac\w* em bolsa|liquidac|nota de (corretagem|negociacao)/.test(n);
+    if (dir === 'entrada' && !back && (/dividendo|\bjcp\b|juros (s\/?|sobre) ?(o )?capital|\bcupo[mn]/.test(n) || (asset && /rendiment|\bjuros\b|\bprovento/.test(n)))) return 'renda';
+    if (/operac\w* em bolsa|nota de (corretagem|negociacao)|\bpregao\b/.test(n) || (asset && (back || /\baplicac/.test(n)))) return 'principal';
+    return null;
+  }
   /** Vaivém de nome desconhecido: a mesma descrição entra e sai várias vezes da MESMA conta, em volumes parecidos, sem ser Pix, compra ou pagamento. */
   const sweepKey = d => { const n = U.norm(d || ''); return /\bpix\b|\bted\b|\bdoc\b|transf|pag|pgto|compra|boleto|deposito|saque|estorn|devol|liberacao|venda|receb|tarifa|salario|provento|ordem|rendiment|juros/.test(n) ? '' : n.replace(/[^a-z ]/g, ' ').trim().split(/\s+/).slice(0, 2).join(' '); };
   function sweepKeys(list) {
@@ -1808,7 +1820,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento']);
   /** Quanto de cada conta é seu: 1 = tudo; conjunta = sua porcentagem (50% se não informada); de outra pessoa ou da empresa = 0. */
   const accShare = s => { const m = new Map(s.accounts.map(a => [a.id, a.holder === 'pj' || a.holder === 'outro' ? 0 : a.holder === 'conj' ? U.clamp(U.isNum(a.myPct) ? a.myPct : 50, 0, 100) / 100 : 1])); return id => m.has(id) ? m.get(id) : 1; };
   /** Contas cujos lançamentos não entram na sua renda nem nos seus gastos: da empresa e de outra pessoa. */
@@ -1867,7 +1879,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -4836,8 +4848,8 @@ MF.importer = (() => {
   }
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
-  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
-  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (rendimento, reembolso, venda…)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
+  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (dividendo, rendimento, reembolso…)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
@@ -4866,10 +4878,21 @@ MF.importer = (() => {
   function fixAuto(L = badAuto(S())) { if (!L.length) return; const inn = U.sum(L.filter(t => t.dir === 'entrada'), t => t.amount), out = U.sum(L.filter(t => t.dir === 'saida'), t => t.amount), ids = idsOf(L);
     MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${L.length})`, st => toMove(st, ids));
     UI.toast(`Aplicação automática do banco: ${U.brl(inn)} saíram das entradas e ${U.brl(out)} dos gastos. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 10000); }
+  /** Dinheiro que já era seu, contado como renda ou gasto: venda/resgate/compra de investimento e transferência com o seu próprio nome. */
+  function badMoves(st, onlyApp) {
+    const off = MF.engine.pjAccountIds(st), out = [];
+    for (const t of st.transactions) { if (t.planned || t.flagOk || (onlyApp && t.catOk) || t.method === 'cartao' || off.has(t.accountId) || !(t.kind === 'receita' || t.kind === 'despesa')) continue;
+      if (MF.engine.invKind(t.desc, t.dir) === 'principal') out.push({ t, to: 'investimento' });
+      else if (t.dir === 'entrada' && /\bpix\b|transf|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) && ownName(st, t.desc) === 'eu') out.push({ t, to: 'transferencia' }); }
+    return out;
+  }
+  function fixMoves(onlyApp) { const L = badMoves(S(), onlyApp); if (!L.length) return; const to = new Map(L.map(x => [x.t.id, x.to])), v = d => U.brl(U.sum(L.filter(x => x.t.dir === d), x => x.t.amount)), inn = L.some(x => x.t.dir === 'entrada'), out = L.some(x => x.t.dir === 'saida');
+    MF.app.mutate(`Investimentos e transferências próprias fora da renda e dos gastos (${L.length})`, st => { for (const t of st.transactions) if (to.has(t.id)) { t.kind = to.get(t.id); t.category = 'outros'; delete t.kindNote; } });
+    UI.toast(`Venda de investimento e transferência sua não são renda: ${[inn ? v('entrada') + ' saíram das entradas' : '', out ? v('saida') + ' saíram dos gastos' : ''].filter(Boolean).join(' e ')}. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 12000); }
   /** Uma vez, ao abrir: corrige sozinho o que o próprio app tinha classificado errado, com cópia de segurança antes. */
-  async function autoFixOnce() { const s = S(); if (!s || (s.meta || {}).autoInvFix) return; const L = badAuto(s, true);
-    if (L.length) { await MF.session.snapshot('Antes de corrigir as aplicações automáticas'); if (S() !== s && !S()) return; fixAuto(badAuto(S(), true)); }
-    MF.app.mutate('Aplicações automáticas conferidas', st => { st.meta.autoInvFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
+  async function autoFixOnce() { const s = S(); if (!s || ((s.meta || {}).autoInvFix && s.meta.autoMoveFix)) return;
+    if (badAuto(s, true).length || badMoves(s, true).length) { await MF.session.snapshot('Antes de corrigir aplicações e vendas de investimentos'); if (!S()) return; if (!S().meta.autoInvFix) fixAuto(badAuto(S(), true)); if (!S().meta.autoMoveFix) fixMoves(true); }
+    MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
@@ -4953,8 +4976,8 @@ MF.importer = (() => {
    */
   function ownName(st, desc) {
     if (companyNames(st).some(c => hasCompany(desc, c))) return 'empresa';
-    const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/));
-    if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x))) return null;
+    const T = U.norm((st.profile && st.profile.name) || '').split(/[^a-z]+/).filter(x => x.length >= 3), n = U.norm(desc || ''), w = new Set(n.split(/[^a-z]+/)), last = n.split(/[^a-z]+/).filter(Boolean).pop() || '';
+    if (T.length < 2 || !w.has(T[0]) || !T.slice(1).some(x => w.has(x) || (last.length >= 3 && x.startsWith(last)))) return null; // o banco costuma cortar o fim do nome
     return /\bltda\b|\beireli\b|\bslu\b|\bs\/?s\b|\binstituto\b|\bclinica\b|\bconsultorio\b|servicos medicos|\bsociedade\b/.test(n) ? 'empresa' : 'eu';
   }
   /** Saída que é parcela cadastrada (dívida ou consórcio): mesmo valor, com folga de 1% para reajuste. */
@@ -4988,6 +5011,9 @@ MF.importer = (() => {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
         const side = r.dup ? null : otherSide(st, r, accId);
         if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
+        const iv = MF.engine.invKind(r.desc, r.dir);
+        if (iv === 'renda') { r.kind = 'receita'; r.category = 'outros'; r.hint = 'ganho do investimento (dividendo, juros ou rendimento): conta como renda'; continue; }
+        if (iv === 'principal') { r.kind = 'investimento'; r.category = 'outros'; r.hint = out ? 'compra ou aplicação: não é gasto, vira patrimônio' : 'venda, resgate ou amortização: já era seu, não é renda'; continue; }
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
@@ -5133,7 +5159,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -6615,6 +6641,10 @@ MF.dups = (() => {
     // lançamentos: mesmo valor, mesmo dia (±1), mesmo cartão/conta e descrição parecida; últimos 13 meses
     const since = U.addDays(U.today(), -400), seen = new Map();
     const tx = s.transactions.filter(t => t.date >= since && U.isNum(t.amount)).sort((a, b) => a.date < b.date ? -1 : 1);
+    // a mesma linha, uma vez com a conta (busca do banco) e outra sem (extrato em PDF): sobra a que tem conta
+    const dd = t => N(t.desc), lone = tx.filter(t => !t.accountId && !t.cardId && t.method !== 'cartao' && t.dir), took = new Set();
+    for (const t of lone) { const k = tx.find(x => x.accountId && !took.has(x) && x.dir === t.dir && U.r2(x.amount) === U.r2(t.amount) && Math.abs(U.daysBetween(x.date, t.date)) <= 1 && dd(x).length > 3 && (dd(x) === dd(t) || dd(x).includes(dd(t)) || dd(t).includes(dd(x))));
+      if (k) { took.add(k); out.push({ kind: 'transactions', keep: k, drop: t, why: 'mesmo valor, dia e descrição: um veio do banco e o outro de um extrato sem conta', sure: k.date === t.date && dd(k) === dd(t) }); } }
     const dk = t => N(t.desc).replace(/\b(parc|parcela)\b.*$/, '').slice(0, 10);
     for (const t of tx) {
       const where = t.cardId ? 'c' + t.cardId : 'a' + (t.accountId || t.method || '');
@@ -6796,6 +6826,7 @@ MF.checks = (() => {
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
     { const L = MF.importer.badBacks(s); if (L.length) add({ id: 'backs', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} Pix recusado(s) ou devolução(ões) contado(s) como receita`, text: `Somam ${U.brl(U.sum(L, t => t.amount))} nas suas entradas, mas é dinheiro seu que voltou. "Corrigir" tira da receita e, quando acha a saída de mesmo valor, tira também do gasto.`, fix: ['Corrigir', () => MF.importer.fixBacks()], items: L.map(t => place('transactions', t)) }); }
     { const L = MF.importer.badAuto(s); if (L.length) add({ id: 'autoinv', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} aplicação(ões) automática(s) do banco contada(s) como renda ou gasto`, text: `É o saldo parado indo e voltando sozinho (ex.: BB Rende Fácil), não é dinheiro novo nem gasto. "Corrigir" tira ${U.brl(U.sum(L, t => t.amount))} dessa soma; os lançamentos continuam no extrato.`, fix: ['Corrigir', () => MF.importer.fixAuto()], items: L.map(t => place('transactions', t)) }); }
+    { const L = MF.importer.badMoves(s).map(x => x.t); if (L.length) add({ id: 'moves', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} venda(s) de investimento ou transferência(s) sua(s) contada(s) como renda ou gasto`, text: `Somam ${U.brl(U.sum(L, t => t.amount))}. É dinheiro que já era seu. Dividendos, juros e rendimentos continuam contando como renda.`, fix: ['Corrigir', () => MF.importer.fixMoves()], items: L.map(t => place('transactions', t)) }); }
     { const L = MF.importer.badSweep(s); if (L.length) add({ id: 'sweep', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} lançamento(s) que entram e saem da mesma conta: aplicação automática?`, text: `${[...new Set(L.map(t => t.desc))].slice(0, 2).join('; ')}. Se é o banco aplicando o saldo parado, toque em "Corrigir": sai da renda e dos gastos, sem apagar nada. Se não é, abra cada um e escolha o que é.`, fix: ['Corrigir', () => MF.importer.fixAuto(MF.importer.badSweep(S()))], items: L.map(t => place('transactions', t)) }); }
     { const L = s.transactions.filter(t => t.dir === 'entrada' && t.kind === 'neutro' && t.kindNote === 'A confirmar'); if (L.length) add({ id: 'toconfirm', key: fp(...L.map(t => t.id)), level: 'media', title: `${L.length} entrada(s) a confirmar (${U.brl(U.sum(L, t => t.amount))})`, text: 'Não estão somando na sua renda até você dizer o que são, em "O que é".', fix: null, items: L.map(t => place('transactions', t)) }); }
     for (const a of s.accounts) if (U.isNum(a.autoInv) && a.autoInv > 0.005 && !a.autoMode && a.holder !== 'outro') add({ id: 'autobal:' + a.id, key: 'v1', level: 'media', title: `${a.name}: ${U.brl(a.autoInv)} aplicados automaticamente`, text: `O banco informou esse valor separado do saldo de ${U.brl(a.balance)}. Confira no aplicativo do banco se o saldo já inclui essa aplicação, para o app não esquecer nem contar duas vezes.`, fix: ['Responder', () => MF.bank.askAuto(a.id)] });

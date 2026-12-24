@@ -88,6 +88,10 @@ MF.dups = (() => {
     // lançamentos: mesmo valor, mesmo dia (±1), mesmo cartão/conta e descrição parecida; últimos 13 meses
     const since = U.addDays(U.today(), -400), seen = new Map();
     const tx = s.transactions.filter(t => t.date >= since && U.isNum(t.amount)).sort((a, b) => a.date < b.date ? -1 : 1);
+    // a mesma linha, uma vez com a conta (busca do banco) e outra sem (extrato em PDF): sobra a que tem conta
+    const dd = t => N(t.desc), lone = tx.filter(t => !t.accountId && !t.cardId && t.method !== 'cartao' && t.dir), took = new Set();
+    for (const t of lone) { const k = tx.find(x => x.accountId && !took.has(x) && x.dir === t.dir && U.r2(x.amount) === U.r2(t.amount) && Math.abs(U.daysBetween(x.date, t.date)) <= 1 && dd(x).length > 3 && (dd(x) === dd(t) || dd(x).includes(dd(t)) || dd(t).includes(dd(x))));
+      if (k) { took.add(k); out.push({ kind: 'transactions', keep: k, drop: t, why: 'mesmo valor, dia e descrição: um veio do banco e o outro de um extrato sem conta', sure: k.date === t.date && dd(k) === dd(t) }); } }
     const dk = t => N(t.desc).replace(/\b(parc|parcela)\b.*$/, '').slice(0, 10);
     for (const t of tx) {
       const where = t.cardId ? 'c' + t.cardId : 'a' + (t.accountId || t.method || '');

@@ -45,7 +45,7 @@ const F = (name, buffer, mimeType = 'application/octet-stream') => ({ name, mime
   ok('salário reconhecido pelo contracheque: não soma de novo', g('ORGAO')[0][1] === 'ja_renda' && /salário/.test(g('ORGAO')[0][2]), JSON.stringify(K));
   ok('gasto já digitado à mão: marcado como já no app', g('SUPERMERCADO')[0][2] === 'já está no app');
   ok('dois pagamentos reais iguais no mesmo dia continuam sendo dois', g('CONSORCIO').length === 2 && g('CONSORCIO').every(x => x[2] !== 'já está no app'));
-  ok('fatura e aplicação não viram gasto', g('FATURA')[0][1] === 'pagamento_fatura' && g('CDB')[0][1] === 'transferencia');
+  ok('fatura e aplicação não viram gasto', g('FATURA')[0][1] === 'pagamento_fatura' && g('CDB')[0][1] === 'investimento');
   const M = await kinds('extrato-mp.csv');
   ok('empresa → conta pessoal: sai como transferência e entra como lucro (nenhum soma)', g('PIX RECEBIDO')[0][1] === 'lucro' && /suas contas/.test(g('PIX RECEBIDO')[0][2]) && /suas contas/.test(M.find(x => /enviada/.test(x[0]))[2]), JSON.stringify(M));
   ok('empresa: consulta já lançada não repete; venda nova vai para Medicina', M[0][1] === 'ja_medicina' && M[2][1] === 'medicina', JSON.stringify(M));
