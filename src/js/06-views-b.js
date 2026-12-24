@@ -11,20 +11,20 @@
   /* ============================== DÍVIDAS ============================ */
   V.dividas = root => {
     const s = S(); const cur = U.ymNow(); const B = E.balances(s);
-    const own = s.debts.filter(d => !d.thirdParty && d.active !== false);
+    const mineD = E.myDebts(s), own = mineD.filter(d => !d.thirdParty && d.active !== false);
     const futInt = U.sum(own, d => { const pv = E.debtPV(d), n = E.debtNominal(d); return pv !== null && n !== null ? n - pv : 0; });
-    const payroll = U.sum(own.filter(d => d.payroll && E.debtActive(d, cur)), d => d.payment), out = U.sum(s.debts.filter(d => !d.payroll && E.debtActive(d, U.addM(cur, 1))), d => d.payment);
+    const payroll = U.sum(own.filter(d => d.payroll && E.debtActive(d, cur)), d => d.payment), out = U.sum(mineD.filter(d => !d.payroll && E.debtActive(d, U.addM(cur, 1))), d => d.payment);
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Saldo devedor (melhor estimativa)', money(B.debt), { tone: 'red', sub: 'VP à taxa contratual, saldo informado ou soma nominal' }),
       kpi('Parcelas em folha', money(payroll), { tone: 'amber', sub: 'já descontadas do salário' }),
-      kpi('Parcelas pagas do caixa (próx. mês)', money(out), { tone: 'red', sub: 'inclui consignado de terceiro e equipamentos' }),
+      kpi('Parcelas pagas do caixa (próx. mês)', money(out), { tone: 'red', sub: 'só a sua parte, quando a dívida é dividida' }),
       kpi('Juros futuros embutidos', money(futInt), { tone: 'red', sub: 'só dívidas com taxa conhecida' }),
-      kpi('Consórcios (parcelas/mês)', money(U.sum(s.consortia, c => c.payment)), { tone: 'amber', sub: `crédito não contemplado ${U.brlShort(U.sum(s.consortia, c => c.credit))} (fora do patrimônio)` })));
+      kpi('Consórcios (parcelas/mês)', money(U.sum(E.myCons(s), c => c.payment)), { tone: 'amber', sub: `crédito não contemplado ${U.brlShort(U.sum(E.myCons(s), c => c.credit))} (fora do patrimônio)` })));
     const rows = s.debts;
     root.appendChild(card('Empréstimos e financiamentos', table({
       rows, onEdit: editRow('debts', 'Dívida'), onDelete: delRow('debts', 'Dívida'), rowClass: r => r.thirdParty ? 'third' : '',
       columns: [{ key: 'name', label: 'Dívida', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', options: KIND, editable: true }, { key: 'payroll', label: 'Em folha', type: 'bool', editable: true },
-      { key: 'payment', label: 'Parcela', type: 'money', editable: true }, { key: 'dueDay', label: 'Dia', type: 'day', editable: true, size: 3 }, { key: 'nextDue', label: 'Próx. vencimento', type: 'date', editable: true },
+      { key: 'payment', label: 'Parcela (cheia)', type: 'money', editable: true }, { key: 'myPct', label: 'Minha parte %', type: 'pct', editable: true, get: r => U.isNum(r.myPct) ? r.myPct : 100, size: 4 }, { key: 'dueDay', label: 'Dia', type: 'day', editable: true, size: 3 }, { key: 'nextDue', label: 'Próx. vencimento', type: 'date', editable: true },
       { key: 'remaining', label: 'Parcelas restantes', type: 'int', editable: true, size: 4 }, { key: 'end', label: 'Última parcela', get: r => E.debtEndYM(r), fmt: r => h('span', null, U.ymLabel(E.debtEndYM(r)), r.endEstimated ? UI.badge('estimada', 'b-est') : null) },
       { key: 'rateMonthlyPct', label: 'Juros % a.m.', type: 'pct', editable: true, size: 5 }, { key: 'cetAnnualPct', label: 'CET % a.a.', type: 'pct', editable: true, size: 5 },
       { key: 'balance', label: 'Saldo informado', type: 'money', editable: true }, { key: 'balanceDate', label: 'Data do saldo', type: 'date', editable: true },

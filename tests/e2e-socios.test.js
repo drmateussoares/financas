@@ -26,7 +26,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const row = i => p.locator(`[data-anchor="inc-med"] tr[data-row="${i}"]`), sel = i => row(i).locator('td[data-k=type] select');
   const before = (await net()).net; await sel('tec').selectOption('tecnologia'); await p.waitForTimeout(300); r = await net();
   ok('tecnologia: depois do imposto, conta só os meus 50%', r.partners === 460 && Math.abs(before - r.net - 460) < 0.01, JSON.stringify(r));
-  await row('tec').locator('td[data-k=myPct] input').fill('30'); await row('tec').locator('td[data-k=myPct] input').press('Tab'); await p.waitForTimeout(300); ok('dá para mudar a minha parte (30%)', (await net()).partners === 644);
+  await row('tec').locator('td[data-k=split] select').selectOption('custom'); await p.waitForSelector('text=Divisão deste recebimento'); await p.locator('.split-p input').nth(1).fill('70'); await p.locator('.split-p input').nth(1).press('Tab'); await modalBtn('Salvar'); await p.waitForTimeout(300); ok('dá para mudar a parte só deste (30% meu)', (await net()).partners === 644, JSON.stringify(await net()));
   await row('tec').locator('td[data-k=source] input').fill('Linear - cliente'); await row('tec').locator('td[data-k=source] input').press('Tab'); await p.waitForTimeout(200); ok('dá para renomear', await p.evaluate(() => MF.session.state.medEntries.find(e => e.id === 'tec').source === 'Linear - cliente'));
   await sel('z').selectOption('implante'); await p.waitForTimeout(200); ok('implante: conta inteiro', await p.evaluate(() => { const e = MF.session.state.medEntries.find(e => e.id === 'z'); return e.type === 'implante' && e.myPct === undefined; }));
   // avisos

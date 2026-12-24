@@ -289,8 +289,8 @@ MF.importer = (() => {
     const existing = new Set(s.medEntries.map(e => e.nf).filter(Boolean));
     const body = h('div', null,
       UI.table({ rows: p.months, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, { key: 'count', label: 'Notas válidas', type: 'int' }, { key: 'valid', label: 'Valor válido', type: 'money', sum: true }, { key: 'annulled', label: 'Anuladas (excluídas)', type: 'money' }, { key: 'tk', label: 'Ticket médio', type: 'money', get: r => r.count ? r.valid / r.count : null }] }),
-      h('label', { class: 'fld chk' }, UI.input('bool', asReceived.v, v => { asReceived.v = v; }), h('span', null, 'Lançar cada nota como receita RECEBIDA (marque só se você emite a nota quando o paciente paga)')),
-      UI.note('Nomes e CPF dos pacientes não são lidos nem guardados. Os totais mensais substituem o histórico fiscal desses meses.'));
+      h('label', { class: 'fld chk' }, UI.input('bool', asReceived.v, v => { asReceived.v = v; }), h('span', null, MF.w('Lançar cada nota como receita RECEBIDA (marque só se você emite a nota quando o paciente paga)'))),
+      UI.note(MF.w('Nomes e CPF dos pacientes não são lidos nem guardados. Os totais mensais substituem o histórico fiscal desses meses.')));
     const ok = await UI.modal('Importar relatório de notas fiscais', body, [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
     const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let nE = 0;
     const prevFiscal = U.clone(s.medFiscal);
@@ -310,7 +310,7 @@ MF.importer = (() => {
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
-  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN), BACKK(dir), ASK];
+  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN).map(([k, t]) => [k, MF.w(t)]), BACKK(dir), ASK];
   /** Opções comuns no fim da lista: dinheiro que voltou e texto livre. */
   const BACKK = dir => ['estorno', dir === 'saida' ? 'Pix recusado ou devolvido (o dinheiro voltou)' : 'Pix recusado, estorno ou devolução (não é renda)'], ASK = ['escrever', 'Outro: escrever o que é…'];
   /** Opções de "O que é" para uma linha: inclui o texto que você escreveu, se houver. */
@@ -328,12 +328,12 @@ MF.importer = (() => {
   /** Já lançados como recebimento de paciente antes desta versão. */
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
   /**
-   * Muda o que um recebimento de Medicina é. v: tipo de MED_TYPES, ou 'x:transferencia' | 'x:estorno' | 'x:receita' (sai de Medicina)
+   * Muda o que um recebimento de Medicina é. v: tipo de recebimento (E.workTypes), ou 'x:transferencia' | 'x:estorno' | 'x:receita' (sai de Medicina)
    * ou 'x:igual' (é o mesmo que keepId: fica um só, com a taxa real).
    */
   function reclassMed(st, id, v, keepId) {
     const e = st.medEntries.find(x => x.id === id); if (!e) return; const T = st.transactions.filter(t => t.medEntryId === id);
-    if (!v.startsWith('x:')) { e.type = v; if (v === 'tecnologia') { if (!U.isNum(e.myPct)) e.myPct = MF.engine.techPct(st); } else delete e.myPct; return; }
+    if (!v.startsWith('x:')) return MF.engine.setType(st, e, v);
     if (v === 'x:igual') { const k = st.medEntries.find(x => x.id === keepId); if (!k || k === e) return; if (k.gross > e.gross && e.gross > 0) k.feePct = U.r2((1 - e.gross / k.gross) * 100); for (const t of T) { t.kind = 'ja_medicina'; t.medEntryId = k.id; } }
     else for (const t of T) { t.kind = v.slice(2); t.catOk = true; delete t.medEntryId; }
     st.medEntries = st.medEntries.filter(x => x.id !== id);
@@ -391,7 +391,7 @@ MF.importer = (() => {
     const near = (a, b, d) => Math.abs(U.daysBetween(a, b)) <= d;
     const ps = st.payslips.find(x => U.isNum(x.net) && Math.abs(x.net - r.amount) <= 1 && [0, 1, -1].some(k => U.addM(x.comp, k) === U.ymOf(r.date))); if (ps) return `salário de ${U.ymLabel(ps.comp)}`;
     const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.value ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
-    const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return `Medicina ${U.fmtDate(me.date)}`;
+    const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return MF.w`Medicina ${U.fmtDate(me.date)}`;
     return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
   }
   /** Nome da empresa sem a parte jurídica (Ltda, S/A, ME…), para comparar com o extrato. */
@@ -446,7 +446,7 @@ MF.importer = (() => {
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
         if (L) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
         const own = ownName(st, r.desc);
-        if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = 'veio da sua empresa: a renda já conta em Medicina'; continue; }
+        if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = MF.w('veio da sua empresa: a renda já conta em Medicina'); continue; }
         if (own === 'empresa') { r.kind = 'transferencia'; r.hint = 'para a sua empresa: não é gasto'; continue; }
         if (own === 'eu') { r.kind = 'transferencia'; r.hint = 'entre as suas contas (seu nome)'; continue; }
         if (out) {
@@ -510,7 +510,7 @@ MF.importer = (() => {
       const natOpts = r => natRow(pj, r);
       const cols = [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' },
         { key: 'kind', label: 'O que é', type: 'select', editable: true, get: kindVal, options: natOpts }];
-      if (pj) cols.push({ key: 'medHint', label: 'Em Medicina', fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
+      if (pj) cols.push({ key: 'medHint', label: MF.w('Em Medicina'), fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
       // categoria só existe para gasto: entrada, transferência e fatura não têm categoria a escolher
       cols.push({ key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: catOpts, editable: r => r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' });
       cols.push({ key: 'hint', label: 'Por quê', cls: 'opt', fmt: r => r.dup ? 'já está no app' : r.doubt ? h('b', { class: 'warn-t' }, r.hint || 'confira') : r.hint || '' });
@@ -520,13 +520,13 @@ MF.importer = (() => {
       const balRow = A && stm && U.isNum(stm.closing) ? h('label', { class: 'chk' }, UI.input('bool', bal.v, v => { bal.v = v; }), ` Atualizar o saldo de "${A.name}" para ${U.brl(stm.closing)} (saldo final do extrato${stm.periodEnd ? ' em ' + U.fmtDate(stm.periodEnd) : ''}; hoje no app: ${U.isNum(A.balance) ? U.brl(A.balance) : 'não informado'})`) : null;
       const nMed = rows.filter(r => r.dir === 'entrada' && r.kind === 'ja_medicina').length;
       box.replaceChildren(own || '', reconBox(rc) || '', balRow || '',
-        pj ? UI.note(`Recebimentos de pacientes contam uma vez só, em Rendas → Medicina (com o imposto e a taxa da maquininha). ${nMed ? `Os já lançados (${nMed}) não somam de novo; ` : ''}os novos entram lá. Impostos e taxas pagos pela conta não são descontados outra vez.`) : '',
+        pj ? UI.note(MF.w`Recebimentos de pacientes contam uma vez só, em Rendas → Medicina (com o imposto e a taxa da maquininha). ${nMed ? `Os já lançados (${nMed}) não somam de novo; ` : ''}os novos entram lá. Impostos e taxas pagos pela conta não são descontados outra vez.`) : '',
         nDoubt ? UI.note(`${nDoubt === 1 ? '1 lançamento precisa' : nDoubt + ' lançamentos precisam'} da sua confirmação: veja os marcados em "Por quê". O que você escolher fica lembrado.`, 'warn') : '',
         UI.table({ rows, compact: true, stack: true, search: rows.length > 15, onEdit: async (r, k, v) => { if (k === 'inc') { r.inc = v; return; } if (k === 'kind') { const a = await askKind(r, v); if (a) { r.kindNote = a.kindNote; choose(r, 'kind', a.kind); } } else choose(r, k, v); draw(); }, columns: cols }),
-        UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.'));
+        UI.note(pj ? MF.w('Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.') : MF.w('Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.')));
     };
     const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, accLabel(s.accounts, a)])] }),
-      h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.')) : null;
+      h('small', { class: 'muted' }, MF.w('Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.'))) : null;
     reclass(); draw();
     for (;;) {
       const ok = await UI.modal(title || 'Importar extrato bancário (OFX)', h('div', null, accSel, box), [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true });
@@ -542,8 +542,8 @@ MF.importer = (() => {
         if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); applyPair(st, r, id); n++; }
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
-      (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? `, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
-    UI.toast(`Importados ${n} lançamentos${nMed ? ` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
+      (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file, summary: `${n} lançamentos${nMed ? MF.w`, ${nMed} em Medicina` : ''}${prev ? ', saldo atualizado' : ''}`, ...(prev ? { accountPrev: prev } : {}) }); });
+    UI.toast(`Importados ${n} lançamentos${nMed ? MF.w` (${nMed} recebimentos novos em Medicina)` : ''}${prev ? '; saldo da conta atualizado' : ''}.`, 'ok');
   }
 
   /** Desfaz uma importação inteira (remove o que ela criou e restaura o que ela alterou). */

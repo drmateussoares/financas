@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.33.0 — aguardando aprovação
+- **O app se molda a qualquer trabalho** (Configurações → Meu trabalho): modelos por profissão, nome da área, como chamar quem paga e tipos de recebimento próprios. As telas, avisos e a Ajuda usam essas palavras; os dados da pessoa nunca são alterados. Cofre novo pergunta a área no início.
+- **Divisões com outras pessoas:** regras com porcentagem ou valor fixo, sobre o valor cheio, depois da taxa ou depois do imposto, com até 8 pessoas ou empresas, exemplo ao vivo e ligação com um tipo de recebimento. Também dá para dividir um recebimento só.
+- **Rendas → Acertos:** quanto repassar a cada um, o que está guardado para um gasto em comum e acertos avulsos.
+- Mudar uma regra não altera o passado, a não ser em "Aplicar aos já lançados".
+- **Dívidas e consórcios com "Minha parte %":** só essa parte entra em saídas, projeções e patrimônio.
+- Aba Funpresp só para quem usa; textos que falavam da situação de uma pessoa foram retirados.
+- A divisão de tecnologias da 1.31 continua com a mesma conta, agora como regra editável.
+
 ## v1.32.0 — 2026-12-24
 - **Novo desenho ("extrato privado")**, nos dois modos. Painel com um número principal (Saldo livre), entradas e saídas em barras na mesma escala e os demais indicadores em linhas finas, no lugar das sete caixas coloridas.
 - **Noturno:** grafite em camadas, texto claro quente e destaque azul de geada; cores de sinal suaves, usadas só quando informam.

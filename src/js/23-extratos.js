@@ -150,14 +150,14 @@ MF.statements = (() => {
             h('p', { class: 'stm-n' }, `Entradas ${U.brl(sum('entrada'))} · saídas ${U.brl(sum('saida'))} · ${nw.length} novo(s) de ${f.rows.length}`),
             f.rc && f.rc.ok !== null ? I.reconBox(f.rc) : f.exact ? null : I.reconBox(f.rc),
             A && linked().has(A.id) ? UI.note('Esta conta já chega sozinha pelo banco conectado. O extrato só completa o que faltar.', 'info') : null,
-            f.meta.net && f.rows.some(r => r.inc && !r.dup && r.kind === 'medicina') ? UI.note('Esta planilha traz os recebimentos já sem a taxa da maquininha. Os novos entram em Medicina pelo valor recebido, sem descontar a taxa de novo. Para o imposto ficar exato, corrija para o valor bruto da nota.', 'info') : null,
+            f.meta.net && f.rows.some(r => r.inc && !r.dup && r.kind === 'medicina') ? UI.note(MF.w('Esta planilha traz os recebimentos já sem a taxa da maquininha. Os novos entram em Medicina pelo valor recebido, sem descontar a taxa de novo. Para o imposto ficar exato, corrija para o valor bruto da nota.'), 'info') : null,
             up ? h('small', { class: 'muted' }, `O saldo da conta passa a ${U.brl(f.meta.closing)} (saldo do extrato em ${U.fmtDate(f.meta.periodEnd || f.to)}).`) : null,
             h('details', { ...(f.open ? { open: true } : {}), on: { toggle: e => { f.open = e.currentTarget.open; } } }, h('summary', null, `Ver os ${f.rows.length} lançamentos`), UI.table({ rows: f.rows, compact: true, stack: true, search: f.rows.length > 15, onEdit: async (r, k, v) => { if (k === 'kind') { const a = await I.askKind(r, v); if (a) r.ov = { ...(r.ov || {}), ...a }; } else r.ov = { ...(r.ov || {}), [k]: v }; draw(); },
               columns: [{ key: 'inc', label: 'Importar', type: 'bool', editable: r => !r.dup }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: r => r.dir === 'saida' ? -r.amount : r.amount }, { key: 'kind', label: 'O que é', type: 'select', editable: r => !r.dup, get: I.kindVal, options: r => I.natRow(f.pj, r) }, { key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: cats, editable: r => !r.dup && r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' }, { key: 'hint', label: 'Por quê', fmt: r => r.dup ? 'já está no app' : r.medHint && r.medHint !== 'novo' ? r.medHint : r.hint || (r.doubt ? 'confira' : '') }] })));
         };
       const needs = f => !f.acc || !f.sure || (f.rc && f.rc.ok === false);
       box.replaceChildren(...[
-        h('div', { class: 'stm-sum' }, chip(T.nw, 'lançamento novo', 'lançamentos novos', 'ok'), chip(T.dup, 'já estava no app', 'já estavam no app'), chip(T.mv, 'transferência entre suas contas', 'transferências entre suas contas'), chip(T.med, 'recebimento novo para Medicina', 'recebimentos novos para Medicina'), chip(T.jm, 'já em Medicina', 'já em Medicina'), chip(T.doubt, 'para você classificar', 'para você classificar', 'warn')),
+        h('div', { class: 'stm-sum' }, chip(T.nw, 'lançamento novo', 'lançamentos novos', 'ok'), chip(T.dup, 'já estava no app', 'já estavam no app'), chip(T.mv, 'transferência entre suas contas', 'transferências entre suas contas'), chip(T.med, MF.w('recebimento novo para Medicina'), MF.w('recebimentos novos para Medicina')), chip(T.jm, MF.w('já em Medicina'), MF.w('já em Medicina')), chip(T.doubt, 'para você classificar', 'para você classificar', 'warn')),
         errsBox(errs), docs.length ? UI.note(`${docs.length} arquivo(s) não são extrato (fatura, contracheque ou outro) e abrem depois, na tela própria: ${docs.map(d => d[0].name).join(', ')}.`, 'info') : null,
         ...P.files.filter(needs).map(fileBox),
         G.length ? h('section', { class: 'stm-q' }, h('h3', null, T.doubt ? `Só falta você dizer o que são estes (${G.filter(g => !P.answers.has(g.k)).length})` : 'Tudo classificado'),
@@ -198,10 +198,10 @@ MF.statements = (() => {
         if (U.isNum(f.meta.closing) && (created || (!link.has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > end)))) { A.balance = U.r2(f.meta.closing); A.balanceDate = end; A.prov = 'doc'; }
         if (!A.stmtUntil || A.stmtUntil < end) A.stmtUntil = end;
         if (f.key && !(A.stmtKeys || []).includes(f.key)) { for (const o of st.accounts) if (o !== A && (o.stmtKeys || []).includes(f.key)) o.stmtKeys = o.stmtKeys.filter(x => x !== f.key); A.stmtKeys = [...(A.stmtKeys || []), f.key]; }
-        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, summary: `${A.name}: ${k} lançamentos${km ? `, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
+        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? `, ${nMed} recebimentos novos em Medicina` : ''}. Para voltar atrás, use Desfazer.`, 'ok', 9000);
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. Para voltar atrás, use Desfazer.`, 'ok', 9000);
   }
 
   /* --------------------------- lembrete --------------------------- */

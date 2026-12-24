@@ -74,7 +74,7 @@ MF.ia = (() => {
     const ok = await UI.modal('Leitura por IA — antes da primeira vez', h('div', null,
       h('p', null, 'O documento vai deste aparelho para o seu servidor (AWS, São Paulo) e dele para a IA da Anthropic, que devolve só os números.'),
       h('ul', { class: 'plain' }, ['O arquivo não é gravado no servidor.', 'A Anthropic não usa esses dados para treinar modelos.', 'CPF, CNPJ e número de cartão são removidos da resposta.', 'Nada entra nas suas contas sem você conferir e confirmar.', 'Custo: centavos de dólar por documento, descontados dos créditos da sua conta da IA.'].map(t => h('li', null, t))),
-      UI.note('Evite enviar documentos com dados de pacientes: eles não são necessários para as finanças.', 'warn')),
+      UI.note(MF.w('Evite enviar documentos com dados de pacientes: eles não são necessários para as finanças.'), 'warn')),
     [{ label: 'Cancelar', value: false }, { label: 'Entendi, continuar', cls: 'primary', value: true }]);
     if (ok) { MF.app.mutate('Leitura por IA autorizada neste aparelho', x => { x.settings.server.aiConsent = true; }, { volatile: true }); await MF.app.flushSave(); }
     return !!ok;
@@ -186,10 +186,10 @@ MF.ia = (() => {
     if (!comp || total === null) return UI.alertBox('Guia incompleta', 'A IA não encontrou a competência ou o total desta guia. ' + (txt(r.notes) || ''));
     const s = S(); const type = txt(t.tax_type) || 'Imposto';
     const dup = (s.taxPayments || []).find(x => x.ym === comp && Math.abs(x.total - total) < 0.005);
-    if (dup) return UI.alertBox('Guia já registrada', `Esta guia (${dup.type}, ${U.brl(dup.total)}, competência ${U.ymLabel(comp)}) já está em Rendas → Medicina → Impostos da PJ.`);
+    if (dup) return UI.alertBox('Guia já registrada', MF.w`Esta guia (${dup.type}, ${U.brl(dup.total)}, competência ${U.ymLabel(comp)}) já está em Rendas → Medicina → Impostos da PJ.`);
     const ch = await UI.modal('Imposto sobre o faturamento da PJ', h('div', null,
       h('p', null, `Esta guia é imposto sobre o faturamento da sua PJ (${type}, competência ${U.ymLabel(comp)}, ${U.brl(total)}).`),
-      UI.note('Ela não entra como despesa: a receita médica já sai líquida dos impostos (premissa de ' + U.numMax(s.assumptions.medTaxPct, 2) + '%). Lançar como despesa contaria duas vezes. O app registra o valor pago, calcula a alíquota real e, quando o mês tiver a guia municipal e a federal (ou o DAS), usa o valor real no lugar da porcentagem.', 'info')),
+      UI.note(MF.w('Ela não entra como despesa: a receita da Medicina já sai líquida dos impostos (premissa de ') + U.numMax(s.assumptions.medTaxPct, 2) + '%). Lançar como despesa contaria duas vezes. O app registra o valor pago, calcula a alíquota real e, quando o mês tiver a guia municipal e a federal (ou o DAS), usa o valor real no lugar da porcentagem.', 'info')),
     [{ label: 'Cancelar', value: false }, { label: 'Lançar como despesa mesmo assim', value: 'exp' }, { label: 'Registrar imposto da PJ', value: 'tax', cls: 'primary' }]);
     if (!ch) return;
     if (ch === 'exp') return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc: `${type} · comp. ${U.ymLabel(comp)}`, category: 'impostos', method: 'boleto', scope: 'profissional', planned: !(t.paid === true || iso(t.payment_date)), note: 'lido por IA', prov: 'doc' });
@@ -292,7 +292,7 @@ MF.ia = (() => {
     if (r.kind === 'nota_fiscal') {
       const n = r.invoice || {};
       if (!(await summary(name, r, chk, model, [['Número', txt(n.number)], ['Serviço', txt(n.service)], ['Emissão', dt(n.issue_date)], ['Valor bruto', brl(n.gross)], ['ISS', brl(n.iss)], ['Situação', txt(n.status)]], 'Continuar'))) return;
-      const side = await UI.modal('Esta nota é…', h('p', null, 'Uma nota que você emitiu (você prestou o serviço e recebe) ou um serviço que você contratou e pagou (ex.: contador)?'), [{ label: 'Cancelar', value: false }, { label: 'Serviço que paguei (despesa)', value: 'paid' }, { label: 'Emiti — receita médica', value: 'mine', cls: 'primary' }]);
+      const side = await UI.modal('Esta nota é…', h('p', null, 'Uma nota que você emitiu (você prestou o serviço e recebe) ou um serviço que você contratou e pagou (ex.: contador)?'), [{ label: 'Cancelar', value: false }, { label: 'Serviço que paguei (despesa)', value: 'paid' }, { label: MF.w('Emiti — receita médica'), value: 'mine', cls: 'primary' }]);
       if (!side) return;
       if (side === 'paid') {
         const what0 = txt(n.service) || txt(r.issuer) || 'Serviço'; const what = what0.charAt(0).toUpperCase() + what0.slice(1);

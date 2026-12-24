@@ -573,3 +573,10 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .month-lbl{text-transform:none;display:inline-block}.month-lbl::first-letter{text-transform:uppercase}
 .stmt button.kpi.hero{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 @media (max-width:860px){.month-pick select.inp{font-size:18px;padding-left:4px}}
+/* divisões e acertos */
+.split-ed,.split-parts{display:flex;flex-direction:column;gap:12px}.split-p{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,170px) auto;gap:8px;align-items:center}
+.split-ex{border-top:1px solid var(--line);padding-top:10px}.split-ex ul,.split-l{list-style:none;margin:0;padding:0}.split-ex li{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}.split-ex b{font-weight:600}.split-ex .me{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--green)}
+.split-l li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.split-l li:last-child{border-bottom:0}.split-l li>div:first-child{flex:1 1 220px;min-width:0}.split-l small{display:block;color:var(--muted)}
+.split-v{text-align:right}.split-v b{font-family:var(--display);font-weight:500;font-size:19px}
+@media (max-width:560px){.split-p{grid-template-columns:minmax(0,1fr) auto}.split-p>:first-child{grid-column:1/-1}}
+.tbl.stack td[data-k=split]{flex-wrap:wrap;gap:4px}.tbl.stack td[data-k=split] .inp{width:100%}

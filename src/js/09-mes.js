@@ -32,8 +32,8 @@
     // ---- controles: premissas rápidas
     const fld = (k, label, type = 'pct') => h('label', { class: 'fld' }, h('span', null, label), UI.input(type, A[k], v => M('Premissa: ' + label, st => { st.assumptions[k] = v; })));
     root.appendChild(card('Premissas desta visão', h('div', { class: 'form-inline' },
-      h('label', { class: 'fld' }, h('span', null, 'Cenário da medicina'), UI.input('select', ui.mesScenario, v => { ui.mesScenario = v; MF.app.render(); }, { options: SCN })),
-      fld('salaryGrowthPct', 'Reajuste salarial (% ao ano)'), fld('medGrowthPct', 'Crescimento medicina (% ao ano)'),
+      h('label', { class: 'fld' }, h('span', null, MF.w('Cenário da medicina')), UI.input('select', ui.mesScenario, v => { ui.mesScenario = v; MF.app.render(); }, { options: SCN })),
+      fld('salaryGrowthPct', 'Reajuste salarial (% ao ano)'), fld('medGrowthPct', MF.w('Crescimento medicina (% ao ano)')),
       fld('investReturnPct', 'Rendimento dos investimentos (% ao ano)'), fld('inflationPct', 'Inflação (% ao ano)'),
       h('label', { class: 'fld' }, h('span', null, 'Mostrar até'), UI.input('select', ui.mesHorizon, v => { ui.mesHorizon = v; MF.app.render(); }, { options: [['dividas', 'Fim do último parcelamento'], ['consorcios', 'Fim dos consórcios'], ['aposentadoria', 'Aposentadoria']] }))), { icon: 'settings' }));
 
@@ -63,7 +63,7 @@
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Entradas', money(pm.inflow), { tone: 'green', sub: d(pm.inflow, prev && prev.inflow) }),
       kpi('Saídas', money(pm.outflow), { tone: 'red', sub: d(pm.outflow, prev && prev.outflow) }),
-      kpi('Sobra do mês', money(pm.result), { tone: pm.result >= 0 ? 'green' : 'red', sub: pm.result < 0 ? `faturamento médico de equilíbrio: ${U.brl(pm.medNeededGross)}` : `${U.pct(pm.inflow ? pm.result / pm.inflow : 0)} das entradas` }),
+      kpi('Sobra do mês', money(pm.result), { tone: pm.result >= 0 ? 'green' : 'red', sub: pm.result < 0 ? MF.w`faturamento médico de equilíbrio: ${U.brl(pm.medNeededGross)}` : `${U.pct(pm.inflow ? pm.result / pm.inflow : 0)} das entradas` }),
       kpi(pm.withdraw > 0 ? 'Resgate necessário' : 'Vai para investimentos', money(pm.withdraw > 0 ? pm.withdraw : pm.invested), { tone: pm.withdraw > 0 ? 'red' : 'blue', sub: pm.withdraw > 0 ? 'tirado dos investimentos' : `caixa mantido em ${U.brl(pm.cash)} (reserva)` }),
       kpi('Investimentos acumulados', money(pm.invest), { tone: 'blue', sub: U.isNum(A.investReturnPct) ? `rendendo ${A.investReturnPct}% a.a.` : 'sem rendimento (defina a premissa)' }),
       kpi('Dívidas restantes', money(pm.liab), { tone: 'amber', sub: 'saldo estimado no fim do mês' }),
@@ -71,15 +71,15 @@
 
     // Entradas
     const inRows = [
-      { n: 'Salário Justiça Federal — bruto', v: m.sal.gross, sub: `reajuste acumulado ${U.pct(m.sal.g - 1)}` },
-      { n: '(−) Descontos sem consignados (IR, PSS, Funpresp, Pró-Social…)', v: -(m.sal.deductions - m.sal.loans) },
-      { n: '(−) Consignados BB descontados em folha', v: -m.sal.loans, sub: m.sal.released ? `já liberado: +${U.brl(m.sal.released)}` : '' },
+      { n: 'Salário bruto', v: m.sal.gross, sub: `reajuste acumulado ${U.pct(m.sal.g - 1)}` },
+      { n: '(−) Descontos em folha, sem consignados', v: -(m.sal.deductions - m.sal.loans) },
+      { n: '(−) Consignados descontados em folha', v: -m.sal.loans, sub: m.sal.released ? `já liberado: +${U.brl(m.sal.released)}` : '' },
       { n: '= Salário líquido', v: m.sal.net, total: true },
-      { n: `Medicina — faturamento (${m.med.source})`, v: m.med.gross },
-      { n: '(−) Impostos da medicina', v: -m.med.tax },
+      { n: MF.w`Medicina — faturamento (${m.med.source})`, v: m.med.gross },
+      { n: MF.w('(−) Impostos da medicina'), v: -m.med.tax },
       ...(m.med.fee ? [{ n: '(−) Taxas da maquininha', v: -m.med.fee }] : []),
-      ...(m.med.partners ? [{ n: '(−) Parte dos sócios (tecnologias)', v: -m.med.partners }] : []),
-      { n: '= Medicina líquida', v: m.med.net, total: true },
+      ...(m.med.partners ? [{ n: '(−) Parte de outras pessoas', v: -m.med.partners }] : []),
+      { n: MF.w('= Medicina líquida'), v: m.med.net, total: true },
       ...(m.extras ? [{ n: 'Receitas extraordinárias', v: m.extras }] : []),
       ...(m.bankIn ? [{ n: 'Outras receitas do banco', v: m.bankIn }] : []),
       { n: 'TOTAL DE ENTRADAS', v: m.inflow, total: true },
@@ -103,7 +103,7 @@
       UI.barChart({ labels: months.map(x => x.ym), xFmt: U.ymLabel, series: [{ name: 'Sobra do mês', color: '#2563eb', values: months.map(x => x.result) }] }),
       UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#b08d57', values: months.map(x => x.net), dash: '5 4' }] }),
       formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Liquidez.`,
-        `Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
+        MF.w`Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
         `Sobra positiva: mantém ${U.brl(A.emergencyTarget || 0)} de reserva em caixa e investe o resto. Sobra negativa: usa o caixa e depois resgata investimentos.`,
         'Despesas fixas reajustam pela inflação/premissas a cada janeiro; parcelas de dívidas são fixas e somem na data final. Simulação, não garantia.'])], { icon: 'chart' }));
   };

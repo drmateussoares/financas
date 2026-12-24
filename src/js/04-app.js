@@ -287,10 +287,16 @@ MF.app = (() => {
         state.settings.sync = { ...state.settings.sync, ...v, enabled: true, salt: env.salt, lastRemoteUpdatedAt: env.updatedAt, lastSyncAt: state.meta.updatedAt };
         await S.create(user, pass, state); await S.initSyncKey(pw === pass ? pass : pw); enter(); toast('Sincronizado com a nuvem.', 'ok');
       }),
-      choice('plus', 'Começar vazio', 'Cadastrar tudo do zero.', async () => { busy('Criando cofre…'); await S.create(user, pass, MF.schema.defaults()); enter(); }),
+      choice('plus', 'Começar vazio', 'Cadastrar tudo do zero.', async () => { busy('Criando cofre…'); const d0 = MF.schema.defaults(); d0.meta.neutral = true; await S.create(user, pass, d0); enter(); askWork(); }),
       err));
   }
 
+  /** Primeira pergunta de um cofre novo: com o que a pessoa trabalha (dá para mudar depois). */
+  async function askWork() {
+    if (MF.devices && gated) return; const W = MF.engine.WORK;
+    const v = await UI.form('Vamos deixar o app com a sua cara', [{ key: 'name', label: 'Como quer ser chamado(a)', full: true }, { key: 'w', label: 'Com o que você trabalha por conta própria', type: 'select', full: true, options: [['', 'Só salário, ou prefiro ver depois'], ...Object.entries(W).map(([k, w]) => [k, w.title])], help: 'O app passa a usar as palavras do seu trabalho. Mude quando quiser em Configurações → Meu trabalho.' }], { w: '' }, { submit: 'Começar' });
+    if (v && (v.w || v.name)) mutate('Primeiros ajustes', s => { if (v.name) s.profile.name = U.clean(v.name, 80); if (v.w) s.work = { ...U.clone(W[v.w]), preset: v.w }; });
+  }
   /* ----------------------------- SHELL ------------------------------- */
   let gated = false; // senha conferida, código do Authenticator ainda não: nada do app aparece nem responde
   function enterChecked(byPassword) {
@@ -454,7 +460,7 @@ MF.app = (() => {
   async function quickAdd() {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
-      ['despesa', 'Despesa / gasto', 'expense'], ['medicina', 'Receita médica', 'income'], ['cartao', 'Compra no cartão', 'card'],
+      ['despesa', 'Despesa / gasto', 'expense'], ['medicina', MF.w('Receita médica'), 'income'], ['cartao', 'Compra no cartão', 'card'],
       ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extratos do banco (vários de uma vez)', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
     if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();

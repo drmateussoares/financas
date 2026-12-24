@@ -146,15 +146,59 @@ MF.engine = (() => {
     return { pct: U.isNum(A.medCardFeeAvgPct) ? A.medCardFeeAvgPct : 0, src: U.isNum(A.medCardFeeAvgPct) ? 'premissa' : 'não informada' };
   }
   function entryFeePct(s, e, avg) { if (U.isNum(e.feePct)) return e.feePct; if (e.method) { const t = feeTablePct(s, e.method, e.installments); if (t !== null) return t; } return (avg || medFeeAvgPct(s)).pct; }
-  /** Tipos de recebimento da medicina. "Tecnologia" é o que costuma ser dividido com sócios. */
-  const MED_TYPES = [['consulta', 'Consulta'], ['acompanhamento', 'Acompanhamento'], ['implante', 'Implante hormonal'], ['tecnologia', 'Tecnologia (dividida com sócios)'], ['procedimento', 'Procedimento'], ['pericia', 'Perícia'], ['plantao', 'Plantão'], ['outro', 'Outro']];
-  /** Minha parte padrão nas tecnologias (%), usada ao marcar um recebimento como Tecnologia. */
+  /* ------------------- trabalho: palavras, tipos e divisões de cada pessoa ------------------- */
+  const T = (...L) => L.map(([id, name, split]) => ({ id, name, ...(split ? { split } : {}) }));
+  /** Modelos por profissão: só ponto de partida, tudo é editável. m = "um/uma": gênero do serviço. */
+  const WORK = {
+    medicina: { title: 'Medicina e saúde', area: 'Medicina', one: 'paciente', many: 'pacientes', act: 'consulta', acts: 'consultas', types: T(['consulta', 'Consulta'], ['acompanhamento', 'Acompanhamento'], ['implante', 'Implante hormonal'], ['tecnologia', 'Tecnologia', 'sp-socios'], ['procedimento', 'Procedimento'], ['pericia', 'Perícia'], ['plantao', 'Plantão'], ['outro', 'Outro']) },
+    direito: { title: 'Direito', area: 'Advocacia', one: 'cliente', many: 'clientes', act: 'atendimento', acts: 'atendimentos', types: T(['honorarios', 'Honorários'], ['exito', 'Honorários de êxito'], ['mensalidade', 'Assessoria mensal'], ['audiencia', 'Audiência'], ['outro', 'Outro']) },
+    beleza: { title: 'Beleza e estética', area: 'Beleza', one: 'cliente', many: 'clientes', act: 'atendimento', acts: 'atendimentos', types: T(['servico', 'Serviço'], ['pacote', 'Pacote'], ['produto', 'Venda de produto'], ['outro', 'Outro']) },
+    consultoria: { title: 'Consultoria e tecnologia', area: 'Consultoria', one: 'cliente', many: 'clientes', act: 'projeto', acts: 'projetos', types: T(['projeto', 'Projeto'], ['mensalidade', 'Mensalidade'], ['hora', 'Hora técnica'], ['outro', 'Outro']) },
+    aulas: { title: 'Aulas e cursos', area: 'Aulas', one: 'aluno', many: 'alunos', act: 'aula', acts: 'aulas', types: T(['aula', 'Aula'], ['mensalidade', 'Mensalidade'], ['curso', 'Curso ou material'], ['outro', 'Outro']) },
+    vendas: { title: 'Comércio e vendas', area: 'Vendas', one: 'cliente', many: 'clientes', act: 'venda', acts: 'vendas', types: T(['produto', 'Produto'], ['servico', 'Serviço'], ['comissao', 'Comissão'], ['outro', 'Outro']) },
+    criacao: { title: 'Arte e criação de conteúdo', area: 'Criação', one: 'cliente', many: 'clientes', act: 'trabalho', acts: 'trabalhos', types: T(['publicidade', 'Publicidade'], ['plataforma', 'Plataformas'], ['cache', 'Cachê'], ['venda', 'Venda'], ['outro', 'Outro']) },
+    transporte: { title: 'Transporte e entregas', area: 'Corridas', one: 'aplicativo ou cliente', many: 'aplicativos e clientes', act: 'corrida', acts: 'corridas', types: T(['corrida', 'Corridas'], ['entrega', 'Entregas'], ['gorjeta', 'Gorjetas'], ['outro', 'Outro']) },
+    outro: { title: 'Outro trabalho', area: 'Trabalho próprio', one: 'cliente', many: 'clientes', act: 'serviço', acts: 'serviços', types: T(['servico', 'Serviço'], ['produto', 'Produto'], ['mensalidade', 'Mensalidade'], ['comissao', 'Comissão'], ['outro', 'Outro']) },
+  };
+  /** Trabalho da pessoa. Quem já usava o app antes desta opção continua em Medicina; cofre novo começa neutro. */
+  const workOf = s => s.work && Array.isArray(s.work.types) ? s.work : { ...(s.meta && s.meta.neutral ? WORK.outro : WORK.medicina), preset: s.meta && s.meta.neutral ? 'outro' : 'medicina' };
+  const workTypes = s => workOf(s).types.map(t => [t.id, t.name]);
   const techPct = s => { const v = (s.assumptions || {}).medTechPct; return U.isNum(v) ? U.clamp(v, 0, 100) : 50; };
-  /** Líquido = (bruto − imposto − taxa) × a minha parte. O resto é dos sócios e não é renda minha. */
-  function entryNet(s, e, avg) {
-    const g = e.gross || 0, tax = g * (U.isNum(e.taxPct) ? e.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct)), fee = g * entryFeePct(s, e, avg) / 100;
-    const full = g - tax - fee, net = full * (U.isNum(e.myPct) ? U.clamp(e.myPct, 0, 100) / 100 : 1); return { tax, fee, full, partners: full - net, net };
+  /** Regras de divisão. Sem nenhuma gravada, só o modelo da Medicina tem uma pronta. */
+  const splitsOf = s => Array.isArray(s.splits) ? s.splits : workOf(s).preset === 'medicina' ? [{ id: 'sp-socios', name: 'Dividido com sócios', base: 'liquido', hold: 'comum', parts: [{ who: 'Sócios', mode: 'pct', v: 100 - techPct(s) }] }] : [];
+  /** Guarda no recebimento uma cópia da regra: mudar a regra depois não altera o passado. */
+  function setSplit(st, e, r) {
+    const x = r && typeof r === 'object' ? r : splitsOf(st).find(q => q.id === r); delete e.myPct; delete e.split; if (!x || !x.parts.length) return;
+    e.split = U.clone({ ...(x.id ? { id: x.id } : {}), name: x.name, base: x.base, hold: x.hold, parts: x.parts });
+    if (x.base === 'liquido' && x.parts.every(p => p.mode === 'pct')) e.myPct = U.r2(100 - U.sum(x.parts, p => p.v)); // aparelhos com a versão anterior leem este campo
   }
+  function setType(st, e, id) { const t = workOf(st).types.find(x => x.id === id), was = workOf(st).types.find(x => x.id === e.type); e.type = id; if (t && t.split) setSplit(st, e, t.split); else if (!e.split || (was && was.split && e.split.id === was.split)) setSplit(st, e, null); }
+  /** Parte de cada um num recebimento. Ninguém recebe mais do que sobra depois do imposto e da taxa. */
+  function sharesOf(e, g, tax, fee) {
+    const left = Math.max(0, g - tax - fee), sp = e.split || (U.isNum(e.myPct) && e.myPct < 100 ? { base: 'liquido', hold: 'comum', name: 'Dividido com sócios', parts: [{ who: 'Sócios', mode: 'pct', v: 100 - U.clamp(e.myPct, 0, 100) }] } : null); if (!sp) return [];
+    const pool = sp.base === 'bruto' ? g : sp.base === 'taxa' ? g - fee : g - tax - fee, L = (sp.parts || []).filter(p => U.isNum(p.v)).map(p => ({ who: p.who, v: p.mode === 'fixo' ? p.v : Math.max(0, pool) * p.v / 100 })), t = U.sum(L, p => p.v), k = t > left && t > 0 ? left / t : 1;
+    return L.map(p => ({ who: p.who, v: p.v * k }));
+  }
+  /** Líquido = bruto − imposto − taxa − parte dos outros. O que é dos outros não é renda da pessoa. */
+  function entryNet(s, e, avg, taxK = 1) {
+    const g = e.gross || 0, tax = g * (U.isNum(e.taxPct) ? e.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct)) * taxK, fee = g * entryFeePct(s, e, avg) / 100;
+    const full = g - tax - fee, shares = sharesOf(e, g, tax, fee), partners = U.sum(shares, x => x.v); return { tax, fee, full, shares, partners, net: full - partners };
+  }
+  /** Acertos: quanto é de cada pessoa (recebimentos "a repassar" + acertos avulsos) e o que está guardado em comum. bal > 0 = você deve. */
+  function ledger(s) {
+    const P = new Map(), pots = new Map(), avg = medFeeAvgPct(s), per = w => { const k = U.norm(w).trim(); if (!P.has(k)) P.set(k, { who: w, due: 0, paid: 0, bal: 0 }); return P.get(k); }, names = new Map(splitsOf(s).map(r => [r.id, r.name]));
+    const tk = new Map(), kOf = ym => { if (!tk.has(ym)) { const r = pjTaxMonth(s, ym); let k = 1; if (r && r.complete) { const t = U.sum(medEntriesOf(s, ym), e => entryNet(s, e, avg).tax); k = t > 0 ? r.total / t : 1; } tk.set(ym, k); } return tk.get(ym); };
+    for (const e of s.medEntries) { if (e.status !== 'recebido') continue; const L = entryNet(s, e, avg, kOf(U.ymOf(e.date))).shares; if (!L.length) continue; const hold = e.split ? e.split.hold : 'comum';
+      if (hold === 'repassar') for (const x of L) { const p = per(x.who); p.due += x.v; p.bal += x.v; }
+      else if (hold === 'comum') { const id = (e.split && e.split.id) || 'sp-socios'; if (!pots.has(id)) pots.set(id, { id, name: names.get(id) || (e.split && e.split.name) || 'Dividido com sócios', in: 0, used: 0 }); pots.get(id).in += U.sum(L, x => x.v); } }
+    for (const a of s.settlements || []) { if (a.kind === 'uso') { if (!pots.has(a.rule)) pots.set(a.rule, { id: a.rule, name: a.who, in: 0, used: 0 }); pots.get(a.rule).used += a.amount || 0; continue; }
+      const p = per(a.who), v = a.amount || 0; if (a.kind === 'pago') { p.paid += v; p.bal -= v; } else if (a.kind === 'recebido') p.bal += v; else if (a.kind === 'devo') p.bal += v; else p.bal -= v; }
+    const r = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, U.isNum(v) ? U.r2(v) : v]));
+    return { people: [...P.values()].map(r).sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal)), pots: [...pots.values()].map(p => r({ ...p, bal: p.in - p.used })) };
+  }
+  /** Dívidas e consórcios divididos com alguém contam só pela parte da pessoa (minha parte %, padrão 100). */
+  const mine = (L, keys) => (L || []).map(d => { if (!U.isNum(d.myPct) || d.myPct >= 100) return d; const k = Math.max(0, d.myPct) / 100, c = { ...d }; for (const f of keys) if (U.isNum(c[f])) c[f] = c[f] * k; return c; });
+  const myDebts = s => mine(s.debts, ['payment', 'balance', 'payoffQuote']), myCons = s => mine(s.consortia, ['payment', 'credit']);
   /* ------------------- impostos da PJ pagos por guia (competência) -------------------
    * Mês "completo" = tem a guia municipal (ISS) e a federal (PIS/COFINS/IRPJ/CSLL), ou um DAS do Simples,
    * ou foi marcado por você. Só então o valor real substitui a porcentagem da premissa naquele mês. */
@@ -183,7 +227,7 @@ MF.engine = (() => {
       const gross = U.sum(ents, e => e.gross); const parts = ents.map(e => entryNet(s, e, avg)); const fee = U.sum(parts, x => x.fee);
       const real = pjTaxMonth(s, ym); const t = real && real.complete ? real.total : U.sum(parts, x => x.tax);
       // com guias reais, o imposto da parte dos sócios acompanha o valor pago de verdade
-      const tp = U.sum(parts, x => x.tax), k = tp > 0 ? t / tp : 1, partners = U.sum(parts.map((x, i) => (ents[i].gross - x.fee - x.tax * k) * (1 - (U.isNum(ents[i].myPct) ? U.clamp(ents[i].myPct, 0, 100) / 100 : 1))));
+      const tp = U.sum(parts, x => x.tax), k = tp > 0 ? t / tp : 1, partners = U.sum(ents, e => entryNet(s, e, avg, k).partners);
       return { gross, tax: t, fee, partners, net: gross - t - fee - partners, source: 'lançado', taxSource: real && real.complete ? 'guias' : 'premissa', received: U.sum(ents.filter(e => e.status === 'recebido'), e => e.gross) };
     }
     const sc = scenario || A.medScenario || 'real';
@@ -227,14 +271,14 @@ MF.engine = (() => {
     let own = 0, third = 0; const items = [];
     // No mês corrente, a parcela já paga (vencimento antes do "próximo vencimento") ainda conta para o mês fechar certo.
     const paidThisMonth = (start, ym) => ym === U.ymNow() && start === U.addM(ym, 1);
-    for (const d of s.debts) { if (d.payroll || !(debtActive(d, ym) || (d.active !== false && paidThisMonth(debtStartYM(d), ym) && !d.newDebt))) continue; if (d.thirdParty) third += d.payment; else own += d.payment; items.push({ d, amount: d.payment }); }
+    for (const d of myDebts(s)) { if (d.payroll || !(debtActive(d, ym) || (d.active !== false && paidThisMonth(debtStartYM(d), ym) && !d.newDebt))) continue; if (d.thirdParty) third += d.payment; else own += d.payment; items.push({ d, amount: d.payment }); }
     return { own, third, total: own + third, items };
   }
   const consStartYM = c => c.nextDue ? U.ymOf(c.nextDue) : null;
   const consEndYM = c => c.endYM || (consStartYM(c) && U.isNum(c.remaining) ? U.addM(consStartYM(c), c.remaining - 1) : null);
   function consortiaFor(s, ym, startYM) {
     let total = 0; const items = [];
-    for (const c of s.consortia) {
+    for (const c of myCons(s)) {
       const a = consStartYM(c), b = consEndYM(c); if (c.active === false || !a || ym > b) continue;
       if (ym < a && !(ym === U.ymNow() && a === U.addM(ym, 1))) continue;
       const v = c.payment * Math.pow(1 + pctv(s.assumptions.consorcioAdjPct), yearSteps(startYM || U.ymNow(), ym, null));
@@ -290,10 +334,10 @@ MF.engine = (() => {
     const m = monthCalc(s, ym), I = bankIns(s, ym), ofK = k => I.filter(t => inKind(s, ym, t) === k), real = m.med.source === 'lançado', in_ = [], out = [];
     const nMed = medEntriesOf(s, ym).length;
     if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
-    if (m.med.net) in_.push({ n: 'Medicina', v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} dos sócios` : ''}` : 'estimativa: ainda não há consulta lançada neste mês' });
+    if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', 'a renda já conta em Medicina, consulta por consulta'], ['medicina', 'Pagamentos de pacientes', 'já somados acima, em Medicina'], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
   }
@@ -313,7 +357,7 @@ MF.engine = (() => {
     const outs = s.transactions.filter(t => !t.planned && t.dir === 'saida' && t.method !== 'cartao');
     for (const t of bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')) {
       if (BACK.test(U.norm(t.desc || ''))) { f[t.id] = 'parece Pix recusado ou devolução: não é receita'; continue; }
-      if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = 'mesmo valor de um recebimento em Medicina: pode estar em dobro'; continue; }
+      if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = MF.w('mesmo valor de um recebimento em Medicina: pode estar em dobro'); continue; }
       const o = outs.find(x => eq(x.amount, t.amount) && near(x.date, t.date, 3)); if (o) { const a = s.accounts.find(x => x.id === o.accountId); f[t.id] = `o mesmo valor saiu ${a ? 'de "' + a.name + '"' : 'de uma conta'} em ${U.fmtDate(o.date)}: transferência ou devolução?`; }
     }
     const E = medEntriesOf(s, ym); E.forEach((e, i) => { if (e.flagOk) return; const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
@@ -361,7 +405,7 @@ MF.engine = (() => {
     const crypto = U.sum(cryptoVals.filter(U.isNum)); const cryptoUnknown = cryptoVals.some(v => v === null);
     const funpresp = U.isNum(s.funpresp.balance) ? s.funpresp.balance : 0;
     const physical = U.sum(s.assets, a => a.value);
-    const debtRows = s.debts.filter(d => !d.thirdParty && d.active !== false).map(d => {
+    const debtRows = myDebts(s).filter(d => !d.thirdParty && d.active !== false).map(d => {
       const pv = debtPV(d), nominal = debtNominal(d);
       const informed = U.isNum(d.balance) ? d.balance : null;
       const used = pv !== null ? pv : (informed !== null ? informed : nominal);
@@ -391,25 +435,25 @@ MF.engine = (() => {
       for (const x of expensesFor(s, ym, startYM).items) add(x.e.dueDay ? U.dateOf(ym, x.e.dueDay) : last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !x.e.dueDay, scope: x.e.scope });
       const partner = expensesFor(s, ym, startYM).partner;
       if (partner > 0) add(U.dateOf(ym, s.assumptions.partnerSettlementDay || 22), `partner:${ym}`, `Acerto ${s.profile.partnerName || 'parceiro(a)'} — parte fixa`, partner, 'reembolso');
-      for (const d of s.debts) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
+      for (const d of myDebts(s)) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
       for (const c of pfCards(s)) {
         const m = cardMonth(s, c, ym); if (!m.amount) continue;
         const due = m.invoice && m.invoice.dueDate ? m.invoice.dueDate : (c.dueDay ? U.dateOf(ym, c.dueDay) : last);
         add(due, `card:${c.id}:${ym}`, `Fatura ${c.name}`, -m.amount, 'cartao', { nodate: !(m.invoice && m.invoice.dueDate) && !c.dueDay });
       }
-      const sal = salaryFor(s, ym); if (sal.net) add(U.dateOf(ym, sal.payDay), `sal:${ym}`, 'Salário líquido (Justiça Federal)', sal.net, 'renda');
+      const sal = salaryFor(s, ym); if (sal.net) add(U.dateOf(ym, sal.payDay), `sal:${ym}`, 'Salário líquido', sal.net, 'renda');
       for (const e of s.extraIncomes) {
         if (e.repeat === 'mensal') { if (recurringOn(e, ym)) add(U.dateOf(ym, Number(e.date.slice(8, 10)) || 10), `extra:${e.id}:${ym}`, e.desc + ' (recorrente, estimado)', e.value, 'renda', { estimate: true }); continue; }
         if (U.ymOf(e.date) === ym && e.status !== 'cancelado' && e.status !== 'recebido') add(e.date, `extra:${e.id}`, e.desc + (e.status === 'previsto' ? ' (previsto)' : ''), e.value, 'renda');
       }
       const ents = medEntriesOf(s, ym);
-      if (ents.length) { const avg = medFeeAvgPct(s); for (const e of ents) if (e.status !== 'recebido') add(e.date, `med:${e.id}`, `Medicina: ${e.source || e.type || 'receita'} (prevista)`, entryNet(s, e, avg).net, 'renda'); }
+      if (ents.length) { const avg = medFeeAvgPct(s); for (const e of ents) if (e.status !== 'recebido') add(e.date, `med:${e.id}`, MF.w`Medicina: ${e.source || e.type || 'receita'} (prevista)`, entryNet(s, e, avg).net, 'renda'); }
       else {
         const m = medFor(s, ym, null, startYM);
         if (m.net > 0) {
-          if (s.assumptions.medDistribution === 'fim') add(last, `medbase:${ym}`, 'Medicina (estimativa do mês)', m.net, 'renda', { estimate: true });
-          else { const bd = bizDays(ym); for (let d = 1; d <= U.daysInMonth(ym); d++) { const dt = U.dateOf(ym, d); if (isBiz(dt)) add(dt, `medbase:${ym}:${d}`, 'Medicina (média diária estimada)', m.net / bd, 'renda', { estimate: true, spread: true }); } }
+          if (s.assumptions.medDistribution === 'fim') add(last, `medbase:${ym}`, MF.w('Medicina (estimativa do mês)'), m.net, 'renda', { estimate: true });
+          else { const bd = bizDays(ym); for (let d = 1; d <= U.daysInMonth(ym); d++) { const dt = U.dateOf(ym, d); if (isBiz(dt)) add(dt, `medbase:${ym}:${d}`, MF.w('Medicina (média diária estimada)'), m.net / bd, 'renda', { estimate: true, spread: true }); } }
         }
       }
       const A = s.assumptions;
@@ -465,7 +509,7 @@ MF.engine = (() => {
     const ri = monthlyRate(A.investReturnPct), rc = monthlyRate(A.cashReturnPct), rf = monthlyRate(A.funprespReturnPct), rinf = monthlyRate(A.inflationPct), rdep = monthlyRate(U.isNum(A.vehicleDepreciationPct) ? -A.vehicleDepreciationPct : 0);
     const reserve = U.isNum(A.emergencyTarget) ? A.emergencyTarget : 0;
     const noSim = d => { if (!d.simEndYM) return d; const c = { ...d }; delete c.simEndYM; return c; };
-    const ds = s.debts.filter(d => !d.thirdParty && d.active !== false).map(d => ({ d, full: noSim(d), i: debtRate(d), bal: debtPV(noSim(d), startYM) }));
+    const ds = myDebts(s).filter(d => !d.thirdParty && d.active !== false).map(d => ({ d, full: noSim(d), i: debtRate(d), bal: debtPV(noSim(d), startYM) }));
     let physical = U.sum(s.assets.filter(a => a.kind !== 'veiculo'), a => a.value), vehicles = U.sum(s.assets.filter(a => a.kind === 'veiculo'), a => a.value);
     const fpBase = (s.funpresp.ownContribution || 0) + (s.funpresp.sponsorContribution || 0);
     const months = []; let firstSurplus = null, totalWithdraw = 0, firstShortfall = null, t = 0;
@@ -512,8 +556,8 @@ MF.engine = (() => {
   /* ---------------------------- MARCOS ------------------------------- */
   function milestones(s) {
     const L = [];
-    for (const d of s.debts) { const e = debtEndYM(d); if (e && d.active !== false) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${d.name}`, amount: d.payment, kind: d.payroll ? 'folha' : 'divida', estimated: !!d.endEstimated }); }
-    for (const c of s.consortia) { const e = consEndYM(c); if (e) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${c.name}`, amount: c.payment, kind: 'consorcio', estimated: true }); }
+    for (const d of myDebts(s)) { const e = debtEndYM(d); if (e && d.active !== false) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${d.name}`, amount: d.payment, kind: d.payroll ? 'folha' : 'divida', estimated: !!d.endEstimated }); }
+    for (const c of myCons(s)) { const e = consEndYM(c); if (e) L.push({ ym: e, freeFrom: U.addM(e, 1), label: `Fim: ${c.name}`, amount: c.payment, kind: 'consorcio', estimated: true }); }
     for (const it of s.cardItems) if (!it.recurring && (it.total || 1) > 1 && !isPJ(s.cards.find(c => c.id === it.cardId))) { const card = s.cards.find(c => c.id === it.cardId); L.push({ ym: itemLastYM(it), freeFrom: U.addM(itemLastYM(it), 1), label: `Fim parcelamento: ${it.desc} (${card ? card.name : 'cartão'})`, amount: it.amount, kind: 'cartao' }); }
     return L.filter(x => x.ym >= U.ymNow()).sort((a, b) => a.ym < b.ym ? -1 : 1);
   }
@@ -569,12 +613,12 @@ MF.engine = (() => {
   function insights(s) {
     const out = []; const ym = U.ymNow(); const m = monthCalc(s, ym); const B = balances(s); const nx = monthCalc(s, U.addM(ym, 1));
     const push = (level, text, why) => out.push({ level, text, why });
-    if (nx.cards.total && nx.inflow) push(nx.cards.total / nx.inflow > 0.15 ? 'warn' : 'info', `Os cartões já têm ${U.brl(nx.cards.total)} comprometidos em ${U.ymLabel(nx.ym)} — ${U.pct(nx.cards.total / nx.inflow)} das entradas líquidas previstas.`, 'Faturas registradas ou soma das parcelas de cada cartão ÷ (salário líquido + medicina após impostos + extras).');
+    if (nx.cards.total && nx.inflow) push(nx.cards.total / nx.inflow > 0.15 ? 'warn' : 'info', `Os cartões já têm ${U.brl(nx.cards.total)} comprometidos em ${U.ymLabel(nx.ym)} — ${U.pct(nx.cards.total / nx.inflow)} das entradas líquidas previstas.`, MF.w('Faturas registradas ou soma das parcelas de cada cartão ÷ (salário líquido + medicina após impostos + extras).'));
     const ess = m.exp.net + m.debts.total + m.cons.total;
     if (ess) push(B.cash / ess >= 3 ? 'good' : 'warn', `O saldo em contas cobre ${(B.cash / ess).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} meses de despesas essenciais.`, `Saldo em contas ${U.brl(B.cash)} ÷ despesas essenciais ${U.brl(ess)}/mês.`);
     if (U.isNum(s.assumptions.emergencyTarget)) { const gap = s.assumptions.emergencyTarget - B.cash; push(gap > 0 ? 'warn' : 'good', gap > 0 ? `Faltam ${U.brl(gap)} para a meta de reserva de ${U.brl(s.assumptions.emergencyTarget)}.` : `Meta de reserva de ${U.brl(s.assumptions.emergencyTarget)} atingida.`, 'Meta definida em Premissas ÷ saldo em contas.'); }
-    if (m.result < 0) push('bad', `Neste mês as saídas previstas superam as entradas em ${U.brl(-m.result)}. Faturamento médico de equilíbrio: ${U.brl(m.medNeededGross)} (antes dos impostos).`, '(saídas − salário líquido − extras) ÷ (1 − alíquota da medicina).');
-    for (const d of s.debts) {
+    if (m.result < 0) push('bad', MF.w`Neste mês as saídas previstas superam as entradas em ${U.brl(-m.result)}. Faturamento médico de equilíbrio: ${U.brl(m.medNeededGross)} (antes dos impostos).`, MF.w('(saídas − salário líquido − extras) ÷ (1 − alíquota da medicina).'));
+    for (const d of myDebts(s)) {
       const pv = debtPV(d), nom = debtNominal(d);
       if (pv !== null && nom !== null && !d.thirdParty && nom - pv > 1000) push('info', `Quitar hoje "${d.name}" (≈ ${U.brl(pv)}) evitaria cerca de ${U.brl(nom - pv)} em juros futuros — confirme o valor exato com o banco.`, `Soma das ${debtRemainingFrom(d, ym)} parcelas restantes (${U.brl(nom)}) − valor presente à taxa de ${U.num(d.rateMonthlyPct)}% a.m.`);
     }
@@ -584,7 +628,7 @@ MF.engine = (() => {
     const spent = spentByCategory(s, ym);
     for (const [cat, b] of Object.entries(s.budgets)) if (U.isNum(b) && b > 0 && (spent[cat] || 0) > b) { const c = s.categories.find(x => x.id === cat); push('bad', `Orçamento estourado em ${c ? c.name : cat}: ${U.brl(spent[cat])} de ${U.brl(b)}.`, 'Lançamentos do mês na categoria ÷ orçamento.'); }
     const mm = medMonthly(s); const keys = Object.keys(mm).sort();
-    if (keys.length >= 4) { const lastK = keys[keys.length - 1]; const prev = keys.slice(-7, -1); const avg = U.sum(prev, k => mm[k]) / prev.length; if (mm[lastK] < avg * 0.85) push('warn', `A renda médica de ${U.ymLabel(lastK)} (${U.brl(mm[lastK])}) ficou ${U.pct(1 - mm[lastK] / avg)} abaixo da média dos meses anteriores (${U.brl(avg)}).`, 'Lançamentos de medicina por mês vs. média móvel.'); }
+    if (keys.length >= 4) { const lastK = keys[keys.length - 1]; const prev = keys.slice(-7, -1); const avg = U.sum(prev, k => mm[k]) / prev.length; if (mm[lastK] < avg * 0.85) push('warn', MF.w`A renda médica de ${U.ymLabel(lastK)} (${U.brl(mm[lastK])}) ficou ${U.pct(1 - mm[lastK] / avg)} abaixo da média dos meses anteriores (${U.brl(avg)}).`, MF.w('Lançamentos de medicina por mês vs. média móvel.')); }
     const inv = U.sum(s.investments, invValue) + B.crypto;
     const byClass = {}; for (const i of s.investments) byClass[i.cls] = (byClass[i.cls] || 0) + invValue(i);
     for (const [k, v] of Object.entries(byClass)) if (inv && v / inv > 0.5) push('warn', `Concentração: ${CLASSES[k] || k} representa ${U.pct(v / inv)} dos investimentos.`, 'Valor da classe ÷ total investido (inclui cripto).');
@@ -629,7 +673,7 @@ MF.engine = (() => {
     const L = []; const add = (area, text, nav, to) => L.push({ area, text, nav, ...(to ? { to } : {}) }); // to: linha, coluna e aba para abrir no lugar certo
     const at = (x, cell, ui) => ({ ids: [x.id], cell, ...(ui ? { ui } : {}) });
     for (const b of badDates(s)) add('Datas', `${b.where}: data com ano inválido (${b.value}) — corrija`, b.nav, at(b, b.key, { transactions: { despTab: 'lanc', txMonth: b.value.slice(0, 7) }, expenses: { despTab: 'fixas' }, extraIncomes: { rendasTab: 'extras' }, medEntries: { rendasTab: 'medicina' }, payslips: { rendasTab: 'holerite' } }[b.col]));
-    for (const d of s.debts) {
+    for (const d of myDebts(s)) {
       // Com taxa + parcelas restantes o app calcula saldo, juros e antecipações sozinho: extrato mensal não é exigido.
       const hasRate = U.isNum(d.rateMonthlyPct) || U.isNum(d.rateAnnualPct) || U.isNum(d.cetMonthlyPct) || U.isNum(d.cetAnnualPct);
       if (!hasRate) add('Dívidas', `${d.name}: taxa de juros não informada (um extrato ou o contrato resolve)`, 'dividas', at(d, 'rateMonthlyPct'));
@@ -650,10 +694,35 @@ MF.engine = (() => {
     if (!U.isNum(A.investReturnPct)) add('Premissas', 'Rentabilidade anual dos investimentos não definida (projeção usa 0%)', 'projecoes', { anchor: 'premissas' });
     if (!U.isNum(A.funprespReturnPct) && s.funpresp.startYM) add('Premissas', 'Rentabilidade da Funpresp não definida (projeção usa 0%)', 'projecoes', { anchor: 'premissas' });
     const lastMed = Object.keys(medMonthly(s, 'gross', ['recebido', 'previsto'])).sort().pop();
-    if (!lastMed || lastMed < U.addM(U.ymNow(), -1)) add('Medicina', 'Receitas médicas efetivamente recebidas dos últimos meses ainda não lançadas', 'rendas', { ui: { rendasTab: 'medicina' } });
+    if (!lastMed || lastMed < U.addM(U.ymNow(), -1)) add(MF.w('Medicina'), MF.w('Receitas médicas efetivamente recebidas dos últimos meses ainda não lançadas'), 'rendas', { ui: { rendasTab: 'medicina' } });
     for (const n of s.notes || []) if (n.open) add(n.area || 'Geral', n.text, n.nav);
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, incomeFlags, netTwins, MED_TYPES, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+})();
+
+/* ------------------------------------------------------------------
+ * PALAVRAS — os textos do app nascem com "Medicina / paciente / consulta" e saem com as palavras da pessoa.
+ * MF.w('texto') ou MF.w`texto ${dado}`: só o texto fixo muda; o que vem dentro de ${} (dados da pessoa) nunca é tocado.
+ * ------------------------------------------------------------------ */
+MF.w = (() => {
+  const BASE = { area: 'Medicina', one: 'paciente', many: 'pacientes', act: 'consulta', acts: 'consultas' }, cache = new Map(); let sig = '';
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1), low = t => t.charAt(0).toLowerCase() + t.slice(1);
+  // artigos antes de "consulta(s)" quando o serviço é masculino (atendimento, projeto…)
+  const MASC = { a: 'o', as: 'os', da: 'do', das: 'dos', na: 'no', nas: 'nos', uma: 'um', nenhuma: 'nenhum', alguma: 'algum', numa: 'num', ultima: 'último', cada: 'cada' };
+  const masc = w => !/(a|ão|gem|ade|as|ões|ns|ades)$/i.test(w) || /(ema|oma)$/i.test(w);
+  function conv(t, W) {
+    const pre = (m, art, n) => { const word = n ? W.acts : W.act; if (!art) return word; const k = art.toLowerCase(), g = masc(W.act) ? (MASC[k] || k) : k; return (art[0] === art[0].toUpperCase() && art[0] !== art[0].toLowerCase() ? cap(g) : g) + ' ' + word; };
+    return t.replace(/Receitas médicas efetivamente recebidas (.*) lançadas/g, 'Valores efetivamente recebidos $1 lançados').replace(/Receita médica/g, 'Recebimento').replace(/receita médica/g, 'recebimento').replace(/Faturamento médico/g, 'Faturamento').replace(/faturamento médico/g, 'faturamento')
+      .replace(/\b([Dd])a medicina\b/g, '$1o trabalho').replace(/\b([Nn])a medicina\b/g, '$1o trabalho').replace(/\b([Àà]|ao?) medicina\b/g, 'o trabalho').replace(/\bmedicina\b/g, low(W.area)).replace(/\bMedicina\b/g, W.area)
+      .replace(/(?:\b([Aa]s?|[Dd]as?|[Nn]as?|[Uu]ma|[Nn]enhuma|[Aa]lguma|[Nn]uma|[Cc]ada) )?\bconsulta(s)?\b( lançada| paga| por consulta)?/g, (m, art, n, adj) => { const b = pre(m, art, n); return adj === ' por consulta' ? `${W.act} por ${W.act}` : b + (adj ? (masc(W.act) ? adj.replace(/a$/, 'o') : adj) : ''); })
+      .replace(/\bConsulta(s)?( paga)?/g, (m, n, adj) => cap(n ? W.acts : W.act) + (adj ? (masc(W.act) ? ' pago' : adj) : '')).replace(/\bpacientes\b/g, W.many).replace(/\bpaciente\b/g, W.one).replace(/\bPacientes\b/g, cap(W.many)).replace(/\bPaciente\b/g, cap(W.one))
+      .replace(/\bmédic([oa]s?)\b/g, 'profissional');
+  }
+  return (t, ...v) => {
+    const st = MF.session && MF.session.state, W = st ? MF.engine.workOf(st) : BASE, same = Object.keys(BASE).every(k => W[k] === BASE[k]);
+    const one = x => { if (same || !x) return x; const g = Object.keys(BASE).map(k => W[k]).join('|'); if (g !== sig) { cache.clear(); sig = g; } if (!cache.has(x)) cache.set(x, conv(x, W)); return cache.get(x); };
+    return typeof t === 'string' ? one(t) : t.reduce((o, q, i) => o + (i ? String(v[i - 1]) : '') + one(q), '');
+  };
 })();

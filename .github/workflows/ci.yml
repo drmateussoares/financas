@@ -66,3 +66,4 @@ jobs:
           node tests/e2e-entrou.test.js
           node tests/e2e-detalhe.test.js
           node tests/e2e-socios.test.js
+          node tests/e2e-trabalho.test.js

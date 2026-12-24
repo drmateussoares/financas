@@ -38,6 +38,13 @@ MF.help = (() => {
       'Medicina: lance cada recebimento pelo valor BRUTO (o que o paciente pagou) e a forma de pagamento. O app desconta o imposto e a taxa da maquininha.',
       'Imposto: enquanto não houver guia, o app usa a porcentagem das Premissas (ex.: 8%). Ao importar as guias do mês (DAS, ou ISS + federais), o valor real das guias substitui a porcentagem daquele mês, sem descontar duas vezes.',
       'Receitas extras (ex.: parcerias) entram em "Receita extra" e podem se repetir todo mês.'] },
+    { id: 'trabalho', title: 'Deixar o app com a sua cara: trabalho, divisões e acertos', page: 'config', steps: [
+      'Configurações → "Meu trabalho": escolha um modelo (saúde, direito, beleza, consultoria, aulas, vendas, criação, transporte…) e mude os nomes como quiser. O app passa a usar as suas palavras.',
+      'Em "Tipos de recebimento", crie os seus: mensalidade, pacote, comissão, palestra, o que fizer sentido.',
+      'Só uma parte é sua? Em "Divisões com outras pessoas", crie uma regra: porcentagem ou valor fixo, antes ou depois do imposto, com quantas pessoas quiser. Ligue a regra a um tipo e ela passa a valer sozinha.',
+      'Um caso isolado? Em Rendas → Entradas, na coluna "Divisão", escolha "Dividir só este…".',
+      'Rendas → Acertos mostra quanto você deve repassar a cada um e quanto está guardado para um gasto em comum. Quando pagar, toque em "Repassei".',
+      'Dívida ou consórcio dividido: em Dívidas, preencha "Minha parte %". Só a sua parte entra nas saídas e no patrimônio.'] },
     { id: 'despesas', title: 'Despesas fixas e gastos do dia a dia', page: 'despesas', steps: [
       'Despesas → "Fixas": contas que se repetem (aluguel, energia, contador). Marque "Varia" nas que mudam de valor e informe o valor real de cada mês.',
       'Despesas → "Lançamentos": gastos avulsos de Pix, débito ou dinheiro.',
@@ -152,8 +159,8 @@ MF.help = (() => {
   /* ---------------- tela ---------------- */
   function topicCard(t, open) {
     const d = h('details', { class: 'help-topic', id: 'ajuda-' + t.id, ...(open ? { open: true } : {}) },
-      h('summary', null, h('span', null, t.title)),
-      h('ol', { class: 'steps' }, t.steps.map(x => h('li', null, x))),
+      h('summary', null, h('span', null, MF.w(t.title))),
+      h('ol', { class: 'steps' }, t.steps.map(x => h('li', null, MF.w(x)))),
       t.page && nav(t.page) ? h('div', { class: 'btns' }, btn(`Abrir: ${nav(t.page)[1]}`, () => MF.app.go(t.page), 'sm ghost')) : null);
     return d;
   }
@@ -161,10 +168,10 @@ MF.help = (() => {
     const from = ui.helpFrom || null; const focus = ui.helpTopic || (from && (topicFor(from) || {}).id) || null; ui.helpTopic = null;
     let q = ''; const list = h('div', { class: 'help-list' });
     const draw = () => {
-      const n = U.norm(q.trim()); const rows = n ? TOPICS.filter(t => U.norm(t.title + ' ' + t.steps.join(' ')).includes(n)) : TOPICS;
+      const n = U.norm(q.trim()); const rows = n ? TOPICS.filter(t => U.norm(MF.w(t.title + ' ' + t.steps.join(' '))).includes(n)) : TOPICS;
       list.replaceChildren(...(rows.length ? rows.map(t => topicCard(t, !!n || t.id === focus)) : [h('p', { class: 'muted' }, 'Nada encontrado. Tente outra palavra ou escreva para nós no fim da página.')]));
     };
-    const search = h('input', { type: 'search', class: 'inp', placeholder: 'Buscar na ajuda (ex.: banco, senha, imposto, Lucas, fatura)', 'aria-label': 'Buscar na ajuda' });
+    const search = h('input', { type: 'search', class: 'inp', placeholder: 'Buscar na ajuda (ex.: banco, senha, imposto, divisão, fatura)', 'aria-label': 'Buscar na ajuda' });
     search.addEventListener('input', () => { q = search.value; draw(); });
     draw();
     root.appendChild(card('Como usar a Lobeira', h('div', { class: 'rev-body' }, h('p', null, 'Guia rápido de cada parte do app, em passos simples. Toque num assunto para abrir.'), h('label', { class: 'search help-search' }, icon('search', 16), search), list), { icon: 'help' }));
