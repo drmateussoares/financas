@@ -7,7 +7,7 @@
   --brand:#0e1a2b;--brand2:#1b2a40;--brand-soft:#edf0f4;--on-brand:#ffffff;--accent:#b08d57;--accent-text:#7a5c2e;
   --side-bg:#0e1a2b;--side-text:#eef1f5;--side-muted:#9aa6b8;--side-active:#18263a;--side-line:#0e1a2b;
   --green:#2f6b4f;--green-s:#e6f0ea;--red:#a3412e;--red-s:#f8e9e5;--blue:#1f4e79;--blue-s:#e8eef5;--amber:#7d5312;--amber-s:#f7eeda;
-  --flow-in:#0e1a2b;--flow-out:#b08d57;
+  --flow-in:#2f6b4f;--flow-out:#a3412e;
   --shadow:none;--lift:0 18px 50px rgba(14,26,43,.18);--r:12px;--r2:8px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --display:"Spectral",ui-serif,"New York",Georgia,serif;
@@ -20,7 +20,7 @@
   --brand:#a9c7d3;--brand2:#c3dae3;--brand-soft:#232d36;--on-brand:#10161b;--accent:#a9c7d3;--accent-text:#a9c7d3;
   --side-bg:#0e1216;--side-text:#eceae4;--side-muted:#8d959f;--side-active:#1b2128;--side-line:#0e1216;
   --green:#8fc4a6;--green-s:#1c2923;--red:#e39c8a;--red-s:#30211e;--blue:#a9c7d3;--blue-s:#1e2931;--amber:#d6b87d;--amber-s:#2b261d;
-  --flow-in:#a9c7d3;--flow-out:#c9a77e;
+  --flow-in:#8fc4a6;--flow-out:#e39c8a;
   --lift:0 24px 60px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
@@ -543,7 +543,8 @@ a.btn{text-decoration:none}
 .kpi::before{display:none}
 .kpi-l{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
 .kpi-v{font-weight:300;font-size:27px;letter-spacing:-.015em;margin-top:2px;font-feature-settings:"tnum"}
-.kpi.green .kpi-v,.kpi.red .kpi-v,.kpi.blue .kpi-v{color:var(--text)}
+/* positivo e negativo sempre em cor; o que é só informação fica neutro */
+.kpi.green .kpi-v{color:var(--green)}.kpi.red .kpi-v{color:var(--red)}.kpi.blue .kpi-v{color:var(--text)}
 .kpi .kpi-v .money.neg{color:var(--red)}
 button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .5px var(--line)}
 /* Painel: o extrato do mês */

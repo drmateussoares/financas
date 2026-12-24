@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0lXvl1ueuU55KMsf9Uwvo8wtwGb/2u+uazOj3fi0oh0='; style-src 'sha256-weRlJH7YKt5I3SPlfE5n0tdEQEdYiafGGhJGGi0teXM='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MyJP+n1T7DiMcg6bnxJSE4ASRojv6lseBu1TAscvfmk='; style-src 'sha256-s3dbRzPT7kV/SPARyopUeTCTfcKbALZ/33RbaEImpp8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -29,7 +29,7 @@
   --brand:#0e1a2b;--brand2:#1b2a40;--brand-soft:#edf0f4;--on-brand:#ffffff;--accent:#b08d57;--accent-text:#7a5c2e;
   --side-bg:#0e1a2b;--side-text:#eef1f5;--side-muted:#9aa6b8;--side-active:#18263a;--side-line:#0e1a2b;
   --green:#2f6b4f;--green-s:#e6f0ea;--red:#a3412e;--red-s:#f8e9e5;--blue:#1f4e79;--blue-s:#e8eef5;--amber:#7d5312;--amber-s:#f7eeda;
-  --flow-in:#0e1a2b;--flow-out:#b08d57;
+  --flow-in:#2f6b4f;--flow-out:#a3412e;
   --shadow:none;--lift:0 18px 50px rgba(14,26,43,.18);--r:12px;--r2:8px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --display:"Spectral",ui-serif,"New York",Georgia,serif;
@@ -42,7 +42,7 @@
   --brand:#a9c7d3;--brand2:#c3dae3;--brand-soft:#232d36;--on-brand:#10161b;--accent:#a9c7d3;--accent-text:#a9c7d3;
   --side-bg:#0e1216;--side-text:#eceae4;--side-muted:#8d959f;--side-active:#1b2128;--side-line:#0e1216;
   --green:#8fc4a6;--green-s:#1c2923;--red:#e39c8a;--red-s:#30211e;--blue:#a9c7d3;--blue-s:#1e2931;--amber:#d6b87d;--amber-s:#2b261d;
-  --flow-in:#a9c7d3;--flow-out:#c9a77e;
+  --flow-in:#8fc4a6;--flow-out:#e39c8a;
   --lift:0 24px 60px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
@@ -565,7 +565,8 @@ a.btn{text-decoration:none}
 .kpi::before{display:none}
 .kpi-l{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
 .kpi-v{font-weight:300;font-size:27px;letter-spacing:-.015em;margin-top:2px;font-feature-settings:"tnum"}
-.kpi.green .kpi-v,.kpi.red .kpi-v,.kpi.blue .kpi-v{color:var(--text)}
+/* positivo e negativo sempre em cor; o que é só informação fica neutro */
+.kpi.green .kpi-v{color:var(--green)}.kpi.red .kpi-v{color:var(--red)}.kpi.blue .kpi-v{color:var(--text)}
 .kpi .kpi-v .money.neg{color:var(--red)}
 button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .5px var(--line)}
 /* Painel: o extrato do mês */
@@ -611,7 +612,7 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '22764a3af92e';
+MF.BUILD = '0dd30e160d61';
 MF.APP_VERSION = '1.32.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -3053,12 +3054,12 @@ MF.app = (() => {
     // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
     const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));
     root.appendChild(h('div', { class: 'kpis stmt' },
-      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: 'hero', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
-      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half', extra: flow('Entradas', m.inflow, 'in', [['Salário', m.sal.net], ['Medicina', m.med.net], ['Extras', m.extras], ['Outras receitas', m.bankIn]]), sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
-      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
-      kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
+      kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'hero green' : 'hero red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half green', extra: flow('Entradas', m.inflow, 'in', [['Salário', m.sal.net], ['Medicina', m.med.net], ['Extras', m.extras], ['Outras receitas', m.bankIn]]), sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
+      kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half red', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
+      kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'green' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
       kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${s.accounts.some(E.isPJ) && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` }),
-      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
+      kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: 'saldo livre ÷ entradas' }),
       kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
