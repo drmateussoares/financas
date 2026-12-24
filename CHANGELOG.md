@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.33.0 — aguardando aprovação
+## v1.33.0 — 24/12/2026
 - **O app se molda a qualquer trabalho** (Configurações → Meu trabalho): modelos por profissão, nome da área, como chamar quem paga e tipos de recebimento próprios. As telas, avisos e a Ajuda usam essas palavras; os dados da pessoa nunca são alterados. Cofre novo pergunta a área no início.
 - **Divisões com outras pessoas:** regras com porcentagem ou valor fixo, sobre o valor cheio, depois da taxa ou depois do imposto, com até 8 pessoas ou empresas, exemplo ao vivo e ligação com um tipo de recebimento. Também dá para dividir um recebimento só.
 - **Rendas → Acertos:** quanto repassar a cada um, o que está guardado para um gasto em comum e acertos avulsos.
