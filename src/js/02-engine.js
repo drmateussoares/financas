@@ -264,9 +264,11 @@ MF.engine = (() => {
 
   /* ------------------------- MÊS CONSOLIDADO ------------------------- */
   /** Entradas do extrato pessoal no mês (até o mês atual: o futuro é previsão, não extrato). */
-  const bankIns = (s, ym) => { if (ym > U.ymNow()) return []; const pj = pjAccountIds(s); return s.transactions.filter(t => !t.planned && t.dir === 'entrada' && U.ymOf(t.date) === ym && t.method !== 'cartao' && !pj.has(t.accountId)); };
+  const bankIns = (s, ym) => { if (ym > U.ymNow()) return []; const pj = offAccountIds(s); return s.transactions.filter(t => !t.planned && t.dir === 'entrada' && U.ymOf(t.date) === ym && t.method !== 'cartao' && !pj.has(t.accountId)); };
+  /** Soma só a sua parte (conta conjunta conta pela porcentagem). */
+  const sumMine = (s, list) => { const sh = accShare(s); return U.sum(list, t => t.amount * sh(t.accountId)); };
   /** "Outra receita" vinda do banco: soma nas entradas do mês. O que já está em Rendas ou Medicina tem outra classificação e não entra aqui. */
-  const bankIncome = (s, ym) => U.r2(U.sum(bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita'), t => t.amount));
+  const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')));
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
   function inKind(s, ym, t) {
     if (t.kind !== 'receita') return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
@@ -281,13 +283,26 @@ MF.engine = (() => {
     if (m.med.net) in_.push({ n: 'Medicina', v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas` : 'estimativa: ainda não há consulta lançada neste mês' });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', 'a renda já conta em Medicina, consulta por consulta'], ['medicina', 'Pagamentos de pacientes', 'já somados acima, em Medicina'], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija']]) {
-      const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(U.sum(L, t => t.amount)), why, ids: L.map(t => t.id) }); }
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', 'a renda já conta em Medicina, consulta por consulta'], ['medicina', 'Pagamentos de pacientes', 'já somados acima, em Medicina'], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+      const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
+  }
+  /** Receitas do banco que merecem conferência, com o motivo: { idDoLançamento: texto }. */
+  const BACK = /\b(rejeitad|recusad|devolvid|devoluc|estorn|cancelad)/;
+  function incomeFlags(s, ym) {
+    const f = {}, near = (a, b, d) => Math.abs(U.daysBetween(a, b)) <= d, eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 0.005, off = offAccountIds(s);
+    const outs = s.transactions.filter(t => !t.planned && t.dir === 'saida' && t.method !== 'cartao');
+    for (const t of bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')) {
+      if (BACK.test(U.norm(t.desc || ''))) { f[t.id] = 'parece Pix recusado ou devolução: não é receita'; continue; }
+      if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = 'mesmo valor de um recebimento em Medicina: pode estar em dobro'; continue; }
+      const o = outs.find(x => eq(x.amount, t.amount) && near(x.date, t.date, 3)); if (o) { const a = s.accounts.find(x => x.id === o.accountId); f[t.id] = `o mesmo valor saiu ${a ? 'de "' + a.name + '"' : 'de uma conta'} em ${U.fmtDate(o.date)}: transferência ou devolução?`; }
+    }
+    const E = medEntriesOf(s, ym); E.forEach((e, i) => { const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
+    void off; return f;
   }
   /** Lucros recebidos no mês acima do que há lançado em Medicina: provável consulta faltando. null = nada a apontar. */
   function profitGap(s, ym) {
-    const lucro = U.sum(bankIns(s, ym).filter(t => t.kind === 'lucro'), t => t.amount); if (!lucro) return null;
+    const lucro = sumMine(s, bankIns(s, ym).filter(t => t.kind === 'lucro')); if (!lucro) return null;
     const med = medFor(s, ym), net = med.source === 'lançado' ? med.net : 0, gap = U.r2(lucro - net); return gap > Math.max(50, lucro * 0.02) ? { lucro: U.r2(lucro), net: U.r2(net), gap } : null;
   }
   function monthCalc(s, ym, scenario, startYM) {
@@ -316,7 +331,7 @@ MF.engine = (() => {
   const isPJ = x => !!x && x.holder === 'pj';
   const pfCards = s => s.cards.filter(c => !isPJ(c));
   function balances(s) {
-    const withPJ = !!(s.settings && s.settings.pjInNetWorth), mine = s.accounts.filter(a => withPJ || !isPJ(a));
+    const withPJ = !!(s.settings && s.settings.pjInNetWorth), sh = accShare(s), mine = s.accounts.filter(a => isPJ(a) ? withPJ : sh(a.id) > 0).map(a => isPJ(a) ? a : { ...a, balance: (a.balance || 0) * sh(a.id) });
     const bank = U.sum(mine.filter(a => a.kind !== 'corretora'), a => a.balance);
     const broker = U.sum(mine.filter(a => a.kind === 'corretora'), a => a.balance);
     const pjCash = U.sum(s.accounts.filter(isPJ), a => a.balance), pjCardsOpen = U.sum(s.cards.filter(isPJ), c => U.isNum(c.used) ? c.used : 0);
@@ -407,10 +422,14 @@ MF.engine = (() => {
   }
   /** Gastos variáveis reais: despesas lançadas (cartão à vista/Pix/débito), por mês, dos últimos meses completos. Parcelas e despesas fixas não entram. */
   function variableActuals(s, months = 3) {
-    const cur = U.ymNow(); const out = [];
+    const cur = U.ymNow(); const out = [], off = offAccountIds(s), sh = accShare(s);
+    // parcelas e contas fixas pagas pelo banco já estão nas previsões: aqui fica só o dia a dia
+    const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.map(d => d.payment), ...s.consortia.map(c => c.payment)];
+    const dayToDay = (tx, ym) => { const fixed = s.expenses.filter(e => expenseActive(e, ym)).map(e => ({ c: e.category, w: U.norm(e.name || '').split(/[^a-z]+/).filter(w => w.length >= 5), v: e.variable ? variableAmount(e, ym).value : e.amount }));
+      return tx.filter(t => { if (t.category === 'dividas' || (t.method !== 'cartao' && ['outros', 'compras'].includes(t.category || 'outros') && inst.some(p => near(t.amount, p, 0.01)))) return false; if (t.method === 'cartao') return true; const n = U.norm(t.desc || ''), i = fixed.findIndex(x => near(t.amount, x.v, 0.1) && (x.w.some(w => n.includes(w)) || (x.c === t.category && near(t.amount, x.v, 0.02)))); if (i < 0) return true; fixed.splice(i, 1); return false; }); };
     for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k);
-      const tx = s.transactions.filter(t => U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional');
-      out.push({ ym, total: U.r2(U.sum(tx, t => t.amount)), count: tx.length }); }
+      const tx = dayToDay(s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId)), ym);
+      out.push({ ym, total: U.r2(U.sum(tx, t => t.amount * sh(t.accountId))), count: tx.length }); }
     const withData = out.filter(m => m.count > 0);
     return { months: out, avg: withData.length ? U.r2(U.sum(withData, m => m.total) / withData.length) : null, n: withData.length };
   }
@@ -556,13 +575,17 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro']);
+  /** Quanto de cada conta é seu: 1 = tudo; conjunta = sua porcentagem (50% se não informada); de outra pessoa ou da empresa = 0. */
+  const accShare = s => { const m = new Map(s.accounts.map(a => [a.id, a.holder === 'pj' || a.holder === 'outro' ? 0 : a.holder === 'conj' ? U.clamp(U.isNum(a.myPct) ? a.myPct : 50, 0, 100) / 100 : 1])); return id => m.has(id) ? m.get(id) : 1; };
+  /** Contas cujos lançamentos não entram na sua renda nem nos seus gastos: da empresa e de outra pessoa. */
+  const offAccountIds = s => new Set(s.accounts.filter(a => isPJ(a) || a.holder === 'outro').map(a => a.id));
   /** Lucros que a sua empresa passou para as suas contas pessoais no ano (informativo: a renda já conta em Medicina). */
-  const profitsReceived = (s, y) => U.r2(U.sum(s.transactions.filter(t => !t.planned && t.kind === 'lucro' && t.dir === 'entrada' && String(t.date).slice(0, 4) === String(y)), t => t.amount));
+  const profitsReceived = (s, y) => U.r2(U.sum(s.transactions.filter(t => !t.planned && t.kind === 'lucro' && t.dir === 'entrada' && String(t.date).slice(0, 4) === String(y)), t => t.amount * accShare(s)(t.accountId)));
   /** Contas da empresa: o que entra e sai nelas não é renda nem gasto pessoal (a renda fica em Medicina). */
   const pjAccountIds = s => new Set(s.accounts.filter(isPJ).map(a => a.id));
   function spentByCategory(s, ym) {
-    const out = {}, pj = pjAccountIds(s); for (const t of s.transactions) if (!t.planned && t.dir === 'saida' && U.ymOf(t.date) === ym && !NEUTRAL.has(t.kind) && !pj.has(t.accountId)) out[t.category] = (out[t.category] || 0) + t.amount * (U.isNum(t.myPct) ? t.myPct / 100 : 1);
+    const out = {}, pj = offAccountIds(s), sh = accShare(s); for (const t of s.transactions) if (!t.planned && t.dir === 'saida' && U.ymOf(t.date) === ym && !NEUTRAL.has(t.kind) && !pj.has(t.accountId)) out[t.category] = (out[t.category] || 0) + t.amount * (U.isNum(t.myPct) ? t.myPct / 100 : sh(t.accountId));
     return out;
   }
   function medMonthly(s, field = 'gross', statuses = ['recebido']) {
@@ -611,5 +634,5 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, incomeFlags, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();

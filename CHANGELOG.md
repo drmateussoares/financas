@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.30.0 — 2026-12-24
+- **Rendas → Entradas (nova aba):** tudo o que forma "Entradas do mês", item por item, com correção na hora. O número do Painel agora abre essa lista. Itens suspeitos (devolução, transferência, possível consulta em dobro) vêm primeiro, com o motivo.
+- **Pix recusado, estorno e devolução:** reconhecidos sozinhos; a volta anula a saída de mesmo valor, sem virar renda nem gasto. Saúde dos dados corrige os que já tinham entrado como receita.
+- **"Outro: escrever o que é…"** em "O que é", com escolha de somar ou não (`transactions[].kindNote`).
+- **De quem é a conta:** só minha, conjunta (com a minha parte em %), de outra pessoa (não soma nada) ou da empresa. Na vinculação, na conferência, em Liquidez e em Rendas → Entradas.
+- **Corrigido:** "Gasto real" somava parcelas e contas fixas pagas pelo banco, o que contaria em dobro em "Usar como orçamento".
+- Testes: `tests/e2e-detalhe.test.js`.
+
 ## v1.29.2 — 2026-12-24
 - **Corrigido:** entrada do banco classificada como "Outra receita" agora soma em "Entradas do mês" (Painel, Mês a mês e Relatórios do mês atual). Antes só aparecia nos relatórios de meses passados. Salário e receita extra marcados assim por engano não somam em dobro.
 - **Painel → "O que entrou no mês":** mostra o que soma, o que entrou no banco e não soma, e o motivo. "Ver" abre os lançamentos para corrigir.

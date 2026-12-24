@@ -51,6 +51,7 @@ Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 T
 - 🗓 Produto comercial — ver PRODUCT.md
 
 ## Fase B — Servidor próprio (Lightsail, São Paulo)
+- 🚀 Entradas item por item, Pix recusado, texto livre, conta conjunta ou de outra pessoa (v1.30.0)
 - 🚀 Receitas do banco nas entradas do mês e quadro "O que entrou" (v1.29.2)
 - 🚀 Contas repetidas do banco e os dois lados da transferência (v1.29.1)
 - 🚀 Botão de banco no topo e cadastro das suas empresas; quadros que abrem ao toque (v1.29.0)

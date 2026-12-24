@@ -64,3 +64,4 @@ jobs:
           node tests/e2e-quadros.test.js
           node tests/e2e-contas.test.js
           node tests/e2e-entrou.test.js
+          node tests/e2e-detalhe.test.js

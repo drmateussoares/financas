@@ -63,7 +63,7 @@ MF.ui = (() => {
     if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
     const [route, anchor] = String(opts.go).split('#');
     return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
-      on: { click: () => { MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { MF.folds.reveal(el); el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
+      on: { click: () => { Object.assign(MF.uiState, opts.ui || {}); MF.app.go(route); if (anchor) requestAnimationFrame(() => { const el = document.querySelector(`[data-anchor="${anchor}"]`); if (el) { MF.folds.reveal(el); el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }); } } }, ...kids);
   };
   const progress = (frac, tone = '') => h('div', { class: 'progress ' + tone }, h('div', { style: { width: (U.clamp(frac || 0, 0, 1) * 100).toFixed(1) + '%' } }));
   const note = (text, kind = 'info') => h('div', { class: 'note note-' + kind }, icon(kind === 'warn' ? 'alert' : 'info', 18), h('div', null, text));

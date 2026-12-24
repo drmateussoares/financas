@@ -11,7 +11,7 @@
   const catColor = id => (S().categories.find(c => c.id === id) || {}).color || '#94a3b8';
   const SCOPE = [['pessoal', 'Pessoal'], ['profissional', 'Profissional'], ['compartilhado', 'Compartilhado']];
   const GROWTH = [['inflacao', 'Inflação'], ['aluguel', 'Reajuste aluguel'], ['profissional', 'Custos profissionais'], ['nenhum', 'Sem reajuste']];
-  const ui = MF.uiState = MF.uiState || { dashMonth: 0, rendasTab: 'holerite', despTab: 'fixas', txMonth: null, liqDays: 60, psSel: null, calMonth: null };
+  const ui = MF.uiState = MF.uiState || { dashMonth: 0, rendasTab: 'entradas', despTab: 'fixas', txMonth: null, liqDays: 60, psSel: null, calMonth: null };
   const partner = () => S().profile.partnerName || 'Parceiro(a)';
   const editRow = (arr, desc) => (row, key, val) => M(desc + ': ' + key, s => { const r = s[arr].find(x => x.id === row.id); if (!r) return; r[key] = val; if (arr === 'accounts' && key === 'balance') r.balanceDate = U.today(); });
   const delRow = (arr, desc) => async row => { if (await UI.confirmBox(`Excluir "${row.name || row.desc || row.ticker || 'item'}"?`, { danger: true, ok: 'Excluir' })) M(desc + ' excluído', s => { s[arr] = s[arr].filter(x => x.id !== row.id); }); };
@@ -132,12 +132,12 @@
     const grossIn = m.sal.gross + m.med.gross + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     root.appendChild(h('div', { class: 'kpis' },
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'blue' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
-      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'Rendas', tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
+      kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'green', sub: `salário ${U.brlShort(m.sal.net)} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'red', sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       kpi('Saldo livre', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'red', sub: m.result < 0 ? `equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : 'disponível para investir/amortizar' }),
       kpi('Taxa de poupança', U.pct(m.inflow ? m.result / m.inflow : 0), { go: 'mes', goLabel: 'Mês a mês', tone: m.result >= 0 ? 'green' : 'amber', sub: 'saldo livre ÷ entradas' }),
       kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' }),
-      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${B.pjCash && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` })));
+      kpi('Em contas', money(B.cash), { go: 'liquidez#contas', goLabel: 'as contas e saldos', tone: 'blue', sub: `banco ${U.brlShort(B.bank)} · corretora ${U.brlShort(B.broker)}${s.accounts.some(E.isPJ) && !B.pjIncluded ? ' · empresa ' + U.brlShort(B.pjCash) + ' (à parte)' : ''}` })));
     const grid = h('div', { class: 'grid2' }); root.appendChild(grid);
     grid.appendChild(card('Saúde financeira', h('div', { class: 'health' }, UI.gauge(H.score, H.label),
       h('ul', { class: 'hlist' }, H.components.map(c => h('li', null, h('div', null, h('b', null, c.k), h('small', null, c.v)), UI.progress(c.score / 100, c.score >= 66 ? 'green' : c.score >= 33 ? 'amber' : 'red'))))),
@@ -148,7 +148,7 @@
         h('h4', null, `Soma nas entradas: ${U.brl(D.total)}`), D.in.length ? list(D.in, 'yes') : h('p', { class: 'muted' }, 'Nada lançado ainda.'),
         ...(D.out.length ? [h('h4', null, 'Entrou no banco, mas não soma de novo'), list(D.out, 'no')] : []),
         h('p', { class: 'muted' }, 'Consulta paga na conta da empresa: junte o extrato dela e o app lança em Medicina, sem digitar uma por uma.'),
-        h('div', { class: 'btns' }, btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
+        h('div', { class: 'btns' }, btn('Conferir item por item', () => { Object.assign(ui, { rendasTab: 'entradas', incYM: ym }); MF.app.go('rendas'); }, 'sm primary', 'check'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
     const ins = E.insights(s);
     grid.appendChild(card('Alertas e insights', h('ul', { class: 'insights' }, ins.length ? ins.map(i => h('li', { class: 'ins-' + i.level, title: i.why }, icon(i.level === 'bad' ? 'alert' : i.level === 'good' ? 'check' : i.level === 'warn' ? 'alert' : 'info', 18), h('div', null, h('span', null, i.text), h('small', null, 'Cálculo: ' + i.why)))) : h('li', null, 'Sem alertas.')), { icon: 'alert' }));
     // próximos vencimentos
@@ -173,9 +173,39 @@
 
   /* ============================== RENDAS ============================= */
   V.rendas = root => {
-    root.appendChild(UI.tabs([['holerite', 'Holerite'], ['medicina', 'Medicina'], ['extras', 'Extras'], ['funpresp', 'Funpresp'], ['impostos', 'Impostos (autônomo/PJ)']], ui.rendasTab, k => { ui.rendasTab = k; MF.app.render(); }));
-    ({ holerite, medicina, extras, funpresp, impostos })[ui.rendasTab](root);
+    root.appendChild(UI.tabs([['entradas', 'Entradas'], ['holerite', 'Holerite'], ['medicina', 'Medicina'], ['extras', 'Extras'], ['funpresp', 'Funpresp'], ['impostos', 'Impostos (autônomo/PJ)']], ui.rendasTab, k => { ui.rendasTab = k; MF.app.render(); }));
+    ({ entradas, holerite, medicina, extras, funpresp, impostos })[ui.rendasTab](root);
   };
+  /** Troca "O que é" de um lançamento já gravado (com texto livre em "Outro"). */
+  async function setKind(r, v) {
+    const a = await MF.importer.askKind(r, v); if (!a) return MF.app.render();
+    M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = a.kind; t.catOk = true; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote; } });
+  }
+  /** Tudo o que forma "Entradas do mês", item por item, para conferir e corrigir na hora. */
+  function entradas(root) {
+    const s = S(), cur = U.ymNow(), ym = ui.incYM = ui.incYM || cur, D = E.incomeBreakdown(s, ym), m = E.monthCalc(s, ym), F = E.incomeFlags(s, ym), I = E.bankIns(s, ym), share = E.accShare(s), nav = d => () => { ui.incYM = U.addM(ym, d); MF.app.render(); };
+    const accName = id => (s.accounts.find(a => a.id === id) || {}).name || 'conta não informada', flagged = Object.keys(F).length;
+    root.appendChild(h('div', { class: 'month-pick' }, btn('◀', nav(-1), 'sm ghost'), h('b', { class: 'month-lbl' }, U.ymLong(ym)), btn('▶', nav(1), 'sm ghost')));
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Entradas do mês', money(D.total), { tone: 'green', sub: 'a soma dos itens abaixo' }), ...D.in.map(x => kpi(x.n, money(x.v), { tone: 'blue', sub: x.why }))));
+    if (flagged) root.appendChild(note(`${flagged} item(ns) podem estar contados errado. Eles vêm primeiro, com o motivo em "Atenção".`, 'warn'));
+    const first = (a, b) => (!!F[b.id] - !!F[a.id]) || (a.date < b.date ? 1 : -1), warn = { key: 'flag', label: 'Atenção', cls: 'opt', fmt: r => F[r.id] ? h('b', { class: 'warn-t' }, F[r.id]) : '' };
+    const kinds = r => MF.importer.natRow(false, r).filter(o => !/^(ja_)?medicina$/.test(o[0]) || o[0] === r.kind);
+    const txT = L => table({ rows: L.slice().sort(first), compact: true, stack: true, search: L.length > 15, onEdit: (r, k, v) => setKind(r, v), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'acc', label: 'Conta', get: r => accName(r.accountId) + (share(r.accountId) < 1 ? ` (conta ${U.numMax(share(r.accountId) * 100, 2)}%)` : '') }, { key: 'amount', label: 'Valor', type: 'money' },
+      { key: 'kind', label: 'O que é', type: 'select', get: MF.importer.kindVal, options: kinds, editable: r => !r.medEntryId }, warn] });
+    const yes = I.filter(t => E.inKind(s, ym, t) === 'receita'), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
+    if (yes.length) root.appendChild(card(`Outras receitas do banco · ${U.brl(m.bankIn)}`, [h('p', { class: 'muted' }, 'Soma nas entradas. Se algum não for renda, mude em "O que é" e o total muda na hora.'), txT(yes)], { icon: 'bank', anchor: 'inc-banco' }));
+    const med = E.medEntriesOf(s, ym);
+    root.appendChild(card(`Medicina · ${U.brl(m.med.net)}`, med.length ? [h('p', { class: 'muted' }, 'Cada recebimento de paciente, já sem imposto e taxa no "Líquido". Se um deles não for consulta ou estiver em dobro, apague na lixeira.'),
+      table({ rows: med.slice().sort(first), compact: true, stack: true, search: med.length > 15, onEdit: editRow('medEntries', 'Receita médica'), onDelete: delRow('medEntries', 'Receita médica'), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'source', label: 'Fonte' }, { key: 'gross', label: 'Bruto', type: 'money', editable: true }, { key: 'net', label: 'Líquido', type: 'money', get: r => E.entryNet(s, r).net }, warn] })]
+      : note(m.med.net ? 'É só uma estimativa: não há consulta lançada neste mês. Junte o extrato da conta da empresa para usar os valores reais.' : 'Nada lançado neste mês.'), { icon: 'income', anchor: 'inc-med' }));
+    const ex = s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status !== 'cancelado');
+    root.appendChild(card(`Salário e extras · ${U.brl(m.sal.net + m.extras)}`, [table({ rows: [{ n: `Salário líquido (contracheque de ${m.sal.comp ? U.ymLabel(m.sal.comp) : '—'})`, v: m.sal.net }, ...ex.map(e => ({ n: `${U.fmtDate(e.date)} · ${e.desc}`, v: e.value }))], search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }),
+      h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))], { icon: 'file' }));
+    if (no.length) root.appendChild(card(`Entrou no banco e não soma · ${U.brl(U.sum(D.out, x => x.v))}`, [h('p', { class: 'muted' }, 'Lucros da empresa, transferências, devoluções e o que já está em Medicina ou no salário. Se algum for renda de verdade, mude em "O que é".'), txT(no)], { icon: 'refresh', anchor: 'inc-fora' }));
+    const by = s.accounts.filter(a => a.holder !== 'pj').map(a => ({ id: a.id, name: a.name, holder: a.holder || 'pf', v: U.sum(yes.filter(t => t.accountId === a.id), t => t.amount * share(a.id)) }));
+    if (by.length) root.appendChild(card('De quem é cada conta', [h('p', { class: 'muted' }, 'Conta que é de outra pessoa, mesmo que esteja no seu CPF como conjunta: marque aqui e tudo dela sai dos seus totais.'),
+      table({ rows: by, search: false, compact: true, stack: true, onEdit: editRow('accounts', 'Conta'), columns: [{ key: 'name', label: 'Conta' }, { key: 'v', label: 'Receitas somadas no mês', type: 'money' }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD }] })], { icon: 'users', anchor: 'inc-contas' }));
+  }
   function holerite(root) {
     const s = S(); const list = [...s.payslips].sort((a, b) => a.comp < b.comp ? 1 : -1);
     if (!ui.psSel || !s.payslips.find(p => p.id === ui.psSel)) ui.psSel = (list.find(p => p.items.length) || list[0] || {}).id;
@@ -355,14 +385,14 @@
   function lanc(root) {
     const s = S(); ui.txMonth = ui.txMonth || U.ymNow();
     const rows = s.transactions.filter(t => U.ymOf(t.date) === ui.txMonth).sort((a, b) => a.date < b.date ? 1 : -1);
-    const pjIds = E.pjAccountIds(s), kindOpts = t => { const all = MF.importer.natFor(pjIds.has(t.accountId), t.dir), L = all.filter(o => !/^(ja_)?medicina$/.test(o[0])), cur = t.kind || ''; // depois de importado, recebimento de paciente se lança em Rendas → Medicina
+    const pjIds = E.pjAccountIds(s), kindOpts = t => { const all = MF.importer.natRow(pjIds.has(t.accountId), t), L = all.filter(o => !/^(ja_)?medicina$/.test(o[0])), cur = t.kind || ''; // depois de importado, recebimento de paciente se lança em Rendas → Medicina
       return !cur || L.some(o => o[0] === cur) ? L : [...L, all.find(o => o[0] === cur) || [cur, cur]]; };
     const filters = h('div', { class: 'btns' }, UI.iconBtn('undo', 'Mês anterior', () => { ui.txMonth = U.addM(ui.txMonth, -1); MF.app.render(); }), h('b', { class: 'month-lbl' }, U.ymLong(ui.txMonth)), h('button', { type: 'button', class: 'icon-btn', title: 'Próximo mês', 'aria-label': 'Próximo mês', on: { click: () => { ui.txMonth = U.addM(ui.txMonth, 1); MF.app.render(); } } }, icon('undo', 18)));
     filters.lastChild.style.transform = 'scaleX(-1)';
     root.appendChild(card('Lançamentos do mês', table({
-      rows, filters, onEdit: (r, k, v) => { if (k !== 'kind') return editRow('transactions', 'Lançamento')(r, k, v); M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = v; t.catOk = true; } }); }, onDelete: delRow('transactions', 'Lançamento'),
+      rows, filters, onEdit: (r, k, v) => { if (k !== 'kind') return editRow('transactions', 'Lançamento')(r, k, v); setKind(r, v); }, onDelete: delRow('transactions', 'Lançamento'),
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true },
-      { key: 'kind', label: 'O que é', type: 'select', get: t => t.kind || (t.dir === 'saida' ? 'despesa' : 'receita'), options: kindOpts, editable: t => t.method !== 'cartao' && !t.medEntryId },
+      { key: 'kind', label: 'O que é', type: 'select', get: t => MF.importer.kindVal(t) || (t.dir === 'saida' ? 'despesa' : 'receita'), options: kindOpts, editable: t => t.method !== 'cartao' && !t.medEntryId },
       { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true },
       { key: 'dir', label: 'Tipo', type: 'select', editable: true, options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money', editable: true, sum: true },
       { key: 'method', label: 'Pagamento', type: 'select', editable: true, options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']] },
@@ -500,7 +530,7 @@
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => [r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null],
-      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
+      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD, get: r => r.holder || 'pf' }, { key: 'myPct', label: 'Minha parte (%)', type: 'pct', get: r => r.holder === 'conj' ? (U.isNum(r.myPct) ? r.myPct : 50) : null, editable: r => r.holder === 'conj', fmt: () => '' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
       { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },

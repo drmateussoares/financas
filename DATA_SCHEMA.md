@@ -68,3 +68,5 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - `settings.rememberHours`, `settings.lockOnHideMin`, `meta.sessionDefaultsV2`.
 - IndexedDB (fora do cofre): `remember` (CryptoKey não exportável + validade) e `history` (até 20 cópias cifradas).
 - `profile.companies` (v1.29, opcional): nomes das empresas do titular, como aparecem no extrato. Fica só no cofre.
+- `accounts[].holder` (v1.30): `pf`, `pj`, `conj` (conjunta; `myPct` = sua parte, padrão 50) ou `outro` (de outra pessoa; não soma em nada).
+- `transactions[].kind` (v1.30): `estorno` (dinheiro que voltou, ou a saída que ele anula) e `neutro` (não soma); `kindNote` = texto escrito por você; `pairPrev`/`pairImport` = para desfazer a anulação.

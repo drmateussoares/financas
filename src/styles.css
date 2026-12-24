@@ -308,7 +308,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .tbl.stack tfoot td:empty,.tbl.stack tfoot td[data-label=""]{display:none}
   .tbl.stack tfoot tr{font-weight:700}
   .tbl.stack td.opt:empty{display:none}
-  .rev-body .tbl.stack td[data-k=kind]{flex-wrap:wrap;gap:4px}.rev-body .tbl.stack td[data-k=kind] .inp{width:100%}
+  .tbl.stack td[data-k=kind],.tbl.stack td[data-k=holder]{flex-wrap:wrap;gap:4px}.tbl.stack td[data-k=kind] .inp,.tbl.stack td[data-k=holder] .inp{width:100%}
   .tbl.stack td[data-k=desc]{font-weight:600}
   .tbl.stack td>*{min-width:0;overflow-wrap:anywhere}
   body{font-size:15px}

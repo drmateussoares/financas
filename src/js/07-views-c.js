@@ -145,9 +145,9 @@
     const salary = U.sum([...ps, ...nat], p => U.isNum(p.net) ? p.net : 0);
     const pro = U.sum(s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym), e => U.isNum(e.net) ? e.net : (e.gross || 0));
     const extras = U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && e.status === 'recebido' && U.ymOf(e.date) === ym), e => e.value);
-    const pj = E.pjAccountIds(s); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym && !pj.has(t.accountId));
-    const otherIn = U.sum(tx.filter(t => t.dir === 'entrada' && t.kind === 'receita'), t => t.amount);
-    const outflow = U.sum(tx.filter(t => t.dir === 'saida' && t.kind === 'despesa'), t => t.amount);
+    const pj = E.offAccountIds(s), sh = E.accShare(s); const tx = s.transactions.filter(t => !t.planned && U.ymOf(t.date) === ym && !pj.has(t.accountId));
+    const otherIn = U.sum(tx.filter(t => t.dir === 'entrada' && E.inKind(s, ym, t) === 'receita'), t => t.amount * sh(t.accountId));
+    const outflow = U.sum(tx.filter(t => t.dir === 'saida' && t.kind === 'despesa'), t => t.amount * sh(t.accountId));
     const count = ps.length + nat.length + tx.length + s.medEntries.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym).length + s.extraIncomes.filter(e => e.status === 'recebido' && U.ymOf(e.date) === ym).length;
     return { salary, pro, extras, otherIn, inflow: salary + pro + extras + otherIn, outflow, count };
   }
