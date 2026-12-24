@@ -143,7 +143,7 @@ MF.statements = (() => {
       const chip = (n, one, t, c) => n ? h('span', { class: 'stm-chip ' + (c || '') }, h('b', null, String(n)), ' ' + (n === 1 ? one : t)) : null;
       const fileBox = f => {
           const A = st.accounts.find(a => a.id === f.acc), nw = f.rows.filter(r => r.inc && !r.dup), sum = d => U.sum(f.rows.filter(r => r.dir === d), r => r.amount), up = balanceUpdate(f);
-          const opts = [['', 'Escolha a conta…'], ...st.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`]), ['new:pf', '＋ Criar conta pessoal'], ['new:pj', '＋ Criar conta da empresa (PJ)']];
+          const opts = [['', 'Escolha a conta…'], ...st.accounts.map(a => [a.id, I.accLabel(st.accounts, a)]), ['new:pf', '＋ Criar conta pessoal'], ['new:pj', '＋ Criar conta da empresa (PJ)']];
           return h('section', { class: 'stm' + (!f.acc ? ' miss' : '') + (f.inc ? '' : ' off'), 'data-file': f.file },
             h('div', { class: 'stm-h' }, h('label', { class: 'chk' }, UI.input('bool', f.inc, v => { f.inc = v; draw(); }), h('b', null, ' ' + (f.bank || 'Banco não identificado') + (f.savings ? ' · poupança' : ''))), h('small', { class: 'muted' }, `${f.file} · ${U.fmtDate(f.from)} a ${U.fmtDate(f.to)}`)),
             h('label', { class: 'fld' }, h('span', null, 'De qual conta é?'), UI.input('select', f.acc, v => { f.acc = v; f.sure = true; for (const r of f.rows) delete r.ov; draw(); }, { options: opts, label: 'Conta do extrato' }),

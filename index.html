@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/7Av2A8oAyuc6NRz3s9EVwDwzsJJ0A2cCZSDgvtWN5g='; style-src 'sha256-Pd1yQI4TaoKynypCQCGZ06BayUGxgZp68e/hu3Aqdx0='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AdYqHbX7fN5g6L1f4L2ZmuN9pfQJyC4r7L+do8gA4DU='; style-src 'sha256-Pd1yQI4TaoKynypCQCGZ06BayUGxgZp68e/hu3Aqdx0='; img-src 'self' data: blob:; font-src 'none'; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f4ef">
@@ -546,8 +546,8 @@ a.btn{text-decoration:none}
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '99e0a4413336';
-MF.APP_VERSION = '1.29.0';
+MF.BUILD = 'b5ce5a691fa3';
+MF.APP_VERSION = '1.29.1';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -3270,7 +3270,7 @@ MF.app = (() => {
       root.appendChild(card(ui.liqMode === 'mes' ? 'Resumo mensal' : 'Resumo semanal (semanas começando na segunda)', table({ rows: Object.values(groups), search: false, compact: true, rowClass: r => r.min < 0 ? 'neg-row' : '', columns: [{ key: 'k', label: ui.liqMode === 'mes' ? 'Mês' : 'Semana de', fmt: r => ui.liqMode === 'mes' ? U.ymLabel(r.k) : U.fmtDate(r.k) }, { key: 'start', label: 'Saldo inicial', type: 'money' }, { key: 'inflow', label: 'Entradas', type: 'money' }, { key: 'outflow', label: 'Saídas', type: 'money' }, { key: 'end', label: 'Saldo final', type: 'money' }, { key: 'min', label: 'Menor saldo', type: 'money' }, { key: 'minDate', label: 'Em', type: 'date' }] }), { icon: 'calendar' }));
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
-    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null,
+    root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: editRow('accounts', 'Conta'), onDelete: delRow('accounts', 'Conta'), actions: r => [r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null],
       columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'Titular', type: 'select', editable: true, options: [['pf', 'Pessoal (PF)'], ['pj', 'Empresa (PJ)']], get: r => r.holder || 'pf' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
       { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
@@ -4608,6 +4608,10 @@ MF.importer = (() => {
     const bank = MF.statements && MF.statements.bankOf, n = U.norm(r.desc || ''); if (!bank || !/^(pagamento|pagto|pgto|pag)\b/.test(n) || /\bpix\b/.test(n)) return null;
     const b = bank(r.desc); return (b && st.cards.find(c => bank(c.name) === b)) || null;
   }
+  /** O outro lado de uma transferência entre as suas contas que já está no app (saiu de uma, entrou na outra). */
+  const otherSide = (st, r, accId) => !accId || !/transf|\bpix\b|\bted\b/.test(U.norm(r.desc || '')) ? null : st.transactions.find(t => t.accountId && t.accountId !== accId && !t.planned && t.dir && t.dir !== r.dir && ['transferencia', 'lucro'].includes(t.kind) && Math.abs(t.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(t.date, r.date)) <= 1) || null;
+  /** Nome da conta nos seletores; nomes iguais ganham o saldo para dar para distinguir. */
+  const accLabel = (list, a) => a.name + (a.holder === 'pj' ? ' (empresa)' : '') + (list.filter(x => x.name === a.name).length > 1 ? ` — ${U.brl(a.balance)}` : '');
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
@@ -4620,6 +4624,8 @@ MF.importer = (() => {
       const L = known.get(r.dir + '|' + descKey(r.desc));
       if (!pj) {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
+        const side = r.dup ? null : otherSide(st, r, accId);
+        if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
@@ -4699,7 +4705,7 @@ MF.importer = (() => {
         UI.table({ rows, compact: true, stack: true, search: rows.length > 15, onEdit: (r, k, v) => { if (k === 'inc') { r.inc = v; return; } choose(r, k, v); draw(); }, columns: cols }),
         UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.'));
     };
-    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
+    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, accLabel(s.accounts, a)])] }),
       h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.')) : null;
     reclass(); draw();
     for (;;) {
@@ -4738,7 +4744,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, natFor, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, natFor, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -5855,6 +5861,9 @@ MF.bank = (() => {
   const allLoans = d => (d.items || []).filter(i => i.ok).flatMap(i => (i.loans || []).map(l => ({ ...l, institution: i.institution })));
   const label = a => `${a.institution} · ${a.name || (a.type === 'CREDIT' ? 'Cartão' : 'Conta')}${a.last4 ? ' ••' + a.last4 : ''}`;
 
+  /** Nome de conta nova: diz se é a digital ou a de investimento e nunca repete um nome que já existe. */
+  const accName = (a, role, list) => { const base = label(a) + (role === 'inv' ? ' — conta investimento' : role === 'cc' ? ' — conta digital' : ''); let n = base, i = 2; while (list.some(x => x.name === n)) n = `${base} (${i++})`; return n; };
+
   /* ------------------------------ vínculos ------------------------------ */
   /* Palpites de vínculo. Regra: sem correspondência clara → "Ignorar" (nunca criar novo sozinho);
      o mesmo destino não é sugerido para dois itens do banco; empate → saldo/valor mais próximo. */
@@ -5931,7 +5940,7 @@ MF.bank = (() => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
         if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
-        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push({ id, name: label(a), kind: 'conta', holder: biz(a) ? 'pj' : 'pf', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
+        if (v === 'new' && a.type !== 'CREDIT') { const id = U.uid(); const role = MF.dups.roleOf((a.transactions || []).map(t => t.desc)); st.accounts.push({ id, name: accName(a, role, st.accounts), kind: role === 'inv' ? 'corretora' : 'conta', holder: biz(a) ? 'pj' : 'pf', balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
         st.bank.links[a.id] = v; }
       for (const x of invs) { let v = sel['inv:' + x.id];
         if (v === 'new') { const id = U.uid(); const tk = MF.dups.ticker(x.code, x.name); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }); v = 'inv:' + id; }
@@ -5982,7 +5991,7 @@ MF.bank = (() => {
       const v = L[a.id] || '';
       if (v.startsWith('account:')) {
         const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
-        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: label(a), list: fresh, accountId: (L[a.id] || '').startsWith('account:') ? L[a.id].slice(8) : null });
+        const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: (s.accounts.find(x => 'account:' + x.id === v) || {}).name || label(a), list: fresh, accountId: (L[a.id] || '').startsWith('account:') ? L[a.id].slice(8) : null });
       }
       if (v.startsWith('card:')) {
         const cardId = v.slice(5); const bills = new Map((a.bills || []).map(b => [b.id, b]));
@@ -6142,6 +6151,36 @@ MF.dups = (() => {
 
   /** Qual manter: o original (não criado pelo banco); empate → o mais antigo (vem antes na lista). */
   const rank = (x, list) => (x.bankNew ? 2e6 : 0) + (x.prov === 'banco' ? 1e6 : 0) + list.indexOf(x);
+  /* ---- a mesma conta com dois nomes: a que você cadastrou e a que a busca no banco criou ---- */
+  const bankName = t => (MF.statements && MF.statements.bankOf(t)) || N(t).split(' ')[0] || null;
+  /** Códigos do banco que ainda existem. Ao reconectar um banco, os códigos mudam e os vínculos antigos ficam sem uso. */
+  const liveIds = s => new Set(((s.bank || {}).lastItems || []).filter(i => i.ok).flatMap(i => (i.entries || []).map(e => e.id)));
+  const linkedTo = (s, v) => { const src = Object.entries((s.bank || {}).links || {}).filter(e => e[1] === v).map(e => e[0]), live = liveIds(s); if (!src.length || src.some(x => live.has(x))) return src.length > 0;
+    const a = s.accounts.find(x => 'account:' + x.id === v), b = a && bankName(a.name); // vínculo sem uso só quando o banco respondeu e não trouxe mais este código
+    return !((s.bank || {}).lastItems || []).some(i => i.ok && (i.entries || []).length && bankName(i.institution) === b); };
+  /** 'inv' (conta investimento), 'cc' (digital/corrente) ou null: pelo nome, pelo tipo ou pelo que os lançamentos contam. */
+  function accRole(s, a) {
+    const n = N(a.name); if (/investiment|corretora/.test(n)) return 'inv'; if (/digital|corrente/.test(n)) return 'cc'; if (a.kind === 'corretora') return 'inv';
+    return roleOf(s.transactions.filter(t => t.accountId === a.id).map(t => t.desc));
+  }
+  function roleOf(descs) {
+    let inv = 0, cc = 0; for (const d of descs) { const n = N(d); if (/transf.*\bconta (digital|corrente)\b/.test(n)) inv++; else if (/transf.*\bconta (de )?investimento\b/.test(n)) cc++; }
+    return inv > cc ? 'inv' : cc > inv ? 'cc' : null;
+  }
+  function accountTwins(s) {
+    const out = [], by = new Map(), hold = a => a.holder === 'pj' ? 'pj' : 'pf';
+    for (const a of s.accounts) { const b = bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
+    for (const g of by.values()) {
+      const R = new Map([...g.own, ...g.bank].map(a => [a, accRole(s, a)]));
+      // duas contas iguais do banco: sabendo qual é uma, a outra é a que sobra
+      if (g.bank.length === 2) { const [x, y] = g.bank; if (R.get(x) && !R.get(y)) R.set(y, R.get(x) === 'inv' ? 'cc' : 'inv'); else if (R.get(y) && !R.get(x)) R.set(x, R.get(y) === 'inv' ? 'cc' : 'inv'); }
+      const near = (a, b) => Math.abs((a.balance || 0) - (b.balance || 0)) <= Math.max(1, 0.02 * Math.abs(b.balance || 0));
+      const c = g.own.flatMap(o => g.bank.map(b => { const x = R.get(o), y = R.get(b); return x && y && x !== y ? null : { o, b, p: (x && x === y ? 4 : 0) + (near(o, b) ? 2 : 0), d: Math.abs((o.balance || 0) - (b.balance || 0)), role: !!x && x === y }; }).filter(Boolean)).sort((m, n) => n.p - m.p || m.d - n.d);
+      const used = new Set(); for (const e of c) { if (used.has(e.o) || used.has(e.b)) continue; used.add(e.o); used.add(e.b);
+        out.push({ kind: 'accounts', keep: e.o, drop: e.b, why: 'a conta que você cadastrou e a mesma conta criada pela busca no banco', sure: e.role || (near(e.o, e.b) && Math.abs(e.b.balance || 0) >= 1) }); }
+    }
+    return out;
+  }
   /** Procura grupos de possíveis repetidos. sure = alta confiança (já vem marcado). */
   function scan(s = S()) {
     const out = [];
@@ -6172,6 +6211,7 @@ MF.dups = (() => {
       out.push({ kind: 'investments', keep, drop, why: 'parece criado pelo banco: mesmo tipo e mesmo valor', sure: false });
     }
     group('accounts', s.accounts, a => 'N:' + N(a.name), 'mesmo nome', (a, b) => near(a, b, x => x.balance));
+    for (const t of accountTwins(s)) if (!out.some(o => o.kind === 'accounts' && [o.keep, o.drop].some(x => x === t.keep || x === t.drop))) out.push(t);
     group('cards', s.cards, c => 'N:' + N(c.name), 'mesmo nome', () => false);
     group('debts', s.debts, d => d.contractRef ? 'C:' + N(d.contractRef) : 'N:' + N(d.name), 'mesmo contrato ou nome', () => false);
     // lançamentos: mesmo valor, mesmo dia (±1), mesmo cartão/conta e descrição parecida; últimos 13 meses
@@ -6203,6 +6243,8 @@ MF.dups = (() => {
     const keys = REF[kind] || [];
     for (const [k, v] of Object.entries(st)) if (Array.isArray(v)) for (const o of v) if (o && typeof o === 'object') for (const f of keys) if (o[f] === dropId) o[f] = keepId;
     const b = st.bank || {}; for (const m of [b.links, b.invLinks, b.loanLinks]) if (m) for (const id of Object.keys(m)) if (m[id] === PFX[kind] + dropId) m[id] = PFX[kind] + keepId;
+    // o que ficou recebe só o código que o banco ainda usa (dois códigos no mesmo item parariam a atualização)
+    { const live = liveIds(st), v = PFX[kind] + keepId; for (const m of [b.links, b.invLinks, b.loanLinks]) if (m) { const src = Object.keys(m).filter(k => m[k] === v); if (src.length > 1 && src.some(k => live.has(k))) for (const k of src) if (!live.has(k)) delete m[k]; } }
     const arr = st[kind], keep = arr.find(x => x.id === keepId), drop = arr.find(x => x.id === dropId);
     if (keep && drop && drop.prov === 'banco') { // o repetido veio do banco: os números dele são os mais recentes
       for (const f of kind === 'investments' ? ['value', 'qty', 'price', 'priceDate', 'priceSource'] : kind === 'accounts' ? ['balance', 'balanceDate'] : []) if (drop[f] !== undefined && drop[f] !== null) keep[f] = drop[f];
@@ -6233,6 +6275,15 @@ MF.dups = (() => {
     if (r === 'diff') { notDup(g); return 0; }
     return r === 'fix' ? fix([g]) : 0;
   }
+  /** Junta à mão duas contas que são a mesma (botão em Liquidez → Contas). */
+  async function joinAccount(a) {
+    const s = S(), L = s.accounts.filter(x => x.id !== a.id && (x.holder === 'pj') === (a.holder === 'pj')); if (!L.length) return UI.alertBox('Não há outra conta para juntar', 'Só dá para juntar contas do mesmo titular: pessoal com pessoal, empresa com empresa.');
+    let to = ''; const box = h('div', null, h('p', null, `"${a.name}" (${U.brl(a.balance)}) é a mesma conta que:`),
+      UI.input('select', '', v => { to = v; }, { options: [['', 'Escolha a conta que fica…'], ...L.map(x => [x.id, `${x.name} — ${U.brl(x.balance)}`])], label: 'Conta que fica' }),
+      h('p', { class: 'muted' }, `Os lançamentos e a ligação com o banco passam para a conta escolhida, e "${a.name}" sai da lista. Se errar, toque em Desfazer.`));
+    if (!(await UI.modal('Juntar contas', box, [{ label: 'Cancelar', value: false }, { label: 'Juntar', value: true, cls: 'primary', validate: () => !!to || (UI.toast('Escolha a conta que fica.', 'info'), false) }]))) return 0;
+    const n = fix([{ kind: 'accounts', keep: s.accounts.find(x => x.id === to), drop: a }]); MF.app.render(); return n;
+  }
   /** Tela de revisão. Devolve quantos foram corrigidos. */
   async function review(opts = {}) {
     const list = pending().filter(g => !opts.only || opts.only.includes(g.kind));
@@ -6250,7 +6301,7 @@ MF.dups = (() => {
     const chosen = list.filter((_, i) => sel[i]); if (!chosen.length) return 0;
     fix(chosen); MF.app.render(); return chosen.length;
   }
-  return { scan, pending, pairKey, reviewOne, notDup, merge, review, ticker, treasury, year, invKey };
+  return { joinAccount, accRole, roleOf, scan, pending, pairKey, reviewOne, notDup, merge, review, ticker, treasury, year, invKey };
 })();
 
 /* =====================================================================
@@ -6857,7 +6908,7 @@ MF.statements = (() => {
       const chip = (n, one, t, c) => n ? h('span', { class: 'stm-chip ' + (c || '') }, h('b', null, String(n)), ' ' + (n === 1 ? one : t)) : null;
       const fileBox = f => {
           const A = st.accounts.find(a => a.id === f.acc), nw = f.rows.filter(r => r.inc && !r.dup), sum = d => U.sum(f.rows.filter(r => r.dir === d), r => r.amount), up = balanceUpdate(f);
-          const opts = [['', 'Escolha a conta…'], ...st.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`]), ['new:pf', '＋ Criar conta pessoal'], ['new:pj', '＋ Criar conta da empresa (PJ)']];
+          const opts = [['', 'Escolha a conta…'], ...st.accounts.map(a => [a.id, I.accLabel(st.accounts, a)]), ['new:pf', '＋ Criar conta pessoal'], ['new:pj', '＋ Criar conta da empresa (PJ)']];
           return h('section', { class: 'stm' + (!f.acc ? ' miss' : '') + (f.inc ? '' : ' off'), 'data-file': f.file },
             h('div', { class: 'stm-h' }, h('label', { class: 'chk' }, UI.input('bool', f.inc, v => { f.inc = v; draw(); }), h('b', null, ' ' + (f.bank || 'Banco não identificado') + (f.savings ? ' · poupança' : ''))), h('small', { class: 'muted' }, `${f.file} · ${U.fmtDate(f.from)} a ${U.fmtDate(f.to)}`)),
             h('label', { class: 'fld' }, h('span', null, 'De qual conta é?'), UI.input('select', f.acc, v => { f.acc = v; f.sure = true; for (const r of f.rows) delete r.ov; draw(); }, { options: opts, label: 'Conta do extrato' }),

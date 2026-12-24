@@ -22,6 +22,36 @@ MF.dups = (() => {
 
   /** Qual manter: o original (não criado pelo banco); empate → o mais antigo (vem antes na lista). */
   const rank = (x, list) => (x.bankNew ? 2e6 : 0) + (x.prov === 'banco' ? 1e6 : 0) + list.indexOf(x);
+  /* ---- a mesma conta com dois nomes: a que você cadastrou e a que a busca no banco criou ---- */
+  const bankName = t => (MF.statements && MF.statements.bankOf(t)) || N(t).split(' ')[0] || null;
+  /** Códigos do banco que ainda existem. Ao reconectar um banco, os códigos mudam e os vínculos antigos ficam sem uso. */
+  const liveIds = s => new Set(((s.bank || {}).lastItems || []).filter(i => i.ok).flatMap(i => (i.entries || []).map(e => e.id)));
+  const linkedTo = (s, v) => { const src = Object.entries((s.bank || {}).links || {}).filter(e => e[1] === v).map(e => e[0]), live = liveIds(s); if (!src.length || src.some(x => live.has(x))) return src.length > 0;
+    const a = s.accounts.find(x => 'account:' + x.id === v), b = a && bankName(a.name); // vínculo sem uso só quando o banco respondeu e não trouxe mais este código
+    return !((s.bank || {}).lastItems || []).some(i => i.ok && (i.entries || []).length && bankName(i.institution) === b); };
+  /** 'inv' (conta investimento), 'cc' (digital/corrente) ou null: pelo nome, pelo tipo ou pelo que os lançamentos contam. */
+  function accRole(s, a) {
+    const n = N(a.name); if (/investiment|corretora/.test(n)) return 'inv'; if (/digital|corrente/.test(n)) return 'cc'; if (a.kind === 'corretora') return 'inv';
+    return roleOf(s.transactions.filter(t => t.accountId === a.id).map(t => t.desc));
+  }
+  function roleOf(descs) {
+    let inv = 0, cc = 0; for (const d of descs) { const n = N(d); if (/transf.*\bconta (digital|corrente)\b/.test(n)) inv++; else if (/transf.*\bconta (de )?investimento\b/.test(n)) cc++; }
+    return inv > cc ? 'inv' : cc > inv ? 'cc' : null;
+  }
+  function accountTwins(s) {
+    const out = [], by = new Map(), hold = a => a.holder === 'pj' ? 'pj' : 'pf';
+    for (const a of s.accounts) { const b = bankName(a.name); if (!b) continue; const k = b + '|' + hold(a); if (!by.has(k)) by.set(k, { own: [], bank: [] }); const g = by.get(k), on = linkedTo(s, 'account:' + a.id); if (a.bankNew && on) g.bank.push(a); else if (!a.bankNew && !on) g.own.push(a); }
+    for (const g of by.values()) {
+      const R = new Map([...g.own, ...g.bank].map(a => [a, accRole(s, a)]));
+      // duas contas iguais do banco: sabendo qual é uma, a outra é a que sobra
+      if (g.bank.length === 2) { const [x, y] = g.bank; if (R.get(x) && !R.get(y)) R.set(y, R.get(x) === 'inv' ? 'cc' : 'inv'); else if (R.get(y) && !R.get(x)) R.set(x, R.get(y) === 'inv' ? 'cc' : 'inv'); }
+      const near = (a, b) => Math.abs((a.balance || 0) - (b.balance || 0)) <= Math.max(1, 0.02 * Math.abs(b.balance || 0));
+      const c = g.own.flatMap(o => g.bank.map(b => { const x = R.get(o), y = R.get(b); return x && y && x !== y ? null : { o, b, p: (x && x === y ? 4 : 0) + (near(o, b) ? 2 : 0), d: Math.abs((o.balance || 0) - (b.balance || 0)), role: !!x && x === y }; }).filter(Boolean)).sort((m, n) => n.p - m.p || m.d - n.d);
+      const used = new Set(); for (const e of c) { if (used.has(e.o) || used.has(e.b)) continue; used.add(e.o); used.add(e.b);
+        out.push({ kind: 'accounts', keep: e.o, drop: e.b, why: 'a conta que você cadastrou e a mesma conta criada pela busca no banco', sure: e.role || (near(e.o, e.b) && Math.abs(e.b.balance || 0) >= 1) }); }
+    }
+    return out;
+  }
   /** Procura grupos de possíveis repetidos. sure = alta confiança (já vem marcado). */
   function scan(s = S()) {
     const out = [];
@@ -52,6 +82,7 @@ MF.dups = (() => {
       out.push({ kind: 'investments', keep, drop, why: 'parece criado pelo banco: mesmo tipo e mesmo valor', sure: false });
     }
     group('accounts', s.accounts, a => 'N:' + N(a.name), 'mesmo nome', (a, b) => near(a, b, x => x.balance));
+    for (const t of accountTwins(s)) if (!out.some(o => o.kind === 'accounts' && [o.keep, o.drop].some(x => x === t.keep || x === t.drop))) out.push(t);
     group('cards', s.cards, c => 'N:' + N(c.name), 'mesmo nome', () => false);
     group('debts', s.debts, d => d.contractRef ? 'C:' + N(d.contractRef) : 'N:' + N(d.name), 'mesmo contrato ou nome', () => false);
     // lançamentos: mesmo valor, mesmo dia (±1), mesmo cartão/conta e descrição parecida; últimos 13 meses
@@ -83,6 +114,8 @@ MF.dups = (() => {
     const keys = REF[kind] || [];
     for (const [k, v] of Object.entries(st)) if (Array.isArray(v)) for (const o of v) if (o && typeof o === 'object') for (const f of keys) if (o[f] === dropId) o[f] = keepId;
     const b = st.bank || {}; for (const m of [b.links, b.invLinks, b.loanLinks]) if (m) for (const id of Object.keys(m)) if (m[id] === PFX[kind] + dropId) m[id] = PFX[kind] + keepId;
+    // o que ficou recebe só o código que o banco ainda usa (dois códigos no mesmo item parariam a atualização)
+    { const live = liveIds(st), v = PFX[kind] + keepId; for (const m of [b.links, b.invLinks, b.loanLinks]) if (m) { const src = Object.keys(m).filter(k => m[k] === v); if (src.length > 1 && src.some(k => live.has(k))) for (const k of src) if (!live.has(k)) delete m[k]; } }
     const arr = st[kind], keep = arr.find(x => x.id === keepId), drop = arr.find(x => x.id === dropId);
     if (keep && drop && drop.prov === 'banco') { // o repetido veio do banco: os números dele são os mais recentes
       for (const f of kind === 'investments' ? ['value', 'qty', 'price', 'priceDate', 'priceSource'] : kind === 'accounts' ? ['balance', 'balanceDate'] : []) if (drop[f] !== undefined && drop[f] !== null) keep[f] = drop[f];
@@ -113,6 +146,15 @@ MF.dups = (() => {
     if (r === 'diff') { notDup(g); return 0; }
     return r === 'fix' ? fix([g]) : 0;
   }
+  /** Junta à mão duas contas que são a mesma (botão em Liquidez → Contas). */
+  async function joinAccount(a) {
+    const s = S(), L = s.accounts.filter(x => x.id !== a.id && (x.holder === 'pj') === (a.holder === 'pj')); if (!L.length) return UI.alertBox('Não há outra conta para juntar', 'Só dá para juntar contas do mesmo titular: pessoal com pessoal, empresa com empresa.');
+    let to = ''; const box = h('div', null, h('p', null, `"${a.name}" (${U.brl(a.balance)}) é a mesma conta que:`),
+      UI.input('select', '', v => { to = v; }, { options: [['', 'Escolha a conta que fica…'], ...L.map(x => [x.id, `${x.name} — ${U.brl(x.balance)}`])], label: 'Conta que fica' }),
+      h('p', { class: 'muted' }, `Os lançamentos e a ligação com o banco passam para a conta escolhida, e "${a.name}" sai da lista. Se errar, toque em Desfazer.`));
+    if (!(await UI.modal('Juntar contas', box, [{ label: 'Cancelar', value: false }, { label: 'Juntar', value: true, cls: 'primary', validate: () => !!to || (UI.toast('Escolha a conta que fica.', 'info'), false) }]))) return 0;
+    const n = fix([{ kind: 'accounts', keep: s.accounts.find(x => x.id === to), drop: a }]); MF.app.render(); return n;
+  }
   /** Tela de revisão. Devolve quantos foram corrigidos. */
   async function review(opts = {}) {
     const list = pending().filter(g => !opts.only || opts.only.includes(g.kind));
@@ -130,5 +172,5 @@ MF.dups = (() => {
     const chosen = list.filter((_, i) => sel[i]); if (!chosen.length) return 0;
     fix(chosen); MF.app.render(); return chosen.length;
   }
-  return { scan, pending, pairKey, reviewOne, notDup, merge, review, ticker, treasury, year, invKey };
+  return { joinAccount, accRole, roleOf, scan, pending, pairKey, reviewOne, notDup, merge, review, ticker, treasury, year, invKey };
 })();

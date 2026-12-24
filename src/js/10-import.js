@@ -372,6 +372,10 @@ MF.importer = (() => {
     const bank = MF.statements && MF.statements.bankOf, n = U.norm(r.desc || ''); if (!bank || !/^(pagamento|pagto|pgto|pag)\b/.test(n) || /\bpix\b/.test(n)) return null;
     const b = bank(r.desc); return (b && st.cards.find(c => bank(c.name) === b)) || null;
   }
+  /** O outro lado de uma transferência entre as suas contas que já está no app (saiu de uma, entrou na outra). */
+  const otherSide = (st, r, accId) => !accId || !/transf|\bpix\b|\bted\b/.test(U.norm(r.desc || '')) ? null : st.transactions.find(t => t.accountId && t.accountId !== accId && !t.planned && t.dir && t.dir !== r.dir && ['transferencia', 'lucro'].includes(t.kind) && Math.abs(t.amount - r.amount) < 0.005 && Math.abs(U.daysBetween(t.date, r.date)) <= 1) || null;
+  /** Nome da conta nos seletores; nomes iguais ganham o saldo para dar para distinguir. */
+  const accLabel = (list, a) => a.name + (a.holder === 'pj' ? ' (empresa)' : '') + (list.filter(x => x.name === a.name).length > 1 ? ` — ${U.brl(a.balance)}` : '');
   function classify(st, rows, accId, opt = {}) {
     const A = st.accounts.find(a => a.id === accId), pj = opt.pj ?? !!(A && A.holder === 'pj');
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
@@ -384,6 +388,8 @@ MF.importer = (() => {
       const L = known.get(r.dir + '|' + descKey(r.desc));
       if (!pj) {
         r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
+        const side = r.dup ? null : otherSide(st, r, accId);
+        if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
@@ -463,7 +469,7 @@ MF.importer = (() => {
         UI.table({ rows, compact: true, stack: true, search: rows.length > 15, onEdit: (r, k, v) => { if (k === 'inc') { r.inc = v; return; } choose(r, k, v); draw(); }, columns: cols }),
         UI.note(pj ? 'Saídas da conta da empresa não entram nos seus gastos pessoais. Transferências para a sua conta pessoal também não são renda: a renda já está em Medicina.' : 'Lucros da sua empresa são isentos e não somam de novo: a renda já conta nas consultas, em Rendas → Medicina. Se alguma consulta ainda não está lá, junte o extrato da conta da empresa. Transferências próprias, acertos com o(a) parceiro(a) e pagamento de fatura também não viram renda nem gasto.'));
     };
-    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, `${a.name}${a.holder === 'pj' ? ' (empresa)' : ''}`])] }),
+    const accSel = s.accounts.length ? h('label', { class: 'fld' }, h('span', null, 'De qual conta é este extrato?'), UI.input('select', acc.v, v => { acc.v = v; reclass(); draw(); }, { options: [['', 'Não sei / não ligar a uma conta'], ...s.accounts.map(a => [a.id, accLabel(s.accounts, a)])] }),
       h('small', { class: 'muted' }, 'Conta da empresa (PJ): os lançamentos ficam fora dos seus gastos pessoais e os recebimentos de pacientes são conferidos com Rendas → Medicina.')) : null;
     reclass(); draw();
     for (;;) {
@@ -502,5 +508,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, natFor, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, natFor, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

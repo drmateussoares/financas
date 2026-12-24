@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.29.1 — aguardando aprovação
+- **Contas repetidas do banco:** o app reconhece quando a busca criou uma cópia de uma conta que você já tinha com outro nome (ex.: "XP — conta digital" e "XP · XP ••3198"). Distingue digital de investimento pelo nome, tipo e lançamentos, e propõe juntar, sem perder lançamentos nem a ligação com o banco.
+- Depois de reconectar um banco, o código antigo não impede mais a conta juntada de atualizar.
+- Liquidez → Contas: botão **"É repetida?"** para juntar à mão.
+- Conta criada pela busca ganha nome que diz o que é e nunca repete um nome existente. Nos seletores, nomes iguais mostram o saldo.
+- **Os dois lados da transferência** entre contas são reconhecidos e explicados na conferência do banco.
+- Testes: `tests/e2e-contas.test.js`.
+
 ## v1.29.0 — 2026-12-23
 - **Botão de banco no topo**, em todas as telas: um toque faz "Buscar dos bancos agora". Só aparece com banco conectado; pulsa durante a busca. No celular, o aviso "Salvo ✓" virou só "✓" para dar espaço.
 - **Suas empresas** (Configurações → Perfil, e no cadastro da conta PJ): razão social como aparece no extrato, mesmo sem relação com o nome do titular. Reconhece nome cortado pelo banco. Da empresa para você = lucro; de você para a empresa = transferência.
