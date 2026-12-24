@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.33.2 — aguardando aprovação
+## v1.33.2 — 24/12/2026
 - **Venda, resgate, amortização e compra de investimento não são renda nem gasto:** novo tipo "Venda ou resgate de investimento". Dividendos, juros sobre capital, cupons e rendimentos continuam somando. O que o app já tinha classificado errado é corrigido uma vez ao abrir, com cópia de segurança e Desfazer.
 - **Pix de você para você:** o seu nome é reconhecido mesmo quando o banco corta o fim ("PESSOA DE EXEMP").
 - **Repetidos:** o mesmo lançamento vindo do banco e de um extrato sem conta agora aparece em "Possíveis repetidos".
