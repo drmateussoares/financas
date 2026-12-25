@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jOGTbmPRiOKMps8EXutwJUMPw2gTSl6VPYu0KZnlpTM='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ybz5zv/U28S8is+UL30RWUqY8SsWWby6jU2xAHPf/30='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -638,7 +638,7 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '3ddd91e9defd';
+MF.BUILD = 'a3c84ad92282';
 MF.APP_VERSION = '1.38.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -3877,7 +3877,7 @@ MF.app = (() => {
       catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
-      rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.coinOf(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
+      rows: s.crypto, search: false, stack: true, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.coinOf(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
       columns: [{ key: 'symbol', label: 'Ativo', editable: true, size: 5 }, { key: 'cgId', label: 'ID CoinGecko', editable: true, size: 9 }, { key: 'wallet', label: 'Carteira', editable: true, size: 8 }, { key: 'qty', label: 'Quantidade', type: 'num', editable: true, size: 10 },
       { key: 'avgPriceBRL', label: 'Preço médio (R$)', type: 'money', editable: true }, { key: 'priceBRL', label: 'Cotação (R$)', type: 'money', editable: true }, { key: 'priceUSD', label: 'Cotação (US$)', type: 'num', editable: true, size: 9 },
       { key: 'val', label: 'Valor (R$)', type: 'money', get: r => E.cryptoValueBRL(r, s) }, { key: 'pl', label: 'Lucro/prejuízo', fmt: r => { const v = E.cryptoValueBRL(r, s); if (v === null || !U.isNum(r.avgPriceBRL)) return '—'; const g = v - r.qty * r.avgPriceBRL; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, U.brl(g)); } },
