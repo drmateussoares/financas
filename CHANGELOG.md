@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.37.0 e servidor 0.8.0 — a publicar
+## v1.37.0 e servidor 0.8.0 — 25/12/2026
 - **Listas com páginas:** 10, 20 ou 30 linhas, à sua escolha, com números de página e botão para as próximas. Vale para todas as listas do app.
 - **Ordenar e filtrar:** tocar no título da coluna organiza por ela (de novo, inverte). Nos lançamentos e nas entradas dá para ver só um tipo, categoria, forma de pagamento ou conta, e o total acompanha. No celular há "Ordenar por" e cada lançamento vira uma linha curta que abre ao toque.
 - **Despesas → Lançamentos** separa Gastos, Entradas, Entre contas e investimentos e Tudo, com gráficos por forma de pagamento e por categoria. Tocar numa barra filtra a lista.
