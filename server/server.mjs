@@ -14,6 +14,7 @@
 //   ANTHROPIC_API_KEY, MFIN_DATA_DIR, MFIN_ALLOWED_ORIGIN, PORT, MFIN_MODEL_FAST, MFIN_MODEL_STRONG
 
 import { balance as btcBalance } from './btc.mjs';
+import { balance as ethBalance } from './eth.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -182,8 +183,9 @@ export function createApp(cfg = {}) {
         let from = url.searchParams.get('from') || def; if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = def; if (from < min) from = min;
         try { code = 200; return send(res, 200, await bank.sync(from)); } catch (e) { code = 502; return send(res, 502, { error: 'Não foi possível buscar os dados dos bancos agora.' }); }
       }
-      // Saldo público de carteira de Bitcoin: recebe só chave PÚBLICA; não grava nem registra.
-      if (url.pathname === '/v1/btc' && req.method === 'POST') { if (limited('btc:' + dev.id, 12)) { code = 429; return send(res, 429, { error: 'Muitas consultas à carteira nesta hora. Tente mais tarde.' }); } const b = await readBody(req) || {}; const [c, o] = await btcBalance(b.keys, cfg.btcFetch || C.fetch || fetch); code = c; return send(res, c, o); }
+      // Saldo público de carteira (Bitcoin, Ethereum): recebe só chave ou endereço PÚBLICO; não grava nem registra.
+      const wal = req.method === 'POST' && { '/v1/btc': [btcBalance, cfg.btcFetch], '/v1/eth': [ethBalance, cfg.ethFetch] }[url.pathname];
+      if (wal) { if (limited(url.pathname + ':' + dev.id, 12)) { code = 429; return send(res, 429, { error: 'Muitas consultas à carteira nesta hora. Tente mais tarde.' }); } const b = await readBody(req) || {}; const [c, o] = await wal[0](b.keys, wal[1] || C.fetch || fetch); code = c; return send(res, c, o); }
       // "Conectar Meu Pluggy": o app manda as credenciais DA PESSOA (guardadas cifradas no cofre dela) a cada pedido.
       // O servidor usa só durante o pedido — não grava, não registra em log, não guarda em memória depois.
       if (url.pathname === '/v1/bank/with' && req.method === 'POST') {

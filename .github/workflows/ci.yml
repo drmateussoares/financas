@@ -30,6 +30,7 @@ jobs:
           node server/test.mjs
           node server/bank.test.mjs
           node server/btc.test.mjs
+          node server/eth.test.mjs
           node server/account.test.mjs
           node server/pluggy-cmd.test.mjs
           node server/bank-items.test.mjs

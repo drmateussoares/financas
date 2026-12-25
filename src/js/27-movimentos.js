@@ -4,7 +4,7 @@
  *   extra do trabalho, só acerto…). Vale para o passado e para o futuro.
  * • Caminho do dinheiro: liga a saída de um lugar à entrada em outro
  *   (venda de ações → corretora → conta → fatura do cartão).
- * • Carteira de Bitcoin: saldo público, só leitura, pelo servidor da pessoa.
+ * • Carteira de Bitcoin e de Ethereum: saldo público, só leitura, pelo servidor da pessoa.
  * ===================================================================== */
 MF.money = (() => {
   'use strict';
@@ -113,25 +113,31 @@ MF.money = (() => {
     return h('section', { class: 'hb' }, h('h4', null, title), h('ul', null, L.slice(0, 10).map(i => h('li', null, h('button', { type: 'button', class: cur === i.k ? 'on' : '', 'aria-pressed': String(cur === i.k), 'aria-label': `${i.n}: ${U.brl(i.v)}`, on: { click: () => on(cur === i.k ? null : i.k) } }, h('span', { class: 'hb-n' }, i.n), h('span', { class: 'hb-v' }, U.brl(i.v), h('small', { class: 'muted' }, ` ${Math.round(i.v / tot * 100)}%`)), h('span', { class: 'hb-t' }, h('i', { style: { width: Math.max(1.5, i.v / max * 100) + '%' } })))))));
   }
 
-  /* ------------------------ carteira de Bitcoin ------------------------ */
-  const secret = v => /^[xyz]prv/i.test(v.trim()) || v.trim().split(/\s+/).length >= 11 || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(v.trim());
-  const isBTC = c => /^btc$/i.test(c.symbol || '') || c.cgId === 'bitcoin';
+  /* ------------------ carteira: Bitcoin e Ethereum ------------------ */
+  const secret = v => /^[xyz]prv/i.test(v.trim()) || v.trim().split(/\s+/).length >= 11 || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(v.trim()) || v.trim().split(/[\s,;]+/).some(k => /^(0x)?[0-9a-fA-F]{64}$/.test(k));
+  const COINS = {
+    btc: { name: 'Bitcoin', sym: 'BTC', cg: 'bitcoin', label: 'Chave pública da carteira (zpub e, se houver, xpub)', ph: 'zpub…', ok: /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{90,115}|bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/, bad: 'Ela começa com zpub, ypub ou xpub e é bem longa. Copie de novo, inteira.',
+      help: 'Na Exodus do computador: abra o Bitcoin → menu (⋯) → Export XPub. Ela cria a pasta exodus-exports na Área de Trabalho, com um arquivo de texto. Copie dele a zpub e a xpub e cole aqui, separadas por espaço. Elas só permitem VER saldo e histórico.' },
+    eth: { name: 'Ethereum', sym: 'ETH', cg: 'ethereum', label: 'Endereço do Ethereum (começa com 0x)', ph: '0x…', ok: /^0x[0-9a-fA-F]{40}$/, bad: 'O endereço do Ethereum começa com 0x e tem 42 caracteres. Copie de novo, inteiro.',
+      help: 'Na Exodus: abra o Ethereum → Receber (Receive) → copie o endereço que começa com 0x. O Ethereum não usa zpub. O endereço só permite VER saldo e histórico. Conta o ETH da rede principal; valor em staking, em outras redes e outras moedas não entram.' } };
+  const coinOf = c => /^btc$/i.test(c.symbol || '') || c.cgId === 'bitcoin' ? 'btc' : /^eth$/i.test(c.symbol || '') || c.cgId === 'ethereum' ? 'eth' : null;
   async function syncWallet(id, manual) {
-    const c = S().crypto.find(x => x.id === id); if (!c || !(c.watch || []).length) return; if (!MF.server.paired()) { if (manual) UI.alertBox('Servidor não conectado', 'Este aparelho precisa estar conectado ao seu servidor: Configurações → Servidor próprio → Entrar com minha conta.'); return; }
+    const c = S().crypto.find(x => x.id === id), k = c && coinOf(c), C = COINS[k]; if (!C || !(c.watch || []).length) return; if (!MF.server.paired()) { if (manual) UI.alertBox('Servidor não conectado', 'Este aparelho precisa estar conectado ao seu servidor: Configurações → Servidor próprio → Entrar com minha conta.'); return; }
     try {
-      const r = await MF.server.req('/v1/btc', { method: 'POST', body: { keys: c.watch }, timeoutMs: 120000 });
-      M('Extratos: saldo da carteira de Bitcoin', st => { const x = st.crypto.find(y => y.id === id); if (!x) return; const down = x.watchAt && U.isNum(x.qty) ? x.qty - r.btc : 0; x.qty = r.btc; x.watchAt = r.at; x.source = x.source === 'manual' ? 'carteira' : x.source;
-        if (down > 1e-8) { const op = st.cryptoOps.filter(o => o.type === 'venda' && !U.isNum(o.qty) && /^(btc)?$/i.test(o.symbol || '')); if (op.length === 1) { op[0].qty = Math.round(down * 1e8) / 1e8; op[0].symbol = 'BTC'; op[0].note = 'quantidade pela saída da carteira (inclui a taxa da rede); confira'; } } }, { auto: true, noUndo: true });
-      if (manual) UI.toast(`Carteira atualizada: ${U.numMax(r.btc, 8)} BTC.${r.used ? '' : ' Nenhum endereço usado foi encontrado. Confira se é a chave certa.'}`, r.used ? 'ok' : 'info', 7000); return r;
+      const r = await MF.server.req('/v1/' + k, { method: 'POST', body: { keys: c.watch }, timeoutMs: 120000 }), q = r[k]; if (!U.isNum(q)) throw new Error('O servidor devolveu uma resposta incompleta.'); if (manual && !r.used && c.qty > 0 && !(await UI.confirmBox(`Nenhum movimento foi encontrado nesta carteira, mas o app tem ${U.numMax(c.qty, 8)} ${C.sym}. Trocar por zero?`, { ok: 'Trocar por zero' }))) return r; if (!manual && !r.used && c.qty > 0) return r;
+      M(`Extratos: saldo da carteira de ${C.name}`, st => { const x = st.crypto.find(y => y.id === id); if (!x) return; const down = x.watchAt && U.isNum(x.qty) ? x.qty - q : 0; x.qty = q; x.watchAt = r.at; x.source = x.source === 'manual' ? 'carteira' : x.source;
+        // a saída só completa uma venda da mesma moeda e de valor compatível com a cotação
+        if (down > 1e-8) { const op = st.cryptoOps.filter(o => o.type === 'venda' && !U.isNum(o.qty) && (coinOf({ symbol: o.symbol }) === k || (!o.symbol && st.crypto.length === 1)) && U.isNum(x.priceBRL) && Math.abs(down * x.priceBRL - o.grossBRL) <= o.grossBRL * 0.25); if (op.length === 1) { op[0].qty = Math.round(down * 1e8) / 1e8; op[0].symbol = C.sym; op[0].note = 'quantidade pela saída da carteira (inclui a taxa da rede); confira'; } } }, { auto: true, noUndo: true });
+      if (manual) UI.toast(`Carteira atualizada: ${U.numMax(q, 8)} ${C.sym}.${r.used ? '' : ' Nenhum movimento foi encontrado. Confira se copiou o dado certo.'}`, r.used ? 'ok' : 'info', 7000); return r;
     } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
   }
   async function wallet(c) {
-    const r = await UI.form('Atualizar o Bitcoin sozinho', [{ key: 'k', label: 'Chave pública da carteira (zpub e, se houver, xpub)', required: true, full: true, placeholder: 'zpub…', help: 'Na Exodus do computador: abra o Bitcoin → menu (⋯) → Export XPub. Ela cria a pasta exodus-exports na Área de Trabalho, com um arquivo de texto. Copie dele a zpub e a xpub e cole aqui, separadas por espaço. Elas só permitem VER saldo e histórico. Nunca cole a frase de 12 palavras nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
-    if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. Use só a chave pública, que começa com zpub ou xpub.');
-    const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.every(k => /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{90,115}|bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(k))) return UI.alertBox('Chave não reconhecida', 'Ela começa com zpub, ypub ou xpub e é bem longa. Copie de novo, inteira.');
-    M('Carteira de Bitcoin ligada (só leitura)', st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = 'bitcoin'; }); return syncWallet(c.id, true);
+    const C = COINS[coinOf(c)], r = await UI.form(`Atualizar o ${C.name} sozinho`, [{ key: 'k', label: C.label, required: true, full: true, placeholder: C.ph, help: C.help + ' Nunca cole a frase de recuperação nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
+    if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. ' + (C.sym === 'ETH' ? 'Use só o endereço, que começa com 0x e tem 42 caracteres.' : 'Use só a chave pública, que começa com zpub ou xpub.'));
+    const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.length || !L.every(k => C.ok.test(k))) return UI.alertBox('Não reconheci', C.bad);
+    M(`Carteira de ${C.name} ligada (só leitura)`, st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = C.cg; }); return syncWallet(c.id, true);
   }
-  const unwatch = c => M('Carteira de Bitcoin desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
+  const unwatch = c => M('Carteira desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
   function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length && !(c.watchAt && Date.now() - new Date(c.watchAt) < 12 * 3600e3)) setTimeout(() => syncWallet(c.id).catch(() => { }), 6000); }
-  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, isBTC, wallet, unwatch, syncWallet, start };
+  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, wallet, unwatch, syncWallet, start };
 })();

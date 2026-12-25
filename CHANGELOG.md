@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.38.0 e servidor 0.9.0 — a publicar
+- **Ethereum (só leitura):** com o endereço público (0x…), a quantidade é atualizada sozinha, como no Bitcoin. Conta o ETH da rede principal; staking, outras redes e outras moedas não entram.
+- Botões para adicionar Bitcoin e Ethereum já com a cotação ligada.
+- Carteira sem nenhum movimento não troca a sua quantidade por zero sem perguntar.
+- A saída da carteira só completa uma venda da mesma moeda e de valor compatível com a cotação.
+- Servidor 0.9.0: rota do Ethereum (publicnode, com onfinality de reserva). Não grava nem registra o endereço.
+
 ## v1.37.0 e servidor 0.8.0 — 25/12/2026
 - **Listas com páginas:** 10, 20 ou 30 linhas, à sua escolha, com números de página e botão para as próximas. Vale para todas as listas do app.
 - **Ordenar e filtrar:** tocar no título da coluna organiza por ela (de novo, inverte). Nos lançamentos e nas entradas dá para ver só um tipo, categoria, forma de pagamento ou conta, e o total acompanha. No celular há "Ordenar por" e cada lançamento vira uma linha curta que abre ao toque.
