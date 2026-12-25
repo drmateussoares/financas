@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gbxdMv65Bzq+HrNY963HK5kZbToaM9Q45yG3NhIidCo='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E+gLPp3q0uyXwwq3nJ1gjg6U7Sj6uceQbABLH4Dc95o='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -638,7 +638,7 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'ab9c18f2d543';
+MF.BUILD = '8a51a302f6e0';
 MF.APP_VERSION = '1.37.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -8120,7 +8120,7 @@ MF.money = (() => {
     } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
   }
   async function wallet(c) {
-    const r = await UI.form('Atualizar o Bitcoin sozinho', [{ key: 'k', label: 'Chave pública da carteira (zpub e, se houver, xpub)', required: true, full: true, placeholder: 'zpub…', help: 'Na Exodus do computador: abra o Bitcoin → três pontinhos (⋯) → Export XPub. Cole aqui a zpub e a xpub, separadas por espaço. Ela só permite VER o saldo. Nunca cole a frase de 12 palavras nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
+    const r = await UI.form('Atualizar o Bitcoin sozinho', [{ key: 'k', label: 'Chave pública da carteira (zpub e, se houver, xpub)', required: true, full: true, placeholder: 'zpub…', help: 'Na Exodus do computador: abra o Bitcoin → menu (⋯) → Export XPub. Ela cria a pasta exodus-exports na Área de Trabalho, com um arquivo de texto. Copie dele a zpub e a xpub e cole aqui, separadas por espaço. Elas só permitem VER saldo e histórico. Nunca cole a frase de 12 palavras nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
     if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. Use só a chave pública, que começa com zpub ou xpub.');
     const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.every(k => /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{90,115}|bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(k))) return UI.alertBox('Chave não reconhecida', 'Ela começa com zpub, ypub ou xpub e é bem longa. Copie de novo, inteira.');
     M('Carteira de Bitcoin ligada (só leitura)', st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = 'bitcoin'; }); return syncWallet(c.id, true);

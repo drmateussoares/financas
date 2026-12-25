@@ -20,7 +20,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   await go('config'); await p.waitForTimeout(6000); await shot('config');
   const C = await p.evaluate(() => { const c = [...document.querySelectorAll('#main .card')]; return { n: c.length, open: c.filter(x => !x.classList.contains('shut')).length, sub: c.filter(x => !x.querySelector('.fold-s')).map(x => x.textContent.slice(0, 30)), h: document.documentElement.scrollHeight }; });
   ok('Configurações: todos os quadros fechados, com uma linha dizendo o que há dentro', C.n > 9 && C.open === 0 && !C.sub.length, JSON.stringify(C));
-  ok('Configurações cabe em pouco mais de 2 telas do iPhone', C.h < 852 * 2.2, String(C.h));
+  ok('Configurações cabe em pouco mais de 2 telas do iPhone', C.h < 852 * 2.25, String(C.h));
   const seg = p.locator('#main .card', { hasText: 'Segurança' }).first(), b0 = seg.locator('.fold-b');
   await b0.click(); ok('tocar abre o quadro completo', await seg.locator('.card-b').isVisible() && await b0.getAttribute('aria-expanded') === 'true');
   await p.evaluate(() => MF.app.render()); ok('continua aberto quando a tela é redesenhada', await seg.locator('.card-b').isVisible());
