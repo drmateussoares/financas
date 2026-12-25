@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.36.0 — aguardando aprovação
+## v1.36.0 — 25/12/2026
 - **Extratos com datas que se cruzam:** o app sabe que período de cada conta já foi trazido. Um extrato de 01/01 a 01/02 depois de outro de 10/12 a 10/01 acrescenta só o que é novo, sem perguntar, e diz o que reconheceu.
 - Dentro do período já trazido, o mesmo valor com data deslocada em até 3 dias é reconhecido como o mesmo lançamento. Se faltava algum no extrato anterior, ele entra.
 - **Repetidos antigos saem sozinhos** quando há certeza, com cópia de segurança e Desfazer. Sem certeza, o app mostra os pares e pergunta.
