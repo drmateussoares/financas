@@ -214,7 +214,7 @@ MF.engine = (() => {
   function pjEffectiveTax(s, months = 12) {
     const fisc = Object.fromEntries((s.medFiscal || []).map(x => [x.ym, x.gross]));
     const yms = [...new Set((s.taxPayments || []).map(t => t.ym))].sort();
-    const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
+    const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym).filter(e => e.taxPct !== 0); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
     const use = rows.filter(r => r.complete && r.gross).slice(-months);
     const g = U.sum(use, r => r.gross), t = U.sum(use, r => r.tax);
     return { rows, months: use.length, pct: g ? U.r2(t / g * 100) : null };
@@ -325,7 +325,7 @@ MF.engine = (() => {
   const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')));
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
   function inKind(s, ym, t) {
-    if (t.kind !== 'receita') return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
+    if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
     if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
     return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
   }
@@ -337,7 +337,7 @@ MF.engine = (() => {
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['terceiro', 'Pix de outras pessoas', 'rateios, acertos e devoluções de terceiros. Se algum for renda, mude'], ['transferencia', 'Entre contas suas', 'dinheiro seu que só mudou de conta'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
   }
@@ -662,7 +662,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento', 'terceiro']);
   /** Quanto de cada conta é seu: 1 = tudo; conjunta = sua porcentagem (50% se não informada); de outra pessoa ou da empresa = 0. */
   const accShare = s => { const m = new Map(s.accounts.map(a => [a.id, a.holder === 'pj' || a.holder === 'outro' ? 0 : a.holder === 'conj' ? U.clamp(U.isNum(a.myPct) ? a.myPct : 50, 0, 100) / 100 : 1])); return id => m.has(id) ? m.get(id) : 1; };
   /** Contas cujos lançamentos não entram na sua renda nem nos seus gastos: da empresa e de outra pessoa. */

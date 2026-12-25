@@ -37,7 +37,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const c = p.locator('[data-anchor="entradas"]'); ok('quadro "O que entrou" vem aberto', await c.locator('.inc-list').count() === 2);
   ok('iPhone: nada escapa para o lado', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && ![...document.querySelectorAll('[data-anchor=entradas] *')].some(e => e.getBoundingClientRect().right > innerWidth)));
   if (process.env.SHOTS) { await c.scrollIntoViewIfNeeded(); await p.waitForTimeout(4000); await c.screenshot({ path: process.env.SHOTS + '/entrou.png' }); }
-  await c.locator('li:has-text("Transferências") button').click(); await p.waitForTimeout(400);
+  await c.locator('li:has-text("Entre contas suas") button').click(); await p.waitForTimeout(400);
   ok('"Ver" abre o lançamento certo para corrigir', await p.locator('tr[data-row="c"] td[data-k=kind] select').isVisible());
   await p.locator('tr[data-row="c"] td[data-k=kind] select').selectOption('receita'); await p.waitForTimeout(200);
   ok('corrigir para receita atualiza as entradas na hora', await p.evaluate(() => MF.engine.monthCalc(MF.session.state, MF.util.ymNow()).bankIn) === 1150);

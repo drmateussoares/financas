@@ -226,11 +226,11 @@
       catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
-      rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'),
+      rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.isBTC(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
       columns: [{ key: 'symbol', label: 'Ativo', editable: true, size: 5 }, { key: 'cgId', label: 'ID CoinGecko', editable: true, size: 9 }, { key: 'wallet', label: 'Carteira', editable: true, size: 8 }, { key: 'qty', label: 'Quantidade', type: 'num', editable: true, size: 10 },
       { key: 'avgPriceBRL', label: 'Preço médio (R$)', type: 'money', editable: true }, { key: 'priceBRL', label: 'Cotação (R$)', type: 'money', editable: true }, { key: 'priceUSD', label: 'Cotação (US$)', type: 'num', editable: true, size: 9 },
       { key: 'val', label: 'Valor (R$)', type: 'money', get: r => E.cryptoValueBRL(r, s) }, { key: 'pl', label: 'Lucro/prejuízo', fmt: r => { const v = E.cryptoValueBRL(r, s); if (v === null || !U.isNum(r.avgPriceBRL)) return '—'; const g = v - r.qty * r.avgPriceBRL; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, U.brl(g)); } },
-      { key: 'src', label: 'Fonte', fmt: r => r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
+      { key: 'src', label: 'Fonte', fmt: r => (r.watchAt ? `carteira em ${new Date(r.watchAt).toLocaleDateString('pt-BR')} · ` : '') + r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
     }), h('div', { class: 'btns' }, btn('Atualizar cotações (CoinGecko)', refresh, 'sm primary', 'refresh'), status),
     h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dólar manual (USD→BRL)'), UI.input('num', s.fx.usdbrl, v => M('Câmbio manual', st => { st.fx = { usdbrl: v, date: new Date().toISOString(), source: 'manual' }; })))),
     note('As cotações são atualizadas sozinhas a cada ~10 minutos enquanto o app está aberto (CoinGecko, sem chave, só leitura; não envia seus dados). Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. Offline, vale o último valor salvo.')],

@@ -59,5 +59,6 @@
 - Conecte os bancos em **meu.pluggy.ai**. No **dashboard.pluggy.ai**: adicione o conector *MeuPluggy* em *Customize*, crie uma *Development Application* (Client ID e Client Secret) e, na aplicação *Demo*, autorize a Meu Pluggy uma vez por banco; copie cada *Item ID*.
 - No servidor: `sudo mfin-pluggy` (o segredo não aparece na tela). Fica só em `/etc/mfin/env` (600).
 - Rota `GET /v1/bank?from=AAAA-MM-DD` (aparelho pareado): só leitura; remove CPF/CNPJ, titular e números completos; não grava nada.
+- Rota `POST /v1/btc` (aparelho pareado): saldo público de Bitcoin a partir de chave pública (zpub/ypub/xpub) ou endereço; recusa chave privada e frase; não grava nem registra; 12 consultas por hora.
 - A Meu Pluggy atualiza os dados uma vez por dia; para forçar, reconecte o banco em meu.pluggy.ai.
 - Comandos de administração ficam em `server/helpers.sh` e são reinstalados a cada `mfin-atualizar`.

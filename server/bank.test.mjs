@@ -77,5 +77,11 @@ s2.close();
 }
 const s3 = await serve(createApp({ dataDir: dir, apiKey: '', log: () => {}, pluggyClientId: '', pluggyClientSecret: '', pluggyItems: '' })); const b3 = `http://127.0.0.1:${s3.address().port}`;
 ok('sem configuração: 503 com instrução (sudo mfin-pluggy)', (await fetch(b3 + '/v1/bank', { headers: { authorization: 'Bearer ' + 'T'.repeat(43) } })).status === 503);
-s3.close(); await fs.rm(dir, { recursive: true, force: true });
+s3.close();
+{ // carteira de Bitcoin: só aparelho pareado, só chave pública, sem registro
+  const logs = []; const s4 = await serve(createApp({ dataDir: dir, apiKey: '', log: x => logs.push(JSON.stringify(x)), btcFetch: async () => J(200, { chain_stats: { funded_txo_sum: 0, spent_txo_sum: 0, tx_count: 0 }, mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, tx_count: 0 } }) })); const b4 = `http://127.0.0.1:${s4.address().port}/v1/btc`, A = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu';
+  const call = (keys, t = 'T'.repeat(43)) => fetch(b4, { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: JSON.stringify({ keys }) });
+  ok('carteira: sem pareamento, 401', (await call([A], '')).status === 401); const r = await call([A]), j = await r.json(); ok('carteira: endereço público devolve o saldo', r.status === 200 && j.btc === 0, JSON.stringify(j));
+  const s = await call(['abandon '.repeat(11) + 'about']); ok('carteira: frase de recuperação é recusada', s.status === 400); ok('carteira: nada de chave nem endereço no registro', !logs.some(l => l.includes(A) || /abandon/.test(l))); s4.close(); }
+await fs.rm(dir, { recursive: true, force: true });
 console.log(`\n${n - fails}/${n} testes do Open Finance passaram`); process.exit(fails ? 1 : 0);

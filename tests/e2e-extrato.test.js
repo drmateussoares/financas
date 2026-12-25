@@ -63,7 +63,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   if (pf) { p.evaluate(id => MF.importer.reviewOFX('x.ofx', [{ date: '2026-12-05', desc: 'PIX RECEBIDO', amount: 100, fitid: 'f1' }, { date: '2026-12-06', desc: 'SUPERMERCADO', amount: -50, fitid: 'f2' }], null, { accountId: id }), pf).catch(() => {});
     await p.waitForSelector('.modal >> text=Importar extrato bancário (OFX)');
     const k = await p.evaluate(() => [...document.querySelectorAll('.modal tbody tr')].map(tr => [...tr.querySelectorAll('select')].map(s => s.value)));
-    ok('conta pessoal: naturezas de sempre (transferência / despesa), sem Medicina', JSON.stringify(k).includes('transferencia') && JSON.stringify(k).includes('despesa') && !JSON.stringify(k).includes('medicina'), JSON.stringify(k));
+    ok('conta pessoal: naturezas de sempre (Pix de outra pessoa / despesa), sem Medicina', JSON.stringify(k).includes('terceiro') && JSON.stringify(k).includes('despesa') && !JSON.stringify(k).includes('medicina'), JSON.stringify(k));
     await modalBtn('Cancelar'); }
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do extrato conferido passaram'); process.exit(fails ? 1 : 0);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NA/QOrDmp86gWyllT8/I7btFQKBRLBeCCtRi2cyuGd0='; style-src 'sha256-mssAKcTaEui1IRUJgkkcdu2cjdqgKHv9cQ6FTvwCekc='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gbxdMv65Bzq+HrNY963HK5kZbToaM9Q45yG3NhIidCo='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -609,6 +609,18 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 
 .bk-bank{margin:0 0 18px}.bk-bank h4{margin:14px 0 4px}.bk-line{padding:10px 0;border-bottom:1px solid var(--line)}.bk-t{display:grid;gap:2px}.bk-st{font-size:.92em}.bk-st.on,.bk-st.new{color:var(--green)}.bk-st.off{color:var(--muted)}.bk-line details summary,.bk-fold>summary,.bk-more>summary{cursor:pointer;color:var(--brand);padding:8px 0;font-weight:600}.bk-line.warn .bk-st{color:var(--amber)}
 .ask-step{color:var(--muted);font-size:.9em}.ask h3{margin:4px 0;font-size:1.25em;overflow-wrap:anywhere}.ask-v{font-size:1.7em;font-family:var(--serif,inherit);margin:2px 0 8px}.ask-ctx{margin:0 0 12px;color:var(--muted)}.ask-ctx li{margin:2px 0}.ask-sec{display:block;margin:14px 0 8px}.ask-opts{display:grid;gap:8px}.ask-opts.chips{display:flex;flex-wrap:wrap}.ask-opt{font:inherit;text-align:left;padding:12px 14px;min-height:46px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--text);cursor:pointer}.ask-opt.chip{padding:10px 14px;border-radius:999px;min-height:44px}.ask-opt.quiet{border:0;color:var(--muted);text-align:center;padding:10px}.ask-opt:hover{border-color:var(--brand)}.ask-foot{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:14px}.ask-end{text-align:center;padding:26px 0}.conf-side{padding:10px 0;border-bottom:1px solid var(--line)}
+
+.th-s{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center;font:inherit;color:inherit}.th-s:hover,.th-s.on{color:var(--text)}.th-s:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}.th-s i{font-style:normal;font-size:9px;min-width:9px}
+.tbl-f,.tbl-sort{display:flex;gap:8px;flex-wrap:wrap}.tbl-f .inp,.tbl-sort .inp{width:auto;max-width:210px;padding:8px 32px 8px 10px;text-overflow:ellipsis}.tbl-sort{display:none}
+.tbl-pg{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 2px 0;font-size:13.5px}.tbl-pg:empty{display:none}.pgs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.pg{font:inherit;min-width:36px;min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}.pg.on{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}.pg:disabled{opacity:.4;cursor:default}.pg-n{display:flex;gap:8px;align-items:center}.pg-n .inp{width:auto;padding:6px 8px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.seg button{font:inherit;text-align:left;flex:1 1 150px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer;display:grid;gap:2px}.seg button.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}.seg small{color:var(--muted)}.seg span{font-weight:600}
+.hbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 32px}.hb h4{margin:0 0 8px}.hb ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.hb button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:6px 8px;border-radius:8px}.hb button:hover,.hb button.on{background:var(--brand-soft)}.hb button:focus-visible{outline:2px solid var(--brand)}.hb-t{grid-column:1/-1;height:7px;border-radius:4px;background:var(--line)}.hb-t i{display:block;height:100%;border-radius:4px;background:var(--accent)}.hb-v{font-variant-numeric:tabular-nums}
+.path{list-style:none;margin:0;padding:0}.path li{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.path li:last-child{border:0}.path-a{margin:0 8px;color:var(--muted)}.path b{font-weight:600}.path .miss b:first-child{color:var(--amber)}
+@media(max-width:760px){.tbl-sort{display:flex}.tbl-f,.tbl-sort{width:100%}.tbl-f .inp{flex:1 1 calc(50% - 4px);min-width:0;max-width:none;width:0}.tbl-sort .inp{flex:1;max-width:none}.tbl-pg{justify-content:center}.seg button{flex:1 1 44%}}
+
+.tbl .brief{display:none}.tbl-f .inp{text-overflow:ellipsis}
+@media(max-width:860px){.tbl.has-brief td.brief{display:block;padding:0}.tbl.has-brief tfoot td.brief{display:none}.tbl.has-brief td.brief::before{content:none}.tbl.has-brief tbody tr:not(.open)>td:not(.brief):not(.empty){display:none}.tbl.has-brief tr{padding:0}.tbl.has-brief tr.open{background:var(--brand-soft);padding-bottom:8px}
+.brief-b{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 12px;text-align:left}.brief-b:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.brief-b b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brief-b small{grid-column:1/-1;color:var(--muted)}.brief-v{font-variant-numeric:tabular-nums}.brief-v.pos{color:var(--green)}}
 </style>
 </head>
 <body>
@@ -626,8 +638,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'd07bd5f72619';
-MF.APP_VERSION = '1.36.0';
+MF.BUILD = 'ab9c18f2d543';
+MF.APP_VERSION = '1.37.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1377,7 +1389,7 @@ MF.engine = (() => {
   function pjEffectiveTax(s, months = 12) {
     const fisc = Object.fromEntries((s.medFiscal || []).map(x => [x.ym, x.gross]));
     const yms = [...new Set((s.taxPayments || []).map(t => t.ym))].sort();
-    const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
+    const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym).filter(e => e.taxPct !== 0); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
     const use = rows.filter(r => r.complete && r.gross).slice(-months);
     const g = U.sum(use, r => r.gross), t = U.sum(use, r => r.tax);
     return { rows, months: use.length, pct: g ? U.r2(t / g * 100) : null };
@@ -1488,7 +1500,7 @@ MF.engine = (() => {
   const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')));
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
   function inKind(s, ym, t) {
-    if (t.kind !== 'receita') return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
+    if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
     if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
     return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
   }
@@ -1500,7 +1512,7 @@ MF.engine = (() => {
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
     if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
-    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['transferencia', 'Transferências', 'dinheiro que só mudou de conta. Se alguma for renda, corrija'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
+    for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['terceiro', 'Pix de outras pessoas', 'rateios, acertos e devoluções de terceiros. Se algum for renda, mude'], ['transferencia', 'Entre contas suas', 'dinheiro seu que só mudou de conta'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
   }
@@ -1825,7 +1837,7 @@ MF.engine = (() => {
     return out;
   }
   /** Movimentos que não são gasto nem renda pessoal: transferências, faturas e, na conta da empresa, o que já está em Medicina. */
-  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento']);
+  const NEUTRAL = new Set(['transferencia', 'pagamento_fatura', 'medicina', 'ja_medicina', 'ja_renda', 'lucro', 'imposto', 'taxa', 'estorno', 'neutro', 'investimento', 'terceiro']);
   /** Quanto de cada conta é seu: 1 = tudo; conjunta = sua porcentagem (50% se não informada); de outra pessoa ou da empresa = 0. */
   const accShare = s => { const m = new Map(s.accounts.map(a => [a.id, a.holder === 'pj' || a.holder === 'outro' ? 0 : a.holder === 'conj' ? U.clamp(U.isNum(a.myPct) ? a.myPct : 50, 0, 100) / 100 : 1])); return id => m.has(id) ? m.get(id) : 1; };
   /** Contas cujos lançamentos não entram na sua renda nem nos seus gastos: da empresa e de outra pessoa. */
@@ -2117,10 +2129,21 @@ MF.ui = (() => {
 
   /* ------------------------- TABELA EDITÁVEL ------------------------- */
   /** columns: [{key,label,type,options,editable,get(row),fmt(row),align,cls,sum}] */
+  /** Ordem, filtro e página de cada lista ficam lembrados enquanto o app está aberto; o tamanho da página, no aparelho. */
+  const VIEWS = new Map(), SIZES = [10, 20, 30];
+  const pageSize = () => { let n = 0; try { n = Number(localStorage.getItem('mf:linhas')); } catch (e) { } return n > 0 ? n : 10; };
   function table(o) {
-    let q = '';
-    const wrap = h('div', { class: 'tbl-wrap' });
-    const tools = o.search !== false && o.rows.length > 6 ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search' }); i.addEventListener('input', () => { q = U.norm(i.value); render(); }); return i; })()), o.filters || null) : (o.filters ? h('div', { class: 'tbl-tools' }, o.filters) : null);
+    const id = o.id || (MF.app && MF.app.route || '') + '|' + o.columns.map(c => c.key).join(), vw = VIEWS.get(id) || { q: '', sort: null, dir: 1, page: 0, f: {} }; VIEWS.set(id, vw); let q = o.id ? vw.q : '';
+    const wrap = h('div', { class: 'tbl-wrap' }), val = (r, c) => { const v = c.get ? c.get(r) : r[c.key]; if (c.type === 'select') { const p = (typeof c.options === 'function' ? c.options(r) : c.options || []).find(x => String(x[0]) === String(v)); return p ? p[1] : v; } return v; };
+    const cmp = c => (a, b) => { const x = val(a, c), y = val(b, c), ex = x === null || x === undefined || x === '', ey = y === null || y === undefined || y === ''; if (ex || ey) return ex - ey; return (typeof x === 'number' && typeof y === 'number' ? x - y : typeof x === 'boolean' ? x - y : String(x).localeCompare(String(y), 'pt-BR', { numeric: true })) * vw.dir; };
+    const sortable = c => c.sort !== false && c.type !== 'bool' && !!c.label && (!c.fmt || c.get || c.type || o.rows.some(r => r[c.key] !== undefined && typeof r[c.key] !== 'object')), many = o.rows.length > 6;
+    const setSort = k => { if (vw.sort !== k) { const c = o.columns.find(x => x.key === k); vw.sort = k; vw.dir = c && ['money', 'num', 'pct', 'int', 'date', 'ym'].includes(c.type) ? -1 : 1; vw.first = vw.dir; } else if (vw.dir === vw.first) vw.dir = -vw.dir; else vw.sort = null; vw.page = 0; render(); };
+    const FC = o.columns.filter(c => c.filter), opts = c => { const m = new Map(); for (const r of o.rows) { const v = val(r, c); if (v !== null && v !== undefined && v !== '') m.set(String(v), (m.get(String(v)) || 0) + 1); } return [...m].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')); };
+    for (const c of FC) if (vw.f[c.key] && !opts(c).some(x => x[0] === vw.f[c.key])) delete vw.f[c.key];
+    const pick = (label, list, cur, f) => { const e = h('select', { class: 'inp', 'aria-label': label }, list.map(([v, t]) => h('option', { value: v, ...(String(v) === String(cur ?? '') ? { selected: true } : {}) }, t))); e.addEventListener('change', () => f(e.value)); return e; };
+    const selF = FC.length && many ? h('div', { class: 'tbl-f' }, FC.map(c => pick(c.label, [['', `${c.label}: todos`], ...opts(c).map(([v, n]) => [v, `${v} (${n})`])], vw.f[c.key], v => { if (v) vw.f[c.key] = v; else delete vw.f[c.key]; vw.page = 0; render(); }))) : null;
+    const selS = o.stack && many ? h('div', { class: 'tbl-sort' }, pick('Ordenar por', [['', 'Ordenar por…'], ...o.columns.filter(sortable).flatMap(c => [[c.key + '|1', `${c.label}: ${c.type === 'date' ? 'mais antigos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'menor primeiro' : 'A a Z'}`], [c.key + '|-1', `${c.label}: ${c.type === 'date' ? 'mais novos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'maior primeiro' : 'Z a A'}`]])], vw.sort ? vw.sort + '|' + vw.dir : '', v => { const [k, d] = v.split('|'); vw.sort = k || null; vw.dir = Number(d) || 1; vw.first = vw.dir; vw.page = 0; render(); })) : null;
+    const tools = o.search !== false && many ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search', value: q }); i.addEventListener('input', () => { q = vw.q = U.norm(i.value); vw.page = 0; render(); }); return i; })()), selF, selS, o.filters || null) : (o.filters || selF || selS ? h('div', { class: 'tbl-tools' }, selF, selS, o.filters || null) : null);
     const scroller = h('div', { class: 'tbl-scroll' });
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
@@ -2137,16 +2160,31 @@ MF.ui = (() => {
       return document.createTextNode(v === null || v === undefined || v === '' ? '—' : String(v));
     }
     function render() {
-      const rows = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = c.get ? c.get(r) : r[c.key]; return typeof v === 'object' ? '' : v; }).join(' ')).includes(q)) : o.rows;
-      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') },
-        h('thead', null, h('tr', null, o.columns.map(c => h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || '') }, c.label)), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
-        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: o.rowClass ? o.rowClass(r) || '' : '', ...(r.id ? { 'data-row': r.id } : {}) }, o.columns.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
+      const all = list(), size = pageSize(), pages = Math.max(1, Math.ceil(all.length / size)); vw.page = Math.min(vw.page, pages - 1); const rows = o.page === false ? all : all.slice(vw.page * size, (vw.page + 1) * size);
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') + (o.brief ? ' has-brief' : '') },
+        h('thead', null, h('tr', null, o.brief ? h('th', { class: 'brief' }) : null, o.columns.map(c => { const on = vw.sort === c.key; return h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), ...(on ? { 'aria-sort': vw.dir > 0 ? 'ascending' : 'descending' } : {}) }, sortable(c) && o.rows.length > 1 ? h('button', { type: 'button', class: 'th-s' + (on ? ' on' : ''), title: `Ordenar por ${c.label}`, on: { click: () => setSort(c.key) } }, c.label, h('i', { 'aria-hidden': 'true' }, on ? (vw.dir > 0 ? '▲' : '▼') : '')) : c.label); }), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
+        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: [(o.brief && o.openRow && !vw.seen.has(r.id) && o.openRow(r) && (vw.seen.add(r.id), vw.open.add(r.id)), ''), o.rowClass ? o.rowClass(r) || '' : '', o.brief && vw.open.has(r.id) ? 'open' : ''].join(' ').trim(), ...(r.id ? { 'data-row': r.id } : {}) }, o.brief ? briefCell(r) : null, o.columns.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
           o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
           : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
-        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
-      clear(scroller).appendChild(t);
+        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.brief ? h('td', { class: 'brief' }) : null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(all, r => (c.sumOf ? c.sumOf(r) : c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? (all.length < o.rows.length ? 'Total do filtro' : 'Total') : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+      clear(scroller).appendChild(t); clear(foot);
+      if (o.page !== false && all.length > SIZES[0]) {
+        const go = p => { vw.page = Math.max(0, Math.min(pages - 1, p)); render(); const y = wrap.getBoundingClientRect().top; if (y < 0) wrap.scrollIntoView({ block: 'start' }); }, b = (t2, p, off, cls) => h('button', { type: 'button', class: 'pg' + (cls ? ' ' + cls : ''), ...(off ? { disabled: true } : {}), ...(cls === 'on' ? { 'aria-current': 'page' } : {}), 'aria-label': /^\d+$/.test(t2) ? `Página ${t2}` : t2, on: { click: () => go(p) } }, t2);
+        const near = [...new Set([0, vw.page - 1, vw.page, vw.page + 1, pages - 1])].filter(p => p >= 0 && p < pages), num = []; near.forEach((p, i) => { if (i && p - near[i - 1] > 1) num.push(h('span', { class: 'muted' }, '…')); num.push(b(String(p + 1), p, false, p === vw.page ? 'on' : '')); });
+        append(foot, [h('span', { class: 'muted' }, `${vw.page * size + 1} a ${Math.min(all.length, (vw.page + 1) * size)} de ${all.length}`), pages > 1 ? h('nav', { class: 'pgs', 'aria-label': 'Páginas' }, b('Anteriores', vw.page - 1, vw.page === 0), num, b(`Próximos ${Math.min(size, Math.max(0, all.length - (vw.page + 1) * size)) || size}`, vw.page + 1, vw.page >= pages - 1)) : null,
+          h('label', { class: 'pg-n' }, h('span', null, 'Linhas'), pick('Linhas por página', SIZES.map(n => [n, String(n)]), size, v => { try { localStorage.setItem('mf:linhas', v); } catch (e) { } vw.page = 0; render(); }))]);
+      }
     }
-    render(); return append(wrap, [tools, scroller]);
+    function list() {
+      let L = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = val(r, c); return typeof v === 'object' ? '' : v; }).join(' ') + ' ' + (o.hay ? o.hay(r) : '')).includes(q)) : o.rows; if (many) for (const c of FC) if (vw.f[c.key]) L = L.filter(r => String(val(r, c)) === vw.f[c.key]);
+      const c = vw.sort && o.columns.find(x => x.key === vw.sort); return c ? L.slice().sort(cmp(c)) : L;
+    }
+    const foot = h('div', { class: 'tbl-pg' }); vw.open = vw.open || new Set(); vw.seen = vw.seen || new Set();
+    /** Só no celular: uma linha curta por registro; tocar mostra os campos para corrigir. */
+    function briefCell(r) { const b = o.brief(r), e = h('button', { type: 'button', class: 'brief-b', 'aria-expanded': String(vw.open.has(r.id)), on: { click: () => { const on = !vw.open.has(r.id); if (on) vw.open.add(r.id); else vw.open.delete(r.id); e.closest('tr').classList.toggle('open', on); e.setAttribute('aria-expanded', String(on)); } } }, h('b', null, b[0]), h('span', { class: 'brief-v' + (b[3] ? ' pos' : '') }, b[2]), h('small', null, b[1])); return h('td', { class: 'brief' }, e); }
+    /** Leva à página onde está a linha procurada (Conferência → "ver no lugar"). */
+    wrap.showRow = ids => { let L = list(), i = L.findIndex(r => ids.includes(r.id)); if (i < 0 && o.rows.some(r => ids.includes(r.id))) { q = vw.q = ''; vw.f = {}; L = list(); i = L.findIndex(r => ids.includes(r.id)); } if (o.brief) ids.forEach(x => { vw.open.add(x); const e = wrap.querySelector(`tr[data-row="${CSS.escape(String(x))}"]`); if (e) e.classList.add('open'); }); if (i >= 0 && Math.floor(i / pageSize()) !== vw.page) { vw.page = Math.floor(i / pageSize()); render(); } };
+    render(); return append(wrap, [tools, scroller, foot]);
   }
 
   /* ----------------------------- GRÁFICOS ---------------------------- */
@@ -2416,8 +2454,8 @@ MF.qr = (() => {
 MF.folds = (() => {
   const U = MF.util, UI = MF.ui, { h, icon } = UI, KEY = 'mf:quadros', ALL = 'mf:quadros-abertos';
   /** Quantos quadros (de cima para baixo) já vêm abertos em cada tela; false = tela em sequência, não dobra. */
-  const OPEN = { config: 0, painel: 2, simulador: false, ajuda: false }, KEEP = { rendas: /^(outras receitas do banco|medicina$|medicina |de quem e cada conta|rendimentos|lancamentos|receitas extra|funpresp|simulador de impostos)/, painel: /^(saude financeira|o que entrou)/, mes: /^(linha do tempo|entradas|saidas)/, conferencia: /^(saude dos dados|pendencias)/ };
-  const ABOUT = [[/^seguranca/, 'Senha, bloqueio automático e manter conectado'], [/^meu trabalho/, 'Sua área, suas palavras e tipos de recebimento'], [/^divisoes/, 'Sócios, comissões e o que não é seu'], [/^backup/, 'Guardar uma cópia e restaurar'], [/^sincronizacao/, 'Manter os aparelhos com os mesmos dados'], [/^versoes anteriores/, 'Voltar os dados a um momento anterior'], [/^versao do app/, 'Ver e instalar atualização'],
+  const OPEN = { config: 0, painel: 2, simulador: false, ajuda: false }, KEEP = { despesas: /^(resumo do mes|lancamentos do mes|despesas fixas|orcamento|calendario|categorias)/, rendas: /^(outras receitas do banco|medicina$|medicina |de quem e cada conta|rendimentos|lancamentos|receitas extra|funpresp|simulador de impostos)/, painel: /^(saude financeira|o que entrou)/, mes: /^(linha do tempo|entradas|saidas)/, conferencia: /^(saude dos dados|pendencias)/ };
+  const ABOUT = [[/^seguranca/, 'Senha, bloqueio automático e manter conectado'], [/^meu trabalho/, 'Sua área, suas palavras e tipos de recebimento'], [/^quem me paga/, 'Uma regra por pessoa ou empresa: o que é e se já vem sem imposto'], [/^divisoes/, 'Sócios, comissões e o que não é seu'], [/^backup/, 'Guardar uma cópia e restaurar'], [/^sincronizacao/, 'Manter os aparelhos com os mesmos dados'], [/^versoes anteriores/, 'Voltar os dados a um momento anterior'], [/^versao do app/, 'Ver e instalar atualização'],
     [/^aparencia/, 'Diurno, noturno e quadros da tela'], [/^perfil/, 'Seu nome, suas empresas e parceiro(a)'], [/^usar no iphone/, 'Pôr o ícone na tela de início'], [/^atalhos/, 'Teclas para usar no computador'], [/^servidor proprio/, 'Leitura de documentos por IA e sincronização'],
     [/^conta e acesso/, 'Usuário, senha e código de 6 dígitos'], [/^bancos/, 'Conectar, buscar e vincular suas contas'], [/^aparelhos/, 'Ver, renomear e remover aparelhos']];
   let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { mem = {}; }
@@ -2864,11 +2902,12 @@ MF.app = (() => {
   let target = null;
   /** o: { ids: [linhas], cell: 'coluna', anchor: 'quadro', ui: { aba… }, label, hint, back: seletor na Conferência } */
   function goTo(r, o = {}) {
-    Object.assign(MF.uiState, o.ui || {}); go(r); target = { ...o, route: r }; markTarget(true);
+    Object.assign(MF.uiState, o.ui || {}); if ((o.ids || []).length) Object.assign(MF.uiState, { txView: 'tudo', txG: null, txC: null }); go(r); target = { ...o, route: r }; markTarget(true);
   }
   const esc = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&');
   function markTarget(scroll) {
     const t = target, main = document.getElementById('main'); if (!t || !main || t.route !== route) return;
+    if (scroll && (t.ids || []).length) main.querySelectorAll('.tbl-wrap').forEach(w => w.showRow && w.showRow(t.ids));
     const rows = (t.ids || []).map(id => main.querySelector(`tr[data-row="${esc(id)}"]`)).filter(Boolean);
     let el = null;
     for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && tr.querySelector(`td[data-k="${esc(t.cell)}"]`); if (td) td.classList.add('hit-c'); el = el || td || tr; }
@@ -3247,8 +3286,8 @@ MF.app = (() => {
         const f = await UI.form('É o mesmo que qual?', [{ key: 'k', label: 'Recebimento que fica', type: 'select', required: true, full: true, options: C.map(x => [x.id, `${U.fmtDate(x.date)} · ${x.source || 'recebimento'} · ${U.brl(x.gross)}`]) }], { k: C[0].id }); return f ? joinMed(r, C.find(x => x.id === f.k)) : undefined; }
       M('Recebimento reclassificado', st => MF.importer.reclassMed(st, r.id, v)); if (v.startsWith('x:')) UI.toast(MF.w('Saiu de Medicina e não soma mais como consulta. O lançamento continua no extrato.'), 'ok', 5000); };
     const kinds = r => MF.importer.natRow(false, r).filter(o => !/^(ja_)?medicina$/.test(o[0]) || o[0] === r.kind);
-    const txT = L => table({ rows: L.slice().sort(first), compact: true, stack: true, search: L.length > 15, onEdit: (r, k, v) => setKind(r, v), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'acc', label: 'Conta', get: r => accName(r.accountId) + (share(r.accountId) < 1 ? ` (conta ${U.numMax(share(r.accountId) * 100, 2)}%)` : '') }, { key: 'amount', label: 'Valor', type: 'money' },
-      { key: 'kind', label: 'O que é', type: 'select', get: MF.importer.kindVal, options: kinds, editable: r => !r.medEntryId }, warn] });
+    const txT = L => table({ rows: L.slice().sort(first), compact: true, stack: true, openRow: r => !!F[r.id], brief: r => [MF.smart.short(r), `${U.fmtDate(r.date).slice(0, 5)}, ${MF.money.GROUPS[MF.money.groupOf(r)]}${r.ask ? ' (confirme)' : ''}`, U.brl(r.amount), !E.NEUTRAL.has(r.kind)], search: L.length > 15, hay: r => r.desc, onEdit: (r, k, v) => setKind(r, v), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'nick', label: 'Descrição', get: MF.smart.short }, { key: 'acc', label: 'Conta', filter: true, get: r => (MF.smart.accNick(s, r.accountId) || accName(r.accountId)) + (share(r.accountId) < 1 ? ` (conta ${U.numMax(share(r.accountId) * 100, 2)}%)` : '') }, { key: 'amount', label: 'Valor', type: 'money' },
+      { key: 'kind', label: 'O que é', type: 'select', filter: true, get: MF.importer.kindVal, options: kinds, editable: r => !r.medEntryId }, warn] });
     const yes = I.filter(t => E.inKind(s, ym, t) === 'receita'), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
     if (yes.length) root.appendChild(card(`Outras receitas do banco · ${U.brl(m.bankIn)}`, [h('p', { class: 'muted' }, 'Soma nas entradas. Se algum não for renda, mude em "O que é" e o total muda na hora.'), txT(yes)], { icon: 'bank', anchor: 'inc-banco' }));
     const med = E.medEntriesOf(s, ym);
@@ -3260,6 +3299,7 @@ MF.app = (() => {
     root.appendChild(card(`Salário e extras · ${U.brl(m.sal.net + m.extras)}`, [table({ rows: [{ n: `Salário líquido (contracheque de ${m.sal.comp ? U.ymLabel(m.sal.comp) : '—'})`, v: m.sal.net }, ...ex.map(e => ({ n: `${U.fmtDate(e.date)} · ${e.desc}`, v: e.value }))], search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }),
       h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))], { icon: 'file' }));
     if (no.length) root.appendChild(card(`Entrou no banco e não soma · ${U.brl(U.sum(D.out, x => x.v))}`, [h('p', { class: 'muted' }, MF.w('Lucros da empresa, transferências, devoluções e o que já está em Medicina ou no salário. Se algum for renda de verdade, mude em "O que é".')), txT(no)], { icon: 'refresh', anchor: 'inc-fora' }));
+    { const c = MF.money.pathCard(s, ym); if (c) root.appendChild(c); }
     const by = s.accounts.filter(a => a.holder !== 'pj').map(a => ({ id: a.id, name: a.name, holder: a.holder || 'pf', v: U.sum(yes.filter(t => t.accountId === a.id), t => t.amount * share(a.id)) }));
     if (by.length) root.appendChild(card('De quem é cada conta', [h('p', { class: 'muted' }, 'Conta que é de outra pessoa, mesmo que esteja no seu CPF como conjunta: marque aqui e tudo dela sai dos seus totais.'),
       table({ rows: by, search: false, compact: true, stack: true, onEdit: editRow('accounts', 'Conta'), columns: [{ key: 'name', label: 'Conta' }, { key: 'v', label: 'Receitas somadas no mês', type: 'money' }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD }] })], { icon: 'users', anchor: 'inc-contas' }));
@@ -3441,23 +3481,30 @@ MF.app = (() => {
     void m;
   }
   function lanc(root) {
-    const s = S(); ui.txMonth = ui.txMonth || U.ymNow();
-    const rows = s.transactions.filter(t => U.ymOf(t.date) === ui.txMonth).sort((a, b) => a.date < b.date ? 1 : -1);
-    const pjIds = E.pjAccountIds(s), kindOpts = t => { const all = MF.importer.natRow(pjIds.has(t.accountId), t), L = all.filter(o => !/^(ja_)?medicina$/.test(o[0])), cur = t.kind || ''; // depois de importado, recebimento de paciente se lança em Rendas → Medicina
-      return !cur || L.some(o => o[0] === cur) ? L : [...L, all.find(o => o[0] === cur) || [cur, cur]]; };
-    const filters = h('div', { class: 'btns' }, UI.iconBtn('undo', 'Mês anterior', () => { ui.txMonth = U.addM(ui.txMonth, -1); MF.app.render(); }), h('b', { class: 'month-lbl' }, U.ymLong(ui.txMonth)), h('button', { type: 'button', class: 'icon-btn', title: 'Próximo mês', 'aria-label': 'Próximo mês', on: { click: () => { ui.txMonth = U.addM(ui.txMonth, 1); MF.app.render(); } } }, icon('undo', 18)));
-    filters.lastChild.style.transform = 'scaleX(-1)';
-    root.appendChild(card('Lançamentos do mês', table({
-      rows, filters, onEdit: (r, k, v) => { if (k !== 'kind') return editRow('transactions', 'Lançamento')(r, k, v); setKind(r, v); }, onDelete: delRow('transactions', 'Lançamento'),
-      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'desc', label: 'Descrição', editable: true },
-      { key: 'kind', label: 'O que é', type: 'select', get: t => MF.importer.kindVal(t) || (t.dir === 'saida' ? 'despesa' : 'receita'), options: kindOpts, editable: t => t.method !== 'cartao' && !t.medEntryId },
-      { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true },
-      { key: 'dir', label: 'Tipo', type: 'select', editable: true, options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money', editable: true, sum: true },
-      { key: 'method', label: 'Pagamento', type: 'select', editable: true, options: [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']] },
-      { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'planned', label: 'Planejado', type: 'bool', editable: true }],
-      empty: 'Sem lançamentos neste mês.',
-    }), { icon: 'expense', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'bank'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ui.txMonth}.csv`, U.csv([['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), t.desc, catName(t.category), t.dir, U.num(t.amount), t.method, t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
-    root.appendChild(note('Para compras no cartão use "Compra no cartão" (gera as parcelas futuras). Não lance o pagamento da fatura como despesa — a fatura já é a soma das compras. Transferências entre contas próprias não são despesa nem receita.'));
+    const s = S(), G = MF.money, R = () => MF.app.render(), ym = ui.txMonth = ui.txMonth || U.ymNow(), nav = d => () => { ui.txMonth = U.addM(ym, d); ui.txG = ui.txC = null; R(); };
+    const all = s.transactions.filter(t => U.ymOf(t.date) === ym).sort((a, b) => a.date < b.date ? 1 : -1), gasto = t => t.dir === 'saida' && !E.NEUTRAL.has(t.kind);
+    const VW = [['gastos', 'Gastos', gasto], ['entradas', 'Entradas', t => t.dir === 'entrada' && !/^(proprias|investimento|auto)$/.test(G.groupOf(t))], ['proprias', 'Entre contas e investimentos', t => /^(proprias|investimento|fatura|auto)$/.test(G.groupOf(t))], ['tudo', 'Tudo', () => true]], v = VW.find(x => x[0] === (ui.txView || 'gastos')) || VW[0];
+    root.appendChild(h('div', { class: 'month-pick' }, UI.monthBtn(-1, nav(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), UI.monthBtn(1, nav(1))));
+    root.appendChild(h('div', { class: 'seg', role: 'group', 'aria-label': 'O que mostrar' }, VW.map(([k, n, f]) => { const L = all.filter(f); return h('button', { type: 'button', class: v[0] === k ? 'on' : '', 'aria-pressed': String(v[0] === k), on: { click: () => { ui.txView = k; ui.txG = ui.txC = null; R(); } } }, h('span', null, n), h('small', null, k === 'gastos' || k === 'entradas' ? U.brl(U.sum(L, t => t.amount)) : `${L.length} lançamento(s)`)); })));
+    const base = all.filter(v[2]), by = (L, f) => { const m = {}; for (const t of L) { const k = f(t); m[k] = (m[k] || 0) + t.amount; } return m; }, g1 = by(base, G.groupOf), g2 = by(base.filter(gasto), t => t.category), set = (k, x) => { ui[k] = x; R(); };
+    const charts = [G.bars(v[0] === 'gastos' ? 'Como você pagou' : v[0] === 'entradas' ? 'De onde veio' : 'Por tipo', Object.entries(g1).map(([k, x]) => ({ k, n: G.GROUPS[k], v: x })), x => set('txG', x), ui.txG), v[0] === 'gastos' ? G.bars('Com o quê', Object.entries(g2).map(([k, x]) => ({ k, n: catName(k), v: x })), x => set('txC', x), ui.txC) : null].filter(Boolean);
+    const rows = base.filter(t => (!ui.txG || G.groupOf(t) === ui.txG) && (!ui.txC || t.category === ui.txC)), on = [ui.txG && G.GROUPS[ui.txG], ui.txC && catName(ui.txC)].filter(Boolean);
+    if (charts.length) root.appendChild(card('Resumo do mês', h('div', { class: 'hbs' }, charts), { icon: 'chart', anchor: 'tx-resumo' }));
+    const pjIds = E.pjAccountIds(s), kindOpts = t => { const L0 = MF.importer.natRow(pjIds.has(t.accountId), t), L = L0.filter(o => !/^(ja_)?medicina$/.test(o[0])), cur = t.kind || ''; // depois de importado, recebimento de paciente se lança em Rendas → Medicina
+      return !cur || L.some(o => o[0] === cur) ? L : [...L, L0.find(o => o[0] === cur) || [cur, cur]]; };
+    const place = t => t.method === 'cartao' ? (s.cards.find(c => c.id === t.cardId) || {}).name || 'Cartão' : MF.smart.accNick(s, t.accountId) || '', PAY = [['pix', 'Pix'], ['debito', 'Débito'], ['boleto', 'Boleto'], ['debaut', 'Débito automático'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['cartao', 'Cartão']];
+    root.appendChild(card('Lançamentos do mês', [on.length ? h('div', { class: 'btns' }, h('span', { class: 'pill' }, `Só: ${on.join(' e ')}`), btn('Limpar filtro', () => { ui.txG = ui.txC = null; R(); }, 'sm ghost', 'x')) : null, table({
+      id: 'lanc|' + ym + '|' + v[0], rows, stack: true, brief: t => [MF.smart.short(t), [U.fmtDate(t.date).slice(0, 5), v[0] === 'gastos' ? catName(t.category) : G.GROUPS[G.groupOf(t)], place(t)].filter(Boolean).join(', '), (t.dir === 'entrada' ? '+ ' : '') + U.brl(t.amount), t.dir === 'entrada'], hay: t => t.desc, onEdit: (r, k, x) => { if (k === 'kind') return setKind(r, x); if (k === 'nick') return M('Lançamento: nome', st => { const t = st.transactions.find(y => y.id === r.id); if (t) { if (t.importId) t.nick = x; else t.desc = x; } }); editRow('transactions', 'Lançamento')(r, k, x); }, onDelete: delRow('transactions', 'Lançamento'),
+      columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'nick', label: 'Descrição', editable: true, get: MF.smart.short, size: 28 },
+      { key: 'kind', label: 'O que é', type: 'select', filter: true, get: t => MF.importer.kindVal(t) || (t.dir === 'saida' ? 'despesa' : 'receita'), options: kindOpts, editable: t => t.method !== 'cartao' && !t.medEntryId },
+      { key: 'category', label: 'Categoria', type: 'select', filter: true, options: catOpts, editable: gasto, fmt: t => gasto(t) ? catName(t.category) : '' },
+      { key: 'method', label: 'Pagamento', type: 'select', filter: true, editable: true, get: G.payOf, options: PAY }, { key: 'place', label: 'Conta ou cartão', filter: true, get: place, fmt: (t, x) => x || '—' },
+      { key: 'dir', label: 'Tipo', type: 'select', filter: v[0] === 'tudo', editable: true, options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money', editable: true, sum: true, sumOf: t => v[0] === 'gastos' || v[0] === 'entradas' ? t.amount : t.dir === 'saida' ? -t.amount : t.amount },
+      { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, ...(all.some(t => t.planned) ? [{ key: 'planned', label: 'Planejado', type: 'bool', editable: true }] : [])],
+      empty: 'Sem lançamentos aqui neste mês.',
+    })], { icon: 'expense', anchor: 'tx-lista', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'bank'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ym}.csv`, U.csv([['Data', 'Descrição', 'Texto do banco', 'O que é', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Conta ou cartão', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), MF.smart.short(t), t.desc, G.GROUPS[G.groupOf(t)], catName(t.category), t.dir, U.num(t.amount), G.payOf(t), place(t), t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
+    if (v[0] === 'proprias' || v[0] === 'tudo') { const c = G.pathCard(s, ym); if (c) root.appendChild(c); }
+    root.appendChild(note('Para compras no cartão use "Compra no cartão" (gera as parcelas futuras). O pagamento da fatura não é gasto: as compras já contam.'));
   }
   function orc(root) {
     const s = S(), ym = ui.txMonth || U.ymNow(); const spent = E.spentByCategory(s, ym); const fx = E.expensesFor(s, ym).items;
@@ -3588,7 +3635,7 @@ MF.app = (() => {
     }
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: (r, k, v) => { editRow('accounts', 'Conta')(r, k, v); if (/^(holder|myPct)$/.test(k) && MF.pj.potFor(s, r.id)) M('Cofrinhos: mesmo titular da conta', st => { const p = MF.pj.potFor(st, r.id); if (p) p[k] = v; }); }, onDelete: delRow('accounts', 'Conta'), actions: r => r.potOf ? [] : [r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null, btn('Cofrinhos', () => MF.pj.askPot(r), 'sm ghost')],
-      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD, get: r => r.holder || 'pf' }, { key: 'myPct', label: 'Minha parte (%)', type: 'pct', get: r => r.holder === 'conj' ? (U.isNum(r.myPct) ? r.myPct : 50) : null, editable: r => r.holder === 'conj', fmt: () => '' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'note', label: 'Obs.', editable: true }] }),
+      columns: [{ key: 'name', label: 'Conta', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD, get: r => r.holder || 'pf' }, { key: 'myPct', label: 'Minha parte (%)', type: 'pct', get: r => r.holder === 'conj' ? (U.isNum(r.myPct) ? r.myPct : 50) : null, editable: r => r.holder === 'conj', fmt: () => '' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'asof', label: 'Dados de', get: r => { const b = s.bank || {}, src = Object.keys(b.links || {}).find(k => b.links[k] === 'account:' + r.id), it = src && (b.lastItems || []).find(i => (i.entries || []).some(e => e.id === src)); return it && it.at ? 'banco, ' + new Date(it.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : r.balanceDate ? U.fmtDate(String(r.balanceDate).slice(0, 10)) : ''; } }, { key: 'note', label: 'Obs.', editable: true }] }),
       { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
@@ -3830,11 +3877,11 @@ MF.app = (() => {
       catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
-      rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'),
+      rows: s.crypto, search: false, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.isBTC(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
       columns: [{ key: 'symbol', label: 'Ativo', editable: true, size: 5 }, { key: 'cgId', label: 'ID CoinGecko', editable: true, size: 9 }, { key: 'wallet', label: 'Carteira', editable: true, size: 8 }, { key: 'qty', label: 'Quantidade', type: 'num', editable: true, size: 10 },
       { key: 'avgPriceBRL', label: 'Preço médio (R$)', type: 'money', editable: true }, { key: 'priceBRL', label: 'Cotação (R$)', type: 'money', editable: true }, { key: 'priceUSD', label: 'Cotação (US$)', type: 'num', editable: true, size: 9 },
       { key: 'val', label: 'Valor (R$)', type: 'money', get: r => E.cryptoValueBRL(r, s) }, { key: 'pl', label: 'Lucro/prejuízo', fmt: r => { const v = E.cryptoValueBRL(r, s); if (v === null || !U.isNum(r.avgPriceBRL)) return '—'; const g = v - r.qty * r.avgPriceBRL; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, U.brl(g)); } },
-      { key: 'src', label: 'Fonte', fmt: r => r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
+      { key: 'src', label: 'Fonte', fmt: r => (r.watchAt ? `carteira em ${new Date(r.watchAt).toLocaleDateString('pt-BR')} · ` : '') + r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
     }), h('div', { class: 'btns' }, btn('Atualizar cotações (CoinGecko)', refresh, 'sm primary', 'refresh'), status),
     h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dólar manual (USD→BRL)'), UI.input('num', s.fx.usdbrl, v => M('Câmbio manual', st => { st.fx = { usdbrl: v, date: new Date().toISOString(), source: 'manual' }; })))),
     note('As cotações são atualizadas sozinhas a cada ~10 minutos enquanto o app está aberto (CoinGecko, sem chave, só leitura; não envia seus dados). Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. Offline, vale o último valor salvo.')],
@@ -3989,7 +4036,7 @@ MF.app = (() => {
     const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
     if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
   }
-  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
+  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).then(() => MF.money.start()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
   /** Realizado de um mês: somente o que foi registrado (nada estimado). */
@@ -4078,6 +4125,7 @@ MF.app = (() => {
       'Hospedado na internet, o site em si é público (só o código, sem dados). Use HTTPS (Netlify/GitHub Pages já fornecem). Os cabeçalhos de segurança do arquivo _headers reforçam a proteção no Netlify.',
       'Para elevar o nível: backend com autenticação forte + 2FA (TOTP/passkey), criptografia ponta a ponta mantida (o servidor guarda só o cofre cifrado), passkeys/WebAuthn para desbloqueio, e logs de acesso. Veja o guia que acompanha o app.'])], { icon: 'lock' }));
     for (const c of MF.trabalho.configCard()) root.appendChild(c);
+    root.appendChild(MF.money.payersCard(s));
     const last = s.meta.lastBackupAt;
     root.appendChild(card('Backup', [h('p', null, last ? `Último backup: ${new Date(last).toLocaleString('pt-BR')}.` : 'Nenhum backup feito ainda.'),
       h('div', { class: 'btns' }, btn('Exportar backup criptografado', MF.app.exportBackup, 'primary', 'download'), btn('Importar backup / base inicial', MF.app.importBackup, '', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), '', 'check')),
@@ -4864,8 +4912,8 @@ MF.importer = (() => {
   }
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
-  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Transferência própria / acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
-  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['receita', 'Outra receita (dividendo, rendimento, reembolso…)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Transferência própria / acerto (não é renda)']];
+  const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Entre contas minhas ou acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['x:extra', '13º, férias, reembolso ou extra do trabalho (é renda)'], ['receita', 'Outra receita (dividendo, rendimento…)'], ['x:pix', 'Pix de outra pessoa: é renda minha'], ['terceiro', 'Pix de outra pessoa: acerto ou rateio (não é renda)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Entre contas minhas (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
@@ -4877,6 +4925,7 @@ MF.importer = (() => {
   const kindVal = r => r.kindNote ? 'custom' : r.kind;
   /** Resolve a escolha. "Outro" pergunta o que é e se soma. Devolve { kind, kindNote } ou null (desistiu). */
   async function askKind(r, v) {
+    if (v === 'x:extra') return { kind: 'receita', kindNote: 'Extra do trabalho' }; if (v === 'x:pix') return { kind: 'receita', kindNote: 'Pix de outra pessoa' };
     if (v === 'custom') return { kind: r.kind, kindNote: r.kindNote }; if (v !== 'escrever') return { kind: v, kindNote: '' };
     const out = r.dir === 'saida', f = await UI.form('O que é este lançamento?', [{ key: 't', label: 'Escreva com as suas palavras', required: true, full: true, placeholder: out ? 'ex.: presente para um amigo' : 'ex.: devolução de caução' },
       { key: 'soma', label: out ? 'Conta como gasto seu?' : 'Conta como renda sua?', type: 'select', options: [['nao', 'Não, não soma'], ['sim', out ? 'Sim, soma nos gastos' : 'Sim, soma nas entradas']] }], { t: r.kindNote || '', soma: 'nao' });
@@ -5028,7 +5077,7 @@ MF.importer = (() => {
       r.auto = isAuto(r.desc); if (r.auto) { r.kind = 'transferencia'; r.category = 'outros'; r.hint = 'aplicação automática do banco: o saldo parado vai e volta, não é gasto nem renda'; continue; }
       if (!(L && L.ok) && sweeps.has(MF.engine.sweepKey(r.desc))) { r.kind = 'transferencia'; r.category = 'outros'; r.doubt = !r.dup; r.hint = 'entra e sai várias vezes desta conta: parece aplicação automática. Se não for, mude em "O que é"'; continue; }
       if (!pj) {
-        r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|pix receb/.test(n) ? 'transferencia' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
+        r.taxPct = undefined; r.payer = false; r.kind = out ? 'despesa' : (/transf|\bted\b|\bdoc\b|\bpix\b/.test(n) ? 'terceiro' : 'receita'); r.category = out ? guessCategory(r.desc) : 'outros';
         const side = r.dup ? null : otherSide(st, r, accId);
         if (side) { const o = st.accounts.find(a => a.id === side.accountId); r.kind = !out && o && o.holder === 'pj' ? 'lucro' : 'transferencia'; r.category = 'outros'; r.hint = `outro lado da mesma transferência${o ? `, que já está em "${o.name}"` : ''}: pode importar, não soma duas vezes`; continue; }
         const iv = MF.engine.invKind(r.desc, r.dir);
@@ -5037,6 +5086,8 @@ MF.importer = (() => {
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
+        const py = out || !MF.money ? null : MF.money.payerOf(st, r); if (py) { const k = MF.money.KIND[py.as]; r.kind = k.kind; r.kindNote = k.kindNote || ''; r.taxPct = k.taxPct; r.hint = `regra de quem me paga: ${py.name}`; r.payer = true;
+          if (k.kind === 'medicina') { const m = r.dup ? null : medMatch(st, r, used); if (m) { used.add(m.id); r.kind = 'ja_medicina'; r.medId = m.id; } } continue; }
         if (L) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
         const own = ownName(st, r.desc);
         if (own === 'empresa' && !out) { r.kind = 'lucro'; r.hint = MF.w('veio da sua empresa: a renda já conta em Medicina'); continue; }
@@ -5048,6 +5099,7 @@ MF.importer = (() => {
           if (hasDiv && /consorcio|financiamento|emprestimo|sociedade de credito/.test(n)) { r.category = 'dividas'; r.hint = 'financiamento ou consórcio'; continue; }
           const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.doubt = !(MF.smart && MF.smart.bankCat(r.bankCat)); r.hint = `parece a fatura do ${c.name}${r.doubt ? ': confira' : ''}`; continue; }
         }
+        if (!out && /ordem bancaria|\btribunal|justica (federal|estadual|do trabalho|eleitoral)|ministerio|secretaria (de|da)|\bprefeitura|governo d|universidade federal|tesouro nacional|camara (dos|municipal)|senado federal/.test(n)) { r.kind = 'receita'; r.kindNote = 'Extra do trabalho'; r.hint = 'pago por órgão público, fora do contracheque: conta como renda'; continue; }
         r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
@@ -5154,7 +5206,7 @@ MF.importer = (() => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
       for (const r of rows) if (r.inc) {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
-        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); applyPair(st, r, id); n++; }
       if (A && MF.pj) MF.pj.movePots(st, A.id, rows.filter(r => r.inc));
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }
@@ -5181,7 +5233,7 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, commitCard, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { incomeMatch, open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, commitCard, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();
 
 /* =====================================================================
@@ -7114,7 +7166,8 @@ MF.help = (() => {
       'Dívida ou consórcio dividido: em Dívidas, preencha "Minha parte %". Só a sua parte entra nas saídas e no patrimônio.'] },
     { id: 'despesas', title: 'Despesas fixas e gastos do dia a dia', page: 'despesas', steps: [
       'Despesas → "Fixas": contas que se repetem (aluguel, energia, contador). Marque "Varia" nas que mudam de valor e informe o valor real de cada mês.',
-      'Despesas → "Lançamentos": gastos avulsos de Pix, débito ou dinheiro.',
+      'Despesas → "Lançamentos": escolha Gastos, Entradas, Entre contas ou Tudo. Toque no título de uma coluna para ordenar, ou numa barra do gráfico para ver só aquele grupo.',
+      'Quem te paga sempre: Configurações → "Quem me paga". Diga uma vez o que é e se já vem livre de imposto.',
       'Escolha a categoria certa: é ela que alimenta o orçamento e os relatórios. Dá para criar categorias novas ao lançar.',
       'Uma conta paga por boleto pode ser lida por foto ou PDF (Lançar → Importar arquivo).'] },
     { id: 'casal', title: 'Casal: dividir contas e registrar acertos', page: 'compartilhadas', steps: [
@@ -7562,7 +7615,7 @@ MF.statements = (() => {
         else A = st.accounts.find(a => a.id === f.acc);
         const scope = I.scopeOf(st, A); let k = 0, km = 0;
         for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null; if (!f.pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; }
-          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net || !f.pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
+          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net || !f.pj ? { feePct: 0 } : {}), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: r.payer ? MF.smart.who(r) || U.clean(r.desc, 60) : U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) }); I.applyPair(st, r, id); k++; }
         MF.pj.movePots(st, A.id, f.rows.filter(r => r.inc && !r.dup));
         const end = f.meta.periodEnd || f.to; let prev = null;
@@ -7574,7 +7627,7 @@ MF.statements = (() => {
         (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, from: f.from, to: end > f.to ? end : f.to, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto();
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto(); MF.money.tidy();
   }
 
   /* --------------------------- lembrete --------------------------- */
@@ -7815,7 +7868,9 @@ MF.smart = (() => {
     const x = m === 'Transferência' || !m ? (out ? 'Pagamento' : 'Dinheiro') : m, f = m === 'Transferência' ? 'a' : 'o';
     return m === 'Transferência' ? (out ? `Transferência que você fez para ${p}` : `Transferência que você recebeu de ${p}`) : m ? `${x} que você ${out ? 'enviou para' : 'recebeu de'} ${p}` : out ? `${x} para ${p}` : `${x} que veio de ${p}`;
   }
-  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); return b ? b + (l ? `, conta final ${l}` : '') : a.name; };
+  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  /** Descrição curta para listas: quem, sem o texto cru do banco. */
+  const short = t => { if (t.nick) return t.nick; if (!t.importId && t.prov !== 'banco' && t.prov !== 'doc') return t.desc; if (E.isAuto(t.desc)) return 'Aplicação automática do banco'; const p = who(t), m = method(t.desc); return !p ? t.desc : m === 'Pix' || m === 'TED' || m === 'DOC' || m === 'Transferência' ? `${m} ${t.dir === 'saida' ? 'para' : 'de'} ${p}` : p; };
 
   /* ------------------- o que o próprio banco já sabe ------------------- */
   const BANKCAT = [[/same person/, { kind: 'transferencia', why: 'o banco informa que é entre contas suas' }], [/credit card payment/, { kind: 'pagamento_fatura', out: 1, why: 'pagamento de fatura: as compras já contam' }], [/automatic investment/, { kind: 'transferencia', why: 'aplicação automática do banco' }],
@@ -7865,12 +7920,12 @@ MF.smart = (() => {
         const A = st.accounts.find(a => a.id === g.accountId); if (!A) continue; const rows = g.list.map(toRow), pj = MF.importer.classify(st, rows, A.id), scope = MF.importer.scopeOf(st, A), fresh = [];
         for (const r of rows) { if (r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
           if (!pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; } // na dúvida, não soma
-          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(pj ? {} : { feePct: 0 }), source: U.clean(r.desc, 60), importId: id, prov: 'banco' }); }
+          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(pj ? {} : { feePct: 0 }), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: r.payer ? who(r) || U.clean(r.desc, 60) : U.clean(r.desc, 60), importId: id, prov: 'banco' }); }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'banco', ...(r.who ? { who: r.who } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) });
           MF.importer.applyPair(st, r, id); fresh.push(r); n++; const k = r.kind; R.by[k] = (R.by[k] || 0) + 1; R.sum[k] = U.r2((R.sum[k] || 0) + r.amount); }
         if (n) { if (MF.pj) MF.pj.movePots(st, A.id, fresh); (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Banco (automático)', file: g.name, summary: num(n) }); R.n += n; }
       }
-    }, { auto: true });
+    }, { auto: true }); MF.money.tidy();
     return R;
   }
 
@@ -7881,7 +7936,8 @@ MF.smart = (() => {
       const pk = partyKey(t), k = [t.dir, PJ.has(t.accountId) ? 'pj' : 'pf', pk.length >= 3 ? pk : MF.importer.descKey(t.desc) || t.id].join('|'); if (!G.has(k)) G.set(k, []); G.get(k).push(t); }
     return [...G].map(([k, list]) => ({ type: 'tx', k, pj: k.split('|')[1] === 'pj', dir: list[0].dir, list: list.sort((a, b) => a.date < b.date ? 1 : -1), total: U.r2(U.sum(list, t => t.amount)) })).filter(g => g.total >= lim).sort((a, b) => b.total - a.total);
   }
-  const questions = (s = S()) => [...MF.bank.openItems(s), ...txQuestions(s)];
+  const questions = (s = S()) => [...MF.bank.openItems(s), ...txQuestions(s), ...MF.money.originQuestions(s)];
+  const canRule = q => { const k = partyKey(q.list[0]); return k.length >= 5 && k.includes(' '); };
   /** O que o app sabe sobre este lançamento, para você não precisar abrir o banco. */
   function context(s, g) {
     const t = g.list[0], k = partyKey(t), ids = new Set(g.list.map(x => x.id)), out = [], acc = accNick(s, t.accountId);
@@ -7912,17 +7968,19 @@ MF.smart = (() => {
       const opt = (label, f, cls) => h('button', { type: 'button', class: 'ask-opt' + (cls ? ' ' + cls : ''), on: { click: act(f) } }, label), wait = opt('Não sei agora', () => { later.add(qid(q)); done.n--; done.n++; }, 'quiet');
       if (q.type !== 'tx') { box.replaceChildren(...[step, h('h3', null, q.title), h('p', { class: 'muted' }, q.text), h('div', { class: 'ask-opts' }, q.options.map(o => opt(o.label, o.act))), wait].filter(Boolean)); return; }
       const t = q.list[0], out = q.dir === 'saida', go = a => () => { done.tx += q.list.length; answer(q, a); };
+      /** Resposta sobre quem paga: vira regra e corrige também o que já entrou. */
+      const pay = as => () => { done.tx += q.list.length; const ids = new Set(q.list.map(x => x.id)); MF.app.mutate(`Respondido: ${U.clean(phrase(t), 80)}`, st => { if (canRule(q)) MF.money.setPayer(st, who(t), as); for (const x of st.transactions) if (ids.has(x.id) && !(x.catOk && x.medEntryId)) MF.money.applyAs(st, x, as); }); };
       const custom = async () => { const a = await MF.importer.askKind(t, 'escrever'); if (!a) return false; go(a)(); };
       const cat = s.categories.filter(c => c.id !== 'outros').map(c => opt(c.name, go({ kind: 'despesa', category: c.id }), 'chip')), sec = (t2, ...k) => [h('b', { class: 'ask-sec' }, t2), h('div', { class: 'ask-opts' + (k.flat().length > 6 ? ' chips' : '') }, k)];
       const body = q.pj ? sec('O que é?', MF.importer.natFor(true, q.dir).filter(o => !/^(ja_medicina|escrever)$/.test(o[0])).map(o => opt(o[1], go({ kind: o[0] }))))
         : out ? [...sec('Foi um gasto com…', cat), ...sec('Ou não foi gasto', opt('Mandei para outra conta minha', go({ kind: 'transferencia' })), opt('Emprestei, dividi ou acertei uma conta', go({ kind: 'transferencia', kindNote: 'Acerto com alguém' })), opt('Investi', go({ kind: 'investimento' })))]
-          : [...sec('É renda sua', opt(MF.w('Pagamento de paciente'), go({ kind: 'medicina' })), opt('Lucro da minha empresa', go({ kind: 'lucro' })), opt('Outra renda', go({ kind: 'receita' }))), ...sec('Não é renda', opt('Veio de outra conta minha', go({ kind: 'transferencia' })), opt('Alguém me pagou de volta ou dividiu uma conta', go({ kind: 'transferencia', kindNote: 'Acerto com alguém' })), opt('Estorno ou devolução', go({ kind: 'estorno' })), opt('Venda de investimento ou cripto', go({ kind: 'investimento' })))];
+          : [...sec('É renda sua', opt('Do meu trabalho, já livre de imposto e taxas', pay('liquido')), opt('Do meu trabalho, falta descontar o imposto', pay('bruto')), opt('Lucro da minha empresa', pay('lucro')), opt('13º, reembolso ou extra do emprego', pay('extra')), opt('Outra renda', pay('receita'))), ...sec('Não é renda', opt('Me devolveram ou dividiram uma conta', pay('terceiro')), opt('Veio de outra conta minha', pay('transferencia')), opt('Estorno ou devolução', go({ kind: 'estorno' })), opt('Venda de investimento ou cripto', go({ kind: 'investimento' })))];
       box.replaceChildren(step, h('h3', null, phrase(t)), h('div', { class: 'ask-v ' + (out ? 'neg' : 'pos') }, U.brl(q.total)), h('ul', { class: 'plain ask-ctx' }, context(s, q).map(x => h('li', null, x))), ...body, h('div', { class: 'ask-foot' }, h('button', { type: 'button', class: 'linkbtn', on: { click: act(custom) } }, 'Outra coisa: escrever'), wait));
       const m = box.closest('.modal-body') || box.parentElement; if (m) m.scrollTop = 0;
     };
     next(); await UI.modal('Perguntas rápidas', box, [{ label: 'Fechar', value: true }]); MF.app.render(); return done;
   }
-  const LBL = { despesa: ['gasto', 'gastos'], cartao: ['compra no cartão', 'compras no cartão'], transferencia: ['movimento entre contas suas', 'movimentos entre contas suas'], lucro: ['retirada da empresa', 'retiradas da empresa'], pagamento_fatura: ['pagamento de fatura', 'pagamentos de fatura'], receita: ['entrada', 'entradas'], ja_renda: ['renda que já estava lançada', 'rendas que já estavam lançadas'], medicina: ['recebimento', 'recebimentos'], ja_medicina: ['recebimento já lançado', 'recebimentos já lançados'], investimento: ['movimento de investimento', 'movimentos de investimento'], neutro: ['entrada a confirmar', 'entradas a confirmar'], estorno: ['estorno', 'estornos'] };
+  const LBL = { despesa: ['gasto', 'gastos'], cartao: ['compra no cartão', 'compras no cartão'], transferencia: ['movimento entre contas suas', 'movimentos entre contas suas'], lucro: ['retirada da empresa', 'retiradas da empresa'], pagamento_fatura: ['pagamento de fatura', 'pagamentos de fatura'], receita: ['entrada', 'entradas'], ja_renda: ['renda que já estava lançada', 'rendas que já estavam lançadas'], medicina: ['recebimento', 'recebimentos'], ja_medicina: ['recebimento já lançado', 'recebimentos já lançados'], investimento: ['movimento de investimento', 'movimentos de investimento'], terceiro: ['Pix de outra pessoa', 'Pix de outras pessoas'], neutro: ['entrada a confirmar', 'entradas a confirmar'], estorno: ['estorno', 'estornos'] };
   const summary = R => Object.entries(R.by).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${(LBL[k] || ['outro', 'outros'])[n === 1 ? 0 : 1]}${R.sum[k] && /despesa|receita|neutro/.test(k) ? ` (${U.brl(R.sum[k])})` : ''}`);
   /** Depois da busca: conta o que foi feito e oferece as perguntas, se houver. */
   async function report(R, notes = [], manual = true) {
@@ -7931,7 +7989,145 @@ MF.smart = (() => {
       q ? h('p', null, h('b', null, q === 1 ? 'Só preciso de você em 1 pergunta.' : `Só preciso de você em ${q} perguntas.`)) : h('p', { class: 'muted' }, 'Não preciso de nada de você.')), q ? [{ label: 'Depois', value: false }, { label: 'Responder', value: true, cls: 'primary' }] : [{ label: 'Fechar', value: false, cls: 'primary' }]);
     if (go) return ask();
   }
-  return { partyOf, partyKey, phrase, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, answer, ask, report, summary };
+  return { partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, answer, ask, report, summary };
+})();
+
+/* =====================================================================
+ * MOVIMENTOS — quem paga, de onde o dinheiro saiu e onde ele está.
+ * • Quem me paga: uma regra por pessoa ou empresa (já líquido, com imposto,
+ *   extra do trabalho, só acerto…). Vale para o passado e para o futuro.
+ * • Caminho do dinheiro: liga a saída de um lugar à entrada em outro
+ *   (venda de ações → corretora → conta → fatura do cartão).
+ * • Carteira de Bitcoin: saldo público, só leitura, pelo servidor da pessoa.
+ * ===================================================================== */
+MF.money = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn } = UI, S = () => MF.session.state;
+  const M = (d, f, o) => MF.app.mutate(d, f, o);
+
+  /* --------------------------- quem me paga --------------------------- */
+  const AS = [['liquido', 'Meu trabalho: já vem livre de imposto e taxas'], ['bruto', 'Meu trabalho: falta descontar o imposto'], ['extra', '13º, férias, reembolso ou extra do emprego'], ['receita', 'Outra renda'], ['lucro', 'Lucro da minha empresa'], ['terceiro', 'Acerto ou rateio: não é renda'], ['transferencia', 'Sou eu mesmo, por outra conta']];
+  const keyOf = t => MF.smart.partyKey(t);
+  /** Regra que vale para este lançamento (ou null). */
+  function payerOf(st, t) { if (!(st.payers || []).length || t.dir !== 'entrada') return null; const k = keyOf(t); return k.length < 4 ? null : st.payers.find(p => { const q = keyOf(p.name); return q && (q === k || k.startsWith(q + ' ') || (q.includes(' ') && k.includes(' ') && (q.startsWith(k) || k.startsWith(q)))); }) || null; }
+  const KIND = { liquido: { kind: 'medicina', taxPct: 0 }, bruto: { kind: 'medicina' }, extra: { kind: 'receita', kindNote: 'Extra do trabalho' }, receita: { kind: 'receita' }, lucro: { kind: 'lucro' }, terceiro: { kind: 'terceiro' }, transferencia: { kind: 'transferencia' } };
+  const nameOf = t => MF.smart.who(t) || U.clean(t.desc, 60);
+  /** Aplica uma classificação a um lançamento já gravado, criando ou tirando o recebimento ligado a ele. */
+  function applyAs(st, t, as) {
+    const k = KIND[as]; if (!k) return; const sal = k.kind === 'receita' && !t.medEntryId && (MF.importer.incomeMatch(st, t) || E.inKind(st, U.ymOf(t.date), { ...t, kind: 'receita', catOk: false, kindNote: '' }) === 'ja_renda'); if (sal) { t.kind = 'ja_renda'; t.catOk = true; delete t.ask; delete t.kindNote; return; } // o salário do mesmo pagador já está em Rendas: não soma de novo
+    const mine = t.medEntryId && st.medEntries.find(e => e.id === t.medEntryId);
+    t.kind = k.kind; t.catOk = true; delete t.ask; delete t.flagOk; if (k.kindNote) t.kindNote = k.kindNote; else delete t.kindNote;
+    if (k.kind === 'medicina') {
+      if (mine) { if (U.isNum(k.taxPct)) mine.taxPct = k.taxPct; else if (mine.payer) delete mine.taxPct; if (U.isNum(k.taxPct)) mine.feePct = 0; mine.payer = true; return; }
+      const near = st.medEntries.find(e => e.status !== 'cancelado' && Math.abs((e.gross || 0) - t.amount) < 0.01 && Math.abs(U.daysBetween(e.date, t.date)) <= 3 && !st.transactions.some(x => x.medEntryId === e.id)); // já lançado à mão: liga, não repete
+      if (near) { t.medEntryId = near.id; t.kind = 'ja_medicina'; if (U.isNum(k.taxPct)) { near.taxPct = k.taxPct; near.feePct = 0; } return; }
+      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: t.amount, status: 'recebido', type: 'consulta', feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
+    } else if (mine && mine.payer) { st.medEntries = st.medEntries.filter(e => e !== mine); delete t.medEntryId; }
+  }
+  /** Cria ou muda a regra e aplica a tudo o que essa pessoa ou empresa já pagou. */
+  function setPayer(st, name, as) {
+    st.payers = st.payers || []; let p = st.payers.find(x => keyOf(x.name) === keyOf(name)); if (!p) { p = { id: U.uid(), name }; st.payers.push(p); } p.as = as;
+    const off = E.pjAccountIds(st); let n = 0; for (const t of st.transactions) if (t.dir === 'entrada' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && payerOf(st, t) === p) { applyAs(st, t, as); n++; } return n;
+  }
+  function payersCard(s) {
+    const L = s.payers || [], used = p => { const T = s.transactions.filter(t => t.dir === 'entrada' && payerOf(s, t) === p); return T.length ? `${T.length} vez(es), ${U.brl(U.sum(T, t => t.amount))}` : 'nenhum lançamento ainda'; };
+    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Clínica Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Quem me paga: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
+    return UI.card('Quem me paga', [h('p', { class: 'muted' }, 'Uma regra por pessoa ou empresa. Quando o nome aparecer no extrato, o app já sabe o que é e se desconta imposto. Mudar aqui corrige também o que já entrou.'),
+      L.length ? UI.table({ rows: L, search: false, stack: true, onEdit: (r, k, v) => M(`Quem me paga: ${r.name}`, st => { const p = st.payers.find(x => x.id === r.id); if (!p) return; if (k === 'as') setPayer(st, p.name, v); else p[k] = v; }), onDelete: async r => { if (await UI.confirmBox(`Tirar a regra de "${r.name}"? O que já foi classificado fica como está.`, { ok: 'Tirar' })) M('Regra de pagador retirada', st => { st.payers = st.payers.filter(x => x.id !== r.id); }); }, columns: [{ key: 'name', label: 'Nome', editable: true }, { key: 'as', label: 'O que é', type: 'select', options: AS, editable: true }, { key: 'u', label: 'Já recebido', fmt: used }] }) : UI.note('Nenhuma regra ainda. Elas também nascem das suas respostas nas perguntas rápidas.'),
+      h('div', { class: 'btns' }, btn('Adicionar', add, 'sm', 'plus'))], { icon: 'income', anchor: 'pagadores' });
+  }
+
+  /* ------------------------ caminho do dinheiro ------------------------ */
+  const ORG = [['cripto', 'Venda de cripto'], ['invest', 'Venda ou resgate de investimento'], ['conta', 'Outra conta minha, fora do app'], ['empresa', 'Minha empresa'], ['cofre', 'Cofrinho, poupança ou dinheiro guardado']];
+  const orgName = k => ({ cripto: 'Criptomoedas', invest: 'Investimentos', conta: 'Outra conta minha', empresa: 'Minha empresa', cofre: 'Dinheiro guardado' })[k] || k;
+  const accLabel = (s, id) => MF.smart.accNick(s, id) || 'Conta não informada';
+  /** Cada movimento do próprio dinheiro com de onde saiu e para onde foi. known=false: ninguém sabe a origem. */
+  function moves(s, ym) {
+    const T = s.transactions.filter(t => !t.planned && t.method !== 'cartao' && !E.isAuto(t.desc) && (!ym || U.ymOf(t.date) === ym)), OWN = /^(transferencia|investimento|lucro|pagamento_fatura)$/, used = new Set(), out = [];
+    const pool = s.transactions.filter(t => !t.planned && t.method !== 'cartao' && t.dir === 'saida' && !E.isAuto(t.desc) && OWN.test(t.kind));
+    const card = t => { const v = s.cardInvoices.filter(v2 => U.isNum(v2.amount) && v2.dueDate && Math.abs(v2.amount - t.amount) < 0.01 && Math.abs(U.daysBetween(v2.dueDate, t.date)) <= 20)[0], c = v && s.cards.find(x => x.id === v.cardId); return c ? c.name : 'Fatura do cartão'; };
+    const inv = t => { const b = t.accountId && MF.statements.bankOf((s.accounts.find(a => a.id === t.accountId) || {}).name); return b ? `Investimentos (${b})` : 'Investimentos'; };
+    for (const t of T.filter(x => x.dir === 'entrada' && OWN.test(x.kind))) {
+      const o = pool.find(x => !used.has(x) && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 3 && (x.accountId || null) !== (t.accountId || null)); if (o) used.add(o);
+      const org = t.origin ? orgName(t.origin) : o ? accLabel(s, o.accountId) : t.kind === 'investimento' && !/\bpix\b|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) ? inv(t) : t.kind === 'lucro' ? 'Minha empresa' : /poupanca|cofrinho|caixinha|reserva/.test(U.norm(t.desc || '')) ? 'Dinheiro guardado' : null;
+      out.push({ t, from: org || 'Origem não identificada', to: accLabel(s, t.accountId), v: t.amount, known: !!org });
+    }
+    for (const t of T.filter(x => x.dir === 'saida' && OWN.test(x.kind) && !used.has(x))) out.push({ t, from: accLabel(s, t.accountId), to: t.kind === 'pagamento_fatura' ? card(t) : t.kind === 'investimento' ? inv(t) : 'Outra conta minha', v: t.amount, known: true });
+    return out;
+  }
+  function paths(s, ym) { const m = new Map(); for (const x of moves(s, ym)) { const k = x.from + '→' + x.to; if (!m.has(k)) m.set(k, { id: k, from: x.from, to: x.to, v: 0, n: 0, known: x.known, last: '' }); const p = m.get(k); p.v += x.v; p.n++; if (x.t.date > p.last) p.last = x.t.date; } return [...m.values()].sort((a, b) => a.known - b.known || b.v - a.v); }
+  function pathCard(s, ym) {
+    const P = paths(s, ym); if (!P.length) return null;
+    return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to)), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)))))], { icon: 'refresh', anchor: 'caminho' });
+  }
+  /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
+  function originQuestions(s) {
+    const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
+    return moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
+      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] }));
+  }
+  function setOrigin(id, k) {
+    M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
+      // venda de cripto entra na apuração; a quantidade fica em branco, porque o extrato não informa
+      if (k === 'cripto' && !st.cryptoOps.some(o => o.type === 'venda' && Math.abs((o.grossBRL || 0) - t.amount) <= Math.max(1, t.amount * 0.02) && Math.abs(U.daysBetween(o.date || t.date, t.date)) <= 7)) st.cryptoOps.push({ id: U.uid(), date: t.date, type: 'venda', symbol: st.crypto.length === 1 ? st.crypto[0].symbol : '', qty: null, grossBRL: t.amount, feeBRL: 0, exchange: '', foreign: false, note: 'criada pelo dinheiro que entrou no banco; confira quantidade e corretora', txId: t.id }); });
+    if (k === 'cripto') UI.toast('Registrei a venda em Criptomoedas → Operações. Falta só a quantidade e a corretora.', 'ok', 7000);
+  }
+  /** Fatura que foi paga: o pagamento no extrato fecha a fatura do cartão. */
+  function settle(st) { let n = 0; for (const v of st.cardInvoices) { if (v.status === 'paga' || !U.isNum(v.amount) || !(v.amount > 0) || !v.dueDate) continue; const t = st.transactions.find(x => x.kind === 'pagamento_fatura' && x.dir === 'saida' && !x.planned && Math.abs(x.amount - v.amount) < 0.01 && Math.abs(U.daysBetween(x.date, v.dueDate)) <= 20); if (t) { v.status = 'paga'; v.paidTx = t.id; n++; } } return n; }
+  /** Duas contas com o mesmo nome (ex.: XP conta digital e XP conta de investimento): o nome passa a dizer qual é qual. */
+  function nameTwins(st) {
+    const by = new Map(); for (const a of st.accounts) if (!a.potOf) { if (!by.has(a.name)) by.set(a.name, []); by.get(a.name).push(a); } let n = 0;
+    for (const L of by.values()) { if (L.length !== 2) continue; const r = L.map(a => MF.dups.accRole(st, a)); if (!r[0] && !r[1]) continue; if (!r[0]) r[0] = r[1] === 'inv' ? 'cc' : 'inv'; if (!r[1]) r[1] = r[0] === 'inv' ? 'cc' : 'inv'; if (r[0] === r[1]) continue; L.forEach((a, i) => { a.name += r[i] === 'inv' ? ' · conta de investimento' : ' · conta digital'; if (r[i] === 'inv') a.kind = 'corretora'; n++; }); }
+    return n;
+  }
+  /** Pix de outra pessoa que estava como "transferência própria": passa ao tipo certo e, se pesar, vira pergunta. */
+  function fixThird(st) {
+    const off = E.pjAccountIds(st); let n = 0;
+    for (const t of st.transactions) { if (t.dir !== 'entrada' || t.kind !== 'transferencia' || t.kindNote || t.origin || t.planned || off.has(t.accountId) || E.isAuto(t.desc) || !/\bpix\b|transf|\bted\b|\bdoc\b/.test(U.norm(t.desc || ''))) continue;
+      const p = keyOf(t); if (p.length < 5 || !p.includes(' ') || MF.importer.ownName(st, t.who || t.desc) || MF.importer.ownName(st, t.desc) || /poupanca|conta (digital|corrente|investimento|de investimento)|cofrinho/.test(U.norm(t.desc))) continue;
+      t.kind = 'terceiro'; delete t.catOk; t.ask = true; n++; } return n;
+  }
+  /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
+  function tidy() {
+    const s = S(); if (!s) return; const c = U.clone(s), n = [settle(c), nameTwins(c), (s.meta || {}).thirdFix ? 0 : fixThird(c)]; if (!n.some(Boolean) && (s.meta || {}).thirdFix) return;
+    M('Extratos: movimentos ligados', st => { settle(st); nameTwins(st); if (!st.meta.thirdFix) { fixThird(st); st.meta.thirdFix = true; } }, { auto: true, noUndo: true });
+  }
+
+  /* ----------------------- como foi pago, em grupos ----------------------- */
+  const GROUPS = { cartao: 'Cartão de crédito', pix: 'Pix e transferências', boleto: 'Boletos e débito automático', debito: 'Compras no débito', saque: 'Saques', outros: 'Outros gastos', proprias: 'Entre contas minhas', fatura: 'Pagamento de fatura', investimento: 'Investimentos', renda: 'Renda', terceiro: 'Pix de outras pessoas', estorno: 'Estornos e devoluções', auto: 'Aplicação automática' };
+  const payOf = t => { if (t.method && t.method !== 'transferencia') return t.method; const m = MF.smart.method(t.desc); return m === 'Pix' ? 'pix' : m === 'Boleto' ? 'boleto' : m === 'Débito automático' ? 'debaut' : m === 'Saque' ? 'dinheiro' : m === 'Compra' ? 'debito' : 'transferencia'; };
+  function groupOf(t) {
+    if (E.isAuto(t.desc)) return 'auto'; const k = t.kind || (t.dir === 'saida' ? 'despesa' : 'receita');
+    if (k === 'transferencia') return 'proprias'; if (k === 'pagamento_fatura') return 'fatura'; if (k === 'investimento') return 'investimento'; if (k === 'terceiro') return 'terceiro'; if (k === 'estorno' || k === 'neutro') return 'estorno';
+    if (t.dir === 'entrada') return 'renda'; const p = payOf(t); return p === 'cartao' ? 'cartao' : p === 'pix' || p === 'transferencia' && /ted|doc|transf/.test(U.norm(t.desc || '')) ? 'pix' : p === 'boleto' || p === 'debaut' ? 'boleto' : p === 'debito' ? 'debito' : p === 'dinheiro' ? 'saque' : 'outros';
+  }
+  /** Barras simples, da maior para a menor. Tocar numa barra filtra a lista. */
+  function bars(title, items, on, cur) {
+    const L = items.filter(i => i.v > 0.005).sort((a, b) => b.v - a.v), max = L.length ? L[0].v : 1, tot = U.sum(L, i => i.v); if (!L.length) return null;
+    return h('section', { class: 'hb' }, h('h4', null, title), h('ul', null, L.slice(0, 10).map(i => h('li', null, h('button', { type: 'button', class: cur === i.k ? 'on' : '', 'aria-pressed': String(cur === i.k), 'aria-label': `${i.n}: ${U.brl(i.v)}`, on: { click: () => on(cur === i.k ? null : i.k) } }, h('span', { class: 'hb-n' }, i.n), h('span', { class: 'hb-v' }, U.brl(i.v), h('small', { class: 'muted' }, ` ${Math.round(i.v / tot * 100)}%`)), h('span', { class: 'hb-t' }, h('i', { style: { width: Math.max(1.5, i.v / max * 100) + '%' } })))))));
+  }
+
+  /* ------------------------ carteira de Bitcoin ------------------------ */
+  const secret = v => /^[xyz]prv/i.test(v.trim()) || v.trim().split(/\s+/).length >= 11 || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(v.trim());
+  const isBTC = c => /^btc$/i.test(c.symbol || '') || c.cgId === 'bitcoin';
+  async function syncWallet(id, manual) {
+    const c = S().crypto.find(x => x.id === id); if (!c || !(c.watch || []).length) return; if (!MF.server.paired()) { if (manual) UI.alertBox('Servidor não conectado', 'Este aparelho precisa estar conectado ao seu servidor: Configurações → Servidor próprio → Entrar com minha conta.'); return; }
+    try {
+      const r = await MF.server.req('/v1/btc', { method: 'POST', body: { keys: c.watch }, timeoutMs: 120000 });
+      M('Extratos: saldo da carteira de Bitcoin', st => { const x = st.crypto.find(y => y.id === id); if (!x) return; const down = x.watchAt && U.isNum(x.qty) ? x.qty - r.btc : 0; x.qty = r.btc; x.watchAt = r.at; x.source = x.source === 'manual' ? 'carteira' : x.source;
+        if (down > 1e-8) { const op = st.cryptoOps.filter(o => o.type === 'venda' && !U.isNum(o.qty) && /^(btc)?$/i.test(o.symbol || '')); if (op.length === 1) { op[0].qty = Math.round(down * 1e8) / 1e8; op[0].symbol = 'BTC'; op[0].note = 'quantidade pela saída da carteira (inclui a taxa da rede); confira'; } } }, { auto: true, noUndo: true });
+      if (manual) UI.toast(`Carteira atualizada: ${U.numMax(r.btc, 8)} BTC.${r.used ? '' : ' Nenhum endereço usado foi encontrado. Confira se é a chave certa.'}`, r.used ? 'ok' : 'info', 7000); return r;
+    } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
+  }
+  async function wallet(c) {
+    const r = await UI.form('Atualizar o Bitcoin sozinho', [{ key: 'k', label: 'Chave pública da carteira (zpub e, se houver, xpub)', required: true, full: true, placeholder: 'zpub…', help: 'Na Exodus do computador: abra o Bitcoin → três pontinhos (⋯) → Export XPub. Cole aqui a zpub e a xpub, separadas por espaço. Ela só permite VER o saldo. Nunca cole a frase de 12 palavras nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
+    if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. Use só a chave pública, que começa com zpub ou xpub.');
+    const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.every(k => /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{90,115}|bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(k))) return UI.alertBox('Chave não reconhecida', 'Ela começa com zpub, ypub ou xpub e é bem longa. Copie de novo, inteira.');
+    M('Carteira de Bitcoin ligada (só leitura)', st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = 'bitcoin'; }); return syncWallet(c.id, true);
+  }
+  const unwatch = c => M('Carteira de Bitcoin desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
+  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length && !(c.watchAt && Date.now() - new Date(c.watchAt) < 12 * 3600e3)) setTimeout(() => syncWallet(c.id).catch(() => { }), 6000); }
+  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, isBTC, wallet, unwatch, syncWallet, start };
 })();
 
 MF.app.boot();

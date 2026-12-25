@@ -1,0 +1,137 @@
+/* =====================================================================
+ * MOVIMENTOS — quem paga, de onde o dinheiro saiu e onde ele está.
+ * • Quem me paga: uma regra por pessoa ou empresa (já líquido, com imposto,
+ *   extra do trabalho, só acerto…). Vale para o passado e para o futuro.
+ * • Caminho do dinheiro: liga a saída de um lugar à entrada em outro
+ *   (venda de ações → corretora → conta → fatura do cartão).
+ * • Carteira de Bitcoin: saldo público, só leitura, pelo servidor da pessoa.
+ * ===================================================================== */
+MF.money = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn } = UI, S = () => MF.session.state;
+  const M = (d, f, o) => MF.app.mutate(d, f, o);
+
+  /* --------------------------- quem me paga --------------------------- */
+  const AS = [['liquido', 'Meu trabalho: já vem livre de imposto e taxas'], ['bruto', 'Meu trabalho: falta descontar o imposto'], ['extra', '13º, férias, reembolso ou extra do emprego'], ['receita', 'Outra renda'], ['lucro', 'Lucro da minha empresa'], ['terceiro', 'Acerto ou rateio: não é renda'], ['transferencia', 'Sou eu mesmo, por outra conta']];
+  const keyOf = t => MF.smart.partyKey(t);
+  /** Regra que vale para este lançamento (ou null). */
+  function payerOf(st, t) { if (!(st.payers || []).length || t.dir !== 'entrada') return null; const k = keyOf(t); return k.length < 4 ? null : st.payers.find(p => { const q = keyOf(p.name); return q && (q === k || k.startsWith(q + ' ') || (q.includes(' ') && k.includes(' ') && (q.startsWith(k) || k.startsWith(q)))); }) || null; }
+  const KIND = { liquido: { kind: 'medicina', taxPct: 0 }, bruto: { kind: 'medicina' }, extra: { kind: 'receita', kindNote: 'Extra do trabalho' }, receita: { kind: 'receita' }, lucro: { kind: 'lucro' }, terceiro: { kind: 'terceiro' }, transferencia: { kind: 'transferencia' } };
+  const nameOf = t => MF.smart.who(t) || U.clean(t.desc, 60);
+  /** Aplica uma classificação a um lançamento já gravado, criando ou tirando o recebimento ligado a ele. */
+  function applyAs(st, t, as) {
+    const k = KIND[as]; if (!k) return; const sal = k.kind === 'receita' && !t.medEntryId && (MF.importer.incomeMatch(st, t) || E.inKind(st, U.ymOf(t.date), { ...t, kind: 'receita', catOk: false, kindNote: '' }) === 'ja_renda'); if (sal) { t.kind = 'ja_renda'; t.catOk = true; delete t.ask; delete t.kindNote; return; } // o salário do mesmo pagador já está em Rendas: não soma de novo
+    const mine = t.medEntryId && st.medEntries.find(e => e.id === t.medEntryId);
+    t.kind = k.kind; t.catOk = true; delete t.ask; delete t.flagOk; if (k.kindNote) t.kindNote = k.kindNote; else delete t.kindNote;
+    if (k.kind === 'medicina') {
+      if (mine) { if (U.isNum(k.taxPct)) mine.taxPct = k.taxPct; else if (mine.payer) delete mine.taxPct; if (U.isNum(k.taxPct)) mine.feePct = 0; mine.payer = true; return; }
+      const near = st.medEntries.find(e => e.status !== 'cancelado' && Math.abs((e.gross || 0) - t.amount) < 0.01 && Math.abs(U.daysBetween(e.date, t.date)) <= 3 && !st.transactions.some(x => x.medEntryId === e.id)); // já lançado à mão: liga, não repete
+      if (near) { t.medEntryId = near.id; t.kind = 'ja_medicina'; if (U.isNum(k.taxPct)) { near.taxPct = k.taxPct; near.feePct = 0; } return; }
+      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: t.amount, status: 'recebido', type: 'consulta', feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
+    } else if (mine && mine.payer) { st.medEntries = st.medEntries.filter(e => e !== mine); delete t.medEntryId; }
+  }
+  /** Cria ou muda a regra e aplica a tudo o que essa pessoa ou empresa já pagou. */
+  function setPayer(st, name, as) {
+    st.payers = st.payers || []; let p = st.payers.find(x => keyOf(x.name) === keyOf(name)); if (!p) { p = { id: U.uid(), name }; st.payers.push(p); } p.as = as;
+    const off = E.pjAccountIds(st); let n = 0; for (const t of st.transactions) if (t.dir === 'entrada' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && payerOf(st, t) === p) { applyAs(st, t, as); n++; } return n;
+  }
+  function payersCard(s) {
+    const L = s.payers || [], used = p => { const T = s.transactions.filter(t => t.dir === 'entrada' && payerOf(s, t) === p); return T.length ? `${T.length} vez(es), ${U.brl(U.sum(T, t => t.amount))}` : 'nenhum lançamento ainda'; };
+    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Clínica Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Quem me paga: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
+    return UI.card('Quem me paga', [h('p', { class: 'muted' }, 'Uma regra por pessoa ou empresa. Quando o nome aparecer no extrato, o app já sabe o que é e se desconta imposto. Mudar aqui corrige também o que já entrou.'),
+      L.length ? UI.table({ rows: L, search: false, stack: true, onEdit: (r, k, v) => M(`Quem me paga: ${r.name}`, st => { const p = st.payers.find(x => x.id === r.id); if (!p) return; if (k === 'as') setPayer(st, p.name, v); else p[k] = v; }), onDelete: async r => { if (await UI.confirmBox(`Tirar a regra de "${r.name}"? O que já foi classificado fica como está.`, { ok: 'Tirar' })) M('Regra de pagador retirada', st => { st.payers = st.payers.filter(x => x.id !== r.id); }); }, columns: [{ key: 'name', label: 'Nome', editable: true }, { key: 'as', label: 'O que é', type: 'select', options: AS, editable: true }, { key: 'u', label: 'Já recebido', fmt: used }] }) : UI.note('Nenhuma regra ainda. Elas também nascem das suas respostas nas perguntas rápidas.'),
+      h('div', { class: 'btns' }, btn('Adicionar', add, 'sm', 'plus'))], { icon: 'income', anchor: 'pagadores' });
+  }
+
+  /* ------------------------ caminho do dinheiro ------------------------ */
+  const ORG = [['cripto', 'Venda de cripto'], ['invest', 'Venda ou resgate de investimento'], ['conta', 'Outra conta minha, fora do app'], ['empresa', 'Minha empresa'], ['cofre', 'Cofrinho, poupança ou dinheiro guardado']];
+  const orgName = k => ({ cripto: 'Criptomoedas', invest: 'Investimentos', conta: 'Outra conta minha', empresa: 'Minha empresa', cofre: 'Dinheiro guardado' })[k] || k;
+  const accLabel = (s, id) => MF.smart.accNick(s, id) || 'Conta não informada';
+  /** Cada movimento do próprio dinheiro com de onde saiu e para onde foi. known=false: ninguém sabe a origem. */
+  function moves(s, ym) {
+    const T = s.transactions.filter(t => !t.planned && t.method !== 'cartao' && !E.isAuto(t.desc) && (!ym || U.ymOf(t.date) === ym)), OWN = /^(transferencia|investimento|lucro|pagamento_fatura)$/, used = new Set(), out = [];
+    const pool = s.transactions.filter(t => !t.planned && t.method !== 'cartao' && t.dir === 'saida' && !E.isAuto(t.desc) && OWN.test(t.kind));
+    const card = t => { const v = s.cardInvoices.filter(v2 => U.isNum(v2.amount) && v2.dueDate && Math.abs(v2.amount - t.amount) < 0.01 && Math.abs(U.daysBetween(v2.dueDate, t.date)) <= 20)[0], c = v && s.cards.find(x => x.id === v.cardId); return c ? c.name : 'Fatura do cartão'; };
+    const inv = t => { const b = t.accountId && MF.statements.bankOf((s.accounts.find(a => a.id === t.accountId) || {}).name); return b ? `Investimentos (${b})` : 'Investimentos'; };
+    for (const t of T.filter(x => x.dir === 'entrada' && OWN.test(x.kind))) {
+      const o = pool.find(x => !used.has(x) && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 3 && (x.accountId || null) !== (t.accountId || null)); if (o) used.add(o);
+      const org = t.origin ? orgName(t.origin) : o ? accLabel(s, o.accountId) : t.kind === 'investimento' && !/\bpix\b|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) ? inv(t) : t.kind === 'lucro' ? 'Minha empresa' : /poupanca|cofrinho|caixinha|reserva/.test(U.norm(t.desc || '')) ? 'Dinheiro guardado' : null;
+      out.push({ t, from: org || 'Origem não identificada', to: accLabel(s, t.accountId), v: t.amount, known: !!org });
+    }
+    for (const t of T.filter(x => x.dir === 'saida' && OWN.test(x.kind) && !used.has(x))) out.push({ t, from: accLabel(s, t.accountId), to: t.kind === 'pagamento_fatura' ? card(t) : t.kind === 'investimento' ? inv(t) : 'Outra conta minha', v: t.amount, known: true });
+    return out;
+  }
+  function paths(s, ym) { const m = new Map(); for (const x of moves(s, ym)) { const k = x.from + '→' + x.to; if (!m.has(k)) m.set(k, { id: k, from: x.from, to: x.to, v: 0, n: 0, known: x.known, last: '' }); const p = m.get(k); p.v += x.v; p.n++; if (x.t.date > p.last) p.last = x.t.date; } return [...m.values()].sort((a, b) => a.known - b.known || b.v - a.v); }
+  function pathCard(s, ym) {
+    const P = paths(s, ym); if (!P.length) return null;
+    return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to)), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)))))], { icon: 'refresh', anchor: 'caminho' });
+  }
+  /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
+  function originQuestions(s) {
+    const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
+    return moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
+      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] }));
+  }
+  function setOrigin(id, k) {
+    M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
+      // venda de cripto entra na apuração; a quantidade fica em branco, porque o extrato não informa
+      if (k === 'cripto' && !st.cryptoOps.some(o => o.type === 'venda' && Math.abs((o.grossBRL || 0) - t.amount) <= Math.max(1, t.amount * 0.02) && Math.abs(U.daysBetween(o.date || t.date, t.date)) <= 7)) st.cryptoOps.push({ id: U.uid(), date: t.date, type: 'venda', symbol: st.crypto.length === 1 ? st.crypto[0].symbol : '', qty: null, grossBRL: t.amount, feeBRL: 0, exchange: '', foreign: false, note: 'criada pelo dinheiro que entrou no banco; confira quantidade e corretora', txId: t.id }); });
+    if (k === 'cripto') UI.toast('Registrei a venda em Criptomoedas → Operações. Falta só a quantidade e a corretora.', 'ok', 7000);
+  }
+  /** Fatura que foi paga: o pagamento no extrato fecha a fatura do cartão. */
+  function settle(st) { let n = 0; for (const v of st.cardInvoices) { if (v.status === 'paga' || !U.isNum(v.amount) || !(v.amount > 0) || !v.dueDate) continue; const t = st.transactions.find(x => x.kind === 'pagamento_fatura' && x.dir === 'saida' && !x.planned && Math.abs(x.amount - v.amount) < 0.01 && Math.abs(U.daysBetween(x.date, v.dueDate)) <= 20); if (t) { v.status = 'paga'; v.paidTx = t.id; n++; } } return n; }
+  /** Duas contas com o mesmo nome (ex.: XP conta digital e XP conta de investimento): o nome passa a dizer qual é qual. */
+  function nameTwins(st) {
+    const by = new Map(); for (const a of st.accounts) if (!a.potOf) { if (!by.has(a.name)) by.set(a.name, []); by.get(a.name).push(a); } let n = 0;
+    for (const L of by.values()) { if (L.length !== 2) continue; const r = L.map(a => MF.dups.accRole(st, a)); if (!r[0] && !r[1]) continue; if (!r[0]) r[0] = r[1] === 'inv' ? 'cc' : 'inv'; if (!r[1]) r[1] = r[0] === 'inv' ? 'cc' : 'inv'; if (r[0] === r[1]) continue; L.forEach((a, i) => { a.name += r[i] === 'inv' ? ' · conta de investimento' : ' · conta digital'; if (r[i] === 'inv') a.kind = 'corretora'; n++; }); }
+    return n;
+  }
+  /** Pix de outra pessoa que estava como "transferência própria": passa ao tipo certo e, se pesar, vira pergunta. */
+  function fixThird(st) {
+    const off = E.pjAccountIds(st); let n = 0;
+    for (const t of st.transactions) { if (t.dir !== 'entrada' || t.kind !== 'transferencia' || t.kindNote || t.origin || t.planned || off.has(t.accountId) || E.isAuto(t.desc) || !/\bpix\b|transf|\bted\b|\bdoc\b/.test(U.norm(t.desc || ''))) continue;
+      const p = keyOf(t); if (p.length < 5 || !p.includes(' ') || MF.importer.ownName(st, t.who || t.desc) || MF.importer.ownName(st, t.desc) || /poupanca|conta (digital|corrente|investimento|de investimento)|cofrinho/.test(U.norm(t.desc))) continue;
+      t.kind = 'terceiro'; delete t.catOk; t.ask = true; n++; } return n;
+  }
+  /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
+  function tidy() {
+    const s = S(); if (!s) return; const c = U.clone(s), n = [settle(c), nameTwins(c), (s.meta || {}).thirdFix ? 0 : fixThird(c)]; if (!n.some(Boolean) && (s.meta || {}).thirdFix) return;
+    M('Extratos: movimentos ligados', st => { settle(st); nameTwins(st); if (!st.meta.thirdFix) { fixThird(st); st.meta.thirdFix = true; } }, { auto: true, noUndo: true });
+  }
+
+  /* ----------------------- como foi pago, em grupos ----------------------- */
+  const GROUPS = { cartao: 'Cartão de crédito', pix: 'Pix e transferências', boleto: 'Boletos e débito automático', debito: 'Compras no débito', saque: 'Saques', outros: 'Outros gastos', proprias: 'Entre contas minhas', fatura: 'Pagamento de fatura', investimento: 'Investimentos', renda: 'Renda', terceiro: 'Pix de outras pessoas', estorno: 'Estornos e devoluções', auto: 'Aplicação automática' };
+  const payOf = t => { if (t.method && t.method !== 'transferencia') return t.method; const m = MF.smart.method(t.desc); return m === 'Pix' ? 'pix' : m === 'Boleto' ? 'boleto' : m === 'Débito automático' ? 'debaut' : m === 'Saque' ? 'dinheiro' : m === 'Compra' ? 'debito' : 'transferencia'; };
+  function groupOf(t) {
+    if (E.isAuto(t.desc)) return 'auto'; const k = t.kind || (t.dir === 'saida' ? 'despesa' : 'receita');
+    if (k === 'transferencia') return 'proprias'; if (k === 'pagamento_fatura') return 'fatura'; if (k === 'investimento') return 'investimento'; if (k === 'terceiro') return 'terceiro'; if (k === 'estorno' || k === 'neutro') return 'estorno';
+    if (t.dir === 'entrada') return 'renda'; const p = payOf(t); return p === 'cartao' ? 'cartao' : p === 'pix' || p === 'transferencia' && /ted|doc|transf/.test(U.norm(t.desc || '')) ? 'pix' : p === 'boleto' || p === 'debaut' ? 'boleto' : p === 'debito' ? 'debito' : p === 'dinheiro' ? 'saque' : 'outros';
+  }
+  /** Barras simples, da maior para a menor. Tocar numa barra filtra a lista. */
+  function bars(title, items, on, cur) {
+    const L = items.filter(i => i.v > 0.005).sort((a, b) => b.v - a.v), max = L.length ? L[0].v : 1, tot = U.sum(L, i => i.v); if (!L.length) return null;
+    return h('section', { class: 'hb' }, h('h4', null, title), h('ul', null, L.slice(0, 10).map(i => h('li', null, h('button', { type: 'button', class: cur === i.k ? 'on' : '', 'aria-pressed': String(cur === i.k), 'aria-label': `${i.n}: ${U.brl(i.v)}`, on: { click: () => on(cur === i.k ? null : i.k) } }, h('span', { class: 'hb-n' }, i.n), h('span', { class: 'hb-v' }, U.brl(i.v), h('small', { class: 'muted' }, ` ${Math.round(i.v / tot * 100)}%`)), h('span', { class: 'hb-t' }, h('i', { style: { width: Math.max(1.5, i.v / max * 100) + '%' } })))))));
+  }
+
+  /* ------------------------ carteira de Bitcoin ------------------------ */
+  const secret = v => /^[xyz]prv/i.test(v.trim()) || v.trim().split(/\s+/).length >= 11 || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(v.trim());
+  const isBTC = c => /^btc$/i.test(c.symbol || '') || c.cgId === 'bitcoin';
+  async function syncWallet(id, manual) {
+    const c = S().crypto.find(x => x.id === id); if (!c || !(c.watch || []).length) return; if (!MF.server.paired()) { if (manual) UI.alertBox('Servidor não conectado', 'Este aparelho precisa estar conectado ao seu servidor: Configurações → Servidor próprio → Entrar com minha conta.'); return; }
+    try {
+      const r = await MF.server.req('/v1/btc', { method: 'POST', body: { keys: c.watch }, timeoutMs: 120000 });
+      M('Extratos: saldo da carteira de Bitcoin', st => { const x = st.crypto.find(y => y.id === id); if (!x) return; const down = x.watchAt && U.isNum(x.qty) ? x.qty - r.btc : 0; x.qty = r.btc; x.watchAt = r.at; x.source = x.source === 'manual' ? 'carteira' : x.source;
+        if (down > 1e-8) { const op = st.cryptoOps.filter(o => o.type === 'venda' && !U.isNum(o.qty) && /^(btc)?$/i.test(o.symbol || '')); if (op.length === 1) { op[0].qty = Math.round(down * 1e8) / 1e8; op[0].symbol = 'BTC'; op[0].note = 'quantidade pela saída da carteira (inclui a taxa da rede); confira'; } } }, { auto: true, noUndo: true });
+      if (manual) UI.toast(`Carteira atualizada: ${U.numMax(r.btc, 8)} BTC.${r.used ? '' : ' Nenhum endereço usado foi encontrado. Confira se é a chave certa.'}`, r.used ? 'ok' : 'info', 7000); return r;
+    } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
+  }
+  async function wallet(c) {
+    const r = await UI.form('Atualizar o Bitcoin sozinho', [{ key: 'k', label: 'Chave pública da carteira (zpub e, se houver, xpub)', required: true, full: true, placeholder: 'zpub…', help: 'Na Exodus do computador: abra o Bitcoin → três pontinhos (⋯) → Export XPub. Cole aqui a zpub e a xpub, separadas por espaço. Ela só permite VER o saldo. Nunca cole a frase de 12 palavras nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
+    if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. Use só a chave pública, que começa com zpub ou xpub.');
+    const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.every(k => /^([xyz]pub[1-9A-HJ-NP-Za-km-z]{90,115}|bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(k))) return UI.alertBox('Chave não reconhecida', 'Ela começa com zpub, ypub ou xpub e é bem longa. Copie de novo, inteira.');
+    M('Carteira de Bitcoin ligada (só leitura)', st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = 'bitcoin'; }); return syncWallet(c.id, true);
+  }
+  const unwatch = c => M('Carteira de Bitcoin desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
+  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length && !(c.watchAt && Date.now() - new Date(c.watchAt) < 12 * 3600e3)) setTimeout(() => syncWallet(c.id).catch(() => { }), 6000); }
+  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, isBTC, wallet, unwatch, syncWallet, start };
+})();

@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Listas com páginas e filtros, quem me paga, caminho do dinheiro e carteira de Bitcoin (v1.37.0, aguardando publicação)
 - 🚀 Extratos por período, sem repetir nem perguntar (v1.36.0)
 - 🚀 Bancos organizados sozinhos, perguntas rápidas e sincronização sem falso conflito (v1.35.0)
 - 🚀 Remover dados reais do repositório (LEIA-ME) e nomes do código (v1.3.0)

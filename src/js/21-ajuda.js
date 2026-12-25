@@ -47,7 +47,8 @@ MF.help = (() => {
       'Dívida ou consórcio dividido: em Dívidas, preencha "Minha parte %". Só a sua parte entra nas saídas e no patrimônio.'] },
     { id: 'despesas', title: 'Despesas fixas e gastos do dia a dia', page: 'despesas', steps: [
       'Despesas → "Fixas": contas que se repetem (aluguel, energia, contador). Marque "Varia" nas que mudam de valor e informe o valor real de cada mês.',
-      'Despesas → "Lançamentos": gastos avulsos de Pix, débito ou dinheiro.',
+      'Despesas → "Lançamentos": escolha Gastos, Entradas, Entre contas ou Tudo. Toque no título de uma coluna para ordenar, ou numa barra do gráfico para ver só aquele grupo.',
+      'Quem te paga sempre: Configurações → "Quem me paga". Diga uma vez o que é e se já vem livre de imposto.',
       'Escolha a categoria certa: é ela que alimenta o orçamento e os relatórios. Dá para criar categorias novas ao lançar.',
       'Uma conta paga por boleto pode ser lida por foto ou PDF (Lançar → Importar arquivo).'] },
     { id: 'casal', title: 'Casal: dividir contas e registrar acertos', page: 'compartilhadas', steps: [

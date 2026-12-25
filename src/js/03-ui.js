@@ -203,10 +203,21 @@ MF.ui = (() => {
 
   /* ------------------------- TABELA EDITÁVEL ------------------------- */
   /** columns: [{key,label,type,options,editable,get(row),fmt(row),align,cls,sum}] */
+  /** Ordem, filtro e página de cada lista ficam lembrados enquanto o app está aberto; o tamanho da página, no aparelho. */
+  const VIEWS = new Map(), SIZES = [10, 20, 30];
+  const pageSize = () => { let n = 0; try { n = Number(localStorage.getItem('mf:linhas')); } catch (e) { } return n > 0 ? n : 10; };
   function table(o) {
-    let q = '';
-    const wrap = h('div', { class: 'tbl-wrap' });
-    const tools = o.search !== false && o.rows.length > 6 ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search' }); i.addEventListener('input', () => { q = U.norm(i.value); render(); }); return i; })()), o.filters || null) : (o.filters ? h('div', { class: 'tbl-tools' }, o.filters) : null);
+    const id = o.id || (MF.app && MF.app.route || '') + '|' + o.columns.map(c => c.key).join(), vw = VIEWS.get(id) || { q: '', sort: null, dir: 1, page: 0, f: {} }; VIEWS.set(id, vw); let q = o.id ? vw.q : '';
+    const wrap = h('div', { class: 'tbl-wrap' }), val = (r, c) => { const v = c.get ? c.get(r) : r[c.key]; if (c.type === 'select') { const p = (typeof c.options === 'function' ? c.options(r) : c.options || []).find(x => String(x[0]) === String(v)); return p ? p[1] : v; } return v; };
+    const cmp = c => (a, b) => { const x = val(a, c), y = val(b, c), ex = x === null || x === undefined || x === '', ey = y === null || y === undefined || y === ''; if (ex || ey) return ex - ey; return (typeof x === 'number' && typeof y === 'number' ? x - y : typeof x === 'boolean' ? x - y : String(x).localeCompare(String(y), 'pt-BR', { numeric: true })) * vw.dir; };
+    const sortable = c => c.sort !== false && c.type !== 'bool' && !!c.label && (!c.fmt || c.get || c.type || o.rows.some(r => r[c.key] !== undefined && typeof r[c.key] !== 'object')), many = o.rows.length > 6;
+    const setSort = k => { if (vw.sort !== k) { const c = o.columns.find(x => x.key === k); vw.sort = k; vw.dir = c && ['money', 'num', 'pct', 'int', 'date', 'ym'].includes(c.type) ? -1 : 1; vw.first = vw.dir; } else if (vw.dir === vw.first) vw.dir = -vw.dir; else vw.sort = null; vw.page = 0; render(); };
+    const FC = o.columns.filter(c => c.filter), opts = c => { const m = new Map(); for (const r of o.rows) { const v = val(r, c); if (v !== null && v !== undefined && v !== '') m.set(String(v), (m.get(String(v)) || 0) + 1); } return [...m].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')); };
+    for (const c of FC) if (vw.f[c.key] && !opts(c).some(x => x[0] === vw.f[c.key])) delete vw.f[c.key];
+    const pick = (label, list, cur, f) => { const e = h('select', { class: 'inp', 'aria-label': label }, list.map(([v, t]) => h('option', { value: v, ...(String(v) === String(cur ?? '') ? { selected: true } : {}) }, t))); e.addEventListener('change', () => f(e.value)); return e; };
+    const selF = FC.length && many ? h('div', { class: 'tbl-f' }, FC.map(c => pick(c.label, [['', `${c.label}: todos`], ...opts(c).map(([v, n]) => [v, `${v} (${n})`])], vw.f[c.key], v => { if (v) vw.f[c.key] = v; else delete vw.f[c.key]; vw.page = 0; render(); }))) : null;
+    const selS = o.stack && many ? h('div', { class: 'tbl-sort' }, pick('Ordenar por', [['', 'Ordenar por…'], ...o.columns.filter(sortable).flatMap(c => [[c.key + '|1', `${c.label}: ${c.type === 'date' ? 'mais antigos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'menor primeiro' : 'A a Z'}`], [c.key + '|-1', `${c.label}: ${c.type === 'date' ? 'mais novos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'maior primeiro' : 'Z a A'}`]])], vw.sort ? vw.sort + '|' + vw.dir : '', v => { const [k, d] = v.split('|'); vw.sort = k || null; vw.dir = Number(d) || 1; vw.first = vw.dir; vw.page = 0; render(); })) : null;
+    const tools = o.search !== false && many ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search', value: q }); i.addEventListener('input', () => { q = vw.q = U.norm(i.value); vw.page = 0; render(); }); return i; })()), selF, selS, o.filters || null) : (o.filters || selF || selS ? h('div', { class: 'tbl-tools' }, selF, selS, o.filters || null) : null);
     const scroller = h('div', { class: 'tbl-scroll' });
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
@@ -223,16 +234,31 @@ MF.ui = (() => {
       return document.createTextNode(v === null || v === undefined || v === '' ? '—' : String(v));
     }
     function render() {
-      const rows = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = c.get ? c.get(r) : r[c.key]; return typeof v === 'object' ? '' : v; }).join(' ')).includes(q)) : o.rows;
-      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') },
-        h('thead', null, h('tr', null, o.columns.map(c => h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || '') }, c.label)), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
-        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: o.rowClass ? o.rowClass(r) || '' : '', ...(r.id ? { 'data-row': r.id } : {}) }, o.columns.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
+      const all = list(), size = pageSize(), pages = Math.max(1, Math.ceil(all.length / size)); vw.page = Math.min(vw.page, pages - 1); const rows = o.page === false ? all : all.slice(vw.page * size, (vw.page + 1) * size);
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') + (o.brief ? ' has-brief' : '') },
+        h('thead', null, h('tr', null, o.brief ? h('th', { class: 'brief' }) : null, o.columns.map(c => { const on = vw.sort === c.key; return h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), ...(on ? { 'aria-sort': vw.dir > 0 ? 'ascending' : 'descending' } : {}) }, sortable(c) && o.rows.length > 1 ? h('button', { type: 'button', class: 'th-s' + (on ? ' on' : ''), title: `Ordenar por ${c.label}`, on: { click: () => setSort(c.key) } }, c.label, h('i', { 'aria-hidden': 'true' }, on ? (vw.dir > 0 ? '▲' : '▼') : '')) : c.label); }), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
+        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: [(o.brief && o.openRow && !vw.seen.has(r.id) && o.openRow(r) && (vw.seen.add(r.id), vw.open.add(r.id)), ''), o.rowClass ? o.rowClass(r) || '' : '', o.brief && vw.open.has(r.id) ? 'open' : ''].join(' ').trim(), ...(r.id ? { 'data-row': r.id } : {}) }, o.brief ? briefCell(r) : null, o.columns.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
           o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
           : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
-        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(rows, r => (c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? 'Total' : '')), o.onDelete || o.actions ? h('td') : null)) : null);
-      clear(scroller).appendChild(t);
+        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.brief ? h('td', { class: 'brief' }) : null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(all, r => (c.sumOf ? c.sumOf(r) : c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? (all.length < o.rows.length ? 'Total do filtro' : 'Total') : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+      clear(scroller).appendChild(t); clear(foot);
+      if (o.page !== false && all.length > SIZES[0]) {
+        const go = p => { vw.page = Math.max(0, Math.min(pages - 1, p)); render(); const y = wrap.getBoundingClientRect().top; if (y < 0) wrap.scrollIntoView({ block: 'start' }); }, b = (t2, p, off, cls) => h('button', { type: 'button', class: 'pg' + (cls ? ' ' + cls : ''), ...(off ? { disabled: true } : {}), ...(cls === 'on' ? { 'aria-current': 'page' } : {}), 'aria-label': /^\d+$/.test(t2) ? `Página ${t2}` : t2, on: { click: () => go(p) } }, t2);
+        const near = [...new Set([0, vw.page - 1, vw.page, vw.page + 1, pages - 1])].filter(p => p >= 0 && p < pages), num = []; near.forEach((p, i) => { if (i && p - near[i - 1] > 1) num.push(h('span', { class: 'muted' }, '…')); num.push(b(String(p + 1), p, false, p === vw.page ? 'on' : '')); });
+        append(foot, [h('span', { class: 'muted' }, `${vw.page * size + 1} a ${Math.min(all.length, (vw.page + 1) * size)} de ${all.length}`), pages > 1 ? h('nav', { class: 'pgs', 'aria-label': 'Páginas' }, b('Anteriores', vw.page - 1, vw.page === 0), num, b(`Próximos ${Math.min(size, Math.max(0, all.length - (vw.page + 1) * size)) || size}`, vw.page + 1, vw.page >= pages - 1)) : null,
+          h('label', { class: 'pg-n' }, h('span', null, 'Linhas'), pick('Linhas por página', SIZES.map(n => [n, String(n)]), size, v => { try { localStorage.setItem('mf:linhas', v); } catch (e) { } vw.page = 0; render(); }))]);
+      }
     }
-    render(); return append(wrap, [tools, scroller]);
+    function list() {
+      let L = q ? o.rows.filter(r => U.norm(o.columns.map(c => { const v = val(r, c); return typeof v === 'object' ? '' : v; }).join(' ') + ' ' + (o.hay ? o.hay(r) : '')).includes(q)) : o.rows; if (many) for (const c of FC) if (vw.f[c.key]) L = L.filter(r => String(val(r, c)) === vw.f[c.key]);
+      const c = vw.sort && o.columns.find(x => x.key === vw.sort); return c ? L.slice().sort(cmp(c)) : L;
+    }
+    const foot = h('div', { class: 'tbl-pg' }); vw.open = vw.open || new Set(); vw.seen = vw.seen || new Set();
+    /** Só no celular: uma linha curta por registro; tocar mostra os campos para corrigir. */
+    function briefCell(r) { const b = o.brief(r), e = h('button', { type: 'button', class: 'brief-b', 'aria-expanded': String(vw.open.has(r.id)), on: { click: () => { const on = !vw.open.has(r.id); if (on) vw.open.add(r.id); else vw.open.delete(r.id); e.closest('tr').classList.toggle('open', on); e.setAttribute('aria-expanded', String(on)); } } }, h('b', null, b[0]), h('span', { class: 'brief-v' + (b[3] ? ' pos' : '') }, b[2]), h('small', null, b[1])); return h('td', { class: 'brief' }, e); }
+    /** Leva à página onde está a linha procurada (Conferência → "ver no lugar"). */
+    wrap.showRow = ids => { let L = list(), i = L.findIndex(r => ids.includes(r.id)); if (i < 0 && o.rows.some(r => ids.includes(r.id))) { q = vw.q = ''; vw.f = {}; L = list(); i = L.findIndex(r => ids.includes(r.id)); } if (o.brief) ids.forEach(x => { vw.open.add(x); const e = wrap.querySelector(`tr[data-row="${CSS.escape(String(x))}"]`); if (e) e.classList.add('open'); }); if (i >= 0 && Math.floor(i / pageSize()) !== vw.page) { vw.page = Math.floor(i / pageSize()); render(); } };
+    render(); return append(wrap, [tools, scroller, foot]);
   }
 
   /* ----------------------------- GRÁFICOS ---------------------------- */

@@ -412,11 +412,12 @@ MF.app = (() => {
   let target = null;
   /** o: { ids: [linhas], cell: 'coluna', anchor: 'quadro', ui: { aba… }, label, hint, back: seletor na Conferência } */
   function goTo(r, o = {}) {
-    Object.assign(MF.uiState, o.ui || {}); go(r); target = { ...o, route: r }; markTarget(true);
+    Object.assign(MF.uiState, o.ui || {}); if ((o.ids || []).length) Object.assign(MF.uiState, { txView: 'tudo', txG: null, txC: null }); go(r); target = { ...o, route: r }; markTarget(true);
   }
   const esc = v => (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&');
   function markTarget(scroll) {
     const t = target, main = document.getElementById('main'); if (!t || !main || t.route !== route) return;
+    if (scroll && (t.ids || []).length) main.querySelectorAll('.tbl-wrap').forEach(w => w.showRow && w.showRow(t.ids));
     const rows = (t.ids || []).map(id => main.querySelector(`tr[data-row="${esc(id)}"]`)).filter(Boolean);
     let el = null;
     for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && tr.querySelector(`td[data-k="${esc(t.cell)}"]`); if (td) td.classList.add('hit-c'); el = el || td || tr; }

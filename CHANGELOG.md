@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.37.0 e servidor 0.8.0 — a publicar
+- **Listas com páginas:** 10, 20 ou 30 linhas, à sua escolha, com números de página e botão para as próximas. Vale para todas as listas do app.
+- **Ordenar e filtrar:** tocar no título da coluna organiza por ela (de novo, inverte). Nos lançamentos e nas entradas dá para ver só um tipo, categoria, forma de pagamento ou conta, e o total acompanha. No celular há "Ordenar por" e cada lançamento vira uma linha curta que abre ao toque.
+- **Despesas → Lançamentos** separa Gastos, Entradas, Entre contas e investimentos e Tudo, com gráficos por forma de pagamento e por categoria. Tocar numa barra filtra a lista.
+- **Novos tipos de entrada:** Pix de outra pessoa (é renda, ou é acerto e não soma) e 13º, férias, reembolso ou extra do trabalho. Pix recebido de outra pessoa não é mais tratado como transferência própria.
+- **Quem me paga** (Configurações): uma regra por pessoa ou empresa, inclusive "já vem livre de imposto e taxas". Corrige o que já entrou e vale para os próximos. Salário do mesmo pagador não soma em dobro.
+- **Caminho do dinheiro:** mostra de onde saiu e para onde foi o dinheiro que só mudou de lugar. Quando um valor alto seu chega sem origem conhecida, o app pergunta uma vez; venda de cripto vai para Criptomoedas → Operações.
+- Fatura paga no extrato é marcada como paga no cartão. Duas contas com o mesmo nome no mesmo banco passam a dizer qual é a de investimento e qual é a digital. Contas mostram a data dos dados do banco.
+- **Bitcoin (só leitura):** com a chave pública da carteira, a quantidade é atualizada sozinha. Frase de recuperação e chave privada são recusadas no aparelho.
+- Servidor 0.8.0: rota da carteira, consulta mempool.space (reserva: blockstream.info). Não grava nem registra a chave.
+
 ## v1.36.0 — 25/12/2026
 - **Extratos com datas que se cruzam:** o app sabe que período de cada conta já foi trazido. Um extrato de 01/01 a 01/02 depois de outro de 10/12 a 10/01 acrescenta só o que é novo, sem perguntar, e diz o que reconheceu.
 - Dentro do período já trazido, o mesmo valor com data deslocada em até 3 dias é reconhecido como o mesmo lançamento. Se faltava algum no extrato anterior, ele entra.
