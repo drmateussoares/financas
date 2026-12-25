@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.38.0 e servidor 0.9.0 — a publicar
+## v1.38.0 e servidor 0.9.0 — 25/12/2026
 - **Ethereum (só leitura):** com o endereço público (0x…), a quantidade é atualizada sozinha, como no Bitcoin. Conta o ETH da rede principal; staking, outras redes e outras moedas não entram.
 - Botões para adicionar Bitcoin e Ethereum já com a cotação ligada.
 - Carteira sem nenhum movimento não troca a sua quantidade por zero sem perguntar.
