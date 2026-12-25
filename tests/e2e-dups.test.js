@@ -43,12 +43,12 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
       { id: 'it', name: 'Itaú Unibanco PN', ticker: 'ITUB4', cls: 'rv_br', qty: 500, price: 38, value: 19000 }, { id: 'lg', name: 'Log Commercial', ticker: 'LOGG3', cls: 'rv_br', qty: 100, price: 20, value: 2000 }];
     st.cards.push({ id: 'ca', name: 'Itaú Azul Infinite' }, { id: 'cl', name: 'Itaú Latam Pass' });
     st.debts = st.debts.filter(d => d.id !== 'fin1'); }), TOKEN);
-  await p.evaluate(() => MF.app.go('config')); await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=Vincular bancos ao app');
-  const sels = Object.fromEntries(await p.evaluate(() => [...document.querySelectorAll('.modal label.fld')].map(l => [l.querySelector('span').textContent.split(' — ')[0] + '|' + l.querySelector('span').textContent.split(' — ')[1], [l.querySelector('select').value, (l.querySelector('small') || {}).textContent || '']])));
+  await p.evaluate(() => MF.app.go('config')); await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=Seus bancos no app');
+  const sels = Object.fromEntries(await p.evaluate(() => [...document.querySelectorAll('.modal .bk-line')].map(l => [l.querySelector('b').textContent + '|' + (l.querySelector('.bk-t small') || {}).textContent, [l.querySelector('select').value, (l.querySelector('label small') || {}).textContent || '']])));
   const get = re => Object.entries(sels).find(([k]) => re.test(k)) || [null, [null, '']];
-  const a1 = get(/XP · XP ••0001\|saldo R\$\s11/)[1][0], a2 = get(/XP · XP ••0001\|saldo R\$\s27/)[1][0];
+  const a1 = get(/final 0001\|Saldo R\$\s11/)[1][0], a2 = get(/final 0001\|Saldo R\$\s27/)[1][0];
   ok('duas contas XP de mesmo final vão para contas DIFERENTES (pelo saldo mais próximo)', a1 === 'account:xc' && a2 === 'account:xk', a1 + ' / ' + a2);
-  ok('dois cartões do mesmo banco: cada um pelo nome do produto (Latam ≠ Azul), não pelo nome do banco', get(/LATAM PASS/)[1][0] === 'card:cl' && get(/AZUL ITAU/)[1][0] === 'card:ca', get(/LATAM PASS/)[1][0] + ' / ' + get(/AZUL ITAU/)[1][0]);
+  ok('dois cartões do mesmo banco: cada um pelo nome do produto (Latam ≠ Azul), não pelo nome do banco', get(/LATAM PASS/i)[1][0] === 'card:cl' && get(/AZUL ITAU/i)[1][0] === 'card:ca', get(/LATAM PASS/i)[1][0] + ' / ' + get(/AZUL ITAU/i)[1][0]);
   ok('NTN-B → Tesouro IPCA+ 2035 (tipo + vencimento)', get(/NTN-B/)[1][0] === 'inv:td', JSON.stringify(get(/NTN-B/)));
   ok('LFT → Tesouro Selic', get(/LFT/)[1][0] === 'inv:ts');
   ok('ITUB4 → investimento com código ITUB4 (nome diferente)', get(/ITUB4/)[1][0] === 'inv:it');
@@ -57,11 +57,11 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   ok('cheque especial (sem parcelas) → Ignorar, com explicação', get(/CEP DIAS SEM JUROS/)[1][0] === 'ignore' && /cheque especial/.test(get(/CEP DIAS SEM JUROS/)[1][1]));
   ok('opções mostram o valor atual de cada item do app', await p.locator('.modal option', { hasText: 'Tesouro IPCA+ 2035 — R$ 5.100,00' }).count() >= 1);
   // escolher o mesmo destino duas vezes → aviso
-  await p.locator('.modal label.fld', { hasText: /saldo R\$\s27\.000,25/ }).locator('select').selectOption('account:xc');
-  await modalBtn('Salvar vínculos'); await p.waitForSelector('text=mais de um item do banco');
+  await p.locator('.modal .bk-line', { hasText: /Saldo R\$\s27\.000,25/ }).locator('select').selectOption('account:xc');
+  await modalBtn('Está certo'); await p.waitForSelector('text=mais de um item do banco');
   ok('mesmo destino para dois itens do banco: avisa antes de salvar', true);
-  await modalBtn('Voltar e corrigir'); await p.waitForSelector('text=Vincular bancos ao app');
-  await modalBtn('Salvar vínculos'); await p.waitForTimeout(800);
+  await modalBtn('Voltar e corrigir'); await p.waitForSelector('text=Seus bancos no app');
+  await modalBtn('Está certo'); await p.waitForTimeout(800);
   const st = await p.evaluate(() => { const s = MF.session.state; return { inv: s.investments, acc: s.accounts, debts: s.debts.map(d => [d.name, d.balance]) }; });
   const it = st.inv.find(x => x.id === 'it');
   ok('ação: quantidade e preço vêm do banco (para a cotação não recalcular com a quantidade antiga)', it.qty === 600 && it.price === 40 && it.value === 24000, JSON.stringify(it));
@@ -116,12 +116,12 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   const invBefore = await p.evaluate(() => MF.session.state.cardInvoices.length);
   await p.evaluate(() => MF.bank.applySnapshot(MF.bank.lastData()));
   ok('enquanto houver destino repetido, a busca não mistura faturas dos dois cartões', await p.evaluate(n => MF.session.state.cardInvoices.length === n, invBefore));
-  p.evaluate(() => MF.bank.link()).catch(() => {}); await p.waitForSelector('text=Vincular bancos ao app');
-  const cards = await p.evaluate(() => [...document.querySelectorAll('.modal label.fld')].filter(l => /LATAM PASS|AZUL ITAU/.test(l.textContent)).map(l => [/LATAM/.test(l.textContent) ? 'latam' : 'azul', l.querySelector('select').value, !!l.querySelector('.warn-t')]));
+  p.evaluate(() => MF.bank.link()).catch(() => {}); await p.waitForSelector('text=Seus bancos no app');
+  const cards = await p.evaluate(() => [...document.querySelectorAll('.modal .bk-line')].filter(l => /LATAM PASS|AZUL ITAU/i.test(l.querySelector('b').textContent)).map(l => [/LATAM/i.test(l.querySelector('b').textContent) ? 'latam' : 'azul', l.querySelector('select').value, !!l.querySelector('.warn-t')]));
   const latam = cards.find(c => c[0] === 'latam'), azul = cards.find(c => c[0] === 'azul');
   ok('ao vincular de novo: o Azul continua no cartão Azul', azul && azul[1] === 'card:ca' && !azul[2], JSON.stringify(cards));
   ok('…e o LATAM ganha a sugestão certa, com aviso para conferir', latam && latam[1] === 'card:cl' && latam[2], JSON.stringify(cards));
-  await modalBtn('Salvar vínculos'); await p.waitForTimeout(600);
+  await modalBtn('Está certo'); await p.waitForTimeout(600);
   ok('salvo sem perguntar "mesmo assim" e sem destino repetido', await p.evaluate(() => { const v = Object.values(MF.session.state.bank.links).filter(x => x !== 'ignore'); return v.length === new Set(v).size; }) && await p.evaluate(() => !MF.checks.run().some(x => x.id === 'links-dup')));
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes de vínculos e repetidos passaram'); process.exit(fails ? 1 : 0);

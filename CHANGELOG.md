@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.35.0 e servidor 0.7.0 — aguardando aprovação
+- **O app organiza sozinho o que vem dos bancos:** reconhece transferência entre contas suas, fatura, conta fixa, parcela, investimento, retirada da empresa e compra por categoria (inclusive com a categoria e a loja informadas pelo banco), importa e guarda. A conferência um por um virou opcional.
+- **Perguntas rápidas:** só o que o app não tem como saber e que pesa no mês. Uma por pessoa ou loja, dizendo quem é, quando, de que conta saiu, quanto e o histórico. A resposta vale para os iguais, de antes e de depois.
+- **Tela "Seus bancos no app"** no lugar de "Vincular bancos": por banco, com o que é cada item e para onde vai. Opções só ao tocar em "Mudar". Conta e cartão sem uso ficam de fora sem perguntar.
+- **Cartões trocados:** cartões de parceiros diferentes do mesmo banco (ex.: LATAM e Azul) nunca são ligados um ao outro; ligação errada antiga é corrigida, com cópia de segurança.
+- **Painel** mostra só perguntas e pontos importantes; as pendências ficam em Conferência.
+- **Juntar extratos** pergunta só o que pesa, com a mesma explicação; o resto fica classificado.
+- **Sincronização:** o app recebe a nuvem antes dos ajustes automáticos, e ajuste automático não conta como mudança sua. Se houver mudança real nos dois aparelhos, a tela mostra o que mudou em cada um.
+- Servidor 0.7.0: envia o nome da outra parte do Pix e se é a mesma pessoa. O CPF/CNPJ é comparado no servidor e descartado.
+
 ## v1.34.0 — 24/12/2026
 - **Contas da empresa visíveis em Configurações → Bancos:** quantos lançamentos entraram, de que data a que data, saldo e última importação, com "Importar extrato", "Ver lançamentos" e "Cofrinhos".
 - **Cofrinhos, caixinhas e reservas:** o total guardado fica ligado à conta e entra no caixa dela. Extratos novos com dinheiro guardado ou retirado ajustam o total.

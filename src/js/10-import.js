@@ -249,6 +249,17 @@ MF.importer = (() => {
   const catOpts = () => S().categories.map(c => [c.id, c.name]);
   const sumOf = (rows, pred) => U.sum(rows.filter(pred), r => r.amount);
 
+  /** Grava as compras de uma fatura (com ou sem a tela de conferência). */
+  function commitCard(st, p, cardId, id, file, plan = planItau(p, cardId)) {
+    const inv = st.cardInvoices.find(v => v.cardId === cardId && v.ym === plan.ym), prevInv = U.clone(inv || null), pv = p.source === 'banco' ? 'banco' : 'doc'; let nTx = 0, nFut = 0;
+    if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: pv, importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: pv, importId: id }); }
+    for (const r of plan.rows) {
+      if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: scopeCard(st, cardId), extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
+      if (r.inc !== false && r.fut && !r.fut.exists) { st.cardItems.push({ id: U.uid(), ...r.fut.item, category: r.category, importId: id }); nFut++; }
+    }
+    if (nTx || nFut || U.isNum(p.total)) (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Fatura de cartão', file, summary: `${nTx} compras, ${nFut} parcelamentos novos, fatura ${U.ymLabel(plan.ym)}`, prevInvoice: prevInv, cardId, ym: plan.ym });
+    return { nTx, nFut };
+  }
   async function reviewItau(file, p) {
     const s = S(); if (!s.cards.length) return UI.toast('Cadastre o cartão antes.', 'err');
     const byIssuer = p.issuer ? U.norm(p.issuer).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(banco|cartao|credito|bank|s\.?a)$/.test(w)) : [];
@@ -268,19 +279,8 @@ MF.importer = (() => {
     };
     draw();
     const ok = await UI.modal('Importar fatura do cartão', box, [{ label: 'Cancelar', value: false }, { label: 'Importar', cls: 'primary', value: true }], { wide: true }); if (!ok) return;
-    const id = 'imp-' + U.uid(); const prevInv = U.clone(s.cardInvoices.find(v => v.cardId === cardId && v.ym === plan.ym) || null);
-    await MF.session.snapshot('Antes de importar ' + file);
-    let nTx = 0, nFut = 0;
-    MF.app.mutate(`Importação: fatura ${U.ymLabel(plan.ym)} (${file})`, st => {
-      const inv = st.cardInvoices.find(v => v.cardId === cardId && v.ym === plan.ym);
-      const pv = p.source === 'banco' ? 'banco' : 'doc';
-      if (U.isNum(p.total)) { if (inv) Object.assign(inv, { amount: p.total, dueDate: p.due || inv.dueDate, status: inv.status === 'paga' ? 'paga' : 'aberta', prov: pv, importId: id }); else st.cardInvoices.push({ id: 'inv-' + U.uid(), cardId, ym: plan.ym, amount: p.total, status: 'aberta', dueDate: p.due, prov: pv, importId: id }); }
-      for (const r of plan.rows) {
-        if (r.inc) { st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: 'saida', kind: 'despesa', method: 'cartao', cardId, category: r.category, scope: scopeCard(st, cardId), extId: r.extId, importId: id, prov: pv, note: r.k ? `parcela ${r.k}/${r.N}` : '' }); nTx++; }
-        if (r.inc !== false && r.fut && !r.fut.exists) { st.cardItems.push({ id: U.uid(), ...r.fut.item, category: r.category, importId: id }); nFut++; }
-      }
-      (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Fatura de cartão', file, summary: `${nTx} compras, ${nFut} parcelamentos novos, fatura ${U.ymLabel(plan.ym)}`, prevInvoice: prevInv, cardId, ym: plan.ym });
-    });
+    const id = 'imp-' + U.uid(); await MF.session.snapshot('Antes de importar ' + file); let nTx = 0, nFut = 0;
+    MF.app.mutate(`Importação: fatura ${U.ymLabel(plan.ym)} (${file})`, st => { ({ nTx, nFut } = commitCard(st, p, cardId, id, file, plan)); });
     UI.toast(`Importado: ${nTx} compras e ${nFut} parcelamentos novos.`, 'ok', 5000);
   }
 
@@ -333,7 +333,7 @@ MF.importer = (() => {
   const toMove = (st, ids) => { for (const t of st.transactions) if (ids.has(t.id)) { t.kind = 'transferencia'; t.category = 'outros'; delete t.kindNote; } };
   const idsOf = L => new Set(L.map(t => t.id));
   function fixAuto(L = badAuto(S())) { if (!L.length) return; const inn = U.sum(L.filter(t => t.dir === 'entrada'), t => t.amount), out = U.sum(L.filter(t => t.dir === 'saida'), t => t.amount), ids = idsOf(L);
-    MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${L.length})`, st => toMove(st, ids));
+    MF.app.mutate(`Aplicações automáticas fora da renda e dos gastos (${L.length})`, st => toMove(st, ids), { auto: true });
     UI.toast(`Aplicação automática do banco: ${U.brl(inn)} saíram das entradas e ${U.brl(out)} dos gastos. Nada foi apagado; se preciso, toque em Desfazer.`, 'ok', 10000); }
   /** Dinheiro que já era seu, contado como renda ou gasto: venda/resgate/compra de investimento e transferência com o seu próprio nome. */
   function badMoves(st, onlyApp) {
@@ -349,7 +349,7 @@ MF.importer = (() => {
   /** Uma vez, ao abrir: corrige sozinho o que o próprio app tinha classificado errado, com cópia de segurança antes. */
   async function autoFixOnce() { const s = S(); if (!s || ((s.meta || {}).autoInvFix && s.meta.autoMoveFix)) return;
     if (badAuto(s, true).length || badMoves(s, true).length) { await MF.session.snapshot('Antes de corrigir aplicações e vendas de investimentos'); if (!S()) return; if (!S().meta.autoInvFix) fixAuto(badAuto(S(), true)); if (!S().meta.autoMoveFix) fixMoves(true); }
-    MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { noAudit: true, noUndo: true, noRender: true }); }
+    MF.app.mutate('Aplicações e investimentos conferidos', st => { st.meta.autoInvFix = true; st.meta.autoMoveFix = true; }, { auto: true, noAudit: true, noUndo: true, noRender: true }); }
   /** Já lançados como recebimento de paciente antes desta versão. */
   const isPotMove = d => { const n = U.norm(d || ''); return OWNMOVE.test(n) && !/rendiment/.test(n); };
   const badOwn = st => { const L = new Map(st.transactions.filter(t => t.medEntryId).map(t => [t.medEntryId, t])); return st.medEntries.filter(e => e.importId && !e.flagOk && OWNMOVE.test(U.norm((L.get(e.id) || e).desc || e.source || ''))); };
@@ -487,7 +487,7 @@ MF.importer = (() => {
           const hasDiv = st.categories.some(c => c.id === 'dividas'), inst = installmentMatch(st, r);
           if (inst && hasDiv && ['compras', 'outros'].includes(r.category)) { r.category = 'dividas'; r.hint = `parcela: ${inst}`; continue; }
           if (hasDiv && /consorcio|financiamento|emprestimo|sociedade de credito/.test(n)) { r.category = 'dividas'; r.hint = 'financiamento ou consórcio'; continue; }
-          const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.hint = `parece a fatura do ${c.name}: confira`; r.doubt = true; continue; }
+          const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.doubt = !(MF.smart && MF.smart.bankCat(r.bankCat)); r.hint = `parece a fatura do ${c.name}${r.doubt ? ': confira' : ''}`; continue; }
         }
         r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
       }
@@ -501,6 +501,7 @@ MF.importer = (() => {
       if (m) { used.add(m.id); r.kind = 'ja_medicina'; r.medId = m.id; r.medHint = `✓ ${U.fmtDate(m.date)} · ${U.brl(m.gross)}`; }
       else { r.kind = 'medicina'; r.method = payMethod(r.desc); r.medHint = 'novo'; }
     }
+    if (MF.smart) MF.smart.enrich(st, rows, pj);
     pairBacks(st, rows, accId);
     return pj;
   }
@@ -621,5 +622,5 @@ MF.importer = (() => {
       st.imports = st.imports.filter(x => x.id !== id);
     });
   }
-  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
+  return { open, undo, classify, descKey, scopeOf, payMethod, reconBox, accLabel, HOLD, natFor, natRow, kindVal, askKind, applyPair, badBacks, fixBacks, isPotMove, badOwn, fixOwn, badAuto, badSweep, badMoves, fixMoves, fixAuto, autoFixOnce, reclassMed, ownName, takeAccount, reconcile, parseCSV, parseStatement, reviewItau, commitCard, reviewOFX, guessCategory, parseOFX, parseItau, parseNfse, detect };
 })();

@@ -136,7 +136,7 @@
     const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
     if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
   }
-  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true }); } };
+  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
   /** Realizado de um mês: somente o que foi registrado (nada estimado). */
@@ -378,15 +378,16 @@
       paired && MF.bank.ownOn() ? h('p', { class: 'muted' }, `✓ Meu Pluggy conectado com as suas chaves (guardadas só no seu cofre) desde ${new Date(b.own.connectedAt).toLocaleDateString('pt-BR')} · ${(b.own.items || []).length} conexão(ões). `, h('button', { type: 'button', class: 'linkbtn', on: { click: () => MF.bank.disconnectOwn() } }, 'Desconectar')) : null,
       items.length ? h('ul', { class: 'plain' }, items.map(i => h('li', null, `${i.ok ? '✓' : '⚠'} ${i.institution}` + (i.ok ? (i.lastUpdatedAt ? ` — dados do banco de ${new Date(i.lastUpdatedAt).toLocaleString('pt-BR')}` : '') : ` — ${i.error}`)))) : null,
       paired ? h('div', { class: 'btns' }, btn('Buscar dos bancos agora', async () => { if (!S().bank || !S().bank.enabled) M('Bancos (Open Finance) ativado', st => { st.bank = { ...(st.bank || {}), enabled: true }; }, { volatile: true }); await MF.bank.syncNow(true); }, 'primary', 'refresh'),
-        MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'),
-        btn('Bancos conectados', () => MF.bank.manage(), '', 'bank'),
-        b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), '', 'check'), btn('Vincular de novo', () => MF.bank.link(), 'ghost', 'edit'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null) : null,
+        (() => { const q = MF.smart.questions(s).length; return q ? btn(`Responder ${q} pergunta(s)`, () => MF.smart.ask(), '', 'help') : null; })(),
+        MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'), b.lastSyncAt ? btn('Contas e cartões', () => MF.bank.link(), 'ghost', 'bank') : null) : null,
+      paired ? h('details', { class: 'bk-more' }, h('summary', null, 'Mais opções'), h('div', { class: 'btns' }, btn('Bancos conectados', () => MF.bank.manage(), 'ghost', 'bank'), b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), 'ghost', 'check'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null),
+        h('label', { class: 'chk' }, UI.input('bool', b.autoImport !== false, v => M(v ? 'Bancos: organizar sozinho' : 'Bancos: conferir um por um', st => { st.bank.autoImport = !!v; })), h('span', null, 'Organizar os lançamentos sozinho e perguntar só as dúvidas'))) : null,
       MF.pj.list(s),
       h('div', { class: 'btns' }, btn(s.accounts.some(a => a.holder === 'pj') ? 'Adicionar outra conta da empresa (PJ)' : 'Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
       formula('Como funciona (piloto)', [
         'Os bancos são conectados no Meu Pluggy (Open Finance oficial do Banco Central, com o seu consentimento em cada banco). Seu servidor busca os dados na Pluggy — só leitura: nenhum pagamento ou transferência — e remove CPF, titular e números completos de conta e cartão antes de mandar ao app. Nada dos bancos é gravado no servidor.',
-        'Automático: saldos das contas, valores dos investimentos, total das faturas já fechadas e saldo/parcelas dos empréstimos vinculados. Para conferir: lançamentos novos, na mesma tela das importações, sem duplicar o que veio por PDF, extrato ou digitação.',
+        'Automático: saldos, investimentos, faturas, empréstimos e lançamentos. O app reconhece cada um, não repete o que já veio por PDF, extrato ou digitação e pergunta só o que não dá para saber.',
         'O Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco no Meu Pluggy (passport.pluggy.ai).',
         'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
         'Contas da empresa (CNPJ): o Meu Pluggy só traz contas do seu CPF. Use "Conta da empresa (PJ)": o app cria a conta, mostra onde baixar o extrato no banco (Mercado Pago, PagBank ou outro) e importa a planilha/OFX ligada a ela.',

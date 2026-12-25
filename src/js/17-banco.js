@@ -98,7 +98,7 @@ MF.bank = (() => {
     const skip = /^(de|da|do|das|dos|sa|ltda|conta|corrente|cartao|credito|banco|meupluggy|visa|mastercard|master|black|infinite|platinum|gold|internacional|nacional)$/;
     const ws = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !skip.test(w));
     const own = ws(a.name), inst = ws(a.institution).filter(w => !own.includes(w));
-    const list = a.type === 'CREDIT' ? s.cards : s.accounts, pre = a.type === 'CREDIT' ? 'card:' : 'account:';
+    const list = (a.type === 'CREDIT' ? s.cards : s.accounts).filter(x => !x.potOf && !clash(a.name, x.name)), pre = a.type === 'CREDIT' ? 'card:' : 'account:';
     // pontos: final do número (10) > palavra do nome do produto (3 cada, ex.: "azul", "latam") > palavra do banco (1, ex.: "itau")
     const score = x => { const n = ws(x.name), raw = String(x.name || '') + ' ' + String(x.last4 || '');
       return (a.last4 && raw.includes(a.last4) ? 10 : 0) + 3 * own.filter(w => n.includes(w)).length + inst.filter(w => n.includes(w)).length; };
@@ -108,6 +108,14 @@ MF.bank = (() => {
     c.sort((m, n) => n.p - m.p || bal(m) - bal(n));
     return pre + c[0].x.id;
   }
+  /** Programa ou parceiro do cartão. "LATAM Pass" e "Azul Infinite" são do mesmo banco e nunca são o mesmo cartão. */
+  const BRANDS = ['latam', 'azul', 'smiles', 'gol', 'uniclass', 'personnalite', 'samsung', 'magalu', 'amazon', 'decolar', 'carrefour', 'extra', 'ponto', 'livelo', 'ipiranga', 'shell', 'marvel', 'pda', 'nubank'];
+  const brands = t => { const w = new Set(U.norm(t || '').replace(/tudoazul/g, 'azul').split(/[^a-z]+/)); return BRANDS.filter(b => w.has(b)); };
+  const clash = (a, b) => { const x = brands(a), y = brands(b); return x.length > 0 && y.length > 0 && !x.some(k => y.includes(k)); };
+  /** Sem uso: nenhuma compra ou movimento no período e nada a pagar. Não entra e não pergunta. */
+  const idle = a => !(a.transactions || []).some(t => U.isNum(t.amount) && Math.abs(t.amount) > 0) && (a.type === 'CREDIT' ? !(a.bills || []).some(b => b.total > 0) : Math.abs(a.balance || 0) <= 50);
+  const plain = a => { const n = String(a.name || '').replace(/\bS\/?A\b/gi, '').trim(), same = !n || U.norm(n) === U.norm(a.institution) || U.norm(a.institution).startsWith(U.norm(n)) || U.norm(n).startsWith(U.norm(a.institution)) && n.split(' ').length <= 3; const T = a.type === 'CREDIT' ? 'Cartão' : /saving/i.test(a.subtype || '') ? 'Poupança' : 'Conta';
+    const nice = n === n.toUpperCase() ? n.toLowerCase().replace(/(^|\s)([a-zà-ú])/g, (m, x, y) => x + y.toUpperCase()) : n; return (same && a.type !== 'CREDIT' ? T : /^(conta|cartao|cartão|poupan)/i.test(n) ? nice : `${T} ${nice}`) + (a.last4 ? `, final ${a.last4}` : ''); };
   const invValue = i => U.isNum(i.value) ? i.value : (U.isNum(i.qty) && U.isNum(i.price) ? i.qty * i.price : 0);
   /** Investimento do banco → investimento do app: código (ITUB4) no código ou no nome; Tesouro pelo tipo (NTN-B=IPCA+, LFT=Selic, LTN=Prefixado) e vencimento; nome igual. Zerado → Ignorar. */
   function guessInv(v, s, used = new Set()) {
@@ -129,11 +137,65 @@ MF.bank = (() => {
     const g = s.debts.find(x => l.contractLast4 && String(x.contractRef || '').endsWith(l.contractLast4));
     return g ? { sel: 'debt:' + g.id, why: 'mesmo final de contrato' } : { sel: 'ignore', why: '' };
   }
+  /** Liga sozinho o que é claro e conserta cartão trocado. Devolve frases do que corrigiu. */
+  async function autoLinks(d) {
+    const s = S(), L = { ...(cfg().links || {}) }, IL = { ...(cfg().invLinks || {}) }, LL = { ...(cfg().loanLinks || {}) }, notes = [], accs = allAccounts(d), wrong = [];
+    const target = v => v && v.startsWith('card:') ? s.cards.find(c => 'card:' + c.id === v) : v && v.startsWith('account:') ? s.accounts.find(c => 'account:' + c.id === v) : null;
+    for (const a of accs) { const x = target(L[a.id]); if (a.type === 'CREDIT' && x && clash(a.name, x.name)) { const right = accs.find(b => b !== a && b.type === 'CREDIT' && b.institution === a.institution && (!target(L[b.id]) || L[b.id] === L[a.id]) && brands(b.name).some(k => brands(x.name).includes(k))); wrong.push({ a, x, right, v: L[a.id] }); } }
+    for (const w of wrong) { delete L[w.a.id]; if (w.right) L[w.right.id] = w.v; notes.push(w.right ? `“${w.x.name}” estava recebendo os dados de outro cartão (${plain(w.a).replace(/^Cartão /, '')}). Agora recebe do certo: ${plain(w.right).replace(/^Cartão /, '')}.` : `“${w.x.name}” estava recebendo os dados de outro cartão (${plain(w.a)}). Desliguei.`); }
+    const used = new Set([...Object.values(L), ...Object.values(IL)].filter(v => v && v !== 'ignore'));
+    const words = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length > 2);
+    for (const a of accs) { if (L[a.id] || idle(a)) continue; const g = guess(a, s, used); if (g === 'ignore') continue; const x = target(g), peers = (a.type === 'CREDIT' ? s.cards : s.accounts.filter(y => !y.potOf)).filter(y => !used.has((a.type === 'CREDIT' ? 'card:' : 'account:') + y.id) && words(a.institution).some(w => words(y.name).includes(w)) && !clash(a.name, y.name)), rivals = accs.filter(b => b !== a && b.type === a.type && b.institution === a.institution && !L[b.id] && !idle(b));
+      if ((a.last4 && String(x.name + ' ' + (x.last4 || '')).includes(a.last4)) || brands(a.name).some(k => brands(x.name).includes(k)) || (peers.length === 1 && !rivals.length && (x.holder === 'pj') === biz(a))) { L[a.id] = g; used.add(g); } }
+    for (const v of allInvest(d)) { if (IL[v.id]) continue; const g = guessInv(v, s, used); if (g.sel !== 'ignore') { IL[v.id] = g.sel; used.add(g.sel); } }
+    for (const l of allLoans(d)) { if (LL[l.id]) continue; const g = guessLoan(l, s); if (g.sel !== 'ignore') LL[l.id] = g.sel; }
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b || {}); if (same(L, cfg().links) && same(IL, cfg().invLinks) && same(LL, cfg().loanLinks)) return notes;
+    if (wrong.length) await MF.session.snapshot('Antes de corrigir cartões trocados');
+    MF.app.mutate(wrong.length ? 'Bancos: contas e cartões corrigidos' : 'Bancos: contas e cartões ligados', st => { st.bank = { ...(st.bank || {}), links: L, invLinks: IL, loanLinks: LL };
+      for (const w of wrong) { const ids = new Set((w.a.transactions || []).map(t => 'pluggy:' + t.id)), gone = st.transactions.filter(t => t.cardId === w.x.id && ids.has(t.extId)), imp = new Set(gone.map(t => t.importId)), desc = new Set(gone.map(t => t.desc)); // compras do outro cartão saem deste (voltam se você passar a acompanhar aquele)
+        st.transactions = st.transactions.filter(t => !gone.includes(t)); st.cardItems = st.cardItems.filter(c => !(c.cardId === w.x.id && imp.has(c.importId) && desc.has(c.desc))); st.cardInvoices = st.cardInvoices.filter(v => v.src !== w.a.id); } }, { auto: true });
+    return notes;
+  }
+  const bankIs = (a, inst) => { const b = MF.statements.bankOf; return b(a.name) ? b(a.name) === b(inst) : U.norm(a.name).includes(U.norm(inst)); };
+  /** O que o banco trouxe, tem movimento e o app ainda não sabe onde colocar: vira pergunta. */
+  function openItems(s = S()) {
+    const b = s.bank || {}; if (!b.enabled || b.autoImport === false) return []; const L = b.links || {}, IL = b.invLinks || {}, out = [];
+    const link = (id, v) => MF.app.mutate('Bancos: resposta sobre a conta', st => { st.bank.links = { ...(st.bank.links || {}), [id]: v }; }), used = new Set(Object.values(L));
+    for (const i of b.lastItems || []) { if (!i.ok) continue; const inst = i.institution, invs = [];
+      for (const e of i.entries || []) {
+        if (e.kind === 'inv') { if (!IL[e.id] && e.value > 0) invs.push(e); continue; }
+        if (!(e.kind === 'account' || e.kind === 'card') || L[e.id] || e.idle || e.n === undefined) continue; const card = e.kind === 'card', nm = e.plain || e.name, make = holder => () => create(e, inst, holder);
+        const same = (card ? s.cards : s.accounts.filter(a => !a.potOf)).filter(x => bankIs(x, inst) && !used.has((card ? 'card:' : 'account:') + x.id) && !clash(e.name, x.name));
+        out.push({ type: e.kind, id: e.id, title: card ? `${inst}: ${nm} é seu?` : `${inst}: ${nm} é sua?`, text: `${card ? 'Tem compras recentes' : `Saldo de ${U.brl(e.value)}`}, com ${e.n} lançamento(s), e ainda não está no app.`,
+          options: [...same.map(x => ({ label: `É o mesmo que “${x.name}”`, act: () => link(e.id, (card ? 'card:' : 'account:') + x.id) })), ...(card ? [{ label: 'É meu, quero acompanhar', act: make('') }] : [{ label: 'É só minha', act: make('') }, { label: 'É conjunta', act: make('conj') }, { label: 'É de outra pessoa', act: make('outro') }]), { label: 'Não uso, deixar de fora', act: () => link(e.id, 'ignore') }] });
+      }
+      if (invs.length) out.push({ type: 'inv', id: i.id, title: `${inst}: ${invs.length === 1 ? 'um investimento que não está' : invs.length + ' investimentos que não estão'} no app`, text: invs.slice(0, 6).map(e => `${e.name} (${U.brl(e.value)})`).join(', ') + (invs.length > 6 ? '…' : '') + '.', options: [{ label: 'Adicionar ao meu patrimônio', act: () => addInv(invs) }, { label: 'Já estão no app com outro nome', act: () => { setTimeout(() => MF.bank.link(), 300); return false; } }, { label: 'Deixar de fora', act: () => MF.app.mutate('Bancos: investimentos fora', st => { st.bank.invLinks = { ...(st.bank.invLinks || {}) }; for (const e of invs) st.bank.invLinks[e.id] = 'ignore'; }) }] });
+    }
+    return out;
+  }
+  function create(e, inst, holder) {
+    const a = (last ? allAccounts(last) : []).find(x => x.id === e.id) || { id: e.id, name: e.name, institution: inst, balance: e.value, type: e.kind === 'card' ? 'CREDIT' : 'BANK', transactions: [] };
+    MF.app.mutate(`Bancos: ${plain(a)} adicionada`, st => { const id = U.uid(); st.bank.links = st.bank.links || {};
+      if (e.kind === 'card') { st.cards.push(newCard(a, id)); st.bank.links[e.id] = 'card:' + id; } else { st.accounts.push(newAcc(a, id, holder, st.accounts)); st.bank.links[e.id] = 'account:' + id; } });
+    if (last) { applySnapshot(last); MF.smart.importAll(last).catch(x => console.warn(x)); }
+  }
+  function addInv(list) {
+    const D = (last ? allInvest(last) : []); MF.app.mutate(`Investimentos do banco adicionados (${list.length})`, st => { st.bank.invLinks = st.bank.invLinks || {}; for (const e of list) { const x = D.find(v => v.id === e.id) || { id: e.id, name: e.name, balance: e.value }, id = U.uid(); st.investments.push(newInv(x, id)); st.bank.invLinks[e.id] = 'inv:' + id; } });
+  }
+  const newCard = (a, id) => ({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true });
+  const newAcc = (a, id, own, list) => { const role = MF.dups.roleOf((a.transactions || []).map(t => t.desc)); return { id, name: accName(a, role, list), kind: role === 'inv' ? 'corretora' : 'conta', holder: own || (biz(a) ? 'pj' : 'pf'), balance: a.balance, prov: 'banco', bankNew: true }; };
+  const newInv = (x, id) => { const tk = MF.dups.ticker(x.code, x.name); return { id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }; };
   async function link(d, onlyNew) {
     const s = S(); const L = { ...(cfg().links || {}) }, IL = { ...(cfg().invLinks || {}) }, LL = { ...(cfg().loanLinks || {}) };
     const accs = allAccounts(d).filter(a => !onlyNew || !L[a.id]), invs = allInvest(d).filter(v => !onlyNew || !IL[v.id]), loans = allLoans(d).filter(l => !onlyNew || !LL[l.id]);
     if (!accs.length && !invs.length && !loans.length) return true;
-    const sel = {}, used = new Set(), row = (id, text, opts, val, why, warn) => { sel[id] = val; if (val && val !== 'ignore') used.add(val); return h('label', { class: 'fld' + (warn ? ' fld-warn' : '') }, h('span', null, text), UI.input('select', val, v => { sel[id] = v; }, { options: opts }), why ? h('small', { class: warn ? 'warn-t' : 'muted' }, why) : null); };
+    const sel = {}, used = new Set();
+    /** Uma linha por item: o que é, para onde vai e "Mudar". A caixa de opções só abre se você quiser. */
+    const row = (id, text, opts, val, why, warn, o = {}) => {
+      sel[id] = val; if (val && val !== 'ignore') used.add(val); const st = h('span', { class: 'bk-st' });
+      const paint = v => { const t = (opts.find(x => x[0] === v) || ['', ''])[1].replace(/^(Conta|Cartão|Dívida): /, '').replace(/ \((?:empresa|R\$[^)]*)\)/g, '').replace(/ — R\$.*$/, ''); st.className = 'bk-st ' + (v === 'ignore' ? 'off' : /^new/.test(v) ? 'new' : 'on'); st.textContent = v === 'ignore' ? (o.idle ? 'Sem uso: fica de fora' : 'Fica de fora') : v === 'new:outro' ? 'De outra pessoa: não soma' : /^new/.test(v) ? 'Vai entrar no app' : `✓ Entra em “${t}”`; }; paint(val);
+      return h('div', { class: 'bk-line' + (warn ? ' warn' : '') }, h('div', { class: 'bk-t' }, h('b', null, text), o.sub ? h('small', { class: 'muted' }, o.sub) : null, st), h('details', warn ? { open: true } : {}, h('summary', null, 'Mudar'), h('label', { class: 'fld' }, h('span', null, `Onde “${text}” entra no app?`), UI.input('select', val, v => { sel[id] = v; paint(v); }, { options: opts, label: text }), why ? h('small', { class: warn ? 'warn-t' : 'muted' }, why) : null)));
+    };
     // Vínculos salvos antes (versões antigas adivinhavam pior): destino que não existe mais, ou o MESMO destino para
     // vários itens do banco, é refeito. Fica com o destino o item que a sugestão atual também escolheria; os outros ganham sugestão nova.
     const exists = v => !v || v === 'ignore' || v === 'new' || (v.startsWith('card:') ? s.cards.some(c => 'card:' + c.id === v) : v.startsWith('account:') ? s.accounts.some(c => 'account:' + c.id === v) : v.startsWith('inv:') ? s.investments.some(c => 'inv:' + c.id === v) : v.startsWith('debt:') ? s.debts.some(c => 'debt:' + c.id === v) : true);
@@ -147,30 +209,32 @@ MF.bank = (() => {
       return out;
     };
     const accPlan = plan(accs, L, (a, u) => guess(a, s, u)), invPlan = plan(invs, IL, (v, u) => guessInv(v, s, u).sel);
-    const fixedWhy = '⚠ estava no mesmo destino de outro item (ou num item que não existe mais) — confira esta sugestão nova';
-    const body = h('div', null,
-      h('p', null, 'Escolha onde cada item dos bancos entra no app. O que ficar como "Ignorar" não é usado. Dá para mudar depois em Configurações → Bancos → Vincular de novo.'),
-      accs.length ? h('h4', null, 'Contas e cartões') : null,
-      ...accs.map(a => a.type === 'CREDIT'
-        ? row(a.id, `${label(a)} — limite ${U.brl(a.credit && a.credit.limit)}`, [['ignore', 'Ignorar'], ['new', 'Criar cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name + (c.holder === 'pj' ? ' (empresa)' : '')])], accPlan[a.id].v, accPlan[a.id].fixed ? fixedWhy : '', accPlan[a.id].fixed)
-        : row(a.id, `${label(a)} — saldo ${U.brl(a.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar conta nova (só minha)'], ['new:conj', 'Criar conta conjunta (conto só a minha parte)'], ['new:outro', 'É de outra pessoa (só acompanhar, não soma)'], ...s.accounts.map(c => ['account:' + c.id, `Conta: ${c.name}${c.holder === 'pj' ? ' (empresa)' : ''} (${U.brl(c.balance)})`])], accPlan[a.id].v, accPlan[a.id].fixed ? fixedWhy : '', accPlan[a.id].fixed)),
-      invs.length ? h('h4', null, 'Investimentos') : null,
-      ...invs.map(v => { const p = invPlan[v.id], g = p.fixed ? { sel: p.v, why: fixedWhy, warn: true } : IL[v.id] && p.v === IL[v.id] ? { sel: p.v, why: '' } : { ...guessInv(v, s, new Set()), sel: p.v }; return row('inv:' + v.id, `${v.institution} · ${v.name || v.subtype || 'Investimento'}${v.code && v.code !== v.name ? ' (' + v.code + ')' : ''} — ${U.brl(v.balance)}`, [['ignore', 'Ignorar'], ['new', 'Criar investimento novo'], ...s.investments.map(x => ['inv:' + x.id, `${x.name}${x.ticker ? ' (' + x.ticker + ')' : ''} — ${U.brl(invValue(x))}`])], g.sel, g.why, g.warn); }),
-      loans.length ? h('h4', null, 'Empréstimos') : null,
-      ...loans.map(l => { const g = LL[l.id] ? { sel: LL[l.id], why: '' } : guessLoan(l, s); return row('loan:' + l.id, `${l.institution} · ${l.product || 'Empréstimo'}${l.contractLast4 ? ' ••' + l.contractLast4 : ''} — saldo ${U.brl(l.outstanding)}${l.total ? ` · ${l.paid || 0}/${l.total} parcelas` : ' · sem parcelas'}`, [['ignore', 'Ignorar'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], g.sel, g.why); }));
-    const ok = await UI.modal('Vincular bancos ao app', body, [{ label: 'Cancelar', value: false }, { label: 'Salvar vínculos', value: true, cls: 'primary' }], { wide: true });
+    const fixedWhy = 'Estava no mesmo lugar de outro item, ou num lugar que não existe mais. Confira esta sugestão.';
+    const empty = !s.investments.some(i => i.prov !== 'banco' && i.cls !== 'proventos'), first = !Object.keys(cfg().links || {}).length;
+    const aRow = a => { const p = accPlan[a.id], z = idle(a), v = p.v === 'ignore' && !L[a.id] && !z && !p.fixed && !(a.type === 'CREDIT' ? s.cards : s.accounts).some(x => bankIs(x, a.institution)) ? 'new' : p.v; const o = { idle: z, sub: a.type === 'CREDIT' ? (z ? 'Nenhuma compra no período' : `${(a.transactions || []).length} lançamento(s) no período`) : `Saldo ${U.brl(a.balance)}` };
+      return row(a.id, plain(a), a.type === 'CREDIT' ? [['ignore', 'Deixar de fora'], ['new', 'Acompanhar como cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name + (c.holder === 'pj' ? ' (empresa)' : '')])]
+        : [['ignore', 'Deixar de fora'], ['new', 'É só minha: criar no app'], ['new:conj', 'É conjunta: contar só a minha parte'], ['new:outro', 'É de outra pessoa: não somar'], ...s.accounts.filter(c => !c.potOf).map(c => ['account:' + c.id, `Conta: ${c.name}${c.holder === 'pj' ? ' (empresa)' : ''} (${U.brl(c.balance)})`])], v, p.fixed ? fixedWhy : '', p.fixed, o); };
+    const iRow = v => { const p = invPlan[v.id], g = p.fixed ? { sel: p.v, why: fixedWhy, warn: true } : IL[v.id] && p.v === IL[v.id] ? { sel: p.v, why: '' } : { ...guessInv(v, s, new Set()), sel: p.v }; const zero = !(v.balance > 0);
+      return row('inv:' + v.id, (v.name || v.subtype || 'Investimento') + (v.code && v.code !== v.name ? ` (${v.code})` : ''), [['ignore', 'Deixar de fora'], ['new', 'Adicionar como investimento novo'], ...s.investments.map(x => ['inv:' + x.id, `${x.name}${x.ticker ? ' (' + x.ticker + ')' : ''} — ${U.brl(invValue(x))}`])], g.sel === 'ignore' && empty && !zero && !IL[v.id] ? 'new' : g.sel, g.why, g.warn, { idle: zero, sub: U.brl(v.balance) }); };
+    const lRow = l => { const g = LL[l.id] ? { sel: LL[l.id], why: '' } : guessLoan(l, s); return row('loan:' + l.id, `${l.product || 'Empréstimo'}${l.contractLast4 ? ', final ' + l.contractLast4 : ''}`, [['ignore', 'Deixar de fora'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], g.sel, g.why, false, { sub: `Saldo devedor ${U.brl(l.outstanding)}${l.total ? ` · ${l.paid || 0} de ${l.total} parcelas pagas` : ''}` }); };
+    const fold = (t, L2, open) => L2.length ? h('details', { class: 'bk-fold', ...(open ? { open: true } : {}) }, h('summary', null, t), L2) : null;
+    const body = h('div', { class: 'bk' },
+      h('p', null, 'O app já ligou cada item ao lugar certo. Só mexa se algo estiver errado: toque em “Mudar”.'),
+      ...[...new Set([...accs, ...invs, ...loans].map(x => x.institution))].map(n => { const A2 = accs.filter(a => a.institution === n), use = A2.filter(a => !idle(a) || (L[a.id] && L[a.id] !== 'ignore') || accPlan[a.id].fixed), off = A2.filter(a => !use.includes(a)), I2 = invs.filter(v => v.institution === n), bad = I2.filter(v => invPlan[v.id].fixed), good = I2.filter(v => !bad.includes(v)), LN = loans.filter(l => l.institution === n);
+        return h('section', { class: 'bk-bank' }, h('h4', null, n), use.map(aRow), bad.map(iRow), fold(`${good.length} investimento(s), ${U.brl(U.sum(good, v => v.balance || 0))}`, good.map(iRow), first && good.length <= 3), fold(`${LN.length} empréstimo(s)`, LN.map(lRow), first), fold(`Sem uso: ${off.map(plain).join('; ')}`, off.map(aRow))); }));
+    const ok = await UI.modal('Seus bancos no app', body, [{ label: 'Cancelar', value: false }, { label: 'Está certo', value: true, cls: 'primary' }], { wide: true });
     if (!ok) return false;
     const dest = Object.values(sel).filter(v => v && v !== 'ignore' && !/^new/.test(v)), twice = dest.filter((v, i) => dest.indexOf(v) !== i);
     if (twice.length) { const names = [...new Set(twice)].map(v => { const [k, id] = v.split(':'); const x = (k === 'card' ? s.cards : k === 'account' ? s.accounts : k === 'inv' ? s.investments : s.debts).find(y => y.id === id); return x ? x.name : v; });
-      if (!(await UI.confirmBox(`Estes itens do app foram escolhidos para mais de um item do banco: ${names.join(', ')}. A cada busca, um sobrescreveria o valor do outro. Volte e escolha "Criar … novo" ou "Ignorar" para um deles.`, { ok: 'Salvar mesmo assim', cancel: 'Voltar e corrigir' }))) return link(d, onlyNew); }
+      if (!(await UI.confirmBox(`Estes itens do app foram escolhidos para mais de um item do banco: ${names.join(', ')}. A cada busca, um sobrescreveria o valor do outro. Volte e, em um deles, escolha acompanhar como novo ou deixar de fora.`, { ok: 'Salvar mesmo assim', cancel: 'Voltar e corrigir' }))) return link(d, onlyNew); }
     MF.app.mutate('Bancos: vínculos salvos', st => {
       st.bank = st.bank || {}; st.bank.links = st.bank.links || {}; st.bank.invLinks = st.bank.invLinks || {}; st.bank.loanLinks = st.bank.loanLinks || {};
       for (const a of accs) { let v = sel[a.id];
-        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true }); v = 'card:' + id; }
-        if (/^new/.test(v) && a.type !== 'CREDIT') { const own = v.slice(4); const id = U.uid(); const role = MF.dups.roleOf((a.transactions || []).map(t => t.desc)); st.accounts.push({ id, name: accName(a, role, st.accounts), kind: role === 'inv' ? 'corretora' : 'conta', holder: own || (biz(a) ? 'pj' : 'pf'), balance: a.balance, prov: 'banco', bankNew: true }); v = 'account:' + id; }
+        if (v === 'new' && a.type === 'CREDIT') { const id = U.uid(); st.cards.push(newCard(a, id)); v = 'card:' + id; }
+        if (/^new/.test(v) && a.type !== 'CREDIT') { const id = U.uid(); st.accounts.push(newAcc(a, id, v.slice(4), st.accounts)); v = 'account:' + id; }
         st.bank.links[a.id] = v; }
       for (const x of invs) { let v = sel['inv:' + x.id];
-        if (v === 'new') { const id = U.uid(); const tk = MF.dups.ticker(x.code, x.name); st.investments.push({ id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }); v = 'inv:' + id; }
+        if (v === 'new') { const id = U.uid(); st.investments.push(newInv(x, id)); v = 'inv:' + id; }
         st.bank.invLinks[x.id] = v; }
       for (const l of loans) st.bank.loanLinks[l.id] = sel['loan:' + l.id];
     });
@@ -201,10 +265,10 @@ MF.bank = (() => {
         x.prov = 'banco'; sum.loans++; }
       st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, ...(i.errorCode ? { errorCode: i.errorCode } : {}), status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
         // resumo do que o banco informou (para a conferência "banco × app"): só nome, valor e o id técnico do item
-        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, name: label({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
+        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, ...(idle(a) ? { idle: true } : {}), n: (a.transactions || []).length, name: label({ ...a, institution: i.institution }), plain: plain({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
           ...(i.investments || []).map(v => ({ kind: 'inv', id: v.id, name: v.name || v.subtype || 'Investimento', value: v.balance })),
           ...(i.loans || []).map(l => ({ kind: 'loan', id: l.id, name: l.product || 'Empréstimo', value: l.outstanding, noInstallments: !l.total }))] : [] }));
-    }, { noUndo: true });
+    }, { noUndo: true, auto: true });
     return sum;
   }
 
@@ -226,7 +290,7 @@ MF.bank = (() => {
       const v = L[a.id] || '';
       if (v.startsWith('account:') && (s.accounts.find(x => 'account:' + x.id === v) || {}).holder === 'outro') continue; // conta de outra pessoa: nada a conferir
       if (v.startsWith('account:')) {
-        const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
+        const list = (a.transactions || []).filter(t => t.date && U.isNum(t.amount) && t.status !== 'PENDING').map(t => ({ date: t.date, desc: t.desc || 'Lançamento', bankCat: t.category || null, who: t.party || t.merchant || null, self: !!t.self, fitid: 'pluggy:' + t.id, amount: t.amount !== 0 && t.type ? (t.type === 'DEBIT' ? -Math.abs(t.amount) : Math.abs(t.amount)) : t.amount }));
         const fresh = list.filter(t => !ext.has('ofx:' + t.fitid) && !near(x => x.method !== 'cartao' && MF.engine.isAuto(x.desc) === MF.engine.isAuto(t.desc) && x.dir === (t.amount < 0 ? 'saida' : 'entrada'), t.amount, t.date)); already += list.length - fresh.length; if (fresh.length) out.push({ kind: 'conta', name: (s.accounts.find(x => 'account:' + x.id === v) || {}).name || label(a), list: fresh, accountId: (L[a.id] || '').startsWith('account:') ? L[a.id].slice(8) : null });
       }
       if (v.startsWith('card:')) {
@@ -236,7 +300,7 @@ MF.bank = (() => {
           if (!t.date || !U.isNum(t.amount) || t.status === 'PENDING') continue;
           const b = t.card && t.card.billId ? bills.get(t.card.billId) : null; const key = b ? b.id : 'aberta';
           const amount = t.type === 'CREDIT' ? -Math.abs(t.amount) : Math.abs(t.amount);
-          const it = { date: (t.card && t.card.purchaseDate) || t.date, desc: t.desc || 'Compra', amount, k: t.card && t.card.k, N: t.card && t.card.N, extId: 'pluggy:' + t.id };
+          const it = { date: (t.card && t.card.purchaseDate) || t.date, desc: t.desc || 'Compra', catHint: MF.importer.guessCategory(t.desc || '') === 'compras' ? MF.smart.catFor(t.category) : null, amount, k: t.card && t.card.k, N: t.card && t.card.N, extId: 'pluggy:' + t.id };
           if (ext.has(it.extId) || (it.amount > 0 && near(x => x.method === 'cartao' && x.cardId === cardId, it.amount, it.date))) { already++; continue; }
           if (!groups.has(key)) groups.set(key, { bill: b, items: [] }); groups.get(key).items.push(it);
         }
@@ -278,9 +342,12 @@ MF.bank = (() => {
     running = true; paintBtn(); const t = manual ? UI.toast('Buscando dados dos bancos…', 'info', 120000) : null;
     try {
       const d = await fetchData(); if (t) t.remove();
-      const bad = (d.items || []).filter(i => !i.ok);
-      if (manual || !Object.keys(cfg().links || {}).length) { const ok = await link(d, true); if (ok === false && manual) return; }
-      const sum = applySnapshot(d); const n = pending(d).reduce((a, g) => a + (g.list ? g.list.length : g.p.items.length), 0);
+      const bad = (d.items || []).filter(i => !i.ok), auto = cfg().autoImport !== false; let notes = [];
+      if (!Object.keys(cfg().links || {}).length || (manual && !auto)) { const ok = await link(d, true); if (ok === false && manual) return; }
+      if (auto) notes = await autoLinks(d);
+      const sum = applySnapshot(d);
+      if (auto) { const R = await MF.smart.importAll(d); MF.app.render(); if (bad.length) notes.push(`${bad.map(i => i.institution || i.label || 'Um banco').join(', ')}: não respondeu agora. Tento de novo na próxima busca.`); return await MF.smart.report(R, notes, manual); }
+      const n = pending(d).reduce((a, g) => a + (g.list ? g.list.length : g.p.items.length), 0);
       MF.app.render();
       const msg = `Bancos atualizados: ${sum.accounts} saldo(s), ${sum.invest} investimento(s), ${sum.cards} fatura(s), ${sum.loans} empréstimo(s).` + (bad.length ? ` Com problema: ${bad.map(i => i.institution || i.label || 'banco').join(', ')}.` : '');
       if (n) { const go = manual ? true : await UI.confirmBox(`${msg} Há ${n} lançamento(s) novo(s) para conferir. Conferir agora?`, { ok: 'Conferir agora' }); if (go) await review(d); else UI.toast(msg, 'ok', 6000); }
@@ -360,5 +427,5 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { openItems, autoLinks, plain, askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();

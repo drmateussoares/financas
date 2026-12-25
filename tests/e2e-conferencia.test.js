@@ -27,7 +27,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const tap = async loc => { await loc.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100); const r = await loc.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
   const back = async () => { await p.click('.hit-bar button:has-text("Voltar à Conferência")'); await p.waitForSelector('.card.saude'); await p.waitForTimeout(250); };
   await p.waitForFunction(() => !document.querySelector('#toasts > *'), null, { timeout: 20000 });
-  await p.click('button.pill:has-text("para conferir")'); await p.waitForTimeout(300);
+  await p.click('button.pill:has-text("importante")'); await p.waitForTimeout(300);
   ok('Painel → abre já no quadro Saúde dos dados', await p.evaluate(() => { const r = document.querySelector('[data-anchor="saude"]').getBoundingClientRect(); return r.top > -5 && r.top < 300; }));
   // fatura: tocar no quadrado (no texto, não no botão)
   await tap(point('fatura(s) antiga(s)').locator('p')); await p.waitForTimeout(350);
@@ -82,8 +82,8 @@ const PASS = 'Senha-Teste-Longa-2030!';
   { const it = p.locator('[data-chk="manual"] .chk-go > li'); const n = await it.count(), nome = await it.first().locator('span').first().textContent();
     await it.first().locator('button:has-text("Está certo assim")').click(); await p.waitForTimeout(300); ok('valor digitado: confirma um só', await it.count() === n - 1 && !(await p.locator('[data-chk="manual"]').textContent()).includes(nome), nome); }
   // pendências
-  await p.evaluate(() => MF.app.go('painel')); await p.click('button.pill:has-text("dados pendentes")'); await p.waitForTimeout(300);
-  ok('Painel → "dados pendentes" abre nas Pendências', await p.evaluate(() => { const r = document.querySelector('[data-anchor="pendencias"]').getBoundingClientRect(); return r.top > -5 && r.top < innerHeight - 100; }));
+  ok('dados pendentes não cobram a pessoa no Painel', await p.evaluate(() => { MF.app.go('painel'); return !/dados pendentes/.test(document.querySelector('main').innerText); })); await p.evaluate(() => MF.app.goTo('conferencia', { anchor: 'pendencias' })); await p.waitForTimeout(300);
+  ok('Conferência abre direto nas Pendências', await p.evaluate(() => { const r = document.querySelector('[data-anchor="pendencias"]').getBoundingClientRect(); return r.top > -5 && r.top < innerHeight - 100; }));
   await tap(p.locator('.pend li', { hasText: 'EXMP3' }).locator('span').nth(1)); await p.waitForTimeout(350);
   ok('pendência: tocar na linha abre o campo certo', await title() === 'Investimentos' && await inView('tr[data-row="sem-pm"] td.hit-c[data-k="avgPrice"]'));
   const lost = await p.evaluate(() => { const out = []; for (const m of MF.engine.missing(MF.session.state)) { if (!m.nav || !m.to) continue; MF.app.goTo(m.nav, m.to); if (m.to.ids && !document.querySelector(m.to.cell ? 'td.hit-c' : 'tr.hit')) out.push(m.text); if (m.to.anchor && !document.querySelector(`[data-anchor="${m.to.anchor}"]`)) out.push(m.text); } return out; });

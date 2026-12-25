@@ -26,8 +26,8 @@ MF.app = (() => {
     if (!opts.noUndo) { undo.push({ desc, snap: JSON.stringify(S.state) }); if (undo.length > 30) undo.shift(); }
     fn(S.state);
     S.state.meta.updatedAt = new Date().toISOString();
-    if (!opts.volatile) S.state.meta.contentAt = S.state.meta.updatedAt; // mudança feita por você (não cotação automática)
-    if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
+    if (!opts.volatile && !opts.auto) S.state.meta.contentAt = S.state.meta.updatedAt; // mudança feita por você (não cotação automática)
+    if (!opts.noAudit) { S.state.audit.push({ ts: S.state.meta.updatedAt, desc: U.clean(desc, 300), ...(opts.auto || opts.volatile ? { a: 1 } : {}) }); if (S.state.audit.length > 3000) S.state.audit.splice(0, S.state.audit.length - 3000); }
     scheduleSave();
     if (!opts.noRender) render();
   }
@@ -330,11 +330,11 @@ MF.app = (() => {
       const n = NAV.find(x => x[0] === k); return h('button', { type: 'button', class: 'tb-i' + (k === route ? ' on' : ''), dataset: { r: k }, on: { click: () => go(k) } }, icon(n[2], 22), h('span', null, n[1].split(' ')[0]));
     }));
     r.append(side, h('div', { class: 'content' }, top, main), tabbar);
-    if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); }
     if (MF.market) try { MF.market.start(); } catch (e) { console.warn(e); }
-    if (MF.bank) try { MF.bank.start(); } catch (e) { console.warn(e); }
     render(); setSaveState('ok'); setSyncState(st().settings.sync.enabled ? 'idle' : 'off');
-    if (st().settings.sync.enabled && st().settings.sync.auto) syncNow(false);
+    // primeiro recebe o que os outros aparelhos fizeram; só depois os ajustes automáticos (senão eles pareceriam mudança sua e gerariam conflito)
+    const after = () => { if (!st() || gated) return; if (MF.hooks && MF.hooks.onEnter) try { MF.hooks.onEnter(); } catch (e) { console.warn(e); } if (MF.bank) try { MF.bank.start(); } catch (e) { console.warn(e); } };
+    if (st().settings.sync.enabled && st().settings.sync.auto) Promise.race([syncNow(false), new Promise(r => setTimeout(r, 10000))]).then(after, after); else after();
     checkUpdate(false);
   }
   /* ------------------------- MENU DO USUÁRIO ------------------------- */
@@ -521,9 +521,14 @@ MF.app = (() => {
       else if (a.action === 'none') { if (manual) toast('Tudo sincronizado.', 'ok'); }
       else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0); }
       else if (a.action === 'conflict') {
-        const pick = await UI.modal('Conflito de sincronização', h('div', null, h('p', null, 'Houve alterações aqui e em outro aparelho desde a última sincronização.'),
-          h('p', null, `Este aparelho: alterado em ${new Date(s.meta.updatedAt).toLocaleString('pt-BR')}.`), h('p', null, `Nuvem: alterada em ${new Date(a.remote.updatedAt).toLocaleString('pt-BR')}.`),
-          h('p', { class: 'muted' }, 'Dica: exporte um backup antes de decidir.')), [{ label: 'Decidir depois', value: null }, { label: 'Usar o da nuvem', value: 'pull' }, { label: 'Manter este e enviar', value: 'push', cls: 'primary' }]);
+        const other = await MF.sync.openRemote(a.remote), D = syncDiff(s, other); let pick;
+        if (!D.here.length) pick = 'pull'; else if (!D.there.length) pick = 'push'; // só um lado teve mudança feita por uma pessoa: não há o que perguntar
+        else {
+          const side = (t, at, L) => h('div', { class: 'conf-side' }, h('b', null, t), h('small', { class: 'muted d-block' }, `${L.length} mudança(s), a última em ${new Date(at).toLocaleString('pt-BR')}`), h('ul', { class: 'plain' }, L.slice(-4).reverse().map(x => h('li', null, x.desc)), L.length > 4 ? h('li', { class: 'muted' }, `e mais ${L.length - 4}`) : null)), last = L => L[L.length - 1].ts, newer = last(D.here) >= last(D.there);
+          pick = await UI.modal('Você mexeu em dois aparelhos', h('div', null, h('p', null, 'Os dois têm mudanças feitas por você. Escolha qual fica valendo:'), side('Neste aparelho', last(D.here), D.here), side('No outro aparelho', last(D.there), D.there), h('p', { class: 'muted' }, 'A outra versão não se perde: fica guardada em Configurações → Versões anteriores dos dados ou no histórico do servidor.')),
+            [{ label: 'Decidir depois', value: null }, { label: 'Usar o outro aparelho', value: 'pull', cls: newer ? '' : 'primary' }, { label: 'Usar este aparelho', value: 'push', cls: newer ? 'primary' : '' }]);
+        }
+        if (pick === 'push') await S.snapshot('Antes de enviar por cima do outro aparelho');
         if (pick === 'pull') await pullRemote(a.remote, false); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
       }
       setSyncState('idle');
@@ -533,6 +538,9 @@ MF.app = (() => {
       else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
     } finally { syncing = false; }
   }
+  /** O que uma pessoa mudou em cada lado desde a última sincronização (ajuste automático não conta). */
+  const AUTO = /^(Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
+  function syncDiff(mine, other) { const since = mine.settings.sync.lastSyncAt || '', f = x => (x.audit || []).filter(e => e.ts > since && !e.a && !AUTO.test(e.desc || '')); return { here: f(mine), there: f(other) }; }
   async function pullRemote(remote, ask) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
     const ns = await MF.sync.openRemote(remote);
@@ -576,5 +584,5 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { NAV, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, syncDiff, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

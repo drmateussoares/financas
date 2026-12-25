@@ -36,7 +36,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
   await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
   const modalBtn = t => p.locator(`.modal footer button:has-text("${t}")`).last().click();
-  await p.evaluate(tok => MF.app.mutate('par', st => { st.settings.server.token = tok; st.settings.server.deviceName = 'teste'; st.bank = { enabled: true, auto: false, links: {}, invLinks: {}, loanLinks: {} }; }, { volatile: true }), TOKEN);
+  await p.evaluate(tok => MF.app.mutate('par', st => { st.settings.server.token = tok; st.settings.server.deviceName = 'teste'; st.bank = { enabled: true, auto: false, autoImport: false, links: {}, invLinks: {}, loanLinks: {} }; }, { volatile: true }), TOKEN);
   ok('migração: contas e cartões da base ficam como pessoais', await p.evaluate(() => MF.session.state.schemaVersion === 2 && MF.session.state.accounts.every(a => a.holder === 'pf')));
 
   // ---------- Bancos conectados + assistente ----------
@@ -53,12 +53,12 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await modalBtn('Conferir e adicionar'); await p.waitForSelector('text=/Empresa Exemplo \\(empresa\\) conectado/');
   ok('envia só o ID limpo e o nome (nada de senha)', srv.posts.length === 1 && srv.posts[0].itemId === IPJ && srv.posts[0].label === 'Empresa Exemplo' && Object.keys(srv.posts[0]).sort().join() === 'itemId,label', JSON.stringify(srv.posts));
   ok('guarda que a conexão é de empresa', await p.evaluate(id => MF.session.state.bank.itemMeta[id].business === true, IPJ));
-  await modalBtn('Buscar agora'); await p.waitForSelector('text=Vincular bancos ao app');
+  await modalBtn('Buscar agora'); await p.waitForSelector('text=Seus bancos no app');
   const sel = p.locator('.modal label.fld', { hasText: 'Conta Empresa' }).locator('select');
-  ok('conta nova do banco: padrão continua "Ignorar"', await sel.inputValue() === 'ignore');
+  ok('conta de um banco que ainda não existe no app: já vem marcada para entrar', await sel.inputValue() === 'new');
   await sel.selectOption('new');
   await p.locator('.modal label.fld', { hasText: 'CDB EXEMPLO' }).locator('select').selectOption('ignore');
-  await modalBtn('Salvar vínculos');
+  await modalBtn('Está certo');
   await p.waitForSelector('text=grupo(s) para conferir'); await modalBtn('Conferir');
   await p.waitForSelector('.modal >> text=De qual conta é este extrato?');
   ok('lançamentos da conta do banco já vêm ligados à conta certa (a da empresa)', /\(empresa\)/.test(await p.locator('.modal label.fld:has-text("De qual conta") select option:checked').textContent()));
@@ -105,7 +105,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await p.evaluate(() => MF.app.mutate('banco mudou', st => { st.bank.lastItems.find(i => i.institution === 'Banco Pessoa').entries.find(e => e.id === 'v-cdb').value = 2500; }, { volatile: true }));
   ok('…mas volta se a situação mudar (valor diferente)', await p.locator('.chk-item', { hasText: 'Banco Pessoa informa' }).count() === 1);
   await p.evaluate(() => MF.app.go('painel')); await p.waitForTimeout(200);
-  ok('Painel mostra quantos pontos há para conferir', /\d+ ponto\(s\) para conferir/.test(await p.locator('button.pill', { hasText: 'para conferir' }).textContent()));
+  ok('Painel mostra quantos pontos há para conferir', /\d+ pontos? importantes?/.test(await p.locator('button.pill', { hasText: 'importante' }).textContent()));
 
   // ---------- aparelho desatualizado: só leitura ----------
   await p.evaluate(() => MF.app.mutate('simula aparelho esquecido no GitHub', st => { st.meta.movedToServerAt = new Date().toISOString(); st.settings.server.token = ''; st.settings.sync = { ...st.settings.sync, enabled: true, provider: 'gist', token: 'x', gistId: 'g', auto: false }; }, { volatile: true }));

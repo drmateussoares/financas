@@ -137,7 +137,7 @@ MF.statements = (() => {
     const draw = () => {
       compute(P); const st = S(), T = totals();
       const groups = new Map(); for (const f of P.files) if (f.inc && f.acc) for (const r of f.rows) { if (r.dup || !r.inc) continue; const k = gkey(f, r); if (!r.doubt && !P.answers.has(k)) continue; if (!r.doubt && !r.catOk) continue; const g = groups.get(k) || { k, pj: f.pj, dir: r.dir, desc: r.desc, n: 0, total: 0, r }; g.n++; g.total += r.amount; groups.set(k, g); }
-      const G = [...groups.values()].sort((a, b) => (P.answers.has(a.k) - P.answers.has(b.k)) || b.total - a.total);
+      const lim = MF.smart.minAsk(st), allG = [...groups.values()], small = allG.filter(g => !P.answers.has(g.k) && g.total < lim), G = allG.filter(g => !small.includes(g)).sort((a, b) => (P.answers.has(a.k) - P.answers.has(b.k)) || b.total - a.total);
       const setAns = (g, o) => { const cur = P.answers.get(g.k) || { kind: g.r.kind, category: g.r.category }; P.answers.set(g.k, { ...cur, ...o }); draw(); };
       const chip = (n, one, t, c) => n ? h('span', { class: 'stm-chip ' + (c || '') }, h('b', null, String(n)), ' ' + (n === 1 ? one : t)) : null;
       const fileBox = f => {
@@ -157,13 +157,14 @@ MF.statements = (() => {
         };
       const needs = f => !f.acc || !f.sure || (f.rc && f.rc.ok === false);
       box.replaceChildren(...[
-        h('div', { class: 'stm-sum' }, chip(T.nw, 'lançamento novo', 'lançamentos novos', 'ok'), chip(T.dup, 'já estava no app', 'já estavam no app'), chip(T.mv, 'transferência entre suas contas', 'transferências entre suas contas'), chip(T.med, MF.w('recebimento novo para Medicina'), MF.w('recebimentos novos para Medicina')), chip(T.jm, MF.w('já em Medicina'), MF.w('já em Medicina')), chip(T.doubt, 'para você classificar', 'para você classificar', 'warn')),
+        h('div', { class: 'stm-sum' }, chip(T.nw, 'lançamento novo', 'lançamentos novos', 'ok'), chip(T.dup, 'já estava no app', 'já estavam no app'), chip(T.mv, 'transferência entre suas contas', 'transferências entre suas contas'), chip(T.med, MF.w('recebimento novo para Medicina'), MF.w('recebimentos novos para Medicina')), chip(T.jm, MF.w('já em Medicina'), MF.w('já em Medicina')), chip(G.filter(g => !P.answers.has(g.k)).length, 'pergunta', 'perguntas', 'warn')),
         errsBox(errs), docs.length ? UI.note(`${docs.length} arquivo(s) não são extrato (fatura, contracheque ou outro) e abrem depois, na tela própria: ${docs.map(d => d[0].name).join(', ')}.`, 'info') : null,
         ...P.files.filter(needs).map(fileBox),
-        G.length ? h('section', { class: 'stm-q' }, h('h3', null, T.doubt ? `Só falta você dizer o que são estes (${G.filter(g => !P.answers.has(g.k)).length})` : 'Tudo classificado'),
-          h('p', { class: 'muted' }, 'Agrupei os iguais. A resposta vale para todos do grupo e o app lembra nos próximos extratos. Pode importar sem responder: eles entram com a sugestão abaixo.'),
+        G.length ? h('section', { class: 'stm-q' }, h('h3', null, G.some(g => !P.answers.has(g.k)) ? `Só falta você dizer o que são estes (${G.filter(g => !P.answers.has(g.k)).length})` : 'Tudo classificado'),
+          h('p', { class: 'muted' }, 'Agrupei os iguais. A resposta vale para todos do grupo e o app lembra nos próximos extratos. Pode importar sem responder: a pergunta fica guardada no Painel.'),
+          small.length ? h('p', { class: 'muted' }, `Outros ${small.length} pequenos (menos de ${U.brl(lim)} cada) eu classifiquei sozinho.`) : null,
           h('ul', { class: 'stm-g' }, G.slice(0, 60).map(g => h('li', { class: P.answers.has(g.k) ? 'done' : '' },
-            h('div', null, h('b', null, g.desc), h('small', { class: 'muted d-block' }, `${g.dir === 'saida' ? 'saiu' : 'entrou'} ${U.brl(g.total)}${g.n > 1 ? ` em ${g.n} vezes` : ` em ${U.fmtDate(g.r.date)}`}${g.pj ? ' · empresa' : ''}`)),
+            h('div', null, h('b', null, MF.smart.phrase(g.r)), h('small', { class: 'muted d-block' }, g.desc), h('small', { class: 'muted d-block' }, `${g.dir === 'saida' ? 'saiu' : 'entrou'} ${U.brl(g.total)}${g.n > 1 ? ` em ${g.n} vezes` : ` em ${U.fmtDate(g.r.date)}`}${g.pj ? ' · empresa' : ''}`), ...MF.smart.context(st, { dir: g.dir, list: [{ ...g.r, accountId: null }] }).slice(1, 3).map(x => h('small', { class: 'd-block' }, x))),
             h('div', { class: 'stm-sel' }, UI.input('select', I.kindVal(g.r), async v => { const a = await I.askKind(g.r, v); if (a) setAns(g, a); else draw(); }, { options: I.natRow(g.pj, g.r).filter(k => k[0] !== 'ja_medicina'), label: 'O que é: ' + g.desc }), g.r.kind === 'despesa' ? UI.input('select', g.r.category, v => setAns(g, { category: v }), { options: cats(), label: 'Categoria: ' + g.desc }) : null, P.answers.has(g.k) ? h('span', { class: 'ok-t' }, '✓') : btn('Está certo', () => setAns(g, {}), 'sm ghost', 'check'))))),
           G.length > 60 ? h('small', { class: 'muted' }, `e mais ${G.length - 60}: eles aparecem na lista de cada extrato.`) : null) : null, ...P.files.filter(f => !needs(f)).map(fileBox)].filter(Boolean));
     };
@@ -181,7 +182,7 @@ MF.statements = (() => {
   function balanceUpdate(f) { if (!U.isNum(f.meta.closing) || !f.acc) return false; if (f.newHolder) return true; const A = S().accounts.find(a => a.id === f.acc); return !!A && !linked().has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > (f.meta.periodEnd || f.to)); }
 
   async function apply(P) {
-    const on = P.files.filter(f => f.inc && f.acc); await MF.session.snapshot(`Antes de juntar ${on.length} extrato(s)`); let n = 0, nMed = 0; const link = linked();
+    const on = P.files.filter(f => f.inc && f.acc); await MF.session.snapshot(`Antes de juntar ${on.length} extrato(s)`); let n = 0, nMed = 0; const link = linked(), lim = MF.smart.minAsk();
     MF.app.mutate(`Extratos importados (${on.length})`, st => {
       const news = new Map();
       for (const f of on) {
@@ -189,9 +190,9 @@ MF.statements = (() => {
         if (f.newHolder) { const nk = [f.newHolder, f.key || f.bank || f.file, f.savings].join('|'); A = news.get(nk); if (!A) { const nm = (f.bank || 'Conta') + (f.savings ? ' poupança' : '') + (f.newHolder === 'pj' ? ' PJ' : ''); A = { id: U.uid(), name: nm, kind: 'conta', holder: f.newHolder, balance: 0 }; st.accounts.push(A); news.set(nk, A); created = A.id; } }
         else A = st.accounts.find(a => a.id === f.acc);
         const scope = I.scopeOf(st, A); let k = 0, km = 0;
-        for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
+        for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null; if (!f.pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; }
           if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); const m = r.method || I.payMethod(r.desc); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(m ? { method: m } : {}), ...(f.meta.net || !f.pj ? { feePct: 0 } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); km++; }
-          st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); I.applyPair(st, r, id); k++; }
+          st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) }); I.applyPair(st, r, id); k++; }
         MF.pj.movePots(st, A.id, f.rows.filter(r => r.inc && !r.dup));
         const end = f.meta.periodEnd || f.to; let prev = null;
         const KEEP = ['balance', 'balanceDate', 'prov', 'stmtUntil', 'stmtKeys'], old = Object.fromEntries(KEEP.filter(x => x in A).map(x => [x, U.clone(A[x])]));

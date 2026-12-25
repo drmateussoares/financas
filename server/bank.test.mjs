@@ -1,6 +1,6 @@
 // Testes do Open Finance (piloto) com a Pluggy SIMULADA — dados 100% fictícios, montados em tempo de execução.
 import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import fs from 'node:fs/promises';
-import { createApp } from './server.mjs'; import { scrub, last4, parseItems } from './bank.mjs';
+import { createApp } from './server.mjs'; import { scrub, last4, parseItems , counterpart } from './bank.mjs';
 let n = 0, fails = 0; const ok = (name, c, x = '') => { n++; if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + name + (c ? '' : ' — ' + x)); };
 const FAKE_CPF = ['123', '456', '789'].join('.') + '-09', FAKE_CARD = Array(4).fill('4111').join(' ');
 const I1 = '11111111-1111-4111-8111-111111111111', I2 = '22222222-2222-4222-8222-222222222222';
@@ -17,7 +17,7 @@ const pluggy = async (url, opt = {}) => {
     { id: 'acc-card', type: 'CREDIT', subtype: 'CREDIT_CARD', number: '9876', name: 'Cartão Exemplo', balance: 800, currencyCode: 'BRL', creditData: { brand: 'VISA', creditLimit: 10000, availableCreditLimit: 9200, balanceCloseDate: '2026-12-28', balanceDueDate: '2027-01-05', minimumPayment: 120 } }] });
   if (u.pathname === '/v2/transactions') {
     const acc = u.searchParams.get('accountId');
-    if (acc === 'acc-bank' && !u.searchParams.get('after')) return J(200, { results: [{ id: 't1', date: '2026-12-01T00:00:00.000Z', description: 'PIX RECEBIDO ' + FAKE_CPF, amount: 300, type: 'CREDIT', status: 'POSTED', paymentData: { payer: { documentNumber: { value: FAKE_CPF } } } }], next: '?accountId=acc-bank&after=c2' });
+    if (acc === 'acc-bank' && !u.searchParams.get('after')) return J(200, { results: [{ id: 't1', date: '2026-12-01T00:00:00.000Z', description: 'PIX RECEBIDO ' + FAKE_CPF, amount: 300, type: 'CREDIT', status: 'POSTED', paymentData: { payer: { name: 'Fulana Exemplo', documentNumber: { value: FAKE_CPF } }, receiver: { name: 'Outra', documentNumber: { value: '99999999999' } } } }], next: '?accountId=acc-bank&after=c2' });
     if (acc === 'acc-bank') return J(200, { results: [{ id: 't2', date: '2026-12-02T00:00:00.000Z', description: 'MERCADO EXEMPLO', amount: -80.25, type: 'DEBIT', status: 'POSTED' }], next: null });
     return J(200, { results: [{ id: 't3', date: '2026-12-10T00:00:00.000Z', description: 'LOJA EXEMPLO 2/3', amount: 100, type: 'DEBIT', status: 'POSTED', creditCardMetadata: { installmentNumber: 2, totalInstallments: 3, purchaseDate: '2026-11-10T00:00:00.000Z', cardNumber: FAKE_CARD, billId: 'b1' } }], next: null });
   }
@@ -45,6 +45,8 @@ ok('banco 1: rótulo, status e última atualização', it.ok && it.institution =
 const bank = it.accounts.find(a => a.type === 'BANK'), card = it.accounts.find(a => a.type === 'CREDIT');
 ok('conta: saldo e só os 4 últimos dígitos', bank.balance === 1500.5 && bank.last4 === '3456' && bank.name === 'Conta Exemplo');
 ok('lançamentos: segue o cursor (2 páginas)', bank.transactions.length === 2 && bank.transactions[1].amount === -80.25);
+ok('Pix: nome de quem enviou, sem o documento', bank.transactions[0].party === 'Fulana Exemplo' && !bank.transactions[0].self && !JSON.stringify(bank).includes('99999999999'));
+ok('Pix entre contas da mesma pessoa é marcado, sem devolver o CPF', counterpart({ type: 'DEBIT', paymentData: { payer: { documentNumber: { value: FAKE_CPF } }, receiver: { name: 'X', documentNumber: { value: FAKE_CPF } } } }).self === true);
 ok('cartão: limite, vencimento e fatura', card.credit.limit === 10000 && card.credit.dueDate === '2027-01-05' && card.bills[0].total === 800 && card.bills[0].dueDate === '2027-01-05');
 ok('cartão: parcela 2/3, data da compra e fatura do lançamento', card.transactions[0].card.k === 2 && card.transactions[0].card.N === 3 && card.transactions[0].card.purchaseDate === '2026-11-10' && card.transactions[0].card.billId === 'b1');
 ok('investimento: tipo, nome, saldo', it.investments[0].subtype === 'CDB' && it.investments[0].balance === 5000.1);

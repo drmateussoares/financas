@@ -53,7 +53,7 @@ const calls = [];
   const audit = await p.evaluate(() => JSON.stringify(MF.session.state.audit));
   ok('o histórico de alterações não registra as chaves', !audit.includes(SEC) && !audit.includes(CID));
   ok('nenhuma conexão foi gravada no servidor (rota /v1/bank/items não usada)', !calls.some(c => c.path.startsWith('/v1/bank/items')));
-  await modalBtn('Buscar agora'); await p.waitForSelector('text=Vincular bancos ao app');
+  await modalBtn('Buscar agora'); await p.waitForSelector('text=Seus bancos no app');
   const sync = calls.filter(c => c.path === '/v1/bank/with').map(c => JSON.parse(c.body)).find(x => x.action === 'sync');
   ok('busca manda as chaves e as conexões da pessoa (e não usa o Open Finance do servidor)', sync && sync.clientId === CID && sync.items.length === 1 && sync.items[0].id === IT && !calls.some(c => c.path === '/v1/bank' && c.m === 'GET' && calls.indexOf(c) > calls.findIndex(z => z.path === '/v1/bank/with')), JSON.stringify(sync && { ...sync, clientSecret: '…' }));
   await modalBtn('Cancelar');

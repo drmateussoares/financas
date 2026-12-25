@@ -42,19 +42,19 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
   const modalBtn = async t => { await p.locator(`.modal footer button:has-text("${t}")`).last().click(); await p.waitForTimeout(250); };
   // aparelho pareado + uma compra que já veio pelo PDF da fatura (mesma data e valor, outra descrição)
-  await p.evaluate(({ tok, d }) => MF.app.mutate('teste', st => { st.settings.server.token = tok; st.settings.server.deviceName = 'teste';
+  await p.evaluate(({ tok, d }) => MF.app.mutate('teste', st => { st.bank.autoImport = false; st.settings.server.token = tok; /* conferência um por um, opcional */ st.settings.server.deviceName = 'teste';
     st.transactions.push({ id: 'pdf1', date: d, desc: 'MERCADO DO PDF', amount: 120, dir: 'saida', kind: 'despesa', method: 'cartao', cardId: 'c1', category: 'mercado', scope: 'pessoal', extId: 'itau:x', prov: 'doc' });
     st.debts.find(x => x.id === 'cons1').contractRef = '•••4321'; }), { tok: TOKEN, d: addD(-25) });
   ok('sem banco conectado, o botão de banco não aparece no topo', !(await p.locator('#bank-btn').isVisible()));
   await p.evaluate(() => MF.app.go('config')); await p.waitForSelector('text=Bancos — Open Finance (piloto)');
   ok('cartão "Bancos" aparece para aparelho pareado', await p.locator('button:has-text("Buscar dos bancos agora")').count() === 1);
-  await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=Vincular bancos ao app');
+  await p.click('button:has-text("Buscar dos bancos agora")'); await p.waitForSelector('text=Seus bancos no app');
   ok('1ª busca: pede para vincular cada conta, cartão, investimento e empréstimo', await p.locator('.modal label.fld').count() === 4, String(await p.locator('.modal label.fld').count()));
   const pick = async (txt, val) => { await p.locator('.modal label.fld', { hasText: txt }).locator('select').selectOption(val); };
   const sels = await p.evaluate(() => [...document.querySelectorAll('.modal label.fld')].map(l => [l.querySelector('span').textContent, l.querySelector('select').value]));
   ok('sugestões: investimento "Renda fixa" existente e empréstimo pelo final do contrato', sels.find(s => /Renda fixa/.test(s[0]))[1] === 'inv:inv1' && sels.find(s => /CONSIGNADO/.test(s[0]))[1] === 'debt:cons1', JSON.stringify(sels));
   await pick('Cartão Platinum', 'card:c1'); await pick('Conta Corrente', 'account:a1');
-  await modalBtn('Salvar vínculos');
+  await modalBtn('Está certo');
   // resumo antes de conferir: grupos e o que já estava no app
   await p.waitForSelector('text=grupo(s) para conferir');
   ok('resumo: mostra quantos grupos há e quantos já estavam no app', await p.locator('.modal', { hasText: 'já estavam no app' }).count() === 1);

@@ -7,6 +7,12 @@
 const API = 'https://api.pluggy.ai';
 const PERSONAL = /^(taxNumber|owner|document|cpf|cnpj|email|phoneNumbers?|birthDate|cardNumber|transferNumber|payeeMCC|paymentData|ipocCode|cnpjConsignee)$/i;
 
+/** Quem está do outro lado: só o nome (para a pessoa reconhecer o Pix) e se é ela mesma. O CPF/CNPJ é comparado aqui e descartado. */
+export function counterpart(t) {
+  const p = t.paymentData; if (!p) return {}; const doc = x => String((x && x.documentNumber && (x.documentNumber.value || x.documentNumber)) || '').replace(/\D/g, ''), a = doc(p.payer), b = doc(p.receiver);
+  const o = t.type === 'DEBIT' || (!t.type && t.amount < 0) ? p.receiver : p.payer, n = o && typeof o.name === 'string' ? o.name.trim().slice(0, 80) : '';
+  return { ...(n ? { party: n } : {}), ...(a && b && a === b ? { self: true } : {}) };
+}
 /** Últimos 4 dígitos (para reconhecer a conta/cartão/contrato sem guardar o número). */
 export const last4 = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : null; };
 
@@ -75,7 +81,7 @@ export function createBank({ clientId, clientSecret, items = [], extraItems = as
           if (a.type === 'CREDIT' && a.creditData) { const c = a.creditData; acc.credit = { brand: c.brand || null, limit: num(c.creditLimit), available: num(c.availableCreditLimit), closeDate: day(c.balanceCloseDate), dueDate: day(c.balanceDueDate), minimumPayment: num(c.minimumPayment), status: c.status || null }; }
           if (a.type === 'BANK' && a.bankData) { const b = a.bankData; acc.bank = { autoInvested: num(b.automaticallyInvestedBalance), overdraftLimit: num(b.overdraftContractedLimit), overdraftUsed: num(b.overdraftUsedLimit) }; }
           const txs = await transactions(a.id, from);
-          acc.transactions = txs.map(t => { const cm = t.creditCardMetadata || {}; return { id: t.id, date: day(t.date), desc: (t.description || t.descriptionRaw || '').trim(), amount: num(t.amount), type: t.type || null, status: t.status || null, category: t.category || null, merchant: t.merchant && t.merchant.name || null,
+          acc.transactions = txs.map(t => { const cm = t.creditCardMetadata || {}; return { id: t.id, date: day(t.date), desc: (t.description || t.descriptionRaw || '').trim(), amount: num(t.amount), type: t.type || null, status: t.status || null, category: t.category || null, merchant: t.merchant && t.merchant.name || null, ...counterpart(t),
             card: t.creditCardMetadata ? { purchaseDate: day(cm.purchaseDate), k: Number.isInteger(cm.installmentNumber) ? cm.installmentNumber : null, N: Number.isInteger(cm.totalInstallments) ? cm.totalInstallments : null, totalAmount: num(cm.totalAmount), billId: cm.billId || null } : null }; });
           if (a.type === 'CREDIT') acc.bills = (await pages('/bills?accountId=' + encodeURIComponent(a.id))).map(b => ({ id: b.id, dueDate: day(b.dueDate), closeDate: day(b.billClosingDate), total: num(b.totalAmount), minimum: num(b.minimumPaymentAmount) }));
           item.accounts.push(acc);

@@ -74,6 +74,12 @@ MF.help = (() => {
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
       'Pode repetir períodos sem medo: o que já entrou não é duplicado. Escolha também de quanto em quanto tempo quer ser lembrado.',
       'Conta que já vem pelo banco conectado não precisa de extrato.'] },
+    { id: 'perguntas', title: 'Perguntas rápidas: o que são e quando aparecem', page: 'painel', steps: [
+      'O app organiza sozinho o que vem dos bancos. Quando não tem como saber o que é um valor que pesa no mês, ele pergunta.',
+      'As perguntas aparecem no topo do Painel. Cada uma diz quem é, quando foi, de que conta saiu e quanto você já pagou ou recebeu daquela pessoa.',
+      'Uma resposta vale para todos os iguais, de antes e de depois. "Não sei agora" guarda a pergunta.',
+      'Dinheiro que entrou e o app não reconhece não soma na sua renda até você responder.',
+      'Prefere conferir um por um? Configurações → Bancos → Mais opções.'] },
     { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
       'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
       'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',

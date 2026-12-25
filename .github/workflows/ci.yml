@@ -69,3 +69,4 @@ jobs:
           node tests/e2e-trabalho.test.js
           node tests/e2e-de-quem.test.js
           node tests/e2e-mesmo-extrato.test.js
+          node tests/e2e-inteligente.test.js
