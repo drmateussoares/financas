@@ -31,6 +31,7 @@ jobs:
           node server/bank.test.mjs
           node server/btc.test.mjs
           node server/eth.test.mjs
+          node server/historico.test.mjs
           node server/account.test.mjs
           node server/pluggy-cmd.test.mjs
           node server/bank-items.test.mjs
@@ -73,3 +74,4 @@ jobs:
           node tests/e2e-mesmo-extrato.test.js
           node tests/e2e-inteligente.test.js
           node tests/e2e-movimentos.test.js
+          node tests/e2e-tabelas.test.js

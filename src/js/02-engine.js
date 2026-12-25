@@ -322,7 +322,24 @@ MF.engine = (() => {
   /** Soma só a sua parte (conta conjunta conta pela porcentagem). */
   const sumMine = (s, list) => { const sh = accShare(s); return U.sum(list, t => t.amount * sh(t.accountId)); };
   /** "Outra receita" vinda do banco: soma nas entradas do mês. O que já está em Rendas ou Medicina tem outra classificação e não entra aqui. */
-  const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')));
+  const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita' && !isJob(s, t))));
+  /** 13º, férias, reembolso: veio de quem paga o seu salário. Soma em "Salário e extras", não em "Outras receitas". */
+  const jobTx = (s, ym) => bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita' && isJob(s, t)), jobIncome = (s, ym) => U.r2(sumMine(s, jobTx(s, ym)));
+  /** Quem pagou, numa forma comparável. Órgãos públicos aparecem com muitos nomes no extrato (sigla, seção, tribunal). */
+  const BODIES = [['justica do trabalho', /justica do trabalho|\btrt\b|\btrt ?\d|tribunal (regional|superior) do trabalho|\btst\b/], ['justica federal', /justica federal|\btrf\b|\btrf ?\d|tribunal regional federal|secao judiciaria|\bjf ?[a-z]{2}\b/], ['justica eleitoral', /justica eleitoral|\btre\b|\btre ?[a-z]{2}\b|tribunal (regional|superior) eleitoral/], ['justica militar', /justica militar|tribunal militar/], ['tribunal de justica', /tribunal de justica|justica estadual|\btj ?[a-z]{2,3}\b/], ['tribunal de contas', /tribunal de contas|\btc[ue]\b/], ['ministerio publico', /ministerio publico|\bmp[fteu]\b/]];
+  const PUBLIC = /\btribunal|justica (federal|estadual|do trabalho|eleitoral|militar)|ministerio|secretaria (de|da)|\bprefeitura|governo d|universidade federal|tesouro nacional|camara (dos|municipal)|senado federal|ordem bancaria/;
+  const norm1 = d => U.norm(d || '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function payKey(d) { const n = norm1(d), b = BODIES.find(x => x[1].test(n)); if (b) return b[0]; const k = MF.smart ? MF.smart.partyKey(String(d || '')) : ''; return k.includes(' ') && !/^(ordem bancaria|credito salario|folha pagamento|salario|proventos|recebimento)/.test(k) ? k : ''; }
+  const JOBN = 'Extra do trabalho', empCache = new WeakMap();
+  /** Quem paga o salário: o que você informou, ou o nome que aparece nos depósitos iguais ao líquido do contracheque. */
+  function employers(s, base) {
+    const c = base ? null : empCache.get(s); if (c && c.at === s.meta.updatedAt && c.n === s.transactions.length) return c.v; const v = new Set(), add = d => { const k = payKey(d); if (k) v.add(k); };
+    if (s.profile.employer) add(s.profile.employer); if (!base) for (const p of s.payers || []) if (p.as === 'extra') add(p.name);
+    for (const t of s.transactions) if (t.dir === 'entrada' && !t.planned) { if (t.kindNote === JOBN && t.catOk) { if (!base) add(t.who || t.desc); } else if ((t.kind === 'ja_renda' || t.kind === 'receita') && s.payslips.some(p => { const n = U.isNum(p.net) ? p.net : p.items && p.items.length ? U.sum(p.items, i => i.type === 'R' ? i.value : -i.value) : 0; return n > 0 && Math.abs(n - t.amount) <= 1 && Math.abs(monthsApart(p.comp, U.ymOf(t.date))) <= 1; })) add(t.who || t.desc); }
+    if (base) return v; empCache.set(s, { at: s.meta.updatedAt, n: s.transactions.length, v }); return v;
+  }
+  const monthsApart = (a, b) => { const [y, m] = a.split('-').map(Number), [z, n] = b.split('-').map(Number); return (z - y) * 12 + n - m; };
+  function isJob(s, t) { if (t.kind !== 'receita' || (t.kindNote && t.kindNote !== JOBN)) return false; if (t.kindNote === JOBN && t.catOk) return true; if (t.catOk && t.notJob) return false; if (invKind(t.desc, t.dir)) return false; const k = payKey(t.who || t.desc); return !!k && employers(s).has(k); }
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
   function inKind(s, ym, t) {
     if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
@@ -335,8 +352,8 @@ MF.engine = (() => {
     const nMed = medEntriesOf(s, ym).length;
     if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
-    if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
-    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
+    if (m.extras) in_.push({ n: 'Extras', v: m.extras, why: '13º, férias, reembolsos e o que está em Rendas → Extras' });
+    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').filter(t => !isJob(s, t)).map(t => t.id) });
     for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['terceiro', 'Pix de outras pessoas', 'rateios, acertos e devoluções de terceiros. Se algum for renda, mude'], ['transferencia', 'Entre contas suas', 'dinheiro seu que só mudou de conta'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
@@ -393,7 +410,7 @@ MF.engine = (() => {
     const med = medFor(s, ym), net = med.source === 'lançado' ? med.net : 0, gap = U.r2(lucro - net); return gap > Math.max(50, lucro * 0.02) ? { lucro: U.r2(lucro), net: U.r2(net), gap } : null;
   }
   function monthCalc(s, ym, scenario, startYM) {
-    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym), bankIn = bankIncome(s, ym);
+    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym) + jobIncome(s, ym), bankIn = bankIncome(s, ym);
     const exp = expensesFor(s, ym, startYM), debts = debtsOutFor(s, ym), cons = consortiaFor(s, ym, startYM), cards = cardsFor(s, ym);
     const A = s.assumptions;
     const variable = A.includeVariableBudget && U.isNum(A.variableBudget) ? A.variableBudget * Math.pow(1 + pctv(A.inflationPct), yearSteps(startYM || U.ymNow(), ym, null)) : 0;
@@ -621,7 +638,7 @@ MF.engine = (() => {
       if (o.type !== 'venda') continue; const ym = o.date ? U.ymOf(o.date) : 'sem data';
       const m = byMonth[ym] || (byMonth[ym] = { ym, sales: 0, gain: 0, gainKnown: true, foreign: false, ops: [] });
       m.sales += o.grossBRL || 0; m.ops.push(o); if (o.foreign) m.foreign = true;
-      const c = s.crypto.find(x => x.symbol === o.symbol);
+      const c = s.crypto.find(x => U.norm(x.symbol || '') === U.norm(o.symbol || '')); if (c && c.avgSrc === 'estimado') m.est = true;
       if (c && U.isNum(c.avgPriceBRL) && U.isNum(o.qty)) m.gain += (o.grossBRL || 0) - (o.feeBRL || 0) - o.qty * c.avgPriceBRL; else m.gainKnown = false;
     }
     return Object.values(byMonth).map(m => {
@@ -721,7 +738,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

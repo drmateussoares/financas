@@ -182,7 +182,7 @@
   /** Troca "O que é" de um lançamento já gravado (com texto livre em "Outro"). */
   async function setKind(r, v) {
     const a = await MF.importer.askKind(r, v); if (!a) return MF.app.render();
-    M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = a.kind; t.catOk = true; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote; } });
+    M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = a.kind; t.catOk = true; t.notJob = a.kind === 'receita' && !a.kindNote; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote; } });
   }
   /** Tudo o que forma "Entradas do mês", item por item, para conferir e corrigir na hora. */
   function entradas(root) {
@@ -208,7 +208,7 @@
     const kinds = r => MF.importer.natRow(false, r).filter(o => !/^(ja_)?medicina$/.test(o[0]) || o[0] === r.kind);
     const txT = L => table({ rows: L.slice().sort(first), compact: true, stack: true, openRow: r => !!F[r.id], brief: r => [MF.smart.short(r), `${U.fmtDate(r.date).slice(0, 5)}, ${MF.money.GROUPS[MF.money.groupOf(r)]}${r.ask ? ' (confirme)' : ''}`, U.brl(r.amount), !E.NEUTRAL.has(r.kind)], search: L.length > 15, hay: r => r.desc, onEdit: (r, k, v) => setKind(r, v), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'nick', label: 'Descrição', get: MF.smart.short }, { key: 'acc', label: 'Conta', filter: true, get: r => (MF.smart.accNick(s, r.accountId) || accName(r.accountId)) + (share(r.accountId) < 1 ? ` (conta ${U.numMax(share(r.accountId) * 100, 2)}%)` : '') }, { key: 'amount', label: 'Valor', type: 'money' },
       { key: 'kind', label: 'O que é', type: 'select', filter: true, get: MF.importer.kindVal, options: kinds, editable: r => !r.medEntryId }, warn] });
-    const yes = I.filter(t => E.inKind(s, ym, t) === 'receita'), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
+    const job = E.jobTx(s, ym), yes = I.filter(t => E.inKind(s, ym, t) === 'receita' && !job.includes(t)), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
     if (yes.length) root.appendChild(card(`Outras receitas do banco · ${U.brl(m.bankIn)}`, [h('p', { class: 'muted' }, 'Soma nas entradas. Se algum não for renda, mude em "O que é" e o total muda na hora.'), txT(yes)], { icon: 'bank', anchor: 'inc-banco' }));
     const med = E.medEntriesOf(s, ym);
     root.appendChild(card(MF.w`Medicina · ${U.brl(m.med.net)}`, med.length ? [h('p', { class: 'muted' }, 'Dê o nome que quiser e diga o que é cada um. Se um recebimento é dividido com alguém, escolha a divisão: só a sua parte conta. O que não for renda sai da soma, sem sumir do extrato.'),
@@ -217,7 +217,8 @@
       : note(m.med.net ? MF.w('É só uma estimativa: não há consulta lançada neste mês. Junte o extrato da conta da empresa para usar os valores reais.') : 'Nada lançado neste mês.'), { icon: 'income', anchor: 'inc-med' }));
     const ex = s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status !== 'cancelado');
     root.appendChild(card(`Salário e extras · ${U.brl(m.sal.net + m.extras)}`, [table({ rows: [{ n: `Salário líquido (contracheque de ${m.sal.comp ? U.ymLabel(m.sal.comp) : '—'})`, v: m.sal.net }, ...ex.map(e => ({ n: `${U.fmtDate(e.date)} · ${e.desc}`, v: e.value }))], search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }),
-      h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))], { icon: 'file' }));
+      job.length ? h('h4', { class: 'form-sec' }, 'Também pago pelo seu emprego') : null, job.length ? txT(job) : null,
+      h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))].filter(Boolean), { icon: 'file', anchor: 'inc-salario' }));
     if (no.length) root.appendChild(card(`Entrou no banco e não soma · ${U.brl(U.sum(D.out, x => x.v))}`, [h('p', { class: 'muted' }, MF.w('Lucros da empresa, transferências, devoluções e o que já está em Medicina ou no salário. Se algum for renda de verdade, mude em "O que é".')), txT(no)], { icon: 'refresh', anchor: 'inc-fora' }));
     { const c = MF.money.pathCard(s, ym); if (c) root.appendChild(c); }
     const by = s.accounts.filter(a => a.holder !== 'pj').map(a => ({ id: a.id, name: a.name, holder: a.holder || 'pf', v: U.sum(yes.filter(t => t.accountId === a.id), t => t.amount * share(a.id)) }));
@@ -249,7 +250,7 @@
     root.appendChild(h('div', { class: 'grid2' },
       card('Rendimentos', table({ rows: R, columns: cols.filter(c => c.key !== 'debtId'), onEdit: editIt, onDelete: delIt, search: false }), { icon: 'income', actions: btn('Rubrica', () => M('Rubrica adicionada', st => st.payslips.find(x => x.id === p.id).items.push({ code: '', desc: 'Nova rubrica', type: 'R', value: 0, behavior: 'cresce' })), 'sm ghost', 'plus') }),
       card('Descontos', table({ rows: D, columns: cols, onEdit: editIt, onDelete: delIt, search: false }), { icon: 'expense', actions: btn('Desconto', () => M('Desconto adicionado', st => st.payslips.find(x => x.id === p.id).items.push({ code: '', desc: 'Novo desconto', type: 'D', value: 0, behavior: 'fixo' })), 'sm ghost', 'plus') })));
-    root.appendChild(h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dia do pagamento'), UI.input('day', p.payDay, v => M('Dia de pagamento', st => { st.payslips.find(x => x.id === p.id).payDay = v; }))),
+    root.appendChild(h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Quem paga meu salário'), UI.input('text', s.profile.employer || [...E.employers(s)].map(x => x.replace(/^./, y => y.toUpperCase()))[0] || '', v => M('Quem paga o salário', st => { st.profile.employer = v; }), { placeholder: 'como aparece no extrato' })), h('label', { class: 'fld' }, h('span', null, 'Dia do pagamento'), UI.input('day', p.payDay, v => M('Dia de pagamento', st => { st.payslips.find(x => x.id === p.id).payDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Reajuste anual (%)'), UI.input('pct', s.assumptions.salaryGrowthPct, v => M('Reajuste salarial', st => { st.assumptions.salaryGrowthPct = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Reajustes a partir de'), UI.input('ym', s.assumptions.salaryGrowthStartYM, v => M('Início reajustes', st => { st.assumptions.salaryGrowthStartYM = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Alíquota marginal IR (%)'), UI.input('pct', s.assumptions.irMarginalPct, v => M('IR marginal', st => { st.assumptions.irMarginalPct = v; }))),

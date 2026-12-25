@@ -15,6 +15,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
     await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
     await p.evaluate(() => MF.app.mutate('Meta de teste', st => { st.goals = st.goals || []; st.goals.unshift({ id: 'g-teste', name: 'Meta de teste', target: 50000, current: 0, deadline: null }); }));
     await p.evaluate(() => MF.app.go('metas')); await p.waitForSelector('#page-title:has-text("Metas")');
+    { const m = p.locator('.card:has(th:has-text("Valor alvo")) .more-b[aria-expanded=false]'); if (await m.count()) await m.first().click(); }
     const cell = () => p.locator('.card:has(th:has-text("Valor alvo")) tbody input.t-date').first();
     const dl = () => p.evaluate(() => MF.session.state.goals.find(g => g.id === 'g-teste').deadline);
     const T = `[${vp.name}] `;

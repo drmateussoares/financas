@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Tabelas que cabem na tela, salário e extras, preço médio pela carteira (v1.39.0, aguardando publicação)
 - 🚀 Listas com páginas e filtros, quem me paga, caminho do dinheiro e carteira de Bitcoin (v1.37.0)
 - 🚀 Extratos por período, sem repetir nem perguntar (v1.36.0)
 - 🚀 Bancos organizados sozinhos, perguntas rápidas e sincronização sem falso conflito (v1.35.0)

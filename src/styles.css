@@ -481,7 +481,7 @@ a.btn{text-decoration:none}
 .dup-one{display:grid;gap:2px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:10px 12px;margin:8px 0}.dup-one.drop{border-left-color:var(--amber)}.dup-one small{color:var(--muted)}
 /* item aberto a partir da Conferência */
 .tbl tr.hit>td{background:var(--amber-s)}
-.tbl td.hit-c{box-shadow:inset 0 0 0 2px var(--amber);border-radius:8px}
+.tbl .hit-c{box-shadow:inset 0 0 0 2px var(--amber);border-radius:8px}
 .hit-bar{position:fixed;z-index:25;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--safe-b));width:min(680px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:12px;background:var(--panel);box-shadow:0 8px 28px rgba(10,14,30,.22)}
 .hit-bar>div{flex:1;min-width:0}.hit-bar b,.hit-bar small{display:block}.hit-bar small{color:var(--muted)}
 #main:has(.hit-bar){padding-bottom:calc(45vh + var(--safe-b))} /* a última linha da tela também sobe acima da barra */
@@ -599,3 +599,14 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .tbl .brief{display:none}.tbl-f .inp{text-overflow:ellipsis}
 @media(max-width:860px){.tbl.has-brief td.brief{display:block;padding:0}.tbl.has-brief tfoot td.brief{display:none}.tbl.has-brief td.brief::before{content:none}.tbl.has-brief tbody tr:not(.open)>td:not(.brief):not(.empty){display:none}.tbl.has-brief tr{padding:0}.tbl.has-brief tr.open{background:var(--brand-soft);padding-bottom:8px}
 .brief-b{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 12px;text-align:left}.brief-b:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.brief-b b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brief-b small{grid-column:1/-1;color:var(--muted)}.brief-v{font-variant-numeric:tabular-nums}.brief-v.pos{color:var(--green)}}
+
+/* tabela que cabe na tela: campo do tamanho do conteúdo; o que não couber vai para a linha de detalhes */
+@media(min-width:861px){.tbl td .inp.fitw{min-width:0;width:calc(var(--ch)*1ch + 22px);max-width:100%}.tbl td .inp.fitw.t-text{width:100%;min-width:76px}.tbl td .inp.t-date,.tbl td .inp.t-ym{min-width:118px}}
+.tbl:not(.stack) td .inp.fitw.t-text{min-width:76px;width:100%;max-width:100%}
+.tbl:not(.stack) td .inp.fitw:not(.t-text){min-width:0;width:auto;max-width:100%}
+.more-b{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--muted);vertical-align:middle}.more-b:hover{background:var(--brand-soft);color:var(--text)}.more-b:focus-visible{outline:2px solid var(--brand)}.more-b svg{transition:transform .15s;transform:rotate(90deg)}.more-b[aria-expanded=true] svg{transform:rotate(-90deg)}
+.tbl tr.more>td{padding:4px 12px 14px;background:var(--panel2);white-space:normal}.tbl tr.more[hidden]{display:none}.tbl tr:has(+tr.more:not([hidden]))>td{border-bottom:0;background:var(--panel2)}
+.more-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px 18px;padding:6px 0}.more-i{display:grid;gap:3px;align-content:start;min-width:0;overflow-wrap:anywhere;text-align:left}.more-i>span:first-child{font-size:12.5px;color:var(--muted)}.tbl:not(.x) tr.more td .more-i .inp.inp{width:100%;min-width:0;border-color:var(--line);background:var(--panel);text-align:left}.more-i.chk{justify-items:start}.tbl tr.more .btns{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.more-b svg{transition:none}}
+@media print{.tbl tr.more[hidden]{display:table-row}.more-b{display:none}}
+.tbl .act>*{vertical-align:middle}

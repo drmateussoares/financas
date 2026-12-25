@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ybz5zv/U28S8is+UL30RWUqY8SsWWby6jU2xAHPf/30='; style-src 'sha256-JYexPy5GLIBlh/LV++FpPil29Aiijd5jH6a3yaPP+b8='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-vGGHn0hoKuJDSjKWQ3xGiTNzTG6wBNUVbweiHsRlW9g='; style-src 'sha256-go/z50nc7BQo1Bv9do8PoRj50pr9gNr+yWemG15oUUE='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -503,7 +503,7 @@ a.btn{text-decoration:none}
 .dup-one{display:grid;gap:2px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:10px 12px;margin:8px 0}.dup-one.drop{border-left-color:var(--amber)}.dup-one small{color:var(--muted)}
 /* item aberto a partir da Conferência */
 .tbl tr.hit>td{background:var(--amber-s)}
-.tbl td.hit-c{box-shadow:inset 0 0 0 2px var(--amber);border-radius:8px}
+.tbl .hit-c{box-shadow:inset 0 0 0 2px var(--amber);border-radius:8px}
 .hit-bar{position:fixed;z-index:25;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--safe-b));width:min(680px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:12px;background:var(--panel);box-shadow:0 8px 28px rgba(10,14,30,.22)}
 .hit-bar>div{flex:1;min-width:0}.hit-bar b,.hit-bar small{display:block}.hit-bar small{color:var(--muted)}
 #main:has(.hit-bar){padding-bottom:calc(45vh + var(--safe-b))} /* a última linha da tela também sobe acima da barra */
@@ -621,6 +621,17 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 .tbl .brief{display:none}.tbl-f .inp{text-overflow:ellipsis}
 @media(max-width:860px){.tbl.has-brief td.brief{display:block;padding:0}.tbl.has-brief tfoot td.brief{display:none}.tbl.has-brief td.brief::before{content:none}.tbl.has-brief tbody tr:not(.open)>td:not(.brief):not(.empty){display:none}.tbl.has-brief tr{padding:0}.tbl.has-brief tr.open{background:var(--brand-soft);padding-bottom:8px}
 .brief-b{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 12px;text-align:left}.brief-b:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}.brief-b b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brief-b small{grid-column:1/-1;color:var(--muted)}.brief-v{font-variant-numeric:tabular-nums}.brief-v.pos{color:var(--green)}}
+
+/* tabela que cabe na tela: campo do tamanho do conteúdo; o que não couber vai para a linha de detalhes */
+@media(min-width:861px){.tbl td .inp.fitw{min-width:0;width:calc(var(--ch)*1ch + 22px);max-width:100%}.tbl td .inp.fitw.t-text{width:100%;min-width:76px}.tbl td .inp.t-date,.tbl td .inp.t-ym{min-width:118px}}
+.tbl:not(.stack) td .inp.fitw.t-text{min-width:76px;width:100%;max-width:100%}
+.tbl:not(.stack) td .inp.fitw:not(.t-text){min-width:0;width:auto;max-width:100%}
+.more-b{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--muted);vertical-align:middle}.more-b:hover{background:var(--brand-soft);color:var(--text)}.more-b:focus-visible{outline:2px solid var(--brand)}.more-b svg{transition:transform .15s;transform:rotate(90deg)}.more-b[aria-expanded=true] svg{transform:rotate(-90deg)}
+.tbl tr.more>td{padding:4px 12px 14px;background:var(--panel2);white-space:normal}.tbl tr.more[hidden]{display:none}.tbl tr:has(+tr.more:not([hidden]))>td{border-bottom:0;background:var(--panel2)}
+.more-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px 18px;padding:6px 0}.more-i{display:grid;gap:3px;align-content:start;min-width:0;overflow-wrap:anywhere;text-align:left}.more-i>span:first-child{font-size:12.5px;color:var(--muted)}.tbl:not(.x) tr.more td .more-i .inp.inp{width:100%;min-width:0;border-color:var(--line);background:var(--panel);text-align:left}.more-i.chk{justify-items:start}.tbl tr.more .btns{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.more-b svg{transition:none}}
+@media print{.tbl tr.more[hidden]{display:table-row}.more-b{display:none}}
+.tbl .act>*{vertical-align:middle}
 </style>
 </head>
 <body>
@@ -638,8 +649,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'a3c84ad92282';
-MF.APP_VERSION = '1.38.0';
+MF.BUILD = 'ddc8bcb64a57';
+MF.APP_VERSION = '1.39.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1015,8 +1026,8 @@ MF.session = (() => {
 
   /** Envelope criptografado portátil (backup e sincronização). Só metadados mínimos em claro. */
   async function makeEnvelope(k, saltB64, iter) {
-    const box = await C.encryptJSON(k, state, AAD_BACKUP);
-    return { format: 'mfin-backup', v: 1, app: MF.APP_NAME, schemaVersion: state.schemaVersion, createdAt: new Date().toISOString(), updatedAt: state.meta.updatedAt, kdf: 'PBKDF2-SHA256', iter, salt: saltB64, cipher: 'AES-256-GCM', iv: box.iv, ct: box.ct };
+    const at = state.meta.updatedAt, box = await C.encryptJSON(k, state, AAD_BACKUP);
+    return { format: 'mfin-backup', v: 1, app: MF.APP_NAME, schemaVersion: state.schemaVersion, createdAt: new Date().toISOString(), updatedAt: at, kdf: 'PBKDF2-SHA256', iter, salt: saltB64, cipher: 'AES-256-GCM', iv: box.iv, ct: box.ct };
   }
   async function exportBackup() { return makeEnvelope(key, vault.salt, vault.iter); }
   async function openEnvelope(env, password, cachedKey) {
@@ -1144,12 +1155,12 @@ MF.sync = (() => {
     const S = MF.session, st = S.state, sy = st.settings.sync;
     if (!sy.salt) sy.salt = C.b64(C.rand(16));
     if (!S.syncKey) throw new Error('Bloqueie e desbloqueie o app uma vez para ativar a chave de sincronização.');
-    const env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER);
+    const at = st.meta.updatedAt, env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER); // o que foi mudado depois deste ponto ainda não está no envelope
     const id = await pushRemote(sy, env);
     if (!viaServer(sy) && !sy.gistId) sy.gistId = id;
-    sy.lastSyncAt = st.meta.updatedAt; sy.lastRemoteUpdatedAt = env.updatedAt;
+    sy.lastSyncAt = at; sy.lastRemoteUpdatedAt = env.updatedAt;
     await S.save();
-    return id;
+    return { id, late: st.meta.updatedAt !== at };
   }
   /** Abre o envelope remoto. Usa a chave em memória se o salt bater; senão pede a senha. */
   async function openRemote(remote, password) {
@@ -1497,7 +1508,24 @@ MF.engine = (() => {
   /** Soma só a sua parte (conta conjunta conta pela porcentagem). */
   const sumMine = (s, list) => { const sh = accShare(s); return U.sum(list, t => t.amount * sh(t.accountId)); };
   /** "Outra receita" vinda do banco: soma nas entradas do mês. O que já está em Rendas ou Medicina tem outra classificação e não entra aqui. */
-  const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita')));
+  const bankIncome = (s, ym) => U.r2(sumMine(s, bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita' && !isJob(s, t))));
+  /** 13º, férias, reembolso: veio de quem paga o seu salário. Soma em "Salário e extras", não em "Outras receitas". */
+  const jobTx = (s, ym) => bankIns(s, ym).filter(t => inKind(s, ym, t) === 'receita' && isJob(s, t)), jobIncome = (s, ym) => U.r2(sumMine(s, jobTx(s, ym)));
+  /** Quem pagou, numa forma comparável. Órgãos públicos aparecem com muitos nomes no extrato (sigla, seção, tribunal). */
+  const BODIES = [['justica do trabalho', /justica do trabalho|\btrt\b|\btrt ?\d|tribunal (regional|superior) do trabalho|\btst\b/], ['justica federal', /justica federal|\btrf\b|\btrf ?\d|tribunal regional federal|secao judiciaria|\bjf ?[a-z]{2}\b/], ['justica eleitoral', /justica eleitoral|\btre\b|\btre ?[a-z]{2}\b|tribunal (regional|superior) eleitoral/], ['justica militar', /justica militar|tribunal militar/], ['tribunal de justica', /tribunal de justica|justica estadual|\btj ?[a-z]{2,3}\b/], ['tribunal de contas', /tribunal de contas|\btc[ue]\b/], ['ministerio publico', /ministerio publico|\bmp[fteu]\b/]];
+  const PUBLIC = /\btribunal|justica (federal|estadual|do trabalho|eleitoral|militar)|ministerio|secretaria (de|da)|\bprefeitura|governo d|universidade federal|tesouro nacional|camara (dos|municipal)|senado federal|ordem bancaria/;
+  const norm1 = d => U.norm(d || '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function payKey(d) { const n = norm1(d), b = BODIES.find(x => x[1].test(n)); if (b) return b[0]; const k = MF.smart ? MF.smart.partyKey(String(d || '')) : ''; return k.includes(' ') && !/^(ordem bancaria|credito salario|folha pagamento|salario|proventos|recebimento)/.test(k) ? k : ''; }
+  const JOBN = 'Extra do trabalho', empCache = new WeakMap();
+  /** Quem paga o salário: o que você informou, ou o nome que aparece nos depósitos iguais ao líquido do contracheque. */
+  function employers(s, base) {
+    const c = base ? null : empCache.get(s); if (c && c.at === s.meta.updatedAt && c.n === s.transactions.length) return c.v; const v = new Set(), add = d => { const k = payKey(d); if (k) v.add(k); };
+    if (s.profile.employer) add(s.profile.employer); if (!base) for (const p of s.payers || []) if (p.as === 'extra') add(p.name);
+    for (const t of s.transactions) if (t.dir === 'entrada' && !t.planned) { if (t.kindNote === JOBN && t.catOk) { if (!base) add(t.who || t.desc); } else if ((t.kind === 'ja_renda' || t.kind === 'receita') && s.payslips.some(p => { const n = U.isNum(p.net) ? p.net : p.items && p.items.length ? U.sum(p.items, i => i.type === 'R' ? i.value : -i.value) : 0; return n > 0 && Math.abs(n - t.amount) <= 1 && Math.abs(monthsApart(p.comp, U.ymOf(t.date))) <= 1; })) add(t.who || t.desc); }
+    if (base) return v; empCache.set(s, { at: s.meta.updatedAt, n: s.transactions.length, v }); return v;
+  }
+  const monthsApart = (a, b) => { const [y, m] = a.split('-').map(Number), [z, n] = b.split('-').map(Number); return (z - y) * 12 + n - m; };
+  function isJob(s, t) { if (t.kind !== 'receita' || (t.kindNote && t.kindNote !== JOBN)) return false; if (t.kindNote === JOBN && t.catOk) return true; if (t.catOk && t.notJob) return false; if (invKind(t.desc, t.dir)) return false; const k = payKey(t.who || t.desc); return !!k && employers(s).has(k); }
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
   function inKind(s, ym, t) {
     if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
@@ -1510,8 +1538,8 @@ MF.engine = (() => {
     const nMed = medEntriesOf(s, ym).length;
     if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
-    if (m.extras) in_.push({ n: 'Receitas extras', v: m.extras, why: 'lançadas em Rendas → Extras' });
-    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').map(t => t.id) });
+    if (m.extras) in_.push({ n: 'Extras', v: m.extras, why: '13º, férias, reembolsos e o que está em Rendas → Extras' });
+    if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').filter(t => !isJob(s, t)).map(t => t.id) });
     for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['terceiro', 'Pix de outras pessoas', 'rateios, acertos e devoluções de terceiros. Se algum for renda, mude'], ['transferencia', 'Entre contas suas', 'dinheiro seu que só mudou de conta'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }
     return { total: m.inflow, in: in_, out };
@@ -1568,7 +1596,7 @@ MF.engine = (() => {
     const med = medFor(s, ym), net = med.source === 'lançado' ? med.net : 0, gap = U.r2(lucro - net); return gap > Math.max(50, lucro * 0.02) ? { lucro: U.r2(lucro), net: U.r2(net), gap } : null;
   }
   function monthCalc(s, ym, scenario, startYM) {
-    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym), bankIn = bankIncome(s, ym);
+    const sal = salaryFor(s, ym), med = medFor(s, ym, scenario, startYM), extras = extrasFor(s, ym) + jobIncome(s, ym), bankIn = bankIncome(s, ym);
     const exp = expensesFor(s, ym, startYM), debts = debtsOutFor(s, ym), cons = consortiaFor(s, ym, startYM), cards = cardsFor(s, ym);
     const A = s.assumptions;
     const variable = A.includeVariableBudget && U.isNum(A.variableBudget) ? A.variableBudget * Math.pow(1 + pctv(A.inflationPct), yearSteps(startYM || U.ymNow(), ym, null)) : 0;
@@ -1796,7 +1824,7 @@ MF.engine = (() => {
       if (o.type !== 'venda') continue; const ym = o.date ? U.ymOf(o.date) : 'sem data';
       const m = byMonth[ym] || (byMonth[ym] = { ym, sales: 0, gain: 0, gainKnown: true, foreign: false, ops: [] });
       m.sales += o.grossBRL || 0; m.ops.push(o); if (o.foreign) m.foreign = true;
-      const c = s.crypto.find(x => x.symbol === o.symbol);
+      const c = s.crypto.find(x => U.norm(x.symbol || '') === U.norm(o.symbol || '')); if (c && c.avgSrc === 'estimado') m.est = true;
       if (c && U.isNum(c.avgPriceBRL) && U.isNum(o.qty)) m.gain += (o.grossBRL || 0) - (o.feeBRL || 0) - o.qty * c.avgPriceBRL; else m.gainKnown = false;
     }
     return Object.values(byMonth).map(m => {
@@ -1896,7 +1924,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -2137,7 +2165,7 @@ MF.ui = (() => {
     const wrap = h('div', { class: 'tbl-wrap' }), val = (r, c) => { const v = c.get ? c.get(r) : r[c.key]; if (c.type === 'select') { const p = (typeof c.options === 'function' ? c.options(r) : c.options || []).find(x => String(x[0]) === String(v)); return p ? p[1] : v; } return v; };
     const cmp = c => (a, b) => { const x = val(a, c), y = val(b, c), ex = x === null || x === undefined || x === '', ey = y === null || y === undefined || y === ''; if (ex || ey) return ex - ey; return (typeof x === 'number' && typeof y === 'number' ? x - y : typeof x === 'boolean' ? x - y : String(x).localeCompare(String(y), 'pt-BR', { numeric: true })) * vw.dir; };
     const sortable = c => c.sort !== false && c.type !== 'bool' && !!c.label && (!c.fmt || c.get || c.type || o.rows.some(r => r[c.key] !== undefined && typeof r[c.key] !== 'object')), many = o.rows.length > 6;
-    const setSort = k => { if (vw.sort !== k) { const c = o.columns.find(x => x.key === k); vw.sort = k; vw.dir = c && ['money', 'num', 'pct', 'int', 'date', 'ym'].includes(c.type) ? -1 : 1; vw.first = vw.dir; } else if (vw.dir === vw.first) vw.dir = -vw.dir; else vw.sort = null; vw.page = 0; render(); };
+    const setSort = k => { vw.fit = null; if (vw.sort !== k) { const c = o.columns.find(x => x.key === k); vw.sort = k; vw.dir = c && ['money', 'num', 'pct', 'int', 'date', 'ym'].includes(c.type) ? -1 : 1; vw.first = vw.dir; } else if (vw.dir === vw.first) vw.dir = -vw.dir; else vw.sort = null; vw.page = 0; render(); };
     const FC = o.columns.filter(c => c.filter), opts = c => { const m = new Map(); for (const r of o.rows) { const v = val(r, c); if (v !== null && v !== undefined && v !== '') m.set(String(v), (m.get(String(v)) || 0) + 1); } return [...m].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')); };
     for (const c of FC) if (vw.f[c.key] && !opts(c).some(x => x[0] === vw.f[c.key])) delete vw.f[c.key];
     const pick = (label, list, cur, f) => { const e = h('select', { class: 'inp', 'aria-label': label }, list.map(([v, t]) => h('option', { value: v, ...(String(v) === String(cur ?? '') ? { selected: true } : {}) }, t))); e.addEventListener('change', () => f(e.value)); return e; };
@@ -2145,10 +2173,33 @@ MF.ui = (() => {
     const selS = o.stack && many ? h('div', { class: 'tbl-sort' }, pick('Ordenar por', [['', 'Ordenar por…'], ...o.columns.filter(sortable).flatMap(c => [[c.key + '|1', `${c.label}: ${c.type === 'date' ? 'mais antigos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'menor primeiro' : 'A a Z'}`], [c.key + '|-1', `${c.label}: ${c.type === 'date' ? 'mais novos primeiro' : ['money', 'num', 'pct'].includes(c.type) ? 'maior primeiro' : 'Z a A'}`]])], vw.sort ? vw.sort + '|' + vw.dir : '', v => { const [k, d] = v.split('|'); vw.sort = k || null; vw.dir = Number(d) || 1; vw.first = vw.dir; vw.page = 0; render(); })) : null;
     const tools = o.search !== false && many ? h('div', { class: 'tbl-tools' }, h('label', { class: 'search' }, icon('search', 16), (() => { const i = h('input', { type: 'search', placeholder: o.placeholder || 'Buscar…', 'aria-label': 'Buscar na tabela', class: 'tbl-search', value: q }); i.addEventListener('input', () => { q = vw.q = U.norm(i.value); vw.page = 0; render(); }); return i; })()), selF, selS, o.filters || null) : (o.filters || selF || selS ? h('div', { class: 'tbl-tools' }, selF, selS, o.filters || null) : null);
     const scroller = h('div', { class: 'tbl-scroll' });
+    /** Campo do tamanho do conteúdo da coluna, e não de uma largura fixa. */
+    const lens = new Map(), colLen = c => { if (!lens.has(c.key)) lens.set(c.key, Math.max(0, ...o.rows.map(r => { const v = c.get ? c.get(r) : r[c.key]; return v === null || v === undefined ? 0 : c.type === 'money' ? U.num(v).length : c.type === 'num' ? Math.min(14, U.numMax(v, 8).length) : String(v).length; }))); return lens.get(c.key); };
+    /* Tabela que cabe na tela: o que não couber sai da linha, do menos para o mais importante, e aparece ao tocar na seta. Nada fica cortado nem exige rolar para o lado. */
+    let fitting = false, auto = !!(vw.fit && vw.fit.auto), hid = new Set(vw.fit ? vw.fit.hid : []); vw.more = vw.more || new Set();
+    const LOW = /^(note|notes|obs|prov|src|source|cgId|scope|asof|code|id|foreign)$/, MAIN = /^(amount|val|value|balance|v|gross|net|kind)$/;
+    const rank = (c, i) => c.keep || i === 0 || /^(desc|nick|name|source)$/.test(c.key) || /\bopt\b/.test(c.cls || '') ? 1e4 : (c.sum ? 200 : 0) + (MAIN.test(c.key) ? 100 : 0) + (LOW.test(c.key) ? 0 : 40) + (c.type === 'money' ? 15 : 0) + (o.columns.length - i);
+    const queue = () => [...o.columns.map((c, i) => [c.key, rank(c, i)]), ...(o.actions ? [['@act', 45]] : [])].filter(x => x[1] < 1e4).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const over = () => scroller.scrollWidth > scroller.clientWidth + 1, phone = () => window.matchMedia('(max-width:860px)').matches, cards = () => o.stack && phone();
+    function fit() { if (fitting) return; fitting = true; const b = scroller.firstChild; try { fit0(); } finally { fitting = false; } if (scroller.firstChild !== b && MF.app && MF.app.mark) MF.app.mark(); }
+    function fit0() {
+      const w = scroller.clientWidth; if (!w || !scroller.isConnected || !o.rows.length) return;
+      if (cards()) { if (hid.size || auto) { hid = new Set(); auto = false; draw(); } vw.fit = null; return; }
+      if (vw.fit && vw.fit.w === w && (auto || !over())) return;
+      if (hid.size || auto) { hid = new Set(); auto = false; draw(); }
+      // largura natural de cada coluna, medida uma vez; texto corrido pode quebrar linha, então pede no máximo 150
+      const t = scroller.firstChild, W = new Map(); t.style.width = 'max-content'; for (const th of t.querySelectorAll('thead th[data-k]')) W.set(th.dataset.k, th.offsetWidth); const act = (t.querySelector('thead th.act') || {}).offsetWidth || 0; t.style.width = '';
+      const pref = c => { const m = W.get(c.key) || 0; if (c.editable && (!c.type || c.type === 'text')) return Math.min(150, Math.max(76, colLen(c) * 7.8 + 22) + 20, m); return (c.editable && c.type && c.type !== 'text') || ['money', 'num', 'pct', 'int', 'date', 'ym'].includes(c.type) ? m : Math.min(m, 150); }, small = 52 + (o.onDelete ? 36 : 0);
+      const need = H => U.sum(o.columns.filter(c => !H.has(c.key)), pref) + (H.has('@act') ? small : act + (H.size ? (act ? 36 : 52) : 0)), Q = queue(), H = new Set();
+      for (const k of Q) { if (need(H) <= w) break; H.add(k); }
+      for (const k of [...H].reverse()) { H.delete(k); if (need(H) > w) H.add(k); } // sobrou espaço: devolve o que couber
+      if (H.size) { hid = H; draw(); } for (const k of Q) { if (!over()) break; if (!hid.has(k)) { hid.add(k); draw(); } }
+      if (over() && phone()) { auto = true; hid = new Set(); draw(); } vw.fit = { w, hid: [...hid], auto }; // no celular, se nem assim couber, cada linha vira um cartão
+    }
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
       const editable = typeof c.editable === 'function' ? c.editable(row) : c.editable;
-      if (editable && o.onEdit) return input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label, size: c.size });
+      if (editable && o.onEdit) { const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
       if (c.fmt) { const r = c.fmt(row, v); return r instanceof Node ? r : document.createTextNode(r ?? ''); }
       if (c.type === 'money') return money(v);
       if (c.type === 'pct') return document.createTextNode(U.isNum(v) ? U.numMax(v, 2) + '%' : '—');
@@ -2159,14 +2210,15 @@ MF.ui = (() => {
       if (c.type === 'num') return document.createTextNode(U.isNum(v) ? U.numMax(v, 8) : '—');
       return document.createTextNode(v === null || v === undefined || v === '' ? '—' : String(v));
     }
-    function render() {
-      const all = list(), size = pageSize(), pages = Math.max(1, Math.ceil(all.length / size)); vw.page = Math.min(vw.page, pages - 1); const rows = o.page === false ? all : all.slice(vw.page * size, (vw.page + 1) * size);
-      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack ? ' stack' : '') + (o.brief ? ' has-brief' : '') },
-        h('thead', null, h('tr', null, o.brief ? h('th', { class: 'brief' }) : null, o.columns.map(c => { const on = vw.sort === c.key; return h('th', { class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), ...(on ? { 'aria-sort': vw.dir > 0 ? 'ascending' : 'descending' } : {}) }, sortable(c) && o.rows.length > 1 ? h('button', { type: 'button', class: 'th-s' + (on ? ' on' : ''), title: `Ordenar por ${c.label}`, on: { click: () => setSort(c.key) } }, c.label, h('i', { 'aria-hidden': 'true' }, on ? (vw.dir > 0 ? '▲' : '▼') : '')) : c.label); }), o.onDelete || o.actions ? h('th', { class: 'act' }, '') : null)),
-        h('tbody', null, rows.length ? rows.map(r => h('tr', { class: [(o.brief && o.openRow && !vw.seen.has(r.id) && o.openRow(r) && (vw.seen.add(r.id), vw.open.add(r.id)), ''), o.rowClass ? o.rowClass(r) || '' : '', o.brief && vw.open.has(r.id) ? 'open' : ''].join(' ').trim(), ...(r.id ? { 'data-row': r.id } : {}) }, o.brief ? briefCell(r) : null, o.columns.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
-          o.onDelete || o.actions ? h('td', { class: 'act' }, o.actions ? o.actions(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null))
+    function render() { draw(); if (scroller.isConnected) fit(); }
+    function draw() {
+      const all = list(), size = pageSize(), pages = Math.max(1, Math.ceil(all.length / size)); vw.page = Math.min(vw.page, pages - 1); const VC = o.columns.filter(c => !hid.has(c.key)), HC = o.columns.filter(c => hid.has(c.key)), aIn = o.actions && !hid.has('@act'), hasAct = o.onDelete || aIn || hid.size > 0; const rows = o.page === false ? all : all.slice(vw.page * size, (vw.page + 1) * size);
+      const t = h('table', { class: 'tbl' + (o.compact ? ' compact' : '') + (o.stack || auto ? ' stack' : '') + (o.brief ? ' has-brief' : '') },
+        !o.rows.length ? null : h('thead', null, h('tr', null, o.brief ? h('th', { class: 'brief' }) : null, VC.map(c => { const on = vw.sort === c.key; return h('th', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), ...(on ? { 'aria-sort': vw.dir > 0 ? 'ascending' : 'descending' } : {}) }, sortable(c) && o.rows.length > 1 ? h('button', { type: 'button', class: 'th-s' + (on ? ' on' : ''), title: `Ordenar por ${c.label}`, on: { click: () => setSort(c.key) } }, c.label, h('i', { 'aria-hidden': 'true' }, on ? (vw.dir > 0 ? '▲' : '▼') : '')) : c.label); }), hasAct ? h('th', { class: 'act' }, '') : null)),
+        h('tbody', null, rows.length ? rows.map(r => [h('tr', { class: [(o.brief && o.openRow && !vw.seen.has(r.id) && o.openRow(r) && (vw.seen.add(r.id), vw.open.add(r.id)), ''), o.rowClass ? o.rowClass(r) || '' : '', o.brief && vw.open.has(r.id) ? 'open' : ''].join(' ').trim(), ...(r.id ? { 'data-row': r.id } : {}) }, o.brief ? briefCell(r) : null, VC.map(c => h('td', { 'data-k': c.key, class: (c.align === 'right' || ['money', 'num', 'pct', 'int'].includes(c.type) ? 'r ' : '') + (c.cls || ''), 'data-label': c.label }, cell(r, c))),
+          hasAct ? h('td', { class: 'act' }, aIn ? o.actions(r) : null, hid.size ? moreBtn(r) : null, o.onDelete ? iconBtn('trash', 'Excluir', () => o.onDelete(r), 'del') : null) : null), hid.size ? moreRow(r, HC, VC.length + 1 + (o.brief ? 1 : 0)) : null])
           : h('tr', null, h('td', { colspan: o.columns.length + 1, class: 'empty' }, o.empty || 'Nada por aqui ainda.'))),
-        o.columns.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.brief ? h('td', { class: 'brief' }) : null, o.columns.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(all, r => (c.sumOf ? c.sumOf(r) : c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? (all.length < o.rows.length ? 'Total do filtro' : 'Total') : '')), o.onDelete || o.actions ? h('td') : null)) : null);
+        VC.some(c => c.sum) ? h('tfoot', null, h('tr', null, o.brief ? h('td', { class: 'brief' }) : null, VC.map((c, i) => h('td', { class: c.sum ? 'r' : '', ...(o.stack || auto ? { 'data-label': c.sum ? c.label : '' } : {}) }, c.sum ? money(U.sum(all, r => (c.sumOf ? c.sumOf(r) : c.get ? c.get(r) : r[c.key]) || 0)) : i === 0 ? (all.length < o.rows.length ? 'Total do filtro' : 'Total') : '')), hasAct ? h('td') : null)) : null);
       clear(scroller).appendChild(t); clear(foot);
       if (o.page !== false && all.length > SIZES[0]) {
         const go = p => { vw.page = Math.max(0, Math.min(pages - 1, p)); render(); const y = wrap.getBoundingClientRect().top; if (y < 0) wrap.scrollIntoView({ block: 'start' }); }, b = (t2, p, off, cls) => h('button', { type: 'button', class: 'pg' + (cls ? ' ' + cls : ''), ...(off ? { disabled: true } : {}), ...(cls === 'on' ? { 'aria-current': 'page' } : {}), 'aria-label': /^\d+$/.test(t2) ? `Página ${t2}` : t2, on: { click: () => go(p) } }, t2);
@@ -2183,8 +2235,10 @@ MF.ui = (() => {
     /** Só no celular: uma linha curta por registro; tocar mostra os campos para corrigir. */
     function briefCell(r) { const b = o.brief(r), e = h('button', { type: 'button', class: 'brief-b', 'aria-expanded': String(vw.open.has(r.id)), on: { click: () => { const on = !vw.open.has(r.id); if (on) vw.open.add(r.id); else vw.open.delete(r.id); e.closest('tr').classList.toggle('open', on); e.setAttribute('aria-expanded', String(on)); } } }, h('b', null, b[0]), h('span', { class: 'brief-v' + (b[3] ? ' pos' : '') }, b[2]), h('small', null, b[1])); return h('td', { class: 'brief' }, e); }
     /** Leva à página onde está a linha procurada (Conferência → "ver no lugar"). */
-    wrap.showRow = ids => { let L = list(), i = L.findIndex(r => ids.includes(r.id)); if (i < 0 && o.rows.some(r => ids.includes(r.id))) { q = vw.q = ''; vw.f = {}; L = list(); i = L.findIndex(r => ids.includes(r.id)); } if (o.brief) ids.forEach(x => { vw.open.add(x); const e = wrap.querySelector(`tr[data-row="${CSS.escape(String(x))}"]`); if (e) e.classList.add('open'); }); if (i >= 0 && Math.floor(i / pageSize()) !== vw.page) { vw.page = Math.floor(i / pageSize()); render(); } };
-    render(); return append(wrap, [tools, scroller, foot]);
+    wrap.showRow = ids => { fit(); let L = list(), i = L.findIndex(r => ids.includes(r.id)); if (i < 0 && o.rows.some(r => ids.includes(r.id))) { q = vw.q = ''; vw.f = {}; L = list(); i = L.findIndex(r => ids.includes(r.id)); } ids.forEach(x => { vw.more.add(x); const e = wrap.querySelector(`tr[data-row="${CSS.escape(String(x))}"] + tr.more`); if (e) { e.hidden = false; const k = e.previousElementSibling.querySelector('.more-b'); if (k) k.setAttribute('aria-expanded', 'true'); } }); if (o.brief) ids.forEach(x => { vw.open.add(x); const e = wrap.querySelector(`tr[data-row="${CSS.escape(String(x))}"]`); if (e) e.classList.add('open'); }); if (i >= 0 && Math.floor(i / pageSize()) !== vw.page) { vw.page = Math.floor(i / pageSize()); render(); } };
+    function moreBtn(r) { const e = h('button', { type: 'button', class: 'more-b', 'aria-expanded': String(vw.more.has(r.id)), 'aria-label': 'Mais informações', title: 'Mais informações', on: { click: () => { const on = !vw.more.has(r.id); if (on) vw.more.add(r.id); else vw.more.delete(r.id); e.setAttribute('aria-expanded', String(on)); e.closest('tr').nextElementSibling.hidden = !on; } } }, icon('chev', 16)); return e; }
+    const moreRow = (r, HC, n) => h('tr', { class: 'more', ...(vw.more.has(r.id) ? {} : { hidden: true }) }, h('td', { colspan: n }, h('div', { class: 'more-g' }, HC.map(c => h('div', { class: 'more-i' + (c.type === 'bool' ? ' chk' : ''), 'data-k': c.key }, h('span', null, c.label), cell(r, c)))), hid.has('@act') ? h('div', { class: 'btns' }, o.actions(r)) : null));
+    render(); if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(scroller); return append(wrap, [tools, scroller, foot]);
   }
 
   /* ----------------------------- GRÁFICOS ---------------------------- */
@@ -2910,9 +2964,9 @@ MF.app = (() => {
     if (scroll && (t.ids || []).length) main.querySelectorAll('.tbl-wrap').forEach(w => w.showRow && w.showRow(t.ids));
     const rows = (t.ids || []).map(id => main.querySelector(`tr[data-row="${esc(id)}"]`)).filter(Boolean);
     let el = null;
-    for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && tr.querySelector(`td[data-k="${esc(t.cell)}"]`); if (td) td.classList.add('hit-c'); el = el || td || tr; }
+    for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && (tr.querySelector(`td[data-k="${esc(t.cell)}"]`) || (tr.nextElementSibling && tr.nextElementSibling.matches('.more') && tr.nextElementSibling.querySelector(`[data-k="${esc(t.cell)}"]`))); if (td) td.classList.add('hit-c'); el = el || td || tr; }
     const box = el ? null : t.anchor && main.querySelector(`[data-anchor="${esc(t.anchor)}"],[data-chk="${esc(t.anchor)}"]`);
-    if (t.label) main.appendChild(h('div', { class: 'hit-bar', role: 'status' }, h('div', null, h('b', null, t.label), t.hint ? h('small', null, t.hint) : null),
+    if (t.label && !main.querySelector('.hit-bar')) main.appendChild(h('div', { class: 'hit-bar', role: 'status' }, h('div', null, h('b', null, t.label), t.hint ? h('small', null, t.hint) : null),
       UI.btn('Voltar à Conferência', () => goTo('conferencia', { anchor: t.back || 'saude', fallback: 'saude' }), 'sm primary', 'undo'),
       UI.iconBtn('x', 'Fechar', () => { target = null; main.querySelectorAll('.hit,.hit-c').forEach(e => e.classList.remove('hit', 'hit-c')); const b = main.querySelector('.hit-bar'); if (b) b.remove(); })));
     if (!scroll) return;
@@ -3000,17 +3054,17 @@ MF.app = (() => {
     const sy = st() && st().settings.sync; if (!sy || !sy.enabled || !sy.auto) return;
     clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
   }
-  let syncing = false, retried = false;
+  let syncing = false, retried = false, again = false;
   async function syncNow(manual) {
     const s = st(); if (!s) return;
     if (!s.settings.sync.enabled) { if (manual) go('config'); return; }
-    if (syncing) return; syncing = true; setSyncState('busy');
+    if (syncing) { again = true; return; } syncing = true; setSyncState('busy');
     try {
-      await flushSave();
+      await flushSave(); const base = st().meta.contentAt;
       const a = await MF.sync.analyze();
       if (a.action === 'push') { await MF.sync.push(); if (manual) toast('Enviado para a nuvem (criptografado).', 'ok'); }
       else if (a.action === 'none') { if (manual) toast('Tudo sincronizado.', 'ok'); }
-      else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0); }
+      else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0, base); }
       else if (a.action === 'conflict') {
         const other = await MF.sync.openRemote(a.remote), D = syncDiff(s, other); let pick;
         if (!D.here.length) pick = 'pull'; else if (!D.there.length) pick = 'push'; // só um lado teve mudança feita por uma pessoa: não há o que perguntar
@@ -3020,22 +3074,24 @@ MF.app = (() => {
             [{ label: 'Decidir depois', value: null }, { label: 'Usar o outro aparelho', value: 'pull', cls: newer ? '' : 'primary' }, { label: 'Usar este aparelho', value: 'push', cls: newer ? 'primary' : '' }]);
         }
         if (pick === 'push') await S.snapshot('Antes de enviar por cima do outro aparelho');
-        if (pick === 'pull') await pullRemote(a.remote, false); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
+        if (pick === 'pull') await pullRemote(a.remote, false, base); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
       }
+      if (st().meta.updatedAt !== st().settings.sync.lastSyncAt) again = true; // mudou enquanto enviava: manda de novo
       setSyncState('idle');
     } catch (e) {
       if (e.conflict && !retried) { retried = true; syncing = false; try { return await syncNow(manual); } finally { retried = false; } }
       if (e.needPassword) { const pw = await UI.askPassword('Senha da nuvem', 'A cópia da nuvem foi criada com outra senha (ex.: você trocou a senha em outro aparelho). Informe-a:'); if (pw) { syncing = false; try { const ns = await MF.sync.openRemote(await MF.sync.fetchRemote(st().settings.sync), pw); void ns; return syncNow(manual); } catch (e2) { setSyncState('err', e2.message); toast(e2.message, 'err'); } } }
       else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
-    } finally { syncing = false; }
+    } finally { syncing = false; if (again) { again = false; scheduleSync(); } }
   }
   /** O que uma pessoa mudou em cada lado desde a última sincronização (ajuste automático não conta). */
   const AUTO = /^(Extratos: |Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
   function syncDiff(mine, other) { const since = mine.settings.sync.lastSyncAt || '', f = x => (x.audit || []).filter(e => e.ts > since && !e.a && !AUTO.test(e.desc || '')); return { here: f(mine), there: f(other) }; }
-  async function pullRemote(remote, ask) {
+  async function pullRemote(remote, ask, base) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
     const ns = await MF.sync.openRemote(remote);
     await S.snapshot('Antes de receber dados da nuvem');
+    if (base !== undefined && st().meta.contentAt !== base) { again = true; return; } // você editou enquanto os dados chegavam: decide de novo, sem apagar a edição
     undo.push({ desc: 'Recebido da nuvem', snap: JSON.stringify(st()) });
     await MF.sync.adopt(ns, remote); render(); toast('Atualizado com os dados da nuvem.', 'ok');
   }
@@ -3075,7 +3131,7 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { NAV, syncDiff, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, syncDiff, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, mark: () => markTarget(false), checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();
 
 /* =====================================================================
@@ -3262,7 +3318,7 @@ MF.app = (() => {
   /** Troca "O que é" de um lançamento já gravado (com texto livre em "Outro"). */
   async function setKind(r, v) {
     const a = await MF.importer.askKind(r, v); if (!a) return MF.app.render();
-    M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = a.kind; t.catOk = true; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote; } });
+    M('Lançamento: o que é', st => { const t = st.transactions.find(x => x.id === r.id); if (t) { t.kind = a.kind; t.catOk = true; t.notJob = a.kind === 'receita' && !a.kindNote; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote; } });
   }
   /** Tudo o que forma "Entradas do mês", item por item, para conferir e corrigir na hora. */
   function entradas(root) {
@@ -3288,7 +3344,7 @@ MF.app = (() => {
     const kinds = r => MF.importer.natRow(false, r).filter(o => !/^(ja_)?medicina$/.test(o[0]) || o[0] === r.kind);
     const txT = L => table({ rows: L.slice().sort(first), compact: true, stack: true, openRow: r => !!F[r.id], brief: r => [MF.smart.short(r), `${U.fmtDate(r.date).slice(0, 5)}, ${MF.money.GROUPS[MF.money.groupOf(r)]}${r.ask ? ' (confirme)' : ''}`, U.brl(r.amount), !E.NEUTRAL.has(r.kind)], search: L.length > 15, hay: r => r.desc, onEdit: (r, k, v) => setKind(r, v), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'nick', label: 'Descrição', get: MF.smart.short }, { key: 'acc', label: 'Conta', filter: true, get: r => (MF.smart.accNick(s, r.accountId) || accName(r.accountId)) + (share(r.accountId) < 1 ? ` (conta ${U.numMax(share(r.accountId) * 100, 2)}%)` : '') }, { key: 'amount', label: 'Valor', type: 'money' },
       { key: 'kind', label: 'O que é', type: 'select', filter: true, get: MF.importer.kindVal, options: kinds, editable: r => !r.medEntryId }, warn] });
-    const yes = I.filter(t => E.inKind(s, ym, t) === 'receita'), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
+    const job = E.jobTx(s, ym), yes = I.filter(t => E.inKind(s, ym, t) === 'receita' && !job.includes(t)), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
     if (yes.length) root.appendChild(card(`Outras receitas do banco · ${U.brl(m.bankIn)}`, [h('p', { class: 'muted' }, 'Soma nas entradas. Se algum não for renda, mude em "O que é" e o total muda na hora.'), txT(yes)], { icon: 'bank', anchor: 'inc-banco' }));
     const med = E.medEntriesOf(s, ym);
     root.appendChild(card(MF.w`Medicina · ${U.brl(m.med.net)}`, med.length ? [h('p', { class: 'muted' }, 'Dê o nome que quiser e diga o que é cada um. Se um recebimento é dividido com alguém, escolha a divisão: só a sua parte conta. O que não for renda sai da soma, sem sumir do extrato.'),
@@ -3297,7 +3353,8 @@ MF.app = (() => {
       : note(m.med.net ? MF.w('É só uma estimativa: não há consulta lançada neste mês. Junte o extrato da conta da empresa para usar os valores reais.') : 'Nada lançado neste mês.'), { icon: 'income', anchor: 'inc-med' }));
     const ex = s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status !== 'cancelado');
     root.appendChild(card(`Salário e extras · ${U.brl(m.sal.net + m.extras)}`, [table({ rows: [{ n: `Salário líquido (contracheque de ${m.sal.comp ? U.ymLabel(m.sal.comp) : '—'})`, v: m.sal.net }, ...ex.map(e => ({ n: `${U.fmtDate(e.date)} · ${e.desc}`, v: e.value }))], search: false, compact: true, columns: [{ key: 'n', label: 'Item' }, { key: 'v', label: 'Valor', type: 'money' }] }),
-      h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))], { icon: 'file' }));
+      job.length ? h('h4', { class: 'form-sec' }, 'Também pago pelo seu emprego') : null, job.length ? txT(job) : null,
+      h('div', { class: 'btns' }, btn('Abrir o holerite', () => { ui.rendasTab = 'holerite'; MF.app.render(); }, 'sm ghost'), btn('Abrir extras', () => { ui.rendasTab = 'extras'; MF.app.render(); }, 'sm ghost'))].filter(Boolean), { icon: 'file', anchor: 'inc-salario' }));
     if (no.length) root.appendChild(card(`Entrou no banco e não soma · ${U.brl(U.sum(D.out, x => x.v))}`, [h('p', { class: 'muted' }, MF.w('Lucros da empresa, transferências, devoluções e o que já está em Medicina ou no salário. Se algum for renda de verdade, mude em "O que é".')), txT(no)], { icon: 'refresh', anchor: 'inc-fora' }));
     { const c = MF.money.pathCard(s, ym); if (c) root.appendChild(c); }
     const by = s.accounts.filter(a => a.holder !== 'pj').map(a => ({ id: a.id, name: a.name, holder: a.holder || 'pf', v: U.sum(yes.filter(t => t.accountId === a.id), t => t.amount * share(a.id)) }));
@@ -3329,7 +3386,7 @@ MF.app = (() => {
     root.appendChild(h('div', { class: 'grid2' },
       card('Rendimentos', table({ rows: R, columns: cols.filter(c => c.key !== 'debtId'), onEdit: editIt, onDelete: delIt, search: false }), { icon: 'income', actions: btn('Rubrica', () => M('Rubrica adicionada', st => st.payslips.find(x => x.id === p.id).items.push({ code: '', desc: 'Nova rubrica', type: 'R', value: 0, behavior: 'cresce' })), 'sm ghost', 'plus') }),
       card('Descontos', table({ rows: D, columns: cols, onEdit: editIt, onDelete: delIt, search: false }), { icon: 'expense', actions: btn('Desconto', () => M('Desconto adicionado', st => st.payslips.find(x => x.id === p.id).items.push({ code: '', desc: 'Novo desconto', type: 'D', value: 0, behavior: 'fixo' })), 'sm ghost', 'plus') })));
-    root.appendChild(h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dia do pagamento'), UI.input('day', p.payDay, v => M('Dia de pagamento', st => { st.payslips.find(x => x.id === p.id).payDay = v; }))),
+    root.appendChild(h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Quem paga meu salário'), UI.input('text', s.profile.employer || [...E.employers(s)].map(x => x.replace(/^./, y => y.toUpperCase()))[0] || '', v => M('Quem paga o salário', st => { st.profile.employer = v; }), { placeholder: 'como aparece no extrato' })), h('label', { class: 'fld' }, h('span', null, 'Dia do pagamento'), UI.input('day', p.payDay, v => M('Dia de pagamento', st => { st.payslips.find(x => x.id === p.id).payDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Reajuste anual (%)'), UI.input('pct', s.assumptions.salaryGrowthPct, v => M('Reajuste salarial', st => { st.assumptions.salaryGrowthPct = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Reajustes a partir de'), UI.input('ym', s.assumptions.salaryGrowthStartYM, v => M('Início reajustes', st => { st.assumptions.salaryGrowthStartYM = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Alíquota marginal IR (%)'), UI.input('pct', s.assumptions.irMarginalPct, v => M('IR marginal', st => { st.assumptions.irMarginalPct = v; }))),
@@ -3877,23 +3934,24 @@ MF.app = (() => {
       catch (e) { status.textContent = 'Sem conexão com a CoinGecko — mantendo o último valor salvo.'; UI.toast('Não foi possível atualizar: ' + e.message, 'err'); }
     };
     root.appendChild(card('Carteira de criptomoedas', [table({
-      rows: s.crypto, search: false, stack: true, onEdit: editRow('crypto', 'Cripto'), onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.coinOf(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
-      columns: [{ key: 'symbol', label: 'Ativo', editable: true, size: 5 }, { key: 'cgId', label: 'ID CoinGecko', editable: true, size: 9 }, { key: 'wallet', label: 'Carteira', editable: true, size: 8 }, { key: 'qty', label: 'Quantidade', type: 'num', editable: true, size: 10 },
-      { key: 'avgPriceBRL', label: 'Preço médio (R$)', type: 'money', editable: true }, { key: 'priceBRL', label: 'Cotação (R$)', type: 'money', editable: true }, { key: 'priceUSD', label: 'Cotação (US$)', type: 'num', editable: true, size: 9 },
-      { key: 'val', label: 'Valor (R$)', type: 'money', get: r => E.cryptoValueBRL(r, s) }, { key: 'pl', label: 'Lucro/prejuízo', fmt: r => { const v = E.cryptoValueBRL(r, s); if (v === null || !U.isNum(r.avgPriceBRL)) return '—'; const g = v - r.qty * r.avgPriceBRL; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, U.brl(g)); } },
-      { key: 'src', label: 'Fonte', fmt: r => (r.watchAt ? `carteira em ${new Date(r.watchAt).toLocaleDateString('pt-BR')} · ` : '') + r.source + (r.priceDate ? ' · ' + new Date(r.priceDate).toLocaleDateString('pt-BR') : '') }],
+      rows: s.crypto, search: false, stack: true, onEdit: MF.money.editCoin, onDelete: delRow('crypto', 'Cripto'), actions: r => !MF.money.coinOf(r) ? [] : (r.watch || []).length ? [btn('Atualizar carteira', () => MF.money.syncWallet(r.id, true), 'sm ghost', 'refresh'), btn('Preço médio', () => MF.money.costBox(r.id), 'sm ghost', 'chart'), btn('Desligar', () => MF.money.unwatch(r), 'sm ghost')] : [btn('Atualizar sozinho', () => MF.money.wallet(r), 'sm ghost', 'refresh')],
+      columns: [{ key: 'symbol', label: 'Ativo', editable: true }, { key: 'wallet', label: 'Carteira', editable: true }, { key: 'qty', label: 'Quantidade', type: 'num', editable: true },
+      { key: 'avgPriceBRL', label: 'Preço médio (R$)', type: 'money', editable: true }, { key: 'priceBRL', label: 'Cotação (R$)', type: 'money', editable: true },
+      { key: 'val', label: 'Valor (R$)', type: 'money', get: r => E.cryptoValueBRL(r, s) }, { key: 'pl', label: 'Lucro/prejuízo', align: 'right', fmt: r => { const v = E.cryptoValueBRL(r, s); if (v === null || !U.isNum(r.avgPriceBRL)) return '—'; const g = v - r.qty * r.avgPriceBRL; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, (r.avgSrc === 'estimado' ? '≈ ' : '') + U.brl(g)); } },
+      { key: 'priceUSD', label: 'Cotação (US$)', type: 'num', editable: true }, { key: 'cgId', label: 'Código da cotação', editable: true },
+      { key: 'src', label: 'Fonte', fmt: r => [r.watchAt ? `quantidade da carteira em ${new Date(r.watchAt).toLocaleDateString('pt-BR')}` : '', r.priceDate ? `cotação ${r.source === 'manual' ? 'manual' : 'CoinGecko'} em ${new Date(r.priceDate).toLocaleDateString('pt-BR')}` : r.source, r.avgSrc === 'estimado' ? 'preço médio estimado pela cotação do dia em que cada parte entrou na carteira' : ''].filter(Boolean).join('; ') }],
     }), h('div', { class: 'btns' }, btn('Atualizar cotações (CoinGecko)', refresh, 'sm primary', 'refresh'), status),
     h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dólar manual (USD→BRL)'), UI.input('num', s.fx.usdbrl, v => M('Câmbio manual', st => { st.fx = { usdbrl: v, date: new Date().toISOString(), source: 'manual' }; })))),
     note('As cotações são atualizadas sozinhas a cada ~10 minutos enquanto o app está aberto (CoinGecko, sem chave, só leitura; não envia seus dados). Sem câmbio informado não convertemos para reais — nenhum câmbio é inventado. Offline, vale o último valor salvo.')],
-    { icon: 'bitcoin', actions: [['btc', 'BTC', 'bitcoin', 'Bitcoin'], ['eth', 'ETH', 'ethereum', 'Ethereum']].filter(k => !s.crypto.some(c => MF.money.coinOf(c) === k[0])).map(k => btn(k[3], () => M(`${k[3]} adicionado`, st => st.crypto.push({ id: U.uid(), symbol: k[1], cgId: k[2], qty: 0, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: '', source: 'manual' })), 'sm ghost', 'plus')).concat(btn('Outro ativo', () => M('Cripto adicionada', st => st.crypto.push({ id: U.uid(), symbol: 'NOVO', cgId: '', qty: 0, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: '', source: 'manual' })), 'sm ghost', 'plus')) }));
+    { icon: 'bitcoin', actions: btn('Adicionar moeda', MF.money.addCoin, 'sm ghost', 'plus') }));
     root.appendChild(card('Operações (para apuração de imposto)', table({
-      rows: s.cryptoOps, onEdit: editRow('cryptoOps', 'Operação cripto'), onDelete: delRow('cryptoOps', 'Operação cripto'),
+      rows: s.cryptoOps, stack: true, onEdit: editRow('cryptoOps', 'Operação cripto'), onDelete: delRow('cryptoOps', 'Operação cripto'),
       columns: [{ key: 'date', label: 'Data', type: 'date', editable: true }, { key: 'type', label: 'Tipo', type: 'select', options: [['compra', 'Compra'], ['venda', 'Venda'], ['permuta', 'Permuta']], editable: true }, { key: 'symbol', label: 'Ativo', editable: true, size: 5 },
       { key: 'qty', label: 'Quantidade', type: 'num', editable: true, size: 9 }, { key: 'grossBRL', label: 'Valor bruto (R$)', type: 'money', editable: true }, { key: 'feeBRL', label: 'Taxa (R$)', type: 'money', editable: true, size: 7 },
       { key: 'exchange', label: 'Corretora', editable: true, size: 8 }, { key: 'foreign', label: 'Exchange no exterior', type: 'bool', editable: true }, { key: 'note', label: 'Obs.', editable: true }],
     }), { icon: 'file', actions: btn('Operação', () => M('Operação cripto adicionada', st => st.cryptoOps.push({ id: U.uid(), date: U.today(), type: 'compra', symbol: 'BTC', qty: null, grossBRL: null, feeBRL: 0, exchange: '', foreign: false })), 'sm ghost', 'plus') }));
     const tx = E.cryptoTax(s);
-    root.appendChild(card('Apuração mensal (simulação)', [table({ rows: tx, search: false, columns: [{ key: 'ym', label: 'Mês', fmt: r => r.ym === 'sem data' ? 'sem data' : U.ymLabel(r.ym) }, { key: 'sales', label: 'Vendas no mês', type: 'money' }, { key: 'gain', label: 'Ganho', fmt: r => r.gainKnown ? U.brl(r.gain) : 'precisa do preço médio' }, { key: 'foreign', label: 'Exterior', type: 'bool' }, { key: 'exempt', label: 'Isento (≤ R$ 35 mil, Brasil)', type: 'bool' }, { key: 'tax', label: 'IR estimado (15%)', type: 'money' }], empty: 'Sem vendas registradas.' }),
+    root.appendChild(card('Apuração mensal (simulação)', [table({ rows: tx, search: false, columns: [{ key: 'ym', label: 'Mês', fmt: r => r.ym === 'sem data' ? 'sem data' : U.ymLabel(r.ym) }, { key: 'sales', label: 'Vendas no mês', type: 'money' }, { key: 'gain', label: 'Ganho', fmt: r => r.gainKnown ? U.brl(r.gain) + (r.est ? ' (estimado)' : '') : 'precisa do preço médio' }, { key: 'foreign', label: 'Exterior', type: 'bool' }, { key: 'exempt', label: 'Isento (≤ R$ 35 mil, Brasil)', type: 'bool' }, { key: 'tax', label: 'IR estimado (15%)', type: 'money' }], empty: 'Sem vendas registradas.' }),
       note('Regras vigentes conforme pesquisa em dez/2026 (confira com seu contador): em exchanges no Brasil, vendas totais de até R$ 35 mil no mês são isentas; acima disso, o ganho paga de 15% a 22,5% via DARF até o último dia útil do mês seguinte. A MP 1.303/2025, que acabaria com a isenção, não virou lei. Em exchanges estrangeiras ou carteiras no exterior aplica-se a Lei 14.754/2023 (15% sobre o ganho, apuração anual, sem isenção mensal). Sobre a Binance, verifique com o contador qual regime se aplica. A obrigação de informar operações (IN 1.888 → DeCripto) também deve ser verificada.', 'warn')], { icon: 'file' }));
   };
 })();
@@ -4922,7 +4980,7 @@ MF.importer = (() => {
   const BACKK = dir => ['estorno', dir === 'saida' ? 'Pix recusado ou devolvido (o dinheiro voltou)' : 'Pix recusado, estorno ou devolução (não é renda)'], ASK = ['escrever', 'Outro: escrever o que é…'];
   /** Opções de "O que é" para uma linha: inclui o texto que você escreveu, se houver. */
   const natRow = (pj, r) => [...natFor(pj, r.dir), ...(r.kindNote ? [['custom', `“${r.kindNote}”${r.kind === 'neutro' ? ' (não soma)' : ''}`]] : [])];
-  const kindVal = r => r.kindNote ? 'custom' : r.kind;
+  const kindVal = r => r.kindNote === 'Extra do trabalho' || (r.kind === 'receita' && !r.kindNote && MF.session.state && MF.engine.isJob(MF.session.state, r)) ? 'x:extra' : r.kindNote ? 'custom' : r.kind;
   /** Resolve a escolha. "Outro" pergunta o que é e se soma. Devolve { kind, kindNote } ou null (desistiu). */
   async function askKind(r, v) {
     if (v === 'x:extra') return { kind: 'receita', kindNote: 'Extra do trabalho' }; if (v === 'x:pix') return { kind: 'receita', kindNote: 'Pix de outra pessoa' };
@@ -5099,7 +5157,7 @@ MF.importer = (() => {
           if (hasDiv && /consorcio|financiamento|emprestimo|sociedade de credito/.test(n)) { r.category = 'dividas'; r.hint = 'financiamento ou consórcio'; continue; }
           const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.doubt = !(MF.smart && MF.smart.bankCat(r.bankCat)); r.hint = `parece a fatura do ${c.name}${r.doubt ? ': confira' : ''}`; continue; }
         }
-        if (!out && /ordem bancaria|\btribunal|justica (federal|estadual|do trabalho|eleitoral)|ministerio|secretaria (de|da)|\bprefeitura|governo d|universidade federal|tesouro nacional|camara (dos|municipal)|senado federal/.test(n)) { r.kind = 'receita'; r.kindNote = 'Extra do trabalho'; r.hint = 'pago por órgão público, fora do contracheque: conta como renda'; continue; }
+        if (!out && (MF.engine.PUBLIC.test(n) || MF.engine.isJob(st, { ...r, kind: 'receita', catOk: false }))) { r.kind = 'receita'; r.hint = MF.engine.isJob(st, r) ? 'de quem paga o seu salário: soma em Salário e extras' : 'pago por órgão público, fora do contracheque: conta como renda'; continue; }
         r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
@@ -5169,8 +5227,8 @@ MF.importer = (() => {
       const A = s.accounts.find(a => a.id === acc.v);
       const natOpts = r => natRow(pj, r);
       const cols = [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' },
-        { key: 'kind', label: 'O que é', type: 'select', editable: true, get: kindVal, options: natOpts }];
-      if (pj) cols.push({ key: 'medHint', label: MF.w('Em Medicina'), fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
+        { key: 'kind', label: 'O que é', type: 'select', editable: true, keep: true, get: kindVal, options: natOpts }];
+      if (pj) cols.push({ key: 'medHint', keep: true, label: MF.w('Em Medicina'), fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
       // categoria só existe para gasto: entrada, transferência e fatura não têm categoria a escolher
       cols.push({ key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: catOpts, editable: r => r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' });
       cols.push({ key: 'hint', label: 'Por quê', cls: 'opt', fmt: r => r.dup ? 'já está no app' : r.doubt ? h('b', { class: 'warn-t' }, r.hint || 'confira') : r.hint || '' });
@@ -5742,10 +5800,10 @@ MF.sim = (() => {
       return { id: d.id, act: c.act[d.id] || 'nao', name: d.name, rate: E.debtRate(d), payment: d.payment, end: E.debtEndYM(d), value: val, src: U.isNum(c.val[d.id]) ? 'informado por você' : pv.src, amount: c.amt[d.id] ?? null, how: c.how[d.id] || 'parcela' }; });
     root.appendChild(card('2. O que quitar ou amortizar', [table({ rows, search: false, compact: true,
       onEdit: (r, k, v) => { if (k === 'act') c.act[r.id] = v; if (k === 'value') c.val[r.id] = v; if (k === 'amount') c.amt[r.id] = v; if (k === 'how') c.how[r.id] = v; rerender(); },
-      columns: [{ key: 'name', label: 'Dívida' }, { key: 'act', label: 'Ação', type: 'select', editable: true, options: [['nao', '—'], ['total', 'Quitar tudo'], ['parcial', 'Amortizar parte']] },
+      columns: [{ key: 'name', label: 'Dívida' }, { key: 'act', keep: true, label: 'Ação', type: 'select', editable: true, options: [['nao', '—'], ['total', 'Quitar tudo'], ['parcial', 'Amortizar parte']] },
         { key: 'rate', label: 'Juros', fmt: r => r.rate === null ? 'não informado' : pm(r.rate) }, { key: 'payment', label: 'Parcela', type: 'money' }, { key: 'end', label: 'Termina', type: 'ym' },
         { key: 'value', label: when ? `Quitação em ${U.ymLabel(when)}` : 'Valor para quitar', type: 'money', editable: true }, { key: 'src', label: 'Origem do valor' },
-        { key: 'amount', label: 'Quanto amortizar', type: 'money', editable: r => r.act === 'parcial' }, { key: 'how', label: 'Para', type: 'select', editable: r => r.act === 'parcial', options: [['parcela', 'Reduzir a parcela'], ['prazo', 'Reduzir o prazo']] }] }),
+        { key: 'amount', keep: true, label: 'Quanto amortizar', type: 'money', editable: r => r.act === 'parcial' }, { key: 'how', label: 'Para', type: 'select', editable: r => r.act === 'parcial', options: [['parcela', 'Reduzir a parcela'], ['prazo', 'Reduzir o prazo']] }] }),
       note('Confirme o valor de quitação com o banco. "Reduzir a parcela" alivia o mês; "reduzir o prazo" economiza mais juros.')], { icon: 'card' }));
     if (c.source === 'novo') root.appendChild(card('3. Como pagar o novo empréstimo', [
       UI.tabs([['nenhum', 'Só a parcela'], ['fixo', 'Parcela + valor extra fixo'], ['sobra', 'Parcela + tudo o que sobrar']], c.extraMode, k => { c.extraMode = k; rerender(); }),
@@ -8062,9 +8120,10 @@ MF.money = (() => {
   }
   /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
   function originQuestions(s) {
+    const job = jobQuestions(s);
     const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
-    return moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
-      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] }));
+    return job.concat(moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
+      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] })));
   }
   function setOrigin(id, k) {
     M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
@@ -8087,10 +8146,43 @@ MF.money = (() => {
       const p = keyOf(t); if (p.length < 5 || !p.includes(' ') || MF.importer.ownName(st, t.who || t.desc) || MF.importer.ownName(st, t.desc) || /poupanca|conta (digital|corrente|investimento|de investimento)|cofrinho/.test(U.norm(t.desc))) continue;
       t.kind = 'terceiro'; delete t.catOk; t.ask = true; n++; } return n;
   }
+  const cap = t => t.replace('justica', 'justiça').replace('ministerio publico', 'ministério público').split(' ').map(x => /^(de|do|da)$/.test(x) ? x : x.replace(/^./, y => y.toUpperCase())).join(' ');
+  /** Órgãos que pagaram e ainda não sabemos se são o emprego: uma pergunta só, e vale para sempre. */
+  const bodies = s => { const m = new Map(); for (const t of s.transactions) if (t.dir === 'entrada' && !t.planned && t.kind === 'receita' && E.PUBLIC.test(U.norm(t.who || t.desc || ''))) { const k = E.payKey(t.who || t.desc); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 4); };
+  function jobQuestions(s) {
+    if (!s.payslips.length || s.profile.employer || E.employers(s, true).size) return []; const L = bodies(s); if (!L.length) return [];
+    return [{ type: 'job', id: 'job', title: 'Quem paga o seu salário?', text: 'Assim, 13º, férias e reembolsos desse pagador entram em "Salário e extras". Os outros continuam em "Outras receitas".', options: [...L.map(k => ({ label: cap(k), act: () => M('Quem paga o salário', st => { st.profile.employer = cap(k); dropNotes(st); }) })), { label: 'Nenhum destes', act: () => M('Quem paga o salário', st => { st.profile.employer = '—'; dropNotes(st); }) }] }];
+  }
+  /** Só é "extra do trabalho" o que veio de quem paga o salário. Pagamento de outro tribunal (ex.: perícia) volta para "Outra receita". */
+  function dropNotes(st) { const B2 = E.employers(st, true); let n = 0; for (const t of st.transactions) if (t.kindNote === 'Extra do trabalho' && t.dir === 'entrada') { const k = E.payKey(t.who || t.desc); if (!t.catOk || ((B2.size || st.profile.employer) && !st.meta.jobFix && k && !B2.has(k))) { delete t.kindNote; if (t.catOk && !B2.has(k)) t.notJob = true; n++; } } if (B2.size || st.profile.employer) st.meta.jobFix = true; return n; }
+
+  /** Venda de cripto e o dinheiro que entrou no banco são a mesma coisa: um completa a data e a origem do outro. */
+  function linkSales(st) {
+    let n = 0; const used = new Set(st.cryptoOps.map(o => o.txId).filter(Boolean)), off = E.pjAccountIds(st);
+    for (const o of st.cryptoOps) { if (o.type !== 'venda' || o.txId || !(o.grossBRL > 0)) continue;
+      const net = o.grossBRL - (o.feeBRL || 0), L = st.transactions.filter(t => t.dir === 'entrada' && !t.planned && !used.has(t.id) && !off.has(t.accountId) && !t.medEntryId && /^(transferencia|investimento|terceiro|receita|neutro)$/.test(t.kind) && t.amount <= o.grossBRL + 0.01 && t.amount >= net * 0.985 && (o.date ? Math.abs(U.daysBetween(o.date, t.date)) <= 7 : true) && (t.origin === 'cripto' || MF.importer.ownName(st, t.desc) || /binance|mercado ?bitcoin|bitso|foxbit|coinbase|novadax|cripto|bitcoin/.test(U.norm(t.desc || ''))));
+      if (L.length !== 1) continue; const t = L[0]; o.txId = t.id; used.add(t.id); if (!o.date) { o.date = t.date; o.note = U.clean(`${o.note ? o.note + '. ' : ''}Data do dinheiro que entrou no banco`, 200); } if (!t.origin) { t.origin = 'cripto'; t.kind = 'investimento'; t.catOk = true; delete t.ask; } n++; }
+    return n;
+  }
+  /* Nome de moeda como a pessoa escreve → código e cotação certos. */
+  const KNOWN = 'BTC bitcoin Bitcoin|ETH ethereum Ethereum|ADA cardano Cardano|SOL solana Solana|XRP ripple XRP|DOGE dogecoin Dogecoin|LTC litecoin Litecoin|BNB binancecoin BNB|USDT tether Tether|USDC usd-coin USDC|DOT polkadot Polkadot|LINK chainlink Chainlink|AVAX avalanche-2 Avalanche|TRX tron Tron|BCH bitcoin-cash Bitcoin_Cash|SHIB shiba-inu Shiba_Inu|XLM stellar Stellar|ATOM cosmos Cosmos|UNI uniswap Uniswap|DAI dai Dai|POL polygon-ecosystem-token Polygon|NEAR near NEAR|ALGO algorand Algorand|XTZ tezos Tezos'.split('|').map(x => { const [sym, id, name] = x.split(' '); return { sym, id, name: name.replace('_', ' ') }; });
+  const coin = t => { const n = U.norm(t || '').trim(); return n ? KNOWN.find(k => [k.sym, k.id, k.name].some(x => U.norm(x) === n)) || null : null; };
+  async function findCoin(t) { const k = coin(t); if (k) return k; try { const r = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(U.clean(t, 40)), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), j = r.ok ? await r.json() : {}, n = U.norm(t), c = (j.coins || []).find(x => [x.symbol, x.id, x.name].some(y => U.norm(y || '') === n)); return c ? { sym: String(c.symbol).toUpperCase(), id: c.id, name: c.name } : null; } catch (e) { return null; } }
+  const fixCoins = st => { let n = 0; for (const c of st.crypto) { const k = coin(c.cgId) || coin(c.symbol); if (k && ((c.cgId || '') !== k.id || !c.symbol || /^novo$/i.test(c.symbol)) && !(coin(c.symbol) && coin(c.cgId) && coin(c.symbol) !== coin(c.cgId))) { c.cgId = k.id; c.symbol = k.sym; n++; } } return n; };
+  async function addCoin() {
+    const r = await UI.form('Adicionar criptomoeda', [{ key: 'n', label: 'Qual moeda?', required: true, full: true, placeholder: 'ex.: Cardano ou ADA', help: 'Pode ser o nome ou a sigla. O app acha a cotação.' }, { key: 'q', label: 'Quantidade', type: 'num', required: true }, { key: 'w', label: 'Onde está guardada', placeholder: 'ex.: Trezor, Binance' }]); if (!r) return;
+    const k = await findCoin(r.n); if (!k && !(await UI.confirmBox(`Não encontrei "${U.clean(r.n, 40)}" nas cotações. Adicionar assim mesmo, com valor manual?`, { ok: 'Adicionar' }))) return;
+    M(`${k ? k.name : U.clean(r.n, 40)} adicionado`, st => st.crypto.push({ id: U.uid(), symbol: k ? k.sym : U.clean(r.n, 12), cgId: k ? k.id : '', qty: r.q, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: r.w || '', source: 'manual' })); if (k) MF.market.updateCrypto({ manual: false }).catch(() => { });
+  }
+  /** Mudou o nome ou o código da moeda na lista: ajusta os dois juntos e busca a cotação. */
+  async function editCoin(r, k, v) {
+    if (k === 'symbol' || k === 'cgId') { const c = await findCoin(v); M('Cripto: moeda', st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; if (c) { x.symbol = c.sym; x.cgId = c.id; } else x[k] = v; }); if (c) MF.market.updateCrypto({ manual: false }).catch(() => { }); return; }
+    M('Cripto: ' + k, st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; x[k] = v; if (k === 'avgPriceBRL') { if (U.isNum(v)) x.avgSrc = 'informado'; else { delete x.avgSrc; recost(x); } } });
+  }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
   function tidy() {
-    const s = S(); if (!s) return; const c = U.clone(s), n = [settle(c), nameTwins(c), (s.meta || {}).thirdFix ? 0 : fixThird(c)]; if (!n.some(Boolean) && (s.meta || {}).thirdFix) return;
-    M('Extratos: movimentos ligados', st => { settle(st); nameTwins(st); if (!st.meta.thirdFix) { fixThird(st); st.meta.thirdFix = true; } }, { auto: true, noUndo: true });
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true });
   }
 
   /* ----------------------- como foi pago, em grupos ----------------------- */
@@ -8125,15 +8217,31 @@ MF.money = (() => {
       if (manual) UI.toast(`Carteira atualizada: ${U.numMax(q, 8)} ${C.sym}.${r.used ? '' : ' Nenhum movimento foi encontrado. Confira se copiou o dado certo.'}`, r.used ? 'ok' : 'info', 7000); return r;
     } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
   }
+  /* ---------------- preço médio pelo histórico da carteira ----------------
+   * A rede mostra quando e quanto entrou, não quanto foi pago. O app usa a cotação do dia de cada entrada e
+   * diz que é estimativa; quem souber o valor pago corrige a entrada e o preço médio se ajusta. */
+  function cost(c) { let q = 0, v = 0, miss = 0; const paid = c.paid || {}; for (const m of (c.hist || []).slice().sort((a, b) => a.ts - b.ts)) { if (m.d > 0) { const t = U.isNum(paid[m.id]) ? paid[m.id] : U.isNum(m.p) ? m.p * m.d : null; if (t === null) { miss++; continue; } q += m.d; v += t; } else if (q > 0) { const k = Math.min(1, -m.d / q); q -= q * k; v -= v * k; } } return { q, avg: q > 1e-9 ? v / q : null, miss }; }
+  function recost(c) { if (c.avgSrc === 'informado' && U.isNum(c.avgPriceBRL) && c.avgPriceBRL > 0) return; const r = cost(c), near = U.isNum(c.qty) && c.qty > 0 && Math.abs(r.q - c.qty) <= Math.max(1e-6, c.qty * 0.02); if (r.avg && !r.miss && near) { c.avgPriceBRL = U.r2(r.avg); const ins = c.hist.filter(m => m.d > 0); c.avgSrc = ins.every(m => U.isNum((c.paid || {})[m.id])) ? 'informado' : 'estimado'; } else if (c.avgSrc === 'estimado') { c.avgPriceBRL = null; delete c.avgSrc; } }
+  async function syncCost(id, manual) {
+    const c = S().crypto.find(x => x.id === id), k = c && coinOf(c); if (!k || !(c.watch || []).length || !MF.server.paired()) return; if (!manual && c.histAt && c.histQty === c.qty) return;
+    try { const r = await MF.server.req('/v1/wallet-history', { method: 'POST', body: { coin: k, keys: c.watch }, timeoutMs: 180000 }); M('Extratos: histórico da carteira', st => { const x = st.crypto.find(y => y.id === id); if (!x) return; x.hist = (r.moves || []).slice(-400); x.histAt = r.at; x.histQty = x.qty; recost(x); }, { auto: true, noUndo: true }); return true; }
+    catch (e) { if (manual) UI.alertBox('Não consegui buscar o histórico', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
+  }
+  async function costBox(id) {
+    const c0 = S().crypto.find(x => x.id === id); if (!(c0.hist || []).length && !(await syncCost(id, true))) return; const box = h('div');
+    const draw = () => { const c = S().crypto.find(x => x.id === id), r = cost(c), ok = r.avg && !r.miss && Math.abs(r.q - c.qty) <= Math.max(1e-6, c.qty * 0.02); UI.clear(box); box.append(h('p', null, ok ? `Preço médio: ${U.brl(r.avg)}${c.avgSrc === 'informado' ? '' : ' (estimado)'}.` : 'O histórico encontrado não fecha com o saldo da carteira, então não preenchi o preço médio.'), h('p', { class: 'muted' }, 'A carteira registra quando a moeda entrou, não quanto você pagou. Usei a cotação do dia de cada entrada. Se souber o valor pago, escreva em "Paguei" e o preço médio se ajusta.'),
+      UI.table({ id: 'custo|' + id, rows: (c.hist || []).filter(m => m.d > 0).slice().sort((a, b) => b.ts - a.ts), search: false, onEdit: (m, k, v) => { M('Cripto: valor pago', st => { const x = st.crypto.find(y => y.id === id); x.paid = x.paid || {}; if (U.isNum(v)) x.paid[m.id] = v; else delete x.paid[m.id]; if (x.avgSrc === 'informado') x.avgSrc = 'estimado'; recost(x); }); draw(); }, columns: [{ key: 'ts', label: 'Entrou em', get: m => U.fmtDate(m.date) }, { key: 'd', label: 'Quantidade', type: 'num' }, { key: 'p', label: 'Cotação do dia', type: 'money' }, { key: 'paid', label: 'Paguei (R$)', type: 'money', keep: true, editable: true, get: m => (c.paid || {})[m.id] ?? null }] })); };
+    draw(); await UI.modal(`De onde vem o preço médio do ${COINS[coinOf(c0)].name}`, box, [{ label: 'Fechar', value: true, cls: 'primary' }]);
+  }
   async function wallet(c) {
     const C = COINS[coinOf(c)], r = await UI.form(`Atualizar o ${C.name} sozinho`, [{ key: 'k', label: C.label, required: true, full: true, placeholder: C.ph, help: C.help + ' Nunca cole a frase de recuperação nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
     if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. ' + (C.sym === 'ETH' ? 'Use só o endereço, que começa com 0x e tem 42 caracteres.' : 'Use só a chave pública, que começa com zpub ou xpub.'));
     const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.length || !L.every(k => C.ok.test(k))) return UI.alertBox('Não reconheci', C.bad);
-    M(`Carteira de ${C.name} ligada (só leitura)`, st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = C.cg; }); return syncWallet(c.id, true);
+    M(`Carteira de ${C.name} ligada (só leitura)`, st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = C.cg; }); await syncWallet(c.id, true); return syncCost(c.id);
   }
   const unwatch = c => M('Carteira desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
-  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length && !(c.watchAt && Date.now() - new Date(c.watchAt) < 12 * 3600e3)) setTimeout(() => syncWallet(c.id).catch(() => { }), 6000); }
-  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, wallet, unwatch, syncWallet, start };
+  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length) setTimeout(async () => { const x = (S() || { crypto: [] }).crypto.find(y => y.id === c.id); if (!x) return; if (!(x.watchAt && Date.now() - new Date(x.watchAt) < 12 * 3600e3)) await syncWallet(c.id); await syncCost(c.id); }, 6000); }
+  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
 })();
 
 MF.app.boot();

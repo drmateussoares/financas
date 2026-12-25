@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.38.0';
+MF.APP_VERSION = '1.39.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -385,8 +385,8 @@ MF.session = (() => {
 
   /** Envelope criptografado portátil (backup e sincronização). Só metadados mínimos em claro. */
   async function makeEnvelope(k, saltB64, iter) {
-    const box = await C.encryptJSON(k, state, AAD_BACKUP);
-    return { format: 'mfin-backup', v: 1, app: MF.APP_NAME, schemaVersion: state.schemaVersion, createdAt: new Date().toISOString(), updatedAt: state.meta.updatedAt, kdf: 'PBKDF2-SHA256', iter, salt: saltB64, cipher: 'AES-256-GCM', iv: box.iv, ct: box.ct };
+    const at = state.meta.updatedAt, box = await C.encryptJSON(k, state, AAD_BACKUP);
+    return { format: 'mfin-backup', v: 1, app: MF.APP_NAME, schemaVersion: state.schemaVersion, createdAt: new Date().toISOString(), updatedAt: at, kdf: 'PBKDF2-SHA256', iter, salt: saltB64, cipher: 'AES-256-GCM', iv: box.iv, ct: box.ct };
   }
   async function exportBackup() { return makeEnvelope(key, vault.salt, vault.iter); }
   async function openEnvelope(env, password, cachedKey) {
@@ -514,12 +514,12 @@ MF.sync = (() => {
     const S = MF.session, st = S.state, sy = st.settings.sync;
     if (!sy.salt) sy.salt = C.b64(C.rand(16));
     if (!S.syncKey) throw new Error('Bloqueie e desbloqueie o app uma vez para ativar a chave de sincronização.');
-    const env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER);
+    const at = st.meta.updatedAt, env = await S.makeEnvelope(S.syncKey, sy.salt, C.ITER); // o que foi mudado depois deste ponto ainda não está no envelope
     const id = await pushRemote(sy, env);
     if (!viaServer(sy) && !sy.gistId) sy.gistId = id;
-    sy.lastSyncAt = st.meta.updatedAt; sy.lastRemoteUpdatedAt = env.updatedAt;
+    sy.lastSyncAt = at; sy.lastRemoteUpdatedAt = env.updatedAt;
     await S.save();
-    return id;
+    return { id, late: st.meta.updatedAt !== at };
   }
   /** Abre o envelope remoto. Usa a chave em memória se o salt bater; senão pede a senha. */
   async function openRemote(remote, password) {

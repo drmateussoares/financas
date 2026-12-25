@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.39.0 e servidor 0.10.0 — a publicar
+- **Tabelas que cabem na tela, no app inteiro:** cada coluna tem a largura do que contém. O que não couber sai da linha, do menos para o mais importante, e abre ao tocar na seta. No celular, a linha que ainda assim não couber vira um cartão.
+- **Salário e extras:** 13º, férias e reembolsos de quem paga o seu salário entram ali, e não em "Outras receitas". O app reconhece o pagador pelo depósito do salário; se não achar, pergunta uma vez. Outros órgãos (ex.: perícia) continuam em "Outras receitas". Dá para corrigir em Rendas → Contracheque → "Quem paga meu salário".
+- **Preço médio de Bitcoin e Ethereum:** estimado pelo histórico da carteira, com a cotação do dia em que cada parte entrou. Aparece como estimativa; o valor pago pode ser corrigido entrada por entrada. O que você digitou nunca é trocado, e se o histórico não fechar com o saldo o campo fica em branco.
+- **Venda de cripto sem data** recebe a data do dinheiro que entrou no banco, quando há um único lançamento compatível, e a origem deixa de ser pergunta.
+- **Adicionar moeda** pelo nome ou pela sigla: o app acha a cotação. Entradas antigas com o código errado são corrigidas.
+- **Correção na sincronização:** uma mudança feita no instante do envio ou do recebimento podia ser dada como enviada e se perder. Agora ela continua pendente e vai no envio seguinte.
+- Servidor 0.10.0: rota do histórico da carteira (mempool.space, blockstream.info, Blockscout) e cotação do dia (Binance, Mercado Bitcoin, Coinbase com o dólar do Banco Central). Não grava nem registra chave ou endereço.
+
 ## v1.38.0 e servidor 0.9.0 — 25/12/2026
 - **Ethereum (só leitura):** com o endereço público (0x…), a quantidade é atualizada sozinha, como no Bitcoin. Conta o ETH da rede principal; staking, outras redes e outras moedas não entram.
 - Botões para adicionar Bitcoin e Ethereum já com a cotação ligada.

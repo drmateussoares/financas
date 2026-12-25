@@ -61,5 +61,6 @@
 - Rota `GET /v1/bank?from=AAAA-MM-DD` (aparelho pareado): só leitura; remove CPF/CNPJ, titular e números completos; não grava nada.
 - Rota `POST /v1/btc` (aparelho pareado): saldo público de Bitcoin a partir de chave pública (zpub/ypub/xpub) ou endereço; recusa chave privada e frase; não grava nem registra; 12 consultas por hora.
 - Rota `POST /v1/eth` (aparelho pareado): saldo público de ETH (rede principal) por endereço 0x; mesmas regras.
+- Rota `POST /v1/wallet-history` (aparelho pareado): `{ coin: btc|eth, keys }` devolve entradas e saídas com a cotação do dia em reais; mesmas regras, nada gravado.
 - A Meu Pluggy atualiza os dados uma vez por dia; para forçar, reconecte o banco em meu.pluggy.ai.
 - Comandos de administração ficam em `server/helpers.sh` e são reinstalados a cada `mfin-atualizar`.

@@ -36,7 +36,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('toda tela tem pelo menos um quadro aberto (menos Configurações) e nada escapa para o lado', out.every(o => (o[0] === 'config' || !o[1] || o[2] >= 1) && o[3]), JSON.stringify(out));
   ok('simulador é uma sequência: não dobra', out.find(o => o[0] === 'simulador')[1] === out.find(o => o[0] === 'simulador')[2]);
   await p.evaluate(() => MF.app.goTo('liquidez', { ids: [MF.session.state.accounts[0].id], cell: 'balance' })); await p.waitForTimeout(300);
-  ok('Conferência → item dentro de quadro fechado: abre sozinho', await p.locator('td.hit-c').first().isVisible());
+  ok('Conferência → item dentro de quadro fechado: abre sozinho', await p.locator('.hit-c').first().isVisible());
   await go('config'); await p.emulateMedia({ media: 'print' }); ok('impressão sai com tudo aberto', await p.evaluate(() => [...document.querySelectorAll('#main .card-b')].every(x => getComputedStyle(x).display !== 'none'))); await p.emulateMedia({ media: 'screen' });
   await p.locator('#main .card', { hasText: 'Aparência' }).first().locator('.fold-b').click(); await p.locator('label.chk:has-text("sempre abertos") input').check(); await p.waitForTimeout(200);
   ok('opção "sempre abertos": volta ao modo antigo', await p.locator('#main .card.shut').count() === 0 && await p.locator('.fold-b').count() === 0);

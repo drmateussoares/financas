@@ -32,12 +32,13 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('.modal button:has-text("Escolher o arquivo do extrato")')]); await fc2.setFiles(FX('extrato-mp-ficticio.csv'));
   await p.waitForSelector('.modal >> text=/Extrato em planilha/');
   ok('o guia fecha e a revisão já vem ligada à conta da empresa', await p.locator('.overlay').count() === 1 && /Mercado Pago PJ \(empresa\)/.test(await p.locator('.modal label.fld:has-text("De qual conta") select option:checked').textContent()));
-  ok('lê o CSV do Mercado Pago (pula o bloco de saldo do topo): 4 lançamentos', await p.locator('.modal tbody tr').count() === 4, String(await p.locator('.modal tbody tr').count()));
+  ok('lê o CSV do Mercado Pago (pula o bloco de saldo do topo): 4 lançamentos', await p.locator('.modal tbody tr:not(.more)').count() === 4, String(await p.locator('.modal tbody tr:not(.more)').count()));
   await modalBtn('Importar'); await p.waitForTimeout(500);
   const tx = await p.evaluate(id => MF.session.state.transactions.filter(t => t.accountId === id).map(t => [t.date, t.dir, t.amount, t.scope]), acc.id);
   ok('lançamentos com data, sentido e valor certos, como Profissional', tx.length === 4 && tx.some(t => t[0] === '2026-12-01' && t[1] === 'entrada' && t[2] === 1500) && tx.some(t => t[0] === '2026-12-03' && t[1] === 'saida' && t[2] === 300) && tx.every(t => t[3] === 'profissional'), JSON.stringify(tx));
   // importar de novo: não duplica
   await p.evaluate(() => MF.app.go('liquidez')); await p.waitForSelector('[data-anchor="contas"]');
+  { const m = p.locator('[data-anchor="contas"] .more-b[aria-expanded=false]'); while (await m.count()) await m.first().click(); }
   await p.locator('[data-anchor="contas"] button:has-text("Importar extrato")').first().click(); await p.waitForSelector('.modal >> text=Extrato de Mercado Pago PJ');
   const [fc3] = await Promise.all([p.waitForEvent('filechooser'), p.click('.modal button:has-text("Escolher o arquivo do extrato")')]); await fc3.setFiles(FX('extrato-mp-ficticio.csv'));
   await p.waitForSelector('.modal >> text=/Extrato em planilha/');

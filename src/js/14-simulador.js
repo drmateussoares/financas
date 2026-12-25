@@ -97,10 +97,10 @@ MF.sim = (() => {
       return { id: d.id, act: c.act[d.id] || 'nao', name: d.name, rate: E.debtRate(d), payment: d.payment, end: E.debtEndYM(d), value: val, src: U.isNum(c.val[d.id]) ? 'informado por você' : pv.src, amount: c.amt[d.id] ?? null, how: c.how[d.id] || 'parcela' }; });
     root.appendChild(card('2. O que quitar ou amortizar', [table({ rows, search: false, compact: true,
       onEdit: (r, k, v) => { if (k === 'act') c.act[r.id] = v; if (k === 'value') c.val[r.id] = v; if (k === 'amount') c.amt[r.id] = v; if (k === 'how') c.how[r.id] = v; rerender(); },
-      columns: [{ key: 'name', label: 'Dívida' }, { key: 'act', label: 'Ação', type: 'select', editable: true, options: [['nao', '—'], ['total', 'Quitar tudo'], ['parcial', 'Amortizar parte']] },
+      columns: [{ key: 'name', label: 'Dívida' }, { key: 'act', keep: true, label: 'Ação', type: 'select', editable: true, options: [['nao', '—'], ['total', 'Quitar tudo'], ['parcial', 'Amortizar parte']] },
         { key: 'rate', label: 'Juros', fmt: r => r.rate === null ? 'não informado' : pm(r.rate) }, { key: 'payment', label: 'Parcela', type: 'money' }, { key: 'end', label: 'Termina', type: 'ym' },
         { key: 'value', label: when ? `Quitação em ${U.ymLabel(when)}` : 'Valor para quitar', type: 'money', editable: true }, { key: 'src', label: 'Origem do valor' },
-        { key: 'amount', label: 'Quanto amortizar', type: 'money', editable: r => r.act === 'parcial' }, { key: 'how', label: 'Para', type: 'select', editable: r => r.act === 'parcial', options: [['parcela', 'Reduzir a parcela'], ['prazo', 'Reduzir o prazo']] }] }),
+        { key: 'amount', keep: true, label: 'Quanto amortizar', type: 'money', editable: r => r.act === 'parcial' }, { key: 'how', label: 'Para', type: 'select', editable: r => r.act === 'parcial', options: [['parcela', 'Reduzir a parcela'], ['prazo', 'Reduzir o prazo']] }] }),
       note('Confirme o valor de quitação com o banco. "Reduzir a parcela" alivia o mês; "reduzir o prazo" economiza mais juros.')], { icon: 'card' }));
     if (c.source === 'novo') root.appendChild(card('3. Como pagar o novo empréstimo', [
       UI.tabs([['nenhum', 'Só a parcela'], ['fixo', 'Parcela + valor extra fixo'], ['sobra', 'Parcela + tudo o que sobrar']], c.extraMode, k => { c.extraMode = k; rerender(); }),

@@ -47,7 +47,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('não sobra repetido', f.left === 0);
   await p.evaluate(() => MF.app.doUndo()); ok('Desfazer devolve as 6 contas', await p.evaluate(() => MF.session.state.accounts.length) === 6);
   // à mão
-  await setup(); await p.evaluate(() => MF.app.goTo('liquidez', { anchor: 'contas' })); await p.locator('tr[data-row="n2"] button:has-text("É repetida?")').click(); await p.waitForSelector('text=Juntar contas');
+  await setup(); await p.evaluate(() => MF.app.goTo('liquidez', { anchor: 'contas' })); { const m = p.locator('[data-anchor="contas"] .more-b[aria-expanded=false]'); await p.waitForTimeout(300); while (await m.count()) await m.first().click(); } await p.locator('tr[data-row="n2"] + tr.more button:has-text("É repetida?")').click(); await p.waitForSelector('text=Juntar contas');
   const jo = await p.locator('.modal select').evaluate(x => [...x.options].map(o => o.value).join()); ok('à mão: não oferece juntar conta pessoal com a da empresa', jo === ',oi,od,it,n1', jo);
   await p.locator('.modal select').selectOption('oi'); await modalBtn('Juntar'); await p.waitForTimeout(300);
   ok('à mão: junta na conta escolhida', await p.evaluate(() => { const s = MF.session.state; return s.accounts.length === 5 && s.accounts.find(a => a.id === 'oi').balance === 1200 && s.bank.links.b2 === 'account:oi'; }));

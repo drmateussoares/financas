@@ -68,9 +68,10 @@ MF.money = (() => {
   }
   /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
   function originQuestions(s) {
+    const job = jobQuestions(s);
     const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
-    return moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
-      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] }));
+    return job.concat(moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
+      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] })));
   }
   function setOrigin(id, k) {
     M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
@@ -93,10 +94,43 @@ MF.money = (() => {
       const p = keyOf(t); if (p.length < 5 || !p.includes(' ') || MF.importer.ownName(st, t.who || t.desc) || MF.importer.ownName(st, t.desc) || /poupanca|conta (digital|corrente|investimento|de investimento)|cofrinho/.test(U.norm(t.desc))) continue;
       t.kind = 'terceiro'; delete t.catOk; t.ask = true; n++; } return n;
   }
+  const cap = t => t.replace('justica', 'justiça').replace('ministerio publico', 'ministério público').split(' ').map(x => /^(de|do|da)$/.test(x) ? x : x.replace(/^./, y => y.toUpperCase())).join(' ');
+  /** Órgãos que pagaram e ainda não sabemos se são o emprego: uma pergunta só, e vale para sempre. */
+  const bodies = s => { const m = new Map(); for (const t of s.transactions) if (t.dir === 'entrada' && !t.planned && t.kind === 'receita' && E.PUBLIC.test(U.norm(t.who || t.desc || ''))) { const k = E.payKey(t.who || t.desc); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 4); };
+  function jobQuestions(s) {
+    if (!s.payslips.length || s.profile.employer || E.employers(s, true).size) return []; const L = bodies(s); if (!L.length) return [];
+    return [{ type: 'job', id: 'job', title: 'Quem paga o seu salário?', text: 'Assim, 13º, férias e reembolsos desse pagador entram em "Salário e extras". Os outros continuam em "Outras receitas".', options: [...L.map(k => ({ label: cap(k), act: () => M('Quem paga o salário', st => { st.profile.employer = cap(k); dropNotes(st); }) })), { label: 'Nenhum destes', act: () => M('Quem paga o salário', st => { st.profile.employer = '—'; dropNotes(st); }) }] }];
+  }
+  /** Só é "extra do trabalho" o que veio de quem paga o salário. Pagamento de outro tribunal (ex.: perícia) volta para "Outra receita". */
+  function dropNotes(st) { const B2 = E.employers(st, true); let n = 0; for (const t of st.transactions) if (t.kindNote === 'Extra do trabalho' && t.dir === 'entrada') { const k = E.payKey(t.who || t.desc); if (!t.catOk || ((B2.size || st.profile.employer) && !st.meta.jobFix && k && !B2.has(k))) { delete t.kindNote; if (t.catOk && !B2.has(k)) t.notJob = true; n++; } } if (B2.size || st.profile.employer) st.meta.jobFix = true; return n; }
+
+  /** Venda de cripto e o dinheiro que entrou no banco são a mesma coisa: um completa a data e a origem do outro. */
+  function linkSales(st) {
+    let n = 0; const used = new Set(st.cryptoOps.map(o => o.txId).filter(Boolean)), off = E.pjAccountIds(st);
+    for (const o of st.cryptoOps) { if (o.type !== 'venda' || o.txId || !(o.grossBRL > 0)) continue;
+      const net = o.grossBRL - (o.feeBRL || 0), L = st.transactions.filter(t => t.dir === 'entrada' && !t.planned && !used.has(t.id) && !off.has(t.accountId) && !t.medEntryId && /^(transferencia|investimento|terceiro|receita|neutro)$/.test(t.kind) && t.amount <= o.grossBRL + 0.01 && t.amount >= net * 0.985 && (o.date ? Math.abs(U.daysBetween(o.date, t.date)) <= 7 : true) && (t.origin === 'cripto' || MF.importer.ownName(st, t.desc) || /binance|mercado ?bitcoin|bitso|foxbit|coinbase|novadax|cripto|bitcoin/.test(U.norm(t.desc || ''))));
+      if (L.length !== 1) continue; const t = L[0]; o.txId = t.id; used.add(t.id); if (!o.date) { o.date = t.date; o.note = U.clean(`${o.note ? o.note + '. ' : ''}Data do dinheiro que entrou no banco`, 200); } if (!t.origin) { t.origin = 'cripto'; t.kind = 'investimento'; t.catOk = true; delete t.ask; } n++; }
+    return n;
+  }
+  /* Nome de moeda como a pessoa escreve → código e cotação certos. */
+  const KNOWN = 'BTC bitcoin Bitcoin|ETH ethereum Ethereum|ADA cardano Cardano|SOL solana Solana|XRP ripple XRP|DOGE dogecoin Dogecoin|LTC litecoin Litecoin|BNB binancecoin BNB|USDT tether Tether|USDC usd-coin USDC|DOT polkadot Polkadot|LINK chainlink Chainlink|AVAX avalanche-2 Avalanche|TRX tron Tron|BCH bitcoin-cash Bitcoin_Cash|SHIB shiba-inu Shiba_Inu|XLM stellar Stellar|ATOM cosmos Cosmos|UNI uniswap Uniswap|DAI dai Dai|POL polygon-ecosystem-token Polygon|NEAR near NEAR|ALGO algorand Algorand|XTZ tezos Tezos'.split('|').map(x => { const [sym, id, name] = x.split(' '); return { sym, id, name: name.replace('_', ' ') }; });
+  const coin = t => { const n = U.norm(t || '').trim(); return n ? KNOWN.find(k => [k.sym, k.id, k.name].some(x => U.norm(x) === n)) || null : null; };
+  async function findCoin(t) { const k = coin(t); if (k) return k; try { const r = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(U.clean(t, 40)), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), j = r.ok ? await r.json() : {}, n = U.norm(t), c = (j.coins || []).find(x => [x.symbol, x.id, x.name].some(y => U.norm(y || '') === n)); return c ? { sym: String(c.symbol).toUpperCase(), id: c.id, name: c.name } : null; } catch (e) { return null; } }
+  const fixCoins = st => { let n = 0; for (const c of st.crypto) { const k = coin(c.cgId) || coin(c.symbol); if (k && ((c.cgId || '') !== k.id || !c.symbol || /^novo$/i.test(c.symbol)) && !(coin(c.symbol) && coin(c.cgId) && coin(c.symbol) !== coin(c.cgId))) { c.cgId = k.id; c.symbol = k.sym; n++; } } return n; };
+  async function addCoin() {
+    const r = await UI.form('Adicionar criptomoeda', [{ key: 'n', label: 'Qual moeda?', required: true, full: true, placeholder: 'ex.: Cardano ou ADA', help: 'Pode ser o nome ou a sigla. O app acha a cotação.' }, { key: 'q', label: 'Quantidade', type: 'num', required: true }, { key: 'w', label: 'Onde está guardada', placeholder: 'ex.: Trezor, Binance' }]); if (!r) return;
+    const k = await findCoin(r.n); if (!k && !(await UI.confirmBox(`Não encontrei "${U.clean(r.n, 40)}" nas cotações. Adicionar assim mesmo, com valor manual?`, { ok: 'Adicionar' }))) return;
+    M(`${k ? k.name : U.clean(r.n, 40)} adicionado`, st => st.crypto.push({ id: U.uid(), symbol: k ? k.sym : U.clean(r.n, 12), cgId: k ? k.id : '', qty: r.q, avgPriceBRL: null, priceBRL: null, priceUSD: null, wallet: r.w || '', source: 'manual' })); if (k) MF.market.updateCrypto({ manual: false }).catch(() => { });
+  }
+  /** Mudou o nome ou o código da moeda na lista: ajusta os dois juntos e busca a cotação. */
+  async function editCoin(r, k, v) {
+    if (k === 'symbol' || k === 'cgId') { const c = await findCoin(v); M('Cripto: moeda', st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; if (c) { x.symbol = c.sym; x.cgId = c.id; } else x[k] = v; }); if (c) MF.market.updateCrypto({ manual: false }).catch(() => { }); return; }
+    M('Cripto: ' + k, st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; x[k] = v; if (k === 'avgPriceBRL') { if (U.isNum(v)) x.avgSrc = 'informado'; else { delete x.avgSrc; recost(x); } } });
+  }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
   function tidy() {
-    const s = S(); if (!s) return; const c = U.clone(s), n = [settle(c), nameTwins(c), (s.meta || {}).thirdFix ? 0 : fixThird(c)]; if (!n.some(Boolean) && (s.meta || {}).thirdFix) return;
-    M('Extratos: movimentos ligados', st => { settle(st); nameTwins(st); if (!st.meta.thirdFix) { fixThird(st); st.meta.thirdFix = true; } }, { auto: true, noUndo: true });
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true });
   }
 
   /* ----------------------- como foi pago, em grupos ----------------------- */
@@ -131,13 +165,29 @@ MF.money = (() => {
       if (manual) UI.toast(`Carteira atualizada: ${U.numMax(q, 8)} ${C.sym}.${r.used ? '' : ' Nenhum movimento foi encontrado. Confira se copiou o dado certo.'}`, r.used ? 'ok' : 'info', 7000); return r;
     } catch (e) { if (manual) UI.alertBox('Não consegui atualizar a carteira', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
   }
+  /* ---------------- preço médio pelo histórico da carteira ----------------
+   * A rede mostra quando e quanto entrou, não quanto foi pago. O app usa a cotação do dia de cada entrada e
+   * diz que é estimativa; quem souber o valor pago corrige a entrada e o preço médio se ajusta. */
+  function cost(c) { let q = 0, v = 0, miss = 0; const paid = c.paid || {}; for (const m of (c.hist || []).slice().sort((a, b) => a.ts - b.ts)) { if (m.d > 0) { const t = U.isNum(paid[m.id]) ? paid[m.id] : U.isNum(m.p) ? m.p * m.d : null; if (t === null) { miss++; continue; } q += m.d; v += t; } else if (q > 0) { const k = Math.min(1, -m.d / q); q -= q * k; v -= v * k; } } return { q, avg: q > 1e-9 ? v / q : null, miss }; }
+  function recost(c) { if (c.avgSrc === 'informado' && U.isNum(c.avgPriceBRL) && c.avgPriceBRL > 0) return; const r = cost(c), near = U.isNum(c.qty) && c.qty > 0 && Math.abs(r.q - c.qty) <= Math.max(1e-6, c.qty * 0.02); if (r.avg && !r.miss && near) { c.avgPriceBRL = U.r2(r.avg); const ins = c.hist.filter(m => m.d > 0); c.avgSrc = ins.every(m => U.isNum((c.paid || {})[m.id])) ? 'informado' : 'estimado'; } else if (c.avgSrc === 'estimado') { c.avgPriceBRL = null; delete c.avgSrc; } }
+  async function syncCost(id, manual) {
+    const c = S().crypto.find(x => x.id === id), k = c && coinOf(c); if (!k || !(c.watch || []).length || !MF.server.paired()) return; if (!manual && c.histAt && c.histQty === c.qty) return;
+    try { const r = await MF.server.req('/v1/wallet-history', { method: 'POST', body: { coin: k, keys: c.watch }, timeoutMs: 180000 }); M('Extratos: histórico da carteira', st => { const x = st.crypto.find(y => y.id === id); if (!x) return; x.hist = (r.moves || []).slice(-400); x.histAt = r.at; x.histQty = x.qty; recost(x); }, { auto: true, noUndo: true }); return true; }
+    catch (e) { if (manual) UI.alertBox('Não consegui buscar o histórico', e.status === 404 ? 'O servidor ainda não tem esta função. Ele se atualiza sozinho de madrugada, às 04:30.' : e.message); }
+  }
+  async function costBox(id) {
+    const c0 = S().crypto.find(x => x.id === id); if (!(c0.hist || []).length && !(await syncCost(id, true))) return; const box = h('div');
+    const draw = () => { const c = S().crypto.find(x => x.id === id), r = cost(c), ok = r.avg && !r.miss && Math.abs(r.q - c.qty) <= Math.max(1e-6, c.qty * 0.02); UI.clear(box); box.append(h('p', null, ok ? `Preço médio: ${U.brl(r.avg)}${c.avgSrc === 'informado' ? '' : ' (estimado)'}.` : 'O histórico encontrado não fecha com o saldo da carteira, então não preenchi o preço médio.'), h('p', { class: 'muted' }, 'A carteira registra quando a moeda entrou, não quanto você pagou. Usei a cotação do dia de cada entrada. Se souber o valor pago, escreva em "Paguei" e o preço médio se ajusta.'),
+      UI.table({ id: 'custo|' + id, rows: (c.hist || []).filter(m => m.d > 0).slice().sort((a, b) => b.ts - a.ts), search: false, onEdit: (m, k, v) => { M('Cripto: valor pago', st => { const x = st.crypto.find(y => y.id === id); x.paid = x.paid || {}; if (U.isNum(v)) x.paid[m.id] = v; else delete x.paid[m.id]; if (x.avgSrc === 'informado') x.avgSrc = 'estimado'; recost(x); }); draw(); }, columns: [{ key: 'ts', label: 'Entrou em', get: m => U.fmtDate(m.date) }, { key: 'd', label: 'Quantidade', type: 'num' }, { key: 'p', label: 'Cotação do dia', type: 'money' }, { key: 'paid', label: 'Paguei (R$)', type: 'money', keep: true, editable: true, get: m => (c.paid || {})[m.id] ?? null }] })); };
+    draw(); await UI.modal(`De onde vem o preço médio do ${COINS[coinOf(c0)].name}`, box, [{ label: 'Fechar', value: true, cls: 'primary' }]);
+  }
   async function wallet(c) {
     const C = COINS[coinOf(c)], r = await UI.form(`Atualizar o ${C.name} sozinho`, [{ key: 'k', label: C.label, required: true, full: true, placeholder: C.ph, help: C.help + ' Nunca cole a frase de recuperação nem chave privada.' }], { k: (c.watch || []).join(' ') }); if (!r) return;
     if (secret(r.k)) return UI.alertBox('Pare: isto dá acesso ao seu dinheiro', 'O que você colou parece ser a frase de recuperação ou uma chave privada. Não guardei. Nunca envie isso a ninguém, nem a este app. ' + (C.sym === 'ETH' ? 'Use só o endereço, que começa com 0x e tem 42 caracteres.' : 'Use só a chave pública, que começa com zpub ou xpub.'));
     const L = r.k.split(/[\s,;]+/).filter(Boolean).slice(0, 6); if (!L.length || !L.every(k => C.ok.test(k))) return UI.alertBox('Não reconheci', C.bad);
-    M(`Carteira de ${C.name} ligada (só leitura)`, st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = C.cg; }); return syncWallet(c.id, true);
+    M(`Carteira de ${C.name} ligada (só leitura)`, st => { const x = st.crypto.find(y => y.id === c.id); x.watch = L; delete x.watchAt; if (!x.cgId) x.cgId = C.cg; }); await syncWallet(c.id, true); return syncCost(c.id);
   }
   const unwatch = c => M('Carteira desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
-  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length && !(c.watchAt && Date.now() - new Date(c.watchAt) < 12 * 3600e3)) setTimeout(() => syncWallet(c.id).catch(() => { }), 6000); }
-  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, wallet, unwatch, syncWallet, start };
+  function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length) setTimeout(async () => { const x = (S() || { crypto: [] }).crypto.find(y => y.id === c.id); if (!x) return; if (!(x.watchAt && Date.now() - new Date(x.watchAt) < 12 * 3600e3)) await syncWallet(c.id); await syncCost(c.id); }, 6000); }
+  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
 })();

@@ -420,9 +420,9 @@ MF.app = (() => {
     if (scroll && (t.ids || []).length) main.querySelectorAll('.tbl-wrap').forEach(w => w.showRow && w.showRow(t.ids));
     const rows = (t.ids || []).map(id => main.querySelector(`tr[data-row="${esc(id)}"]`)).filter(Boolean);
     let el = null;
-    for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && tr.querySelector(`td[data-k="${esc(t.cell)}"]`); if (td) td.classList.add('hit-c'); el = el || td || tr; }
+    for (const tr of rows) { tr.classList.add('hit'); const td = t.cell && (tr.querySelector(`td[data-k="${esc(t.cell)}"]`) || (tr.nextElementSibling && tr.nextElementSibling.matches('.more') && tr.nextElementSibling.querySelector(`[data-k="${esc(t.cell)}"]`))); if (td) td.classList.add('hit-c'); el = el || td || tr; }
     const box = el ? null : t.anchor && main.querySelector(`[data-anchor="${esc(t.anchor)}"],[data-chk="${esc(t.anchor)}"]`);
-    if (t.label) main.appendChild(h('div', { class: 'hit-bar', role: 'status' }, h('div', null, h('b', null, t.label), t.hint ? h('small', null, t.hint) : null),
+    if (t.label && !main.querySelector('.hit-bar')) main.appendChild(h('div', { class: 'hit-bar', role: 'status' }, h('div', null, h('b', null, t.label), t.hint ? h('small', null, t.hint) : null),
       UI.btn('Voltar à Conferência', () => goTo('conferencia', { anchor: t.back || 'saude', fallback: 'saude' }), 'sm primary', 'undo'),
       UI.iconBtn('x', 'Fechar', () => { target = null; main.querySelectorAll('.hit,.hit-c').forEach(e => e.classList.remove('hit', 'hit-c')); const b = main.querySelector('.hit-bar'); if (b) b.remove(); })));
     if (!scroll) return;
@@ -510,17 +510,17 @@ MF.app = (() => {
     const sy = st() && st().settings.sync; if (!sy || !sy.enabled || !sy.auto) return;
     clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
   }
-  let syncing = false, retried = false;
+  let syncing = false, retried = false, again = false;
   async function syncNow(manual) {
     const s = st(); if (!s) return;
     if (!s.settings.sync.enabled) { if (manual) go('config'); return; }
-    if (syncing) return; syncing = true; setSyncState('busy');
+    if (syncing) { again = true; return; } syncing = true; setSyncState('busy');
     try {
-      await flushSave();
+      await flushSave(); const base = st().meta.contentAt;
       const a = await MF.sync.analyze();
       if (a.action === 'push') { await MF.sync.push(); if (manual) toast('Enviado para a nuvem (criptografado).', 'ok'); }
       else if (a.action === 'none') { if (manual) toast('Tudo sincronizado.', 'ok'); }
-      else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0); }
+      else if (a.action === 'pull' || a.action === 'first') { await pullRemote(a.remote, a.action === 'first' && st().meta.rev > 0, base); }
       else if (a.action === 'conflict') {
         const other = await MF.sync.openRemote(a.remote), D = syncDiff(s, other); let pick;
         if (!D.here.length) pick = 'pull'; else if (!D.there.length) pick = 'push'; // só um lado teve mudança feita por uma pessoa: não há o que perguntar
@@ -530,22 +530,24 @@ MF.app = (() => {
             [{ label: 'Decidir depois', value: null }, { label: 'Usar o outro aparelho', value: 'pull', cls: newer ? '' : 'primary' }, { label: 'Usar este aparelho', value: 'push', cls: newer ? 'primary' : '' }]);
         }
         if (pick === 'push') await S.snapshot('Antes de enviar por cima do outro aparelho');
-        if (pick === 'pull') await pullRemote(a.remote, false); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
+        if (pick === 'pull') await pullRemote(a.remote, false, base); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
       }
+      if (st().meta.updatedAt !== st().settings.sync.lastSyncAt) again = true; // mudou enquanto enviava: manda de novo
       setSyncState('idle');
     } catch (e) {
       if (e.conflict && !retried) { retried = true; syncing = false; try { return await syncNow(manual); } finally { retried = false; } }
       if (e.needPassword) { const pw = await UI.askPassword('Senha da nuvem', 'A cópia da nuvem foi criada com outra senha (ex.: você trocou a senha em outro aparelho). Informe-a:'); if (pw) { syncing = false; try { const ns = await MF.sync.openRemote(await MF.sync.fetchRemote(st().settings.sync), pw); void ns; return syncNow(manual); } catch (e2) { setSyncState('err', e2.message); toast(e2.message, 'err'); } } }
       else { setSyncState('err', e.message); if (manual) toast('Sincronização: ' + (navigator.onLine ? e.message : 'sem internet — tudo continua salvo neste aparelho.'), 'err', 6000); }
-    } finally { syncing = false; }
+    } finally { syncing = false; if (again) { again = false; scheduleSync(); } }
   }
   /** O que uma pessoa mudou em cada lado desde a última sincronização (ajuste automático não conta). */
   const AUTO = /^(Extratos: |Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
   function syncDiff(mine, other) { const since = mine.settings.sync.lastSyncAt || '', f = x => (x.audit || []).filter(e => e.ts > since && !e.a && !AUTO.test(e.desc || '')); return { here: f(mine), there: f(other) }; }
-  async function pullRemote(remote, ask) {
+  async function pullRemote(remote, ask, base) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
     const ns = await MF.sync.openRemote(remote);
     await S.snapshot('Antes de receber dados da nuvem');
+    if (base !== undefined && st().meta.contentAt !== base) { again = true; return; } // você editou enquanto os dados chegavam: decide de novo, sem apagar a edição
     undo.push({ desc: 'Recebido da nuvem', snap: JSON.stringify(st()) });
     await MF.sync.adopt(ns, remote); render(); toast('Atualizado com os dados da nuvem.', 'ok');
   }
@@ -585,5 +587,5 @@ MF.app = (() => {
   }
   window.addEventListener('pagehide', () => { if (S.unlocked) flushSave(); });
 
-  return { NAV, syncDiff, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
+  return { NAV, syncDiff, boot, setRemember: async h => { await S.remember(h); rememberExp = await S.rememberedUntil(); }, rememberedUntil: () => rememberExp, mark: () => markTarget(false), checkUpdate, applyUpdate, mutate, render, go, goTo, get route() { return route; }, doUndo, exportBackup, importBackup, lockNow, applyTheme, isNightAt, syncNow, setSyncState, flushSave, quickAdd, NAV };
 })();

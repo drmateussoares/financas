@@ -315,7 +315,7 @@ MF.importer = (() => {
   const BACKK = dir => ['estorno', dir === 'saida' ? 'Pix recusado ou devolvido (o dinheiro voltou)' : 'Pix recusado, estorno ou devolução (não é renda)'], ASK = ['escrever', 'Outro: escrever o que é…'];
   /** Opções de "O que é" para uma linha: inclui o texto que você escreveu, se houver. */
   const natRow = (pj, r) => [...natFor(pj, r.dir), ...(r.kindNote ? [['custom', `“${r.kindNote}”${r.kind === 'neutro' ? ' (não soma)' : ''}`]] : [])];
-  const kindVal = r => r.kindNote ? 'custom' : r.kind;
+  const kindVal = r => r.kindNote === 'Extra do trabalho' || (r.kind === 'receita' && !r.kindNote && MF.session.state && MF.engine.isJob(MF.session.state, r)) ? 'x:extra' : r.kindNote ? 'custom' : r.kind;
   /** Resolve a escolha. "Outro" pergunta o que é e se soma. Devolve { kind, kindNote } ou null (desistiu). */
   async function askKind(r, v) {
     if (v === 'x:extra') return { kind: 'receita', kindNote: 'Extra do trabalho' }; if (v === 'x:pix') return { kind: 'receita', kindNote: 'Pix de outra pessoa' };
@@ -492,7 +492,7 @@ MF.importer = (() => {
           if (hasDiv && /consorcio|financiamento|emprestimo|sociedade de credito/.test(n)) { r.category = 'dividas'; r.hint = 'financiamento ou consórcio'; continue; }
           const c = issuerCard(st, r); if (c) { r.kind = 'pagamento_fatura'; r.category = 'outros'; r.doubt = !(MF.smart && MF.smart.bankCat(r.bankCat)); r.hint = `parece a fatura do ${c.name}${r.doubt ? ': confira' : ''}`; continue; }
         }
-        if (!out && /ordem bancaria|\btribunal|justica (federal|estadual|do trabalho|eleitoral)|ministerio|secretaria (de|da)|\bprefeitura|governo d|universidade federal|tesouro nacional|camara (dos|municipal)|senado federal/.test(n)) { r.kind = 'receita'; r.kindNote = 'Extra do trabalho'; r.hint = 'pago por órgão público, fora do contracheque: conta como renda'; continue; }
+        if (!out && (MF.engine.PUBLIC.test(n) || MF.engine.isJob(st, { ...r, kind: 'receita', catOk: false }))) { r.kind = 'receita'; r.hint = MF.engine.isJob(st, r) ? 'de quem paga o seu salário: soma em Salário e extras' : 'pago por órgão público, fora do contracheque: conta como renda'; continue; }
         r.doubt = out ? ['compras', 'outros'].includes(r.category) : !/rendimento|estorno|juros/.test(n); continue;
       }
       r.category = out ? guessCategory(r.desc) : 'outros';
@@ -562,8 +562,8 @@ MF.importer = (() => {
       const A = s.accounts.find(a => a.id === acc.v);
       const natOpts = r => natRow(pj, r);
       const cols = [{ key: 'inc', label: 'Importar', type: 'bool', editable: true }, { key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'dir', label: 'Tipo', type: 'select', options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money' },
-        { key: 'kind', label: 'O que é', type: 'select', editable: true, get: kindVal, options: natOpts }];
-      if (pj) cols.push({ key: 'medHint', label: MF.w('Em Medicina'), fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
+        { key: 'kind', label: 'O que é', type: 'select', editable: true, keep: true, get: kindVal, options: natOpts }];
+      if (pj) cols.push({ key: 'medHint', keep: true, label: MF.w('Em Medicina'), fmt: r => r.dir === 'entrada' && (r.kind === 'medicina' || r.kind === 'ja_medicina') ? (r.kind === 'ja_medicina' ? (r.medHint && r.medHint !== 'novo' ? r.medHint : 'já lançado') : 'será lançado') : '' });
       // categoria só existe para gasto: entrada, transferência e fatura não têm categoria a escolher
       cols.push({ key: 'category', label: 'Categoria do gasto', cls: 'opt', type: 'select', options: catOpts, editable: r => r.dir === 'saida' && r.kind === 'despesa', fmt: () => '' });
       cols.push({ key: 'hint', label: 'Por quê', cls: 'opt', fmt: r => r.dup ? 'já está no app' : r.doubt ? h('b', { class: 'warn-t' }, r.hint || 'confira') : r.hint || '' });

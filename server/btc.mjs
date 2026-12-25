@@ -32,18 +32,33 @@ export function address(k) { const h = h160(k.pub); return k.type === 'p2wpkh' ?
 export const isSecret = s => /^[xyz]prv/i.test(s.trim()) || /^(?:[5KL][1-9A-HJ-NP-Za-km-z]{50,51})$/.test(s.trim()) || s.trim().split(/\s+/).length >= 11;
 const isAddr = s => /^(bc1[02-9ac-hj-np-z]{11,87}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/.test(s);
 const HOSTS = ['https://mempool.space/api', 'https://blockstream.info/api'], GAP = 20, MAX = 400;
+const clean = keys => { const list = [...new Set((Array.isArray(keys) ? keys : []).map(k => String(k || '').trim()).filter(Boolean))].slice(0, 6); if (!list.length) return [null, [400, { error: 'Informe a chave pública da carteira.' }]];
+  return list.some(isSecret) ? [null, [400, { error: 'Isto parece uma chave PRIVADA ou frase de recuperação. Não envie a ninguém. Use só a chave pública (zpub ou xpub).' }]] : [list, null]; };
+/** Leitura com fonte reserva: tenta uma, depois a outra. */
+function reader(fetchFn) { let host = 0; return async p => { for (let t = 0; t < 4; t++) { try { const r = await fetchFn(`${HOSTS[host % 2]}${p}`, { signal: AbortSignal.timeout(15000) }); if (r.ok) return await r.json(); } catch (e) { /* tenta a outra */ } host++; await new Promise(r => setTimeout(r, 400 * t)); } throw new Error('explorador'); }; }
+/** Percorre os endereços da carteira até 20 seguidos sem uso. */
+async function walk(list, get, on) {
+  const one = async a => { const j = await get('/address/' + a), c = j.chain_stats, m = j.mempool_stats || {}; return { a, sat: c.funded_txo_sum - c.spent_txo_sum + ((m.funded_txo_sum || 0) - (m.spent_txo_sum || 0)), used: c.tx_count + (m.tx_count || 0) > 0 }; }; let seen = 0;
+  for (const s of list) {
+    if (isAddr(s)) { on(await one(s)); continue; }
+    const root = parseKey(s);
+    for (const branch of [0, 1]) { const k = child(root, branch); let empty = 0; for (let i = 0; empty < GAP; i += 5) { if ((seen += 5) > MAX) throw new Error('muitos'); for (const r of await Promise.all([0, 1, 2, 3, 4].map(j => one(address(child(k, i + j)))))) { on(r); if (r.used) empty = 0; else empty++; } } }
+  }
+}
+const fail = e => e.message === 'chave' ? [400, { error: 'Chave em formato inválido. Ela começa com zpub, ypub ou xpub.' }] : e.message === 'muitos' ? [413, { error: 'Carteira com endereços demais para consultar.' }] : [502, { error: 'Não consegui consultar a rede do Bitcoin agora.' }];
 /** Saldo em satoshis. keys: chaves públicas estendidas e/ou endereços. */
 export async function balance(keys, fetchFn = fetch) {
-  const list = [...new Set((Array.isArray(keys) ? keys : []).map(k => String(k || '').trim()).filter(Boolean))].slice(0, 6); if (!list.length) return [400, { error: 'Informe a chave pública da carteira.' }];
-  if (list.some(isSecret)) return [400, { error: 'Isto parece uma chave PRIVADA ou frase de recuperação. Não envie a ninguém. Use só a chave pública (zpub ou xpub).' }];
-  let host = 0; const get = async a => { for (let t = 0; t < 4; t++) { try { const r = await fetchFn(`${HOSTS[host % 2]}/address/${a}`, { signal: AbortSignal.timeout(15000) }); if (r.ok) { const j = await r.json(), c = j.chain_stats, m = j.mempool_stats || {}; return { sat: c.funded_txo_sum - c.spent_txo_sum + ((m.funded_txo_sum || 0) - (m.spent_txo_sum || 0)), used: c.tx_count + (m.tx_count || 0) > 0 }; } } catch (e) { /* tenta o outro */ } host++; await new Promise(r => setTimeout(r, 400 * t)); } throw new Error('explorador'); };
-  let sat = 0, used = 0, seen = 0;
-  try {
-    for (const s of list) {
-      if (isAddr(s)) { const r = await get(s); sat += r.sat; used += r.used ? 1 : 0; continue; }
-      const root = parseKey(s);
-      for (const branch of [0, 1]) { const k = child(root, branch); let empty = 0; for (let i = 0; empty < GAP; i += 5) { if ((seen += 5) > MAX) throw new Error('muitos'); const R = await Promise.all([0, 1, 2, 3, 4].map(j => get(address(child(k, i + j))))); for (const r of R) { sat += r.sat; if (r.used) { used++; empty = 0; } else empty++; } } }
-    }
-  } catch (e) { return e.message === 'chave' ? [400, { error: 'Chave em formato inválido. Ela começa com zpub, ypub ou xpub.' }] : e.message === 'muitos' ? [413, { error: 'Carteira com endereços demais para consultar.' }] : [502, { error: 'Não consegui consultar a rede do Bitcoin agora.' }]; }
+  const [list, bad] = clean(keys); if (bad) return bad; let sat = 0, used = 0;
+  try { await walk(list, reader(fetchFn), r => { sat += r.sat; if (r.used) used++; }); } catch (e) { return fail(e); }
   return [200, { sat, btc: sat / 1e8, used, at: new Date().toISOString() }];
+}
+/** Entradas e saídas da carteira: { id, ts, d } com d em BTC, positivo quando entrou. O troco entre endereços próprios se anula. */
+export async function history(keys, fetchFn = fetch) {
+  const [list, bad] = clean(keys); if (bad) return bad; const mine = new Set(), use = [], get = reader(fetchFn), txs = new Map();
+  try {
+    await walk(list, get, r => { mine.add(r.a); if (r.used) use.push(r.a); }); let pages = 0;
+    for (const a of new Set(use)) { let last = ''; for (;;) { if (++pages > 300) throw new Error('muitos'); const L = await get(`/address/${a}/txs` + (last ? '/chain/' + last : '')), conf = L.filter(t => t.status && t.status.confirmed); let fresh = 0; for (const t of conf) if (!txs.has(t.txid)) { txs.set(t.txid, t); fresh++; } if (conf.length < 25 || conf[conf.length - 1].txid === last || (last && !fresh && conf.length < 25)) break; last = conf[conf.length - 1].txid; } }
+  } catch (e) { return fail(e); }
+  const moves = []; for (const t of txs.values()) { let d = 0; for (const o of t.vout || []) if (mine.has(o.scriptpubkey_address)) d += o.value; for (const i of t.vin || []) if (i.prevout && mine.has(i.prevout.scriptpubkey_address)) d -= i.prevout.value; if (d) moves.push({ id: t.txid.slice(0, 16), ts: t.status.block_time * 1000, d: d / 1e8 }); }
+  return [200, { moves: moves.sort((a, b) => a.ts - b.ts) }];
 }

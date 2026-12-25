@@ -61,10 +61,10 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await modalBtn('Conferir');
   // lançamentos novos: conta (2, sem o pendente) e cartão (fatura fechada e aberta)
   await p.waitForSelector('text=1 de 3');
-  ok('lançamentos da conta: 2 novos (o pendente fica de fora)', await p.locator('.modal tbody tr').count() === 2, String(await p.locator('.modal tbody tr').count()));
+  ok('lançamentos da conta: 2 novos (o pendente fica de fora)', await p.locator('.modal tbody tr:not(.more)').count() === 2, String(await p.locator('.modal tbody tr:not(.more)').count()));
   await modalBtn('Importar');
   await p.waitForSelector('text=Importar fatura do cartão');
-  ok('compra que já veio pelo PDF (outra descrição, mesma data/valor) nem aparece para conferir', await p.locator('.modal tbody tr', { hasText: 'MERCADO DUPLICADO' }).count() === 0 && await p.locator('.modal tbody tr', { hasText: 'LOJA PARCELADA' }).count() === 1);
+  ok('compra que já veio pelo PDF (outra descrição, mesma data/valor) nem aparece para conferir', await p.locator('.modal tbody tr:not(.more)', { hasText: 'MERCADO DUPLICADO' }).count() === 0 && await p.locator('.modal tbody tr:not(.more)', { hasText: 'LOJA PARCELADA' }).count() === 1);
   await modalBtn('Importar');
   await p.waitForSelector('text=Importar fatura do cartão'); await modalBtn('Importar');
   await p.waitForTimeout(600);
@@ -94,7 +94,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   // diagnóstico
   await p.evaluate(() => MF.app.go('config'));
   await p.click('button:has-text("Ver dados recebidos")'); await p.waitForSelector('text=Dados recebidos dos bancos');
-  ok('"Ver dados recebidos" lista conta, cartão, investimento, empréstimo e o erro', await p.locator('.modal tbody tr').count() === 5);
+  ok('"Ver dados recebidos" lista conta, cartão, investimento, empréstimo e o erro', await p.locator('.modal tbody tr:not(.more)').count() === 5);
   await modalBtn('Fechar');
   // automático: não busca de novo no mesmo dia; busca se a última foi há mais de 20 h
   const c0 = bankCalls; await p.evaluate(() => MF.bank.start()); await p.waitForTimeout(5000);
