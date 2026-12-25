@@ -539,7 +539,7 @@ MF.app = (() => {
     } finally { syncing = false; }
   }
   /** O que uma pessoa mudou em cada lado desde a última sincronização (ajuste automático não conta). */
-  const AUTO = /^(Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
+  const AUTO = /^(Extratos: |Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
   function syncDiff(mine, other) { const since = mine.settings.sync.lastSyncAt || '', f = x => (x.audit || []).filter(e => e.ts > since && !e.a && !AUTO.test(e.desc || '')); return { here: f(mine), there: f(other) }; }
   async function pullRemote(remote, ask) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }

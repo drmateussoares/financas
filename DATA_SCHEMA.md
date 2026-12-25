@@ -76,3 +76,4 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - v1.33.2: `transactions[].kind: investimento` = venda, resgate, amortização ou compra (não soma); `meta.autoMoveFix` = correção única já feita.
 - v1.34: `accounts[].potOf` = id da conta a que pertence o total em cofrinhos (conta própria, somada no caixa do mesmo titular); `accounts[].otherAcc: true` = a pessoa confirmou que é outra conta no mesmo banco.
 - v1.35: `transactions[].ask: true` = o app não soube o que é (vira pergunta se pesar no mês); `transactions[].who` = nome da outra parte informado pelo banco; `bank.autoImport: false` = conferir um por um; `bank.lastItems[].entries[]` ganha `plain`, `n` e `idle`; `audit[].a: 1` = mudança automática.
+- v1.36: `imports[].from/to` = período do extrato; `meta.sameDone` = extratos repetidos já corrigidos sozinhos (se a pessoa desfizer, o app passa a perguntar).

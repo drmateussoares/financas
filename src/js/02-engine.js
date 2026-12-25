@@ -382,7 +382,7 @@ MF.engine = (() => {
       if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = MF.w('mesmo valor de um recebimento em Medicina: pode estar em dobro'); continue; }
       const o = outs.find(x => eq(x.amount, t.amount) && near(x.date, t.date, 3)); if (o) { const a = s.accounts.find(x => x.id === o.accountId); f[t.id] = `o mesmo valor saiu ${a ? 'de "' + a.name + '"' : 'de uma conta'} em ${U.fmtDate(o.date)}: transferência ou devolução?`; }
     }
-    const E = medEntriesOf(s, ym); E.forEach((e, i) => { if (e.flagOk) return; const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
+    const E = medEntriesOf(s, ym); E.forEach((e, i) => { if (e.flagOk) return; const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1) && !(x.importId && x.importId === e.importId)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
     for (const [id, m] of netTwins(s, ym)) if (!f[id]) f[id] = `pode ser "${m.source || 'recebimento'}" de ${U.fmtDate(m.date)} (${U.brl(m.gross)}), que você lançou à mão, já sem a taxa`;
     for (const t of s.transactions) if (t.flagOk) delete f[t.id];
     return f;

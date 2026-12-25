@@ -48,7 +48,7 @@ MF.pj = (() => {
     const L = mainAcc(s); if (!L.length) return null;
     return h('div', { class: 'pj-list' }, h('b', null, 'Contas da empresa (entram por extrato)'), L.map(a => { const x = status(s, a);
       return h('div', { class: 'pj-row', 'data-acc': a.id }, h('div', null, h('span', null, `${x.n ? '✓' : '⚠'} ${a.name} — `, x.n ? `${x.n} lançamento(s), de ${U.fmtDate(x.from)} a ${U.fmtDate(x.to)}` : h('b', { class: 'warn-t' }, 'conta criada, mas nenhum extrato foi importado ainda')),
-        h('small', { class: 'muted d-block' }, [`Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
+        h('small', { class: 'muted d-block' }, [(() => { const C = MF.same.coverOf(s, new Set([a.id])), g = C.slice(1).map((p, i) => [C[i].to, p.from]).filter(([x1, y1]) => U.daysBetween(x1, y1) > 5).pop(); return g ? `pode faltar o extrato de ${U.fmtDate(U.addDays(g[0], 1))} a ${U.fmtDate(U.addDays(g[1], -1))}` : null; })(), `Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
         h('div', { class: 'btns' }, UI.btn('Importar extrato', () => importGuide(a), 'sm', 'upload'), x.n ? UI.btn('Ver lançamentos', () => showTx(a), 'sm ghost', 'eye') : null, UI.btn('Cofrinhos', () => askPot(a), 'sm ghost'))); }));
   }
   /** Tela "como baixar o extrato" com o botão que já abre a importação ligada à conta. */

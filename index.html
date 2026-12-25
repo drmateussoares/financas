@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-F23o966YMxdXObyQdWqw/6GisBKg6JODltolUNb8cMs='; style-src 'sha256-mssAKcTaEui1IRUJgkkcdu2cjdqgKHv9cQ6FTvwCekc='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NA/QOrDmp86gWyllT8/I7btFQKBRLBeCCtRi2cyuGd0='; style-src 'sha256-mssAKcTaEui1IRUJgkkcdu2cjdqgKHv9cQ6FTvwCekc='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -626,8 +626,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'fc0e434d9523';
-MF.APP_VERSION = '1.35.0';
+MF.BUILD = 'd07bd5f72619';
+MF.APP_VERSION = '1.36.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1545,7 +1545,7 @@ MF.engine = (() => {
       if (s.medEntries.some(e => e.status !== 'cancelado' && eq(e.gross, t.amount) && near(e.date, t.date, 3))) { f[t.id] = MF.w('mesmo valor de um recebimento em Medicina: pode estar em dobro'); continue; }
       const o = outs.find(x => eq(x.amount, t.amount) && near(x.date, t.date, 3)); if (o) { const a = s.accounts.find(x => x.id === o.accountId); f[t.id] = `o mesmo valor saiu ${a ? 'de "' + a.name + '"' : 'de uma conta'} em ${U.fmtDate(o.date)}: transferência ou devolução?`; }
     }
-    const E = medEntriesOf(s, ym); E.forEach((e, i) => { if (e.flagOk) return; const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
+    const E = medEntriesOf(s, ym); E.forEach((e, i) => { if (e.flagOk) return; const d = E.find((x, j) => j < i && eq(x.gross, e.gross) && near(x.date, e.date, 1) && !(x.importId && x.importId === e.importId)); if (d) f[e.id] = 'mesmo valor e dia de outro recebimento: confira se não é o mesmo'; });
     for (const [id, m] of netTwins(s, ym)) if (!f[id]) f[id] = `pode ser "${m.source || 'recebimento'}" de ${U.fmtDate(m.date)} (${U.brl(m.gross)}), que você lançou à mão, já sem a taxa`;
     for (const t of s.transactions) if (t.flagOk) delete f[t.id];
     return f;
@@ -2991,7 +2991,7 @@ MF.app = (() => {
     } finally { syncing = false; }
   }
   /** O que uma pessoa mudou em cada lado desde a última sincronização (ajuste automático não conta). */
-  const AUTO = /^(Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
+  const AUTO = /^(Extratos: |Bancos: (saldos|lançamentos|contas e)|Fotografia mensal|Aplica(ções|ção) |Investimentos e transferências próprias|Cotaç|Indicador|Sincroniza|Servidor:|Código do Auth|Backup)/i;
   function syncDiff(mine, other) { const since = mine.settings.sync.lastSyncAt || '', f = x => (x.audit || []).filter(e => e.ts > since && !e.a && !AUTO.test(e.desc || '')); return { here: f(mine), there: f(other) }; }
   async function pullRemote(remote, ask) {
     if (ask && !(await UI.confirmBox(`Existe um cofre na nuvem (alterado em ${new Date(remote.updatedAt).toLocaleString('pt-BR')}). Substituir os dados deste aparelho por ele?`, { ok: 'Usar o da nuvem' }))) { await MF.sync.push(); return; }
@@ -3989,7 +3989,7 @@ MF.app = (() => {
     const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
     if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
   }
-  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
+  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
   /** Realizado de um mês: somente o que foi registrado (nada estimado). */
@@ -5018,7 +5018,7 @@ MF.importer = (() => {
     const sib = accId && MF.pj ? MF.pj.siblings(st, accId) : new Set(), mine = accId ? st.transactions.filter(t => t.accountId === accId || sib.has(t.accountId)) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
     // cada lançamento do app "gasta" uma linha só do extrato: dois pagamentos reais iguais no mesmo dia continuam sendo dois
     const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005;
-      pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); }
+      pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); const had = MF.same.inside(mine); pass((x, r) => eq(x, r) && had(r.date) && Math.abs(U.daysBetween(x.date, r.date)) <= 3 && !(x.extId && !x.extId.includes('|') && r.extId && !r.extId.includes('|'))); }
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
       r.hint = ''; r.doubt = false; r.kindNote = '';
@@ -7016,7 +7016,7 @@ MF.pj = (() => {
     const L = mainAcc(s); if (!L.length) return null;
     return h('div', { class: 'pj-list' }, h('b', null, 'Contas da empresa (entram por extrato)'), L.map(a => { const x = status(s, a);
       return h('div', { class: 'pj-row', 'data-acc': a.id }, h('div', null, h('span', null, `${x.n ? '✓' : '⚠'} ${a.name} — `, x.n ? `${x.n} lançamento(s), de ${U.fmtDate(x.from)} a ${U.fmtDate(x.to)}` : h('b', { class: 'warn-t' }, 'conta criada, mas nenhum extrato foi importado ainda')),
-        h('small', { class: 'muted d-block' }, [`Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
+        h('small', { class: 'muted d-block' }, [(() => { const C = MF.same.coverOf(s, new Set([a.id])), g = C.slice(1).map((p, i) => [C[i].to, p.from]).filter(([x1, y1]) => U.daysBetween(x1, y1) > 5).pop(); return g ? `pode faltar o extrato de ${U.fmtDate(U.addDays(g[0], 1))} a ${U.fmtDate(U.addDays(g[1], -1))}` : null; })(), `Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
         h('div', { class: 'btns' }, UI.btn('Importar extrato', () => importGuide(a), 'sm', 'upload'), x.n ? UI.btn('Ver lançamentos', () => showTx(a), 'sm ghost', 'eye') : null, UI.btn('Cofrinhos', () => askPot(a), 'sm ghost'))); }));
   }
   /** Tela "como baixar o extrato" com o botão que já abre a importação ligada à conta. */
@@ -7147,6 +7147,10 @@ MF.help = (() => {
       'Uma resposta vale para todos os iguais, de antes e de depois. "Não sei agora" guarda a pergunta.',
       'Dinheiro que entrou e o app não reconhece não soma na sua renda até você responder.',
       'Prefere conferir um por um? Configurações → Bancos → Mais opções.'] },
+    { id: 'periodos', title: 'Extratos com datas repetidas', page: 'config', steps: [
+      'Pode mandar extratos que se cruzam. Se um vai até 10/01 e o outro começa em 01/01, o app reconhece os dias em comum e acrescenta só o que é novo.',
+      'Dois pagamentos iguais no mesmo dia continuam sendo dois, quando o extrato mostra os dois.',
+      'Se faltar um período entre dois extratos, o app avisa quais dias.'] },
     { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
       'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
       'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',
@@ -7430,7 +7434,10 @@ MF.statements = (() => {
     const used = new Set(), same = (t, r) => !used.has(t) && t.dir === r.dir && MF.engine.isAuto(t.desc) === MF.engine.isAuto(r.desc) && Math.abs(t.amount - r.amount) < 0.005; for (const r of rows) r.dup = false;
     const pass = f => { for (const r of rows) if (!r.dup) { const t = pool.find(x => !used.has(x) && f(x, r)); if (t) { used.add(t); r.dup = true; } } };
     pass((t, r) => t.extId === r.extId); pass((t, r) => same(t, r) && t.date === r.date); pass((t, r) => same(t, r) && day(t.date, r.date) <= (t.accountId ? 1 : 2) && !(t.fit && r.fitid));
+    // dentro de um período já trazido, o mesmo valor com a data um pouco deslocada (compra x compensação) é o mesmo lançamento
+    const had = MF.same.inside(pool); pass((t, r) => same(t, r) && had(r.date) && day(t.date, r.date) <= 3 && !(realId(t) && r.fitid));
   }
+  const realId = t => !!t.extId && !t.extId.includes('|');
   const MOVE = /transf|\bpix\b|\bted\b|\bdoc\b|deposito|aporte|resgate|retirada|saque/;
   function compute(P) {
     const st = S(), used = new Set(), done = [];
@@ -7511,6 +7518,7 @@ MF.statements = (() => {
             h('label', { class: 'fld' }, h('span', null, 'De qual conta é?'), UI.input('select', f.acc, v => { f.acc = v; f.sure = true; for (const r of f.rows) delete r.ov; draw(); }, { options: opts, label: 'Conta do extrato' }),
               !f.acc ? h('small', { class: 'warn-t' }, 'Não descobri sozinho. Escolha uma vez e o app lembra, quando o arquivo traz o número da conta.') : f.sure ? null : h('small', { class: 'warn-t' }, 'Achei pelo nome do banco. Confira se é esta conta.')),
             h('p', { class: 'stm-n' }, `Entradas ${U.brl(sum('entrada'))} · saídas ${U.brl(sum('saida'))} · ${nw.length} novo(s) de ${f.rows.length}`),
+            (() => { const x = f.acc && MF.same.overlapText(st, new Set([f.newHolder ? '' : f.acc, ...(f.pj ? MF.pj.siblings(st, f.newHolder ? null : f.acc, f.bank) : [])]), f.from, f.to, f.rows.filter(r => r.dup).length, nw.length); return x ? h('p', { class: 'stm-over' }, x) : null; })(),
             f.rc && f.rc.ok !== null ? I.reconBox(f.rc) : f.exact ? null : I.reconBox(f.rc),
             A && linked().has(A.id) ? UI.note('Esta conta já chega sozinha pelo banco conectado. O extrato só completa o que faltar.', 'info') : null,
             f.meta.net && f.rows.some(r => r.inc && !r.dup && r.kind === 'medicina') ? UI.note(MF.w('Esta planilha traz os recebimentos já sem a taxa da maquininha. Os novos entram em Medicina pelo valor recebido, sem descontar a taxa de novo. Para o imposto ficar exato, corrija para o valor bruto da nota.'), 'info') : null,
@@ -7563,10 +7571,10 @@ MF.statements = (() => {
         if (U.isNum(f.meta.closing) && (created || (!link.has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > end)))) { A.balance = U.r2(f.meta.closing); A.balanceDate = end; A.prov = 'doc'; }
         if (!A.stmtUntil || A.stmtUntil < end) A.stmtUntil = end;
         if (f.key && !(A.stmtKeys || []).includes(f.key)) { for (const o of st.accounts) if (o !== A && (o.stmtKeys || []).includes(f.key)) o.stmtKeys = o.stmtKeys.filter(x => x !== f.key); A.stmtKeys = [...(A.stmtKeys || []), f.key]; }
-        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
+        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, from: f.from, to: end > f.to ? end : f.to, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. Para voltar atrás, use Desfazer.`, 'ok', 9000);
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto();
   }
 
   /* --------------------------- lembrete --------------------------- */
@@ -7680,7 +7688,9 @@ MF.trabalho = (() => {
  * O MESMO EXTRATO DUAS VEZES — por exemplo, a conta da empresa criada de
  * novo, ou o PDF e a planilha do mesmo mês. Compara importações inteiras
  * (não um lançamento solto): dois pagamentos reais iguais continuam dois.
- * Só sugere; quem confirma é a pessoa.
+ * Com certeza, corrige sozinho (com cópia de segurança). Sem certeza, pergunta.
+ * Guarda também que período de cada conta já foi trazido: um extrato que
+ * começa antes do fim do anterior só acrescenta os dias novos.
  * ===================================================================== */
 MF.same = (() => {
   'use strict';
@@ -7693,6 +7703,24 @@ MF.same = (() => {
     const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
     pass((x, b) => x.extId && x.extId === b.extId); pass((x, b) => x.date === b.date); pass((x, b) => day(x.date, b.date) <= 1); return out;
   }
+  /** Períodos já trazidos, um por importação: [{ from, to }]. */
+  function periods(list, imports = []) {
+    const by = new Map(); for (const t of list) if (t.importId && t.date && !t.planned) { const p = by.get(t.importId); if (!p) by.set(t.importId, { from: t.date, to: t.date }); else { if (t.date < p.from) p.from = t.date; if (t.date > p.to) p.to = t.date; } }
+    for (const m of imports) { const p = by.get(m.id); if (p && m.from && m.to) { if (m.from < p.from) p.from = m.from; if (m.to > p.to) p.to = m.to; } } return [...by.values()].sort((a, b) => a.from < b.from ? -1 : 1);
+  }
+  /** Períodos emendados: 10/12 a 10/01 e 01/01 a 01/02 viram 10/12 a 01/02. */
+  const cover = L => { const out = []; for (const p of L) { const u = out[out.length - 1]; if (u && p.from <= U.addDays(u.to, 1)) { if (p.to > u.to) u.to = p.to; } else out.push({ ...p }); } return out; };
+  const coverOf = (s, ids) => cover(periods(s.transactions.filter(t => ids.has(t.accountId) && t.method !== 'cartao'), (s.imports || [])));
+  /** Dentro de um período já trazido (as pontas não: o extrato pode ter sido tirado no meio do dia). */
+  const inside = list => { const L = periods(list); return d => L.some(p => p.from < d && d < p.to); };
+  /** O que este extrato repete e o que falta entre ele e os anteriores, em uma frase. */
+  function overlapText(s, ids, from, to, dup, nw) {
+    const C = coverOf(s, ids); if (!C.length) return null; const f = U.fmtDate, O = C.map(p => ({ from: p.from > from ? p.from : from, to: p.to < to ? p.to : to })).filter(p => p.from <= p.to), out = [];
+    if (O.length) out.push(`De ${O.map(p => p.from === p.to ? f(p.from) : `${f(p.from)} a ${f(p.to)}`).join(' e de ')} eu já tinha os lançamentos: reconheci ${dup} e não repeti.${nw ? ` Entram só os ${nw} novos.` : ' Não há nada novo.'}`);
+    const before = C.filter(p => p.to < from).pop(), after = C.find(p => p.from > to);
+    const gap = (a, b) => U.daysBetween(a, b) > 5 ? `Pode faltar o extrato de ${f(U.addDays(a, 1))} a ${f(U.addDays(b, -1))}.` : null; if (!O.length) for (const g of [before && gap(before.to, from), after && gap(to, after.from)]) if (g) out.push(g);
+    return out.length ? out.join(' ') : null;
+  }
   const key = g => 'same#' + g.a + '+' + g.b;
   function find(s = S()) {
     const by = new Map(), acc = new Map(s.accounts.map(a => [a.id, a])), med = new Map(s.medEntries.map(e => [e.id, e])), ok = (s.meta && s.meta.checksOk) || {}, out = [], gone = new Set();
@@ -7704,7 +7732,9 @@ MF.same = (() => {
       const lo = U.addDays(a.from > b.from ? a.from : b.from, -1), hi = U.addDays(a.to < b.to ? a.to : b.to, 1), inn = L => L.filter(t => t.dir === 'entrada' && t.date >= lo && t.date <= hi).length;
       const P = match(a.list, b.list, a.acc === b.acc), n = P.filter(x => x.drop.dir === 'entrada').length, min = Math.min(inn(a.list), inn(b.list)); if (n < 2 || n / min < 0.6) continue;
       const g = { a: a.id, b: b.id, pairs: P, accKeep: a.A, accDrop: b.A && b.acc !== a.acc ? b.A : null }; if (ok[key(g)]) continue;
-      g.med = P.filter(x => x.drop.medEntryId && x.drop.medEntryId !== x.keep.medEntryId && med.has(x.drop.medEntryId)).map(x => med.get(x.drop.medEntryId)); g.total = U.r2(U.sum(g.med, e => e.gross)); out.push(g); gone.add(b.id);
+      g.med = P.filter(x => x.drop.medEntryId && x.drop.medEntryId !== x.keep.medEntryId && med.has(x.drop.medEntryId)).map(x => med.get(x.drop.medEntryId)); g.total = U.r2(U.sum(g.med, e => e.gross));
+      // certeza: 4 ou mais valores/dias diferentes coincidem entre os dois extratos, ou o trecho em comum é praticamente o mesmo
+      g.sure = new Set(P.map(x => x.drop.date + '|' + x.drop.dir + '|' + x.drop.amount)).size >= 4 || (n >= 3 && n / min >= 0.8); g.undone = !!((s.meta || {}).sameDone || {})[key(g)]; out.push(g); gone.add(b.id);
     }
     return out;
   }
@@ -7736,8 +7766,17 @@ MF.same = (() => {
     await MF.session.snapshot('Antes de tirar o extrato repetido'); MF.app.mutate(`Extrato repetido corrigido (${g.pairs.length})`, st => fix(st, g));
     UI.toast(`Pronto: ${g.pairs.length} repetido(s) a menos${g.med.length ? `, ${U.brl(g.total)} fora da soma` : ''}. Se algo saiu errado, toque em Desfazer.`, 'ok', 9000);
   }
+  /** Tira sozinho o que com certeza entrou duas vezes. Se você desfizer, não insiste: passa a perguntar. */
+  async function auto() {
+    let n = 0, total = 0, med = 0, name = ''; for (let i = 0; i < 24 && S(); i++) {
+      const g = find().find(x => x.sure && !x.undone); if (!g) break; if (!n) { await MF.session.snapshot('Antes de tirar lançamentos repetidos de extratos'); if (!S()) return 0; }
+      const k = key(g); MF.app.mutate('Extratos: marca de conferência', st => { st.meta.sameDone = { ...(st.meta.sameDone || {}), [k]: 1 }; }, { auto: true, noAudit: true, noUndo: true, noRender: true });
+      MF.app.mutate(`Extratos: ${g.pairs.length} lançamento(s) repetido(s) retirados`, st => fix(st, g), { auto: true }); n += g.pairs.length; total += g.total; med += g.med.length; name = name || label(g);
+    }
+    if (n) UI.toast(MF.w`O extrato de ${name} tinha ${n} lançamento(s) que já estavam no app. Tirei os repetidos${med ? `: ${U.brl(total)} a menos nas entradas` : ''}. Há uma cópia de segurança e dá para desfazer.`, 'ok', 14000); return n;
+  }
   const banner = s => { const L = find(s); return L.length ? h('div', { class: 'banner warn', 'data-anchor': 'mesmo-extrato' }, UI.icon('alert', 18), h('span', null, MF.w`O mesmo extrato de ${label(L[0])} parece ter entrado duas vezes: ${L[0].med.length} recebimento(s) em dobro (${U.brl(L[0].total)}).`), UI.btn('Conferir e corrigir', () => review(L[0]), 'sm primary')) : null; };
-  return { find, fix, review, banner };
+  return { find, fix, review, banner, auto, periods, cover, coverOf, inside, overlapText };
 })();
 
 /* =====================================================================

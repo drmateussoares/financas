@@ -80,6 +80,10 @@ MF.help = (() => {
       'Uma resposta vale para todos os iguais, de antes e de depois. "Não sei agora" guarda a pergunta.',
       'Dinheiro que entrou e o app não reconhece não soma na sua renda até você responder.',
       'Prefere conferir um por um? Configurações → Bancos → Mais opções.'] },
+    { id: 'periodos', title: 'Extratos com datas repetidas', page: 'config', steps: [
+      'Pode mandar extratos que se cruzam. Se um vai até 10/01 e o outro começa em 01/01, o app reconhece os dias em comum e acrescenta só o que é novo.',
+      'Dois pagamentos iguais no mesmo dia continuam sendo dois, quando o extrato mostra os dois.',
+      'Se faltar um período entre dois extratos, o app avisa quais dias.'] },
     { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
       'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
       'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',

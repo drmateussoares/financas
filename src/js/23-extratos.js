@@ -67,7 +67,10 @@ MF.statements = (() => {
     const used = new Set(), same = (t, r) => !used.has(t) && t.dir === r.dir && MF.engine.isAuto(t.desc) === MF.engine.isAuto(r.desc) && Math.abs(t.amount - r.amount) < 0.005; for (const r of rows) r.dup = false;
     const pass = f => { for (const r of rows) if (!r.dup) { const t = pool.find(x => !used.has(x) && f(x, r)); if (t) { used.add(t); r.dup = true; } } };
     pass((t, r) => t.extId === r.extId); pass((t, r) => same(t, r) && t.date === r.date); pass((t, r) => same(t, r) && day(t.date, r.date) <= (t.accountId ? 1 : 2) && !(t.fit && r.fitid));
+    // dentro de um período já trazido, o mesmo valor com a data um pouco deslocada (compra x compensação) é o mesmo lançamento
+    const had = MF.same.inside(pool); pass((t, r) => same(t, r) && had(r.date) && day(t.date, r.date) <= 3 && !(realId(t) && r.fitid));
   }
+  const realId = t => !!t.extId && !t.extId.includes('|');
   const MOVE = /transf|\bpix\b|\bted\b|\bdoc\b|deposito|aporte|resgate|retirada|saque/;
   function compute(P) {
     const st = S(), used = new Set(), done = [];
@@ -148,6 +151,7 @@ MF.statements = (() => {
             h('label', { class: 'fld' }, h('span', null, 'De qual conta é?'), UI.input('select', f.acc, v => { f.acc = v; f.sure = true; for (const r of f.rows) delete r.ov; draw(); }, { options: opts, label: 'Conta do extrato' }),
               !f.acc ? h('small', { class: 'warn-t' }, 'Não descobri sozinho. Escolha uma vez e o app lembra, quando o arquivo traz o número da conta.') : f.sure ? null : h('small', { class: 'warn-t' }, 'Achei pelo nome do banco. Confira se é esta conta.')),
             h('p', { class: 'stm-n' }, `Entradas ${U.brl(sum('entrada'))} · saídas ${U.brl(sum('saida'))} · ${nw.length} novo(s) de ${f.rows.length}`),
+            (() => { const x = f.acc && MF.same.overlapText(st, new Set([f.newHolder ? '' : f.acc, ...(f.pj ? MF.pj.siblings(st, f.newHolder ? null : f.acc, f.bank) : [])]), f.from, f.to, f.rows.filter(r => r.dup).length, nw.length); return x ? h('p', { class: 'stm-over' }, x) : null; })(),
             f.rc && f.rc.ok !== null ? I.reconBox(f.rc) : f.exact ? null : I.reconBox(f.rc),
             A && linked().has(A.id) ? UI.note('Esta conta já chega sozinha pelo banco conectado. O extrato só completa o que faltar.', 'info') : null,
             f.meta.net && f.rows.some(r => r.inc && !r.dup && r.kind === 'medicina') ? UI.note(MF.w('Esta planilha traz os recebimentos já sem a taxa da maquininha. Os novos entram em Medicina pelo valor recebido, sem descontar a taxa de novo. Para o imposto ficar exato, corrija para o valor bruto da nota.'), 'info') : null,
@@ -200,10 +204,10 @@ MF.statements = (() => {
         if (U.isNum(f.meta.closing) && (created || (!link.has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > end)))) { A.balance = U.r2(f.meta.closing); A.balanceDate = end; A.prov = 'doc'; }
         if (!A.stmtUntil || A.stmtUntil < end) A.stmtUntil = end;
         if (f.key && !(A.stmtKeys || []).includes(f.key)) { for (const o of st.accounts) if (o !== A && (o.stmtKeys || []).includes(f.key)) o.stmtKeys = o.stmtKeys.filter(x => x !== f.key); A.stmtKeys = [...(A.stmtKeys || []), f.key]; }
-        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
+        (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, from: f.from, to: end > f.to ? end : f.to, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. Para voltar atrás, use Desfazer.`, 'ok', 9000);
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto();
   }
 
   /* --------------------------- lembrete --------------------------- */

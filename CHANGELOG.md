@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.36.0 — aguardando aprovação
+- **Extratos com datas que se cruzam:** o app sabe que período de cada conta já foi trazido. Um extrato de 01/01 a 01/02 depois de outro de 10/12 a 10/01 acrescenta só o que é novo, sem perguntar, e diz o que reconheceu.
+- Dentro do período já trazido, o mesmo valor com data deslocada em até 3 dias é reconhecido como o mesmo lançamento. Se faltava algum no extrato anterior, ele entra.
+- **Repetidos antigos saem sozinhos** quando há certeza, com cópia de segurança e Desfazer. Sem certeza, o app mostra os pares e pergunta.
+- Dois recebimentos iguais no mesmo extrato são dois pagamentos: acabou o aviso "confira se não é o mesmo" nesse caso.
+- Avisa quando pode faltar um período entre dois extratos.
+
 ## v1.35.0 e servidor 0.7.0 — 25/12/2026
 - **O app organiza sozinho o que vem dos bancos:** reconhece transferência entre contas suas, fatura, conta fixa, parcela, investimento, retirada da empresa e compra por categoria (inclusive com a categoria e a loja informadas pelo banco), importa e guarda. A conferência um por um virou opcional.
 - **Perguntas rápidas:** só o que o app não tem como saber e que pesa no mês. Uma por pessoa ou loja, dizendo quem é, quando, de que conta saiu, quanto e o histórico. A resposta vale para os iguais, de antes e de depois.
