@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Bancos organizados sozinhos, perguntas rápidas e sincronização sem falso conflito (v1.35.0)
+- 🚀 Bancos organizados sozinhos, perguntas rápidas e sincronização sem falso conflito (v1.35.0)
 - 🚀 Remover dados reais do repositório (LEIA-ME) e nomes do código (v1.3.0)
 - ⏳ Saneamento do histórico (force push) — **aguarda autorização**
 - 🚀 Auditoria de criptografia, sincronização, hospedagem (SECURITY.md)

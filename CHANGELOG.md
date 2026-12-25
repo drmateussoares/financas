@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.35.0 e servidor 0.7.0 — aguardando aprovação
+## v1.35.0 e servidor 0.7.0 — 25/12/2026
 - **O app organiza sozinho o que vem dos bancos:** reconhece transferência entre contas suas, fatura, conta fixa, parcela, investimento, retirada da empresa e compra por categoria (inclusive com a categoria e a loja informadas pelo banco), importa e guarda. A conferência um por um virou opcional.
 - **Perguntas rápidas:** só o que o app não tem como saber e que pesa no mês. Uma por pessoa ou loja, dizendo quem é, quando, de que conta saiu, quanto e o histórico. A resposta vale para os iguais, de antes e de depois.
 - **Tela "Seus bancos no app"** no lugar de "Vincular bancos": por banco, com o que é cada item e para onde vai. Opções só ao tocar em "Mudar". Conta e cartão sem uso ficam de fora sem perguntar.
