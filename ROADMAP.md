@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Perguntas com a conta e o texto do banco; extrato sem conta (v1.43.0, aguardando publicação)
+- 🚀 Perguntas com a conta e o texto do banco; extrato sem conta (v1.43.0)
 - 🚀 Saldos em contas e conferência com os extratos (v1.42.0)
 - 🚀 Livre agora e destino do dinheiro (v1.41.0)
 - 🚀 Perguntas rápidas com lista, ida e volta e divisão (v1.40.0)

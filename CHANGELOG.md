@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.43.0 — a publicar
+## v1.43.0 — 26/12/2026
 - **"De onde vieram estes R$…?"** agora diz em qual conta entrou e o texto exato do banco. Se houver saída do mesmo valor em outra conta, em dias próximos, ela aparece como primeira opção.
 - **Extrato antigo importado sem conta:** o app descobre a conta comparando os lançamentos, ou pelo nome do arquivo. Se não tiver certeza, faz uma pergunta só por arquivo, que resolve todos os lançamentos dele. O que já existe naquela conta não fica repetido.
 - Ao passar de uma pergunta para outra, nenhuma opção parece já escolhida.
