@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.43.1 — a publicar
+## v1.43.1 — 26/12/2026
 - Duas contas do mesmo banco não aparecem mais com o mesmo nome: o app diz qual é pessoal, da empresa ou conjunta, qual está ligada ao banco, ou mostra o saldo.
 - Lançamentos que vieram da conexão com o banco e ficaram sem conta são reconhecidos pelo nome e pelo final da conta. Se a corretora tem conta digital e de investimento, os próprios lançamentos dizem qual é. A pergunta não chama mais isso de "arquivo".
 
