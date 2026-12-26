@@ -24,6 +24,12 @@ MF.smart = (() => {
   const who = t => t.who ? partyOf(t.who) || t.who : partyOf(t.desc);
   /** Chave do nome: os bancos cortam o fim, então valem as primeiras palavras. */
   const partyKey = t => { const w = U.norm(typeof t === 'string' ? partyOf(t) : who(t)).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 1 && !/^(de|da|do|dos|das|ltda|me|sa|epp|eireli)$/.test(x)); return w.slice(0, 2).join(' '); };
+  /** Pessoas ou empresas diferentes? Só responde sim quando os dois textos trazem um nome. Aceita nome cortado ou abreviado pelo banco. */
+  const nameOf2 = t => U.norm(who(t)).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x && !/^(de|da|do|dos|das|e|ltda|me|sa|epp|eireli)$/.test(x)).slice(0, 2);
+  const otherPerson = (a, b) => { const x = nameOf2(a), y = nameOf2(b), n = Math.min(x.length, y.length); if (!n) return false; for (let i = 0; i < n; i++) if (!x[i].startsWith(y[i]) && !y[i].startsWith(x[i])) return true; return false; };
+  const PIX = /\bpix\b|\bted\b|\bdoc\b|transf/, hourOf = t => { const m = /\b(\d{1,2})[:h](\d{2})\b/.exec(t.desc || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  /** Dois Pix (ou transferências) que com certeza não são o mesmo: nomes completos diferentes, ou horários diferentes. */
+  const distinct = (a, b) => { const h1 = hourOf(a), h2 = hourOf(b); return PIX.test(U.norm(a.desc || '')) && PIX.test(U.norm(b.desc || '')) && ((h1 !== null && h2 !== null && h1 !== h2) || (nameOf2(a).length > 1 && nameOf2(b).length > 1 && otherPerson(a, b))); };
   const method = d => { const n = U.norm(d || ''); return /\bpix\b/.test(n) ? 'Pix' : /\bted\b/.test(n) ? 'TED' : /\bdoc\b/.test(n) ? 'DOC' : /boleto|titulo|cobranca/.test(n) ? 'Boleto' : /saque/.test(n) ? 'Saque' : /tarifa|cesta de serv|anuidade/.test(n) ? 'Tarifa' : /deb(ito)? ?aut/.test(n) ? 'Débito automático' : /transf/.test(n) ? 'Transferência' : /compra|cartao/.test(n) ? 'Compra' : ''; };
   /** Uma frase que qualquer pessoa entende. */
   function phrase(t) {
@@ -173,5 +179,5 @@ MF.smart = (() => {
       q ? h('p', null, h('b', null, q === 1 ? 'Só preciso de você em 1 pergunta.' : `Só preciso de você em ${q} perguntas.`)) : h('p', { class: 'muted' }, 'Não preciso de nada de você.')), q ? [{ label: 'Depois', value: false }, { label: 'Responder', value: true, cls: 'primary' }] : [{ label: 'Fechar', value: false, cls: 'primary' }]);
     if (go) return ask();
   }
-  return { partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
+  return { otherPerson, distinct, partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
 })();

@@ -459,7 +459,7 @@ MF.importer = (() => {
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
     const sib = accId && MF.pj ? MF.pj.siblings(st, accId) : new Set(), mine = accId ? st.transactions.filter(t => t.accountId === accId || sib.has(t.accountId)) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
     // cada lançamento do app "gasta" uma linha só do extrato: dois pagamentos reais iguais no mesmo dia continuam sendo dois
-    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005;
+    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005 && !MF.smart.distinct(x, r);
       pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); const had = MF.same.inside(mine); pass((x, r) => eq(x, r) && had(r.date) && Math.abs(U.daysBetween(x.date, r.date)) <= 3 && !(x.extId && !x.extId.includes('|') && r.extId && !r.extId.includes('|'))); }
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
@@ -535,7 +535,7 @@ MF.importer = (() => {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
-      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && isAuto(x.desc) === isAuto(t.desc) && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
+      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && isAuto(x.desc) === isAuto(t.desc) && !MF.smart.distinct(x, t) && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup0, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada' }; });
     const stm = opt.statement && (U.isNum(opt.statement.closing) || U.isNum(opt.statement.opening) || U.isNum(opt.statement.totalIn) || U.isNum(opt.statement.totalOut)) ? opt.statement : null;
     const rc = reconcile(list, stm);

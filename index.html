@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-CdI9oxwD7DZVA0ijnirZmssmCqREWjQmP1N6VpQqd7U='; style-src 'sha256-GixYkBw6xv99hNulkmapAR7Bcva2lR1G9lOjCU/hnKU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-O0sfRUKJG4iZAHkL69gDA1Z3HZjI6eGesz4VKGOm4XU='; style-src 'sha256-GixYkBw6xv99hNulkmapAR7Bcva2lR1G9lOjCU/hnKU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -652,7 +652,7 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '5608cdacdbba';
+MF.BUILD = 'e34d0240d8f0';
 MF.APP_VERSION = '1.44.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -5146,7 +5146,7 @@ MF.importer = (() => {
     const linked = new Set(st.transactions.map(t => t.medEntryId).filter(Boolean)); const used = opt.used || new Set(); for (const x of linked) used.add(x);
     const sib = accId && MF.pj ? MF.pj.siblings(st, accId) : new Set(), mine = accId ? st.transactions.filter(t => t.accountId === accId || sib.has(t.accountId)) : [], known = learnedMap(st, pj), sweeps = MF.engine.sweepKeys([...mine, ...rows.filter(r => !mine.some(x => x.extId && x.extId === r.extId))]);
     // cada lançamento do app "gasta" uma linha só do extrato: dois pagamentos reais iguais no mesmo dia continuam sendo dois
-    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005;
+    const already = new Set(); if (!opt.keepDup) { const spent = new Set(), pass = f => { for (const r of rows) if (!already.has(r)) { const x = mine.find(t => !spent.has(t) && f(t, r)); if (x) { spent.add(x); already.add(r); } } }, eq = (x, r) => !r.dup0 && x.dir === r.dir && isAuto(x.desc) === isAuto(r.desc) && Math.abs(x.amount - r.amount) < 0.005 && !MF.smart.distinct(x, r);
       pass((x, r) => x.extId && x.extId === r.extId); pass((x, r) => eq(x, r) && x.date === r.date); pass((x, r) => eq(x, r) && Math.abs(U.daysBetween(x.date, r.date)) <= 1); const had = MF.same.inside(mine); pass((x, r) => eq(x, r) && had(r.date) && Math.abs(U.daysBetween(x.date, r.date)) <= 3 && !(x.extId && !x.extId.includes('|') && r.extId && !r.extId.includes('|'))); }
     for (const r of rows) {
       const out = r.dir === 'saida', n = U.norm(r.desc || '');
@@ -5222,7 +5222,7 @@ MF.importer = (() => {
     if (!list.length) return UI.alertBox('Nada encontrado', 'O arquivo não tem lançamentos reconhecíveis.');
     const s = S(); const fits = new Set(s.transactions.map(t => t.extId));
     const rows = list.map(t => { const extId = 'ofx:' + (t.fitid || [t.date, t.amount, norm(t.desc)].join('|')); const out = t.amount < 0;
-      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && isAuto(x.desc) === isAuto(t.desc) && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
+      const dup0 = fits.has(extId) || (opt.loose && s.transactions.some(x => x.method !== 'cartao' && x.dir === (out ? 'saida' : 'entrada') && isAuto(x.desc) === isAuto(t.desc) && !MF.smart.distinct(x, t) && Math.abs(x.amount - Math.abs(t.amount)) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1));
       return { ...t, extId, dup0, amount: Math.abs(t.amount), dir: out ? 'saida' : 'entrada' }; });
     const stm = opt.statement && (U.isNum(opt.statement.closing) || U.isNum(opt.statement.opening) || U.isNum(opt.statement.totalIn) || U.isNum(opt.statement.totalOut)) ? opt.statement : null;
     const rc = reconcile(list, stm);
@@ -6869,19 +6869,20 @@ MF.dups = (() => {
     for (const t of lone) { const k = tx.find(x => x.accountId && !took.has(x) && x.dir === t.dir && U.r2(x.amount) === U.r2(t.amount) && Math.abs(U.daysBetween(x.date, t.date)) <= 1 && dd(x).length > 3 && (dd(x) === dd(t) || dd(x).includes(dd(t)) || dd(t).includes(dd(x))));
       if (k) { took.add(k); out.push({ kind: 'transactions', keep: k, drop: t, why: 'mesmo valor, dia e descrição: um veio do banco e o outro de um extrato sem conta', sure: k.date === t.date && dd(k) === dd(t) }); } }
     const dk = t => N(t.desc).replace(/\b(parc|parcela)\b.*$/, '').slice(0, 10);
+    const alike = (p, t) => dk(p) === dk(t) || dk(p).includes(dk(t)) || dk(t).includes(dk(p)) || !!(p.extId && t.extId && p.extId === t.extId);
     for (const t of tx) {
       const where = t.cardId ? 'c' + t.cardId : 'a' + (t.accountId || t.method || '');
       const base = `${where}|${U.r2(t.amount)}|${t.dir || ''}|${((t.note || '').match(/parcela \d+\/\d+/) || [''])[0]}`;
       for (const d of [0, -1]) {
-        const k = base + '|' + U.addDays(t.date, d), prev = seen.get(k);
-        if (prev && prev !== t && (dk(prev) === dk(t) || dk(prev).includes(dk(t)) || dk(t).includes(dk(prev)) || (prev.extId && t.extId && prev.extId === t.extId))) {
+        const k = base + '|' + U.addDays(t.date, d), prev = (seen.get(k) || []).find(p => p !== t && !MF.smart.otherPerson(p, t) && !MF.smart.distinct(p, t) && alike(p, t));
+        if (prev) {
           const same = !!(prev.extId && prev.extId === t.extId), twoInBank = !same && !!(prev.extId && t.extId) && String(prev.extId).split(':')[0] === String(t.extId).split(':')[0];
           // o banco listou como DOIS lançamentos (ex.: duas cotas de consórcio pagas no mesmo dia) → pode ser real: vem desmarcado
-          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t)) });
+          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t) && MF.smart.partyKey(prev) === MF.smart.partyKey(t)) });
           break;
         }
       }
-      seen.set(base + '|' + t.date, seen.get(base + '|' + t.date) || t);
+      seen.set(base + '|' + t.date, [...(seen.get(base + '|' + t.date) || []), t]);
     }
     return out;
   }
@@ -7846,7 +7847,7 @@ MF.same = (() => {
   /** Pares um a um: primeiro o mesmo dia, depois um dia de diferença. */
   function match(A, B, sameAcc) {
     const used = new Set(), out = [], left = new Set(B);
-    const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
+    const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && (x.extId && x.extId === b.extId || !MF.smart.distinct(x, b)) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
     pass((x, b) => x.extId && x.extId === b.extId); pass((x, b) => x.date === b.date); pass((x, b) => day(x.date, b.date) <= 1); return out;
   }
   /** Períodos já trazidos, um por importação: [{ from, to }]. */
@@ -7951,6 +7952,12 @@ MF.smart = (() => {
   const who = t => t.who ? partyOf(t.who) || t.who : partyOf(t.desc);
   /** Chave do nome: os bancos cortam o fim, então valem as primeiras palavras. */
   const partyKey = t => { const w = U.norm(typeof t === 'string' ? partyOf(t) : who(t)).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 1 && !/^(de|da|do|dos|das|ltda|me|sa|epp|eireli)$/.test(x)); return w.slice(0, 2).join(' '); };
+  /** Pessoas ou empresas diferentes? Só responde sim quando os dois textos trazem um nome. Aceita nome cortado ou abreviado pelo banco. */
+  const nameOf2 = t => U.norm(who(t)).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x && !/^(de|da|do|dos|das|e|ltda|me|sa|epp|eireli)$/.test(x)).slice(0, 2);
+  const otherPerson = (a, b) => { const x = nameOf2(a), y = nameOf2(b), n = Math.min(x.length, y.length); if (!n) return false; for (let i = 0; i < n; i++) if (!x[i].startsWith(y[i]) && !y[i].startsWith(x[i])) return true; return false; };
+  const PIX = /\bpix\b|\bted\b|\bdoc\b|transf/, hourOf = t => { const m = /\b(\d{1,2})[:h](\d{2})\b/.exec(t.desc || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  /** Dois Pix (ou transferências) que com certeza não são o mesmo: nomes completos diferentes, ou horários diferentes. */
+  const distinct = (a, b) => { const h1 = hourOf(a), h2 = hourOf(b); return PIX.test(U.norm(a.desc || '')) && PIX.test(U.norm(b.desc || '')) && ((h1 !== null && h2 !== null && h1 !== h2) || (nameOf2(a).length > 1 && nameOf2(b).length > 1 && otherPerson(a, b))); };
   const method = d => { const n = U.norm(d || ''); return /\bpix\b/.test(n) ? 'Pix' : /\bted\b/.test(n) ? 'TED' : /\bdoc\b/.test(n) ? 'DOC' : /boleto|titulo|cobranca/.test(n) ? 'Boleto' : /saque/.test(n) ? 'Saque' : /tarifa|cesta de serv|anuidade/.test(n) ? 'Tarifa' : /deb(ito)? ?aut/.test(n) ? 'Débito automático' : /transf/.test(n) ? 'Transferência' : /compra|cartao/.test(n) ? 'Compra' : ''; };
   /** Uma frase que qualquer pessoa entende. */
   function phrase(t) {
@@ -8100,7 +8107,7 @@ MF.smart = (() => {
       q ? h('p', null, h('b', null, q === 1 ? 'Só preciso de você em 1 pergunta.' : `Só preciso de você em ${q} perguntas.`)) : h('p', { class: 'muted' }, 'Não preciso de nada de você.')), q ? [{ label: 'Depois', value: false }, { label: 'Responder', value: true, cls: 'primary' }] : [{ label: 'Fechar', value: false, cls: 'primary' }]);
     if (go) return ask();
   }
-  return { partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
+  return { otherPerson, distinct, partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
 })();
 
 /* =====================================================================

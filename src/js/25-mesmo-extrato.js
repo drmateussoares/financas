@@ -14,7 +14,7 @@ MF.same = (() => {
   /** Pares um a um: primeiro o mesmo dia, depois um dia de diferença. */
   function match(A, B, sameAcc) {
     const used = new Set(), out = [], left = new Set(B);
-    const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
+    const pass = f => { for (const b of [...left]) { const a = A.find(x => !used.has(x) && x.dir === b.dir && eq(x.amount, b.amount) && E.isAuto(x.desc) === E.isAuto(b.desc) && !(sameAcc && realId(x) && realId(b) && x.extId !== b.extId) && (x.extId && x.extId === b.extId || !MF.smart.distinct(x, b)) && f(x, b)); if (a) { used.add(a); left.delete(b); out.push({ keep: a, drop: b }); } } };
     pass((x, b) => x.extId && x.extId === b.extId); pass((x, b) => x.date === b.date); pass((x, b) => day(x.date, b.date) <= 1); return out;
   }
   /** Períodos já trazidos, um por importação: [{ from, to }]. */

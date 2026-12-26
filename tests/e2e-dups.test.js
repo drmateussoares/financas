@@ -123,6 +123,12 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   ok('…e o LATAM ganha a sugestão certa, com aviso para conferir', latam && latam[1] === 'card:cl' && latam[2], JSON.stringify(cards));
   await modalBtn('Está certo'); await p.waitForTimeout(600);
   ok('salvo sem perguntar "mesmo assim" e sem destino repetido', await p.evaluate(() => { const v = Object.values(MF.session.state.bank.links).filter(x => x !== 'ignore'); return v.length === new Set(v).size; }) && await p.evaluate(() => !MF.checks.run().some(x => x.id === 'links-dup')));
+  // Pix do mesmo valor, no mesmo dia, para pessoas diferentes
+  let px = await p.evaluate(() => { MF.app.mutate('x', s => { const D = MF.util.today(), t = (id, desc, o = {}) => ({ id, date: D, desc, amount: 40, dir: 'saida', kind: 'despesa', method: 'transferencia', accountId: 'px', category: 'compras', extId: 'ofx:' + id, ...o }); s.transactions = [t('x1', 'Pix - Enviado 21/11 09:10 Antonio Exemplo Ferreira'), t('x2', 'Pix - Enviado 21/11 16:08 Juliana Modelo Souza'), t('x3', 'Pix - Enviado Pessoa Um'), t('x4', 'Pix - Enviado Pessoa Um'), t('x5', 'Pix - Enviado 21/11 10:00 Carla Teste Lima'), t('x6', 'Pix - Enviado 21/11 11:30 Carla Teste Lima')]; }); return MF.dups.scan().filter(g => g.kind === 'transactions').map(g => g.keep.id + g.drop.id).join(); });
+  ok('Pix para pessoas diferentes, ou em horários diferentes, não é repetido; o igual em tudo continua apontado', px === 'x3x4', px);
+  px = await p.evaluate(() => { MF.app.mutate('x', s => { s.accounts.push({ id: 'px', name: 'Conta Teste', kind: 'conta', holder: 'pf', balance: 1 }); s.transactions = s.transactions.filter(t => t.id === 'x1'); }); const D = MF.util.today(), r = (desc, e, amount = 40) => ({ date: D, desc, amount, dir: 'saida', extId: e }), run = L => { MF.importer.classify(MF.session.state, L, 'px'); return L.map(x => x.dup).join(); };
+    return [run([r('Pix enviado Juliana Modelo Souza', 'ofx:n1')]), run([r('PIX ENVIADO ANTONIO EXEMPLO FERR', 'pdf|1')]), run([r('Pix - Enviado Juliana Modelo Souza', 'ofx:n1'), r('Pix - Enviado Antonio Exemplo Ferreira', 'ofx:n2')])].join('|'); });
+  ok('ao trazer extrato: outra pessoa entra; a mesma, com o nome cortado, não repete', px === 'false|true|false,true', px);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes de vínculos e repetidos passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

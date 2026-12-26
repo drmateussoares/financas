@@ -93,19 +93,20 @@ MF.dups = (() => {
     for (const t of lone) { const k = tx.find(x => x.accountId && !took.has(x) && x.dir === t.dir && U.r2(x.amount) === U.r2(t.amount) && Math.abs(U.daysBetween(x.date, t.date)) <= 1 && dd(x).length > 3 && (dd(x) === dd(t) || dd(x).includes(dd(t)) || dd(t).includes(dd(x))));
       if (k) { took.add(k); out.push({ kind: 'transactions', keep: k, drop: t, why: 'mesmo valor, dia e descrição: um veio do banco e o outro de um extrato sem conta', sure: k.date === t.date && dd(k) === dd(t) }); } }
     const dk = t => N(t.desc).replace(/\b(parc|parcela)\b.*$/, '').slice(0, 10);
+    const alike = (p, t) => dk(p) === dk(t) || dk(p).includes(dk(t)) || dk(t).includes(dk(p)) || !!(p.extId && t.extId && p.extId === t.extId);
     for (const t of tx) {
       const where = t.cardId ? 'c' + t.cardId : 'a' + (t.accountId || t.method || '');
       const base = `${where}|${U.r2(t.amount)}|${t.dir || ''}|${((t.note || '').match(/parcela \d+\/\d+/) || [''])[0]}`;
       for (const d of [0, -1]) {
-        const k = base + '|' + U.addDays(t.date, d), prev = seen.get(k);
-        if (prev && prev !== t && (dk(prev) === dk(t) || dk(prev).includes(dk(t)) || dk(t).includes(dk(prev)) || (prev.extId && t.extId && prev.extId === t.extId))) {
+        const k = base + '|' + U.addDays(t.date, d), prev = (seen.get(k) || []).find(p => p !== t && !MF.smart.otherPerson(p, t) && !MF.smart.distinct(p, t) && alike(p, t));
+        if (prev) {
           const same = !!(prev.extId && prev.extId === t.extId), twoInBank = !same && !!(prev.extId && t.extId) && String(prev.extId).split(':')[0] === String(t.extId).split(':')[0];
           // o banco listou como DOIS lançamentos (ex.: duas cotas de consórcio pagas no mesmo dia) → pode ser real: vem desmarcado
-          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t)) });
+          out.push({ kind: 'transactions', keep: prev, drop: t, why: same ? 'mesma importação' : twoInBank ? 'o banco mostra como dois lançamentos — confira (podem ser dois pagamentos reais)' : 'mesmo valor, dia e descrição', sure: same || (!twoInBank && dk(prev) === dk(t) && MF.smart.partyKey(prev) === MF.smart.partyKey(t)) });
           break;
         }
       }
-      seen.set(base + '|' + t.date, seen.get(base + '|' + t.date) || t);
+      seen.set(base + '|' + t.date, [...(seen.get(base + '|' + t.date) || []), t]);
     }
     return out;
   }

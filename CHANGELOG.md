@@ -4,6 +4,7 @@
 - **"De onde vieram estes R$…?"** ganhou três respostas: **Da minha poupança ou de outra conta minha** (com a lista das suas contas), **Acerto de contas com outra pessoa** e **Outra coisa: escrever**. O texto aparece no Caminho do dinheiro.
 - Ao escrever, o app reconhece poupança, banco e acerto. Se o acerto for com o(a) parceiro(a), oferece registrar em Casal, sem repetir um que já exista. Nada disso conta como renda.
 - A pergunta explica por que o app não achou sozinho: diz qual poupança não chega pela conexão ou está fora do app. A resposta da última vez vira a primeira opção.
+- **Pix de mesmo valor para pessoas diferentes não é mais apontado como repetido.** O app compara o nome de quem recebeu ou enviou e o horário, quando o banco informa. A mesma regra vale ao trazer extratos: um Pix não fica de fora só porque outro, de mesmo valor, já entrou naquele dia.
 - Poupança que chega do banco não é mais confundida com a conta corrente do mesmo banco.
 
 ## v1.43.1 — 26/12/2026
