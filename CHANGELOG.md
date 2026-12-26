@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.44.0 — a publicar
+## v1.44.0 — 26/12/2026
 - **"De onde vieram estes R$…?"** ganhou três respostas: **Da minha poupança ou de outra conta minha** (com a lista das suas contas), **Acerto de contas com outra pessoa** e **Outra coisa: escrever**. O texto aparece no Caminho do dinheiro.
 - Ao escrever, o app reconhece poupança, banco e acerto. Se o acerto for com o(a) parceiro(a), oferece registrar em Casal, sem repetir um que já exista. Nada disso conta como renda.
 - A pergunta explica por que o app não achou sozinho: diz qual poupança não chega pela conexão ou está fora do app. A resposta da última vez vira a primeira opção.
