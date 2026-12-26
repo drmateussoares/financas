@@ -129,9 +129,11 @@ MF.money = (() => {
     if (k === 'symbol' || k === 'cgId') { const c = await findCoin(v); M('Cripto: moeda', st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; if (c) { x.symbol = c.sym; x.cgId = c.id; } else x[k] = v; }); if (c) MF.market.updateCrypto({ manual: false }).catch(() => { }); return; }
     M('Cripto: ' + k, st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; x[k] = v; if (k === 'avgPriceBRL') { if (U.isNum(v)) x.avgSrc = 'informado'; else { delete x.avgSrc; recost(x); } } });
   }
+  /** Depósito que o app tomou pelo salário só pelo texto, mas o salário do mês já tinha caído: é extra do emprego. */
+  function fixSalary(st) { let n = 0; for (const t of st.transactions) if (t.kind === 'ja_renda' && !t.catOk && t.dir === 'entrada' && !t.planned && /salario|vencimentos|proventos|folha de pag/.test(U.norm(t.desc || '')) && E.paidSalary(st, U.ymOf(t.date), t) && !MF.importer.incomeMatch(st, t)) { t.kind = 'receita'; n++; } return n; }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true });
   }
 

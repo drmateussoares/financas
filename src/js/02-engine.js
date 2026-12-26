@@ -341,9 +341,11 @@ MF.engine = (() => {
   const monthsApart = (a, b) => { const [y, m] = a.split('-').map(Number), [z, n] = b.split('-').map(Number); return (z - y) * 12 + n - m; };
   function isJob(s, t) { if (t.kind !== 'receita' || (t.kindNote && t.kindNote !== JOBN)) return false; if (t.kindNote === JOBN && t.catOk) return true; if (t.catOk && t.notJob) return false; if (invKind(t.desc, t.dir)) return false; const k = payKey(t.who || t.desc); return !!k && employers(s).has(k); }
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
+  /** O salário deste mês já caiu num outro depósito? Então este, de valor diferente, é 13º, férias ou reembolso. */
+  const paidSalary = (s, ym, t) => { const n = salaryFor(s, ym).net; return n > 0 && Math.abs(n - t.amount) > Math.max(1, n * 0.005) && s.transactions.some(x => x.id !== t.id && x.dir === 'entrada' && !x.planned && U.ymOf(x.date) === ym && Math.abs(x.amount - n) <= Math.max(1, n * 0.005)); };
   function inKind(s, ym, t) {
     if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
-    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
+    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')) && !paidSalary(s, ym, t))) return 'ja_renda';
     return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
   }
   /** De onde vêm as entradas do mês e o que entrou no banco sem somar (com o motivo). */
@@ -751,7 +753,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

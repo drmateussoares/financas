@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KQMa1pdKBBQMWt++CiYUzoqKekjpZveVuAbGqWvn+T8='; style-src 'sha256-TCIkry4DNFHjaSZ1aDAerxP2XBQykLpf980z/5kV0MU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-O5O25XcVkNrYwcD3GZk7zuhBoRAe7kOD3xC0PWdX1oc='; style-src 'sha256-TCIkry4DNFHjaSZ1aDAerxP2XBQykLpf980z/5kV0MU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -650,7 +650,7 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'e84947690f2d';
+MF.BUILD = 'aba59cf8ee93';
 MF.APP_VERSION = '1.41.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
@@ -1528,9 +1528,11 @@ MF.engine = (() => {
   const monthsApart = (a, b) => { const [y, m] = a.split('-').map(Number), [z, n] = b.split('-').map(Number); return (z - y) * 12 + n - m; };
   function isJob(s, t) { if (t.kind !== 'receita' || (t.kindNote && t.kindNote !== JOBN)) return false; if (t.kindNote === JOBN && t.catOk) return true; if (t.catOk && t.notJob) return false; if (invKind(t.desc, t.dir)) return false; const k = payKey(t.who || t.desc); return !!k && employers(s).has(k); }
   /** Trava contra soma em dobro: salário ou receita extra marcados como "Outra receita" já estão no total. */
+  /** O salário deste mês já caiu num outro depósito? Então este, de valor diferente, é 13º, férias ou reembolso. */
+  const paidSalary = (s, ym, t) => { const n = salaryFor(s, ym).net; return n > 0 && Math.abs(n - t.amount) > Math.max(1, n * 0.005) && s.transactions.some(x => x.id !== t.id && x.dir === 'entrada' && !x.planned && U.ymOf(x.date) === ym && Math.abs(x.amount - n) <= Math.max(1, n * 0.005)); };
   function inKind(s, ym, t) {
     if (t.kind !== 'receita' || (t.catOk && t.kindNote)) return t.kind; const net = salaryFor(s, ym).net, near = v => U.isNum(v) && v > 0 && Math.abs(v - t.amount) <= Math.max(0.01, v * 0.005);
-    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')))) return 'ja_renda';
+    if (net > 0 && (near(net) || /\b(salario|proventos|remuneracao|folha de pagamento)\b/.test(U.norm(t.desc || '')) && !paidSalary(s, ym, t))) return 'ja_renda';
     return s.extraIncomes.some(e => e.repeat !== 'mensal' && e.status !== 'cancelado' && near(e.value) && Math.abs(U.daysBetween(e.date, t.date)) <= 5) ? 'ja_renda' : 'receita';
   }
   /** De onde vêm as entradas do mês e o que entrou no banco sem somar (com o motivo). */
@@ -1938,7 +1940,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -5099,7 +5101,7 @@ MF.importer = (() => {
     const ps = st.payslips.find(x => U.isNum(x.net) && Math.abs(x.net - r.amount) <= 1 && [0, 1, -1].some(k => U.addM(x.comp, k) === U.ymOf(r.date))); if (ps) return `salário de ${U.ymLabel(ps.comp)}`;
     const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.value ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
     const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return MF.w`Medicina ${U.fmtDate(me.date)}`;
-    return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
+    return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) && !MF.engine.paidSalary(st, U.ymOf(r.date), r) ? 'salário' : null;
   }
   /** Nome da empresa sem a parte jurídica (Ltda, S/A, ME…), para comparar com o extrato. */
   const coreName = t => U.norm(t || '').replace(/[^a-z0-9]+/g, ' ').replace(/( (ltda|eireli|slu|epp|mei|me|s a|sa|s s|ss))+\s*$/, '').trim();
@@ -8219,9 +8221,11 @@ MF.money = (() => {
     if (k === 'symbol' || k === 'cgId') { const c = await findCoin(v); M('Cripto: moeda', st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; if (c) { x.symbol = c.sym; x.cgId = c.id; } else x[k] = v; }); if (c) MF.market.updateCrypto({ manual: false }).catch(() => { }); return; }
     M('Cripto: ' + k, st => { const x = st.crypto.find(y => y.id === r.id); if (!x) return; x[k] = v; if (k === 'avgPriceBRL') { if (U.isNum(v)) x.avgSrc = 'informado'; else { delete x.avgSrc; recost(x); } } });
   }
+  /** Depósito que o app tomou pelo salário só pelo texto, mas o salário do mês já tinha caído: é extra do emprego. */
+  function fixSalary(st) { let n = 0; for (const t of st.transactions) if (t.kind === 'ja_renda' && !t.catOk && t.dir === 'entrada' && !t.planned && /salario|vencimentos|proventos|folha de pag/.test(U.norm(t.desc || '')) && E.paidSalary(st, U.ymOf(t.date), t) && !MF.importer.incomeMatch(st, t)) { t.kind = 'receita'; n++; } return n; }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true });
   }
 

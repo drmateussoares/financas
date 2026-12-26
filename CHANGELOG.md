@@ -6,6 +6,7 @@
 - **Para onde foi o dinheiro**, em Rendas → Entradas: o que entrou nas contas em cada mês, para onde saiu e quanto sobrou. Meses fechados ficam como história.
 - Perguntas rápidas avisam que a resposta não muda o saldo das contas.
 - **Guardado em comum:** "Ver de onde veio" lista cada recebimento dividido, com valor, imposto e taxas, parte dos outros e a sua, e permite corrigir a divisão ali mesmo.
+- Depósito escrito "Proventos" ou "Salário", de valor diferente e no mês em que o salário já caiu, conta como extra do emprego. Antes era tomado pelo próprio salário e não somava.
 - **Salário e extras** do mesmo pagador aparecem somados num número só. Extras lançadas à mão, de outras fontes, continuam separadas.
 - **Correção:** fatura marcada como paga continua valendo como gasto do mês, com o valor da fatura, e não volta a ser descontada nos próximos vencimentos.
 

@@ -419,7 +419,7 @@ MF.importer = (() => {
     const ps = st.payslips.find(x => U.isNum(x.net) && Math.abs(x.net - r.amount) <= 1 && [0, 1, -1].some(k => U.addM(x.comp, k) === U.ymOf(r.date))); if (ps) return `salário de ${U.ymLabel(ps.comp)}`;
     const ex = (st.extraIncomes || []).find(x => x.status === 'recebido' && x.date && Math.abs((x.value ?? 0) - r.amount) < 0.01 && near(x.date, r.date, 7)); if (ex) return 'receita extra já lançada';
     const me = st.medEntries.find(x => x.status !== 'cancelado' && U.isNum(x.gross) && Math.abs(x.gross - r.amount) < 0.01 && near(x.date, r.date, 3)); if (me) return MF.w`Medicina ${U.fmtDate(me.date)}`;
-    return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) ? 'salário' : null;
+    return st.payslips.length && /salario|vencimentos|proventos|folha de pag/.test(U.norm(r.desc)) && !MF.engine.paidSalary(st, U.ymOf(r.date), r) ? 'salário' : null;
   }
   /** Nome da empresa sem a parte jurídica (Ltda, S/A, ME…), para comparar com o extrato. */
   const coreName = t => U.norm(t || '').replace(/[^a-z0-9]+/g, ' ').replace(/( (ltda|eireli|slu|epp|mei|me|s a|sa|s s|ss))+\s*$/, '').trim();
