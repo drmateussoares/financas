@@ -188,10 +188,10 @@ MF.engine = (() => {
   function ledger(s) {
     const P = new Map(), pots = new Map(), avg = medFeeAvgPct(s), per = w => { const k = U.norm(w).trim(); if (!P.has(k)) P.set(k, { who: w, due: 0, paid: 0, bal: 0 }); return P.get(k); }, names = new Map(splitsOf(s).map(r => [r.id, r.name]));
     const tk = new Map(), kOf = ym => { if (!tk.has(ym)) { const r = pjTaxMonth(s, ym); let k = 1; if (r && r.complete) { const t = U.sum(medEntriesOf(s, ym), e => entryNet(s, e, avg).tax); k = t > 0 ? r.total / t : 1; } tk.set(ym, k); } return tk.get(ym); };
-    for (const e of s.medEntries) { if (e.status !== 'recebido') continue; const L = entryNet(s, e, avg, kOf(U.ymOf(e.date))).shares; if (!L.length) continue; const hold = e.split ? e.split.hold : 'comum';
+    for (const e of s.medEntries) { if (e.status !== 'recebido') continue; const N = entryNet(s, e, avg, kOf(U.ymOf(e.date))), L = N.shares; if (!L.length) continue; const hold = e.split ? e.split.hold : 'comum';
       if (hold === 'repassar') for (const x of L) { const p = per(x.who); p.due += x.v; p.bal += x.v; }
-      else if (hold === 'comum') { const id = (e.split && e.split.id) || 'sp-socios'; if (!pots.has(id)) pots.set(id, { id, name: names.get(id) || (e.split && e.split.name) || 'Dividido com sócios', in: 0, used: 0 }); pots.get(id).in += U.sum(L, x => x.v); } }
-    for (const a of s.settlements || []) { if (a.kind === 'uso') { if (!pots.has(a.rule)) pots.set(a.rule, { id: a.rule, name: a.who, in: 0, used: 0 }); pots.get(a.rule).used += a.amount || 0; continue; }
+      else if (hold === 'comum') { const id = (e.split && e.split.id) || 'sp-socios'; if (!pots.has(id)) pots.set(id, { id, name: names.get(id) || (e.split && e.split.name) || 'Dividido com sócios', in: 0, used: 0, list: [] }); const q = pots.get(id), v = U.sum(L, x => x.v); q.in += v; q.list.push({ id: e.id, date: e.date, gross: e.gross || 0, cost: U.r2(N.tax + N.fee), others: U.r2(v), mine: U.r2(N.net) }); } }
+    for (const a of s.settlements || []) { if (a.kind === 'uso') { if (!pots.has(a.rule)) pots.set(a.rule, { id: a.rule, name: a.who, in: 0, used: 0, list: [] }); pots.get(a.rule).used += a.amount || 0; continue; }
       const p = per(a.who), v = a.amount || 0; if (a.kind === 'pago') { p.paid += v; p.bal -= v; } else if (a.kind === 'recebido') p.bal += v; else if (a.kind === 'devo') p.bal += v; else p.bal -= v; }
     const r = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, U.isNum(v) ? U.r2(v) : v]));
     return { people: [...P.values()].map(r).sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal)), pots: [...pots.values()].map(p => r({ ...p, bal: p.in - p.used })) };
@@ -350,9 +350,10 @@ MF.engine = (() => {
   function incomeBreakdown(s, ym) {
     const m = monthCalc(s, ym), I = bankIns(s, ym), ofK = k => I.filter(t => inKind(s, ym, t) === k), real = m.med.source === 'lançado', in_ = [], out = [];
     const nMed = medEntriesOf(s, ym).length;
-    if (m.sal.net) in_.push({ n: 'Salário', v: m.sal.net, why: 'do contracheque, em Rendas' });
+    const job = jobIncome(s, ym), other = U.r2(m.extras - job); // salário e extras vêm da mesma fonte pagadora: um número só
+    if (m.sal.net || job) in_.push({ n: job ? 'Salário e extras' : 'Salário', v: U.r2(m.sal.net + job), why: job ? `salário ${U.brl(m.sal.net)} + 13º, férias ou reembolsos ${U.brl(job)}` : 'do contracheque, em Rendas' });
     if (m.med.net) in_.push({ n: MF.w('Medicina'), v: m.med.net, est: !real, why: real ? `${nMed} recebimento(s) lançado(s), já sem impostos e taxas${m.med.partners > 0.5 ? ` e sem ${U.brl(m.med.partners)} de outras pessoas` : ''}` : MF.w('estimativa: ainda não há consulta lançada neste mês') });
-    if (m.extras) in_.push({ n: 'Extras', v: m.extras, why: '13º, férias, reembolsos e o que está em Rendas → Extras' });
+    if (other > 0.004) in_.push({ n: 'Outras extras', v: other, why: 'lançadas em Rendas → Extras' });
     if (m.bankIn) in_.push({ n: 'Outras receitas do banco', v: m.bankIn, why: 'classificadas como "Outra receita"', ids: ofK('receita').filter(t => !isJob(s, t)).map(t => t.id) });
     for (const [k, n, why] of [['lucro', 'Lucros da sua empresa', MF.w('a renda já conta em Medicina, consulta por consulta')], ['medicina', MF.w('Pagamentos de pacientes'), MF.w('já somados acima, em Medicina')], ['ja_renda', 'Já está em Rendas', 'salário ou receita já somados acima'], ['terceiro', 'Pix de outras pessoas', 'rateios, acertos e devoluções de terceiros. Se algum for renda, mude'], ['transferencia', 'Entre contas suas', 'dinheiro seu que só mudou de conta'], ['investimento', 'Vendas e resgates de investimentos', 'era seu e só virou saldo. Dividendos, juros e rendimentos continuam somando'], ['estorno', 'Pix recusados e devoluções', 'dinheiro seu que voltou'], ['neutro', 'Outros que você descreveu', 'você disse que não somam']]) {
       const L = ofK(k); if (L.length) out.push({ k, n, v: U.r2(sumMine(s, L)), why, ids: L.map(t => t.id) }); }

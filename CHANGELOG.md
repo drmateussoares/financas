@@ -5,6 +5,8 @@
 - O antigo "Saldo livre" passa a se chamar **Resultado do mês**: ganhos menos gastos do mês inteiro, sem dizer que o dinheiro está disponível.
 - **Para onde foi o dinheiro**, em Rendas → Entradas: o que entrou nas contas em cada mês, para onde saiu e quanto sobrou. Meses fechados ficam como história.
 - Perguntas rápidas avisam que a resposta não muda o saldo das contas.
+- **Guardado em comum:** "Ver de onde veio" lista cada recebimento dividido, com valor, imposto e taxas, parte dos outros e a sua, e permite corrigir a divisão ali mesmo.
+- **Salário e extras** do mesmo pagador aparecem somados num número só. Extras lançadas à mão, de outras fontes, continuam separadas.
 - **Correção:** fatura marcada como paga continua valendo como gasto do mês, com o valor da fatura, e não volta a ser descontada nos próximos vencimentos.
 
 ## v1.40.0 — 26/12/2026
