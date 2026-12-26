@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.39.0 e servidor 0.10.0 — a publicar
+## v1.39.0 e servidor 0.10.0 — 25/12/2026
 - **Tabelas que cabem na tela, no app inteiro:** cada coluna tem a largura do que contém. O que não couber sai da linha, do menos para o mais importante, e abre ao tocar na seta. No celular, a linha que ainda assim não couber vira um cartão.
 - **Salário e extras:** 13º, férias e reembolsos de quem paga o seu salário entram ali, e não em "Outras receitas". O app reconhece o pagador pelo depósito do salário; se não achar, pergunta uma vez. Outros órgãos (ex.: perícia) continuam em "Outras receitas". Dá para corrigir em Rendas → Contracheque → "Quem paga meu salário".
 - **Preço médio de Bitcoin e Ethereum:** estimado pelo histórico da carteira, com a cotação do dia em que cada parte entrou. Aparece como estimativa; o valor pago pode ser corrigido entrada por entrada. O que você digitou nunca é trocado, e se o histórico não fechar com o saldo o campo fica em branco.
