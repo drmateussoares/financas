@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.42.0 — a publicar
+- **Saldos em contas**, no Painel: um toque mostra o saldo de cada conta, a data do dado, quais estão negativas, corretoras e empresa à parte.
+- **Saldo × extrato:** a cada busca nos bancos, o app confere se a mudança do saldo é igual à soma dos lançamentos novos. Se não fechar, diz de quanto é a diferença e se falta entrada ou saída. Uma diferença de uma busca só não gera alerta, porque o banco pode mandar o saldo antes do lançamento.
+- **Rendas e dívidas × extrato:** mostra se o salário caiu e se parcelas e faturas vencidas no mês saíram da conta. Só avisa; não muda nenhum número.
+- Conta negativa e diferença que durou aparecem também em Conferência.
+- Tabelas não se redesenham enquanto alguém digita nelas.
+
 ## v1.41.0 — 26/12/2026
 - **Livre agora:** o número principal do Painel passa a ser o que está nas contas menos o que vence até o próximo salário. O que já foi recebido não é somado de novo, e renda estimada só conta quando cair. "Ver a conta" mostra cada parcela. Conta que já saiu do banco não é descontada outra vez.
 - O antigo "Saldo livre" passa a se chamar **Resultado do mês**: ganhos menos gastos do mês inteiro, sem dizer que o dinheiro está disponível.

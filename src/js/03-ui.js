@@ -64,6 +64,7 @@ MF.ui = (() => {
   /** Quadro de número. opts.go = 'tela' ou 'tela#âncora' → o quadro vira um botão que abre a tela (e rola até a âncora). */
   const kpi = (label, value, opts = {}) => {
     const kids = [h('div', { class: 'kpi-l' }, label), h('div', { class: 'kpi-v' }, value), opts.extra || null, opts.sub ? h('div', { class: 'kpi-s' }, opts.sub) : null];
+    if (opts.on) return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ''} — abrir ${opts.goLabel || 'detalhes'}`, on: { click: opts.on } }, ...kids);
     if (!opts.go) return h('div', { class: 'kpi ' + (opts.tone || '') }, ...kids);
     const [route, anchor] = String(opts.go).split('#');
     return h('button', { type: 'button', class: 'kpi link ' + (opts.tone || ''), 'aria-label': `${label}: ${typeof value === 'string' ? value : ((value && value.textContent) || '')} — abrir ${opts.goLabel || 'detalhes'}`, title: 'Abrir ' + (opts.goLabel || 'detalhes'),
@@ -227,7 +228,9 @@ MF.ui = (() => {
     const rank = (c, i) => c.keep || i === 0 || /^(desc|nick|name|source)$/.test(c.key) || /\bopt\b/.test(c.cls || '') ? 1e4 : (c.sum ? 200 : 0) + (MAIN.test(c.key) ? 100 : 0) + (LOW.test(c.key) ? 0 : 40) + (c.type === 'money' ? 15 : 0) + (o.columns.length - i);
     const queue = () => [...o.columns.map((c, i) => [c.key, rank(c, i)]), ...(o.actions ? [['@act', 45]] : [])].filter(x => x[1] < 1e4).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     const over = () => scroller.scrollWidth > scroller.clientWidth + 1, phone = () => window.matchMedia('(max-width:860px)').matches, cards = () => o.stack && phone();
-    function fit() { if (fitting) return; fitting = true; const b = scroller.firstChild; try { fit0(); } finally { fitting = false; } if (scroller.firstChild !== b && MF.app && MF.app.mark) MF.app.mark(); }
+    function fit() { if (fitting) return;
+      const ae = document.activeElement; if (ae && wrap.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) { if (!vw.late) { vw.late = true; wrap.addEventListener('focusout', () => setTimeout(() => { vw.late = false; fit(); }, 0), { once: true }); } return; } // não redesenha enquanto alguém digita: ajusta ao sair do campo
+      fitting = true; const b = scroller.firstChild; try { fit0(); } finally { fitting = false; } if (scroller.firstChild !== b && MF.app && MF.app.mark) MF.app.mark(); }
     function fit0() {
       const w = scroller.clientWidth; if (!w || !scroller.isConnected || !o.rows.length) return;
       if (cards()) { if (hid.size || auto) { hid = new Set(); auto = false; draw(); } vw.fit = null; return; }

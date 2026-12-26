@@ -68,7 +68,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('lançamento da conta da empresa entra como Profissional e ligado à conta', pj.t && pj.t.scope === 'profissional' && pj.t.accountId === pj.a.id, JSON.stringify(pj.t));
   ok('caixa da empresa fica à parte das suas contas', pj.B.pjCash === 8000 && !pj.B.pjIncluded);
   await p.evaluate(() => MF.app.go('painel')); await p.waitForSelector('button.kpi.link');
-  { const tx = await p.locator('button.kpi.link', { hasText: 'Em contas' }).textContent(); ok('Painel: "Em contas" mostra a empresa à parte', /empresa R\$\s?8\.000,00 \(à parte\)/.test(tx), tx); }
+  { const tx = await p.locator('button.kpi.link', { hasText: 'Saldos em contas' }).textContent(); ok('Painel: "Saldos em contas" mostra a empresa à parte', /empresa R\$\s?8\.000,00 \(à parte\)/.test(tx), tx); }
   await p.evaluate(() => MF.app.go('patrimonio')); await p.waitForSelector('text=Empresa (PJ)');
   const n0 = await p.evaluate(() => MF.engine.balances(MF.session.state).net);
   await p.locator('.card', { hasText: 'Empresa (PJ)' }).locator('input[type=checkbox]').check(); await p.waitForTimeout(300);

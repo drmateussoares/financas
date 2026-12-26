@@ -346,7 +346,7 @@ MF.bank = (() => {
       if (!Object.keys(cfg().links || {}).length || (manual && !auto)) { const ok = await link(d, true); if (ok === false && manual) return; }
       if (auto) notes = await autoLinks(d);
       const sum = applySnapshot(d);
-      if (auto) { const R = await MF.smart.importAll(d); MF.app.render(); if (bad.length) notes.push(`${bad.map(i => i.institution || i.label || 'Um banco').join(', ')}: não respondeu agora. Tento de novo na próxima busca.`); return await MF.smart.report(R, notes, manual); }
+      if (auto) { const R = await MF.smart.importAll(d); MF.saldos.record(d); MF.app.render(); if (bad.length) notes.push(`${bad.map(i => i.institution || i.label || 'Um banco').join(', ')}: não respondeu agora. Tento de novo na próxima busca.`); return await MF.smart.report(R, notes, manual); }
       const n = pending(d).reduce((a, g) => a + (g.list ? g.list.length : g.p.items.length), 0);
       MF.app.render();
       const msg = `Bancos atualizados: ${sum.accounts} saldo(s), ${sum.invest} investimento(s), ${sum.cards} fatura(s), ${sum.loans} empréstimo(s).` + (bad.length ? ` Com problema: ${bad.map(i => i.institution || i.label || 'banco').join(', ')}.` : '');
