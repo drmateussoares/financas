@@ -149,6 +149,25 @@ MF.money = (() => {
     return h('section', { class: 'hb' }, h('h4', null, title), h('ul', null, L.slice(0, 10).map(i => h('li', null, h('button', { type: 'button', class: cur === i.k ? 'on' : '', 'aria-pressed': String(cur === i.k), 'aria-label': `${i.n}: ${U.brl(i.v)}`, on: { click: () => on(cur === i.k ? null : i.k) } }, h('span', { class: 'hb-n' }, i.n), h('span', { class: 'hb-v' }, U.brl(i.v), h('small', { class: 'muted' }, ` ${Math.round(i.v / tot * 100)}%`)), h('span', { class: 'hb-t' }, h('i', { style: { width: Math.max(1.5, i.v / max * 100) + '%' } })))))));
   }
 
+  /* ------------------- livre agora e destino do dinheiro ------------------- */
+  function freeBox() {
+    const s = S(), f = E.freeNow(s), sh = E.accShare(s), pj = !!s.settings.pjInNetWorth, sh1 = a => E.isPJ(a) ? 1 : sh(a.id), accs = s.accounts.filter(a => (E.isPJ(a) ? pj : sh(a.id) > 0) && a.kind !== 'corretora' && Math.abs(a.balance || 0) > 0.004), li = (n, v, sub, cls) => h('li', { class: cls || '' }, h('div', null, h('b', null, n), sub ? h('small', null, sub) : null), h('span', { class: 'inc-v' }, U.brl(v)));
+    return UI.modal('Como chegamos ao livre agora', h('div', null, h('h4', null, `Está nas contas: ${U.brl(f.bank)}`), h('ul', { class: 'inc-list yes' }, accs.map(a => li(MF.smart.accNick(s, a.id), (a.balance || 0) * sh1(a), sh1(a) < 1 ? 'a sua parte' : ''))),
+      h('h4', null, `Vence até ${U.fmtDate(f.until)}: ${U.brl(f.dueSum + f.daily)}`), h('ul', { class: 'inc-list no' }, f.due.map(x => li(x.label, x.v, U.fmtDate(x.date))), f.daily ? li('Gastos do dia a dia', f.daily, 'pelo seu orçamento') : null, !f.due.length && !f.daily ? h('li', null, 'Nada previsto.') : null),
+      h('h4', null, `Livre agora: ${U.brl(f.free)}`), h('p', { class: 'muted' }, 'O que você já recebeu não é somado aqui: ou ainda está no saldo do banco, ou já foi gasto.' + (f.wait > 0 ? ` Ainda são esperados ${U.brl(f.wait)} nesse período; só contam quando caírem na conta.` : ''))), [{ label: 'Fechar', value: true, cls: 'primary' }]);
+  }
+  /** O que entrou nas contas no mês e para onde foi. Mudanças entre contas suas não aparecem. */
+  function fate(s, ym) {
+    const off = E.offAccountIds(s), sh = E.accShare(s), T = s.transactions.filter(t => !t.planned && t.method !== 'cartao' && t.accountId && !off.has(t.accountId) && U.ymOf(t.date) === ym), i = {}, o = {};
+    for (const t of T) { const g = groupOf(t); if (g === 'proprias' || g === 'auto') continue; const m = t.dir === 'entrada' ? i : o; m[g] = (m[g] || 0) + t.amount * sh(t.accountId); }
+    const a = U.r2(U.sum(Object.values(i), x => x)), b = U.r2(U.sum(Object.values(o), x => x)); return { in: i, out: o, total: a, spent: b, left: U.r2(a - b) };
+  }
+  function fateCard(s, ym) {
+    const f = fate(s, ym); if (!f.total || !f.spent) return null; const past = ym < U.ymNow(), name = U.ymLong(ym).split(' ')[0].toLowerCase(), N = { ...GROUPS, renda: 'Rendas', investimento: 'Resgates e vendas de investimento', terceiro: 'Acertos e devoluções', pix: 'Pix e transferências para outras pessoas', outros: 'Outras contas e compras' }, items = (m, inv) => Object.entries(m).map(([k, v]) => ({ k, n: k === 'investimento' && inv ? 'Investido' : N[k], v }));
+    const say = f.left >= 0 ? `Do que entrou em ${name}, ${U.brl(f.spent)} já saíram. ${past ? 'Sobraram' : 'Restam'} ${U.brl(f.left)}.` : `Em ${name} saíram ${U.brl(-f.left)} a mais do que entrou. A diferença veio do dinheiro que já estava nas contas.`;
+    return UI.card(`Para onde foi o dinheiro de ${name}`, [h('p', null, h('b', null, say)), h('p', { class: 'muted' }, past ? 'Este mês já fechou. Ele serve para a sua história e para as médias, mas não soma no "Livre agora".' : 'O que você tem hoje é o saldo do banco. Veja em "Livre agora", no Painel.'), h('div', { class: 'hbs' }, [bars('Entrou nas contas', items(f.in), () => { }), bars('Saiu das contas', items(f.out, true), () => { })].filter(Boolean))], { icon: 'chart', anchor: 'destino' });
+  }
+
   /* ------------------ carteira: Bitcoin e Ethereum ------------------ */
   const secret = v => /^[xyz]prv/i.test(v.trim()) || v.trim().split(/\s+/).length >= 11 || /^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(v.trim()) || v.trim().split(/[\s,;]+/).some(k => /^(0x)?[0-9a-fA-F]{64}$/.test(k));
   const COINS = {
@@ -191,5 +210,5 @@ MF.money = (() => {
   }
   const unwatch = c => M('Carteira desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
   function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length) setTimeout(async () => { const x = (S() || { crypto: [] }).crypto.find(y => y.id === c.id); if (!x) return; if (!(x.watchAt && Date.now() - new Date(x.watchAt) < 12 * 3600e3)) await syncWallet(c.id); await syncCost(c.id); }, 6000); }
-  return { AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
+  return { freeBox, fate, fateCard, AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
 })();

@@ -295,10 +295,10 @@ MF.engine = (() => {
   /** Compromisso do cartão no mês: a fatura registrada (se houver) tem prioridade; senão soma das parcelas/recorrências.
    *  Assim nunca somamos a mesma compra duas vezes. */
   function cardMonth(s, card, ym) {
-    const inv = s.cardInvoices.find(v => v.cardId === card.id && v.ym === ym && v.status !== 'paga');
+    const inv = s.cardInvoices.find(v => v.cardId === card.id && v.ym === ym && (v.status !== 'paga' || U.isNum(v.amount))); // a fatura paga continua sendo o gasto do mês; só não vence de novo
     const items = s.cardItems.filter(it => it.cardId === card.id && itemInMonth(it, ym));
     const itemsSum = U.sum(items, it => it.amount);
-    if (inv) return { amount: inv.amount, source: 'fatura', invoice: inv, items, itemsSum };
+    if (inv) return { amount: inv.amount, source: 'fatura', invoice: inv, paid: inv.status === 'paga', items, itemsSum };
     return { amount: itemsSum, source: items.length ? 'parcelas' : 'nada', items, itemsSum };
   }
   function cardsFor(s, ym) {
@@ -477,7 +477,7 @@ MF.engine = (() => {
       for (const d of myDebts(s)) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
       for (const c of pfCards(s)) {
-        const m = cardMonth(s, c, ym); if (!m.amount) continue;
+        const m = cardMonth(s, c, ym); if (!m.amount || m.paid) continue;
         const due = m.invoice && m.invoice.dueDate ? m.invoice.dueDate : (c.dueDay ? U.dateOf(ym, c.dueDay) : last);
         add(due, `card:${c.id}:${ym}`, `Fatura ${c.name}`, -m.amount, 'cartao', { nodate: !(m.invoice && m.invoice.dueDate) && !c.dueDay });
       }
@@ -515,6 +515,18 @@ MF.engine = (() => {
     const need10 = (ym) => { const a = U.dateOf(ym, 1), b = U.dateOf(ym, 10); return { ym, out: sumRange(a, b, -1), in: sumRange(a, b, 1), net: sumRange(a, b, -1) - sumRange(a, b, 1) }; };
     const eom = out.find(x => x.date === U.dateOf(U.ymOf(fromDate), 31));
     return { days: out, events: ev, start: B, firstNegBank, firstNegTotal, minTotal, minBank, need10: need10(nextYM), endOfMonth: eom ? eom.end : null };
+  }
+
+  /** Livre agora: o que está de verdade nas contas, menos o que vence até o próximo salário. Renda já recebida não entra
+   *  como parcela: ela já está no saldo do banco ou já foi gasta. Renda estimada também não: só conta quando cair. */
+  function freeNow(s, today = U.today()) {
+    const L = liquidity(s, today, 46), sal = L.events.find(e => /^sal:/.test(e.key) && e.date > today), until = sal ? U.addDays(sal.date, -1) : U.addDays(today, 29), off = offAccountIds(s), used = new Set();
+    const outs = s.transactions.filter(t => t.dir === 'saida' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && t.date <= today && t.date >= U.addDays(today, -20)), words = x => U.norm(x || '').split(/[^a-z]+/).filter(w => w.length >= 5);
+    /** Conta que venceria nos próximos dias, mas já saiu do banco: não desconta de novo. */
+    const paid = e => { const v = -e.amount, card = /^card:/.test(e.key), exp = /^exp:/.test(e.key); if (e.spread || e.nodate && !card && !exp) return false; const x = exp && s.expenses.find(y => e.key.startsWith('exp:' + y.id + ':'));
+      const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? y.kind === 'despesa' && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
+    const E1 = L.events.filter(e => e.date <= until), due = E1.filter(e => e.amount < 0 && !e.spread && !paid(e)).map(e => ({ date: e.date, label: e.label, v: -e.amount })), daily = U.r2(-U.sum(E1.filter(e => e.amount < 0 && e.spread), e => e.amount)), wait = U.r2(U.sum(E1.filter(e => e.amount > 0), e => e.amount));
+    const bank = L.start.bank, dueSum = U.r2(U.sum(due, x => x.v)); return { bank: U.r2(bank), due, dueSum, daily, wait, until, salary: sal ? sal.date : null, free: U.r2(bank - dueSum - daily) };
   }
 
   /* --------------------------- PROJEÇÃO ------------------------------ */
@@ -738,7 +750,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

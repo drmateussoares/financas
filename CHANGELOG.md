@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.41.0 — a publicar
+- **Livre agora:** o número principal do Painel passa a ser o que está nas contas menos o que vence até o próximo salário. O que já foi recebido não é somado de novo, e renda estimada só conta quando cair. "Ver a conta" mostra cada parcela. Conta que já saiu do banco não é descontada outra vez.
+- O antigo "Saldo livre" passa a se chamar **Resultado do mês**: ganhos menos gastos do mês inteiro, sem dizer que o dinheiro está disponível.
+- **Para onde foi o dinheiro**, em Rendas → Entradas: o que entrou nas contas em cada mês, para onde saiu e quanto sobrou. Meses fechados ficam como história.
+- Perguntas rápidas avisam que a resposta não muda o saldo das contas.
+- **Correção:** fatura marcada como paga continua valendo como gasto do mês, com o valor da fatura, e não volta a ser descontada nos próximos vencimentos.
+
 ## v1.40.0 — 26/12/2026
 - **Perguntas rápidas com a lista completa:** quando a mesma pessoa ou empresa pagou várias vezes, aparecem todos os pagamentos, com data e valor. Marque os da mesma natureza e responda; os outros são perguntados em seguida.
 - **Ida e volta:** se você enviou e recebeu o mesmo valor em poucos dias, o app avisa, deixa o pagamento separado e sugere que não é renda.

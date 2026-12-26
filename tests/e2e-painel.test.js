@@ -15,7 +15,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
     const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
     await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
-    const cases = [['Patrimônio líquido', 'Patrimônio'], ['Entradas do mês', 'Rendas'], ['Saídas do mês', 'Mês a mês'], ['Saldo livre', 'Mês a mês'], ['Taxa de poupança', 'Mês a mês'], ['Endividamento', 'Dívidas'], ['Em contas', 'Liquidez diária']];
+    const cases = [['Patrimônio líquido', 'Patrimônio'], ['Entradas do mês', 'Rendas'], ['Saídas do mês', 'Mês a mês'], ['Resultado do mês', 'Mês a mês'], ['Endividamento', 'Dívidas'], ['Em contas', 'Liquidez diária']];
     for (const [k, title] of cases) {
       await p.evaluate(() => MF.app.go('painel')); await p.waitForSelector('button.kpi.link');
       const q = p.locator('button.kpi.link').filter({ has: p.locator('.kpi-l', { hasText: new RegExp('^' + k + '$', 'i') }) });
@@ -33,7 +33,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
       await p.evaluate(() => MF.app.go('painel')); await p.waitForSelector('button.kpi.link');
       const lab = await p.locator('button.kpi.link').filter({ has: p.locator('.kpi-l', { hasText: /^Patrimônio líquido$/i }) }).getAttribute('aria-label');
       ok('leitor de tela: o quadro diz o que abre', /^Patrimônio líquido: .*R\$.* — abrir Patrimônio$/.test(lab || ''), lab);
-      ok('os 7 quadros do Painel são clicáveis', await p.locator('button.kpi.link').count() === 7, String(await p.locator('button.kpi.link').count()));
+      ok('os 6 quadros do Painel são clicáveis', await p.locator('button.kpi.link').count() === 6, String(await p.locator('button.kpi.link').count()));
       ok('quadros de outras telas continuam simples (não viram botão)', await p.evaluate(() => { MF.app.go('patrimonio'); return document.querySelectorAll('div.kpi').length > 0 && !document.querySelector('#main button.kpi.link'); }));
     }
     ok(`[${vp.name}] sem erros no console`, errs.length === 0, errs.join(' | '));
