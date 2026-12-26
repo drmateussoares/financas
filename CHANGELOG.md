@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.42.0 — a publicar
+## v1.42.0 — 26/12/2026
 - **Saldos em contas**, no Painel: um toque mostra o saldo de cada conta, a data do dado, quais estão negativas, corretoras e empresa à parte.
 - **Saldo × extrato:** a cada busca nos bancos, o app confere se a mudança do saldo é igual à soma dos lançamentos novos. Se não fechar, diz de quanto é a diferença e se falta entrada ou saída. Uma diferença de uma busca só não gera alerta, porque o banco pode mandar o saldo antes do lançamento.
 - **Rendas e dívidas × extrato:** mostra se o salário caiu e se parcelas e faturas vencidas no mês saíram da conta. Só avisa; não muda nenhum número.
