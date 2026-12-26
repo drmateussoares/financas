@@ -12,28 +12,30 @@ MF.money = (() => {
   const M = (d, f, o) => MF.app.mutate(d, f, o);
 
   /* --------------------------- quem me paga --------------------------- */
-  const AS = [['liquido', 'Meu trabalho: já vem livre de imposto e taxas'], ['bruto', 'Meu trabalho: falta descontar o imposto'], ['extra', '13º, férias, reembolso ou extra do emprego'], ['receita', 'Outra renda'], ['lucro', 'Lucro da minha empresa'], ['terceiro', 'Acerto ou rateio: não é renda'], ['transferencia', 'Sou eu mesmo, por outra conta']];
+  const AS = [['liquido', 'Meu trabalho: já vem livre de imposto e taxas'], ['bruto', 'Meu trabalho: falta descontar o imposto'], ['extra', '13º, férias, reembolso ou extra do emprego'], ['receita', 'Outra renda'], ['lucro', 'Lucro da minha empresa'], ['terceiro', 'Acerto ou rateio: não é renda'], ['transferencia', 'Sou eu mesmo, por outra conta'], ['varia', 'Depende: perguntar a cada pagamento']];
   const keyOf = t => MF.smart.partyKey(t);
   /** Regra que vale para este lançamento (ou null). */
   function payerOf(st, t) { if (!(st.payers || []).length || t.dir !== 'entrada') return null; const k = keyOf(t); return k.length < 4 ? null : st.payers.find(p => { const q = keyOf(p.name); return q && (q === k || k.startsWith(q + ' ') || (q.includes(' ') && k.includes(' ') && (q.startsWith(k) || k.startsWith(q)))); }) || null; }
   const KIND = { liquido: { kind: 'medicina', taxPct: 0 }, bruto: { kind: 'medicina' }, extra: { kind: 'receita', kindNote: 'Extra do trabalho' }, receita: { kind: 'receita' }, lucro: { kind: 'lucro' }, terceiro: { kind: 'terceiro' }, transferencia: { kind: 'transferencia' } };
   const nameOf = t => MF.smart.who(t) || U.clean(t.desc, 60);
   /** Aplica uma classificação a um lançamento já gravado, criando ou tirando o recebimento ligado a ele. */
-  function applyAs(st, t, as) {
+  function applyAs(st, t, as, part) {
+    const val = U.isNum(part) ? part : t.amount; if (U.isNum(part)) t.part = part; else delete t.part; // só uma parte é renda: o resto fica fora das contas
     const k = KIND[as]; if (!k) return; const sal = k.kind === 'receita' && !t.medEntryId && (MF.importer.incomeMatch(st, t) || E.inKind(st, U.ymOf(t.date), { ...t, kind: 'receita', catOk: false, kindNote: '' }) === 'ja_renda'); if (sal) { t.kind = 'ja_renda'; t.catOk = true; delete t.ask; delete t.kindNote; return; } // o salário do mesmo pagador já está em Rendas: não soma de novo
     const mine = t.medEntryId && st.medEntries.find(e => e.id === t.medEntryId);
     t.kind = k.kind; t.catOk = true; delete t.ask; delete t.flagOk; if (k.kindNote) t.kindNote = k.kindNote; else delete t.kindNote;
     if (k.kind === 'medicina') {
-      if (mine) { if (U.isNum(k.taxPct)) mine.taxPct = k.taxPct; else if (mine.payer) delete mine.taxPct; if (U.isNum(k.taxPct)) mine.feePct = 0; mine.payer = true; return; }
-      const near = st.medEntries.find(e => e.status !== 'cancelado' && Math.abs((e.gross || 0) - t.amount) < 0.01 && Math.abs(U.daysBetween(e.date, t.date)) <= 3 && !st.transactions.some(x => x.medEntryId === e.id)); // já lançado à mão: liga, não repete
+      if (mine) { if (U.isNum(k.taxPct)) mine.taxPct = k.taxPct; else if (mine.payer) delete mine.taxPct; if (U.isNum(k.taxPct)) mine.feePct = 0; mine.gross = val; mine.payer = true; return; }
+      const near = st.medEntries.find(e => e.status !== 'cancelado' && Math.abs((e.gross || 0) - val) < 0.01 && Math.abs(U.daysBetween(e.date, t.date)) <= 3 && !st.transactions.some(x => x.medEntryId === e.id)); // já lançado à mão: liga, não repete
       if (near) { t.medEntryId = near.id; t.kind = 'ja_medicina'; if (U.isNum(k.taxPct)) { near.taxPct = k.taxPct; near.feePct = 0; } return; }
-      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: t.amount, status: 'recebido', type: 'consulta', feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
+      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: val, status: 'recebido', type: 'consulta', feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
     } else if (mine && mine.payer) { st.medEntries = st.medEntries.filter(e => e !== mine); delete t.medEntryId; }
   }
   /** Cria ou muda a regra e aplica a tudo o que essa pessoa ou empresa já pagou. */
-  function setPayer(st, name, as) {
-    st.payers = st.payers || []; let p = st.payers.find(x => keyOf(x.name) === keyOf(name)); if (!p) { p = { id: U.uid(), name }; st.payers.push(p); } p.as = as;
-    const off = E.pjAccountIds(st); let n = 0; for (const t of st.transactions) if (t.dir === 'entrada' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && payerOf(st, t) === p) { applyAs(st, t, as); n++; } return n;
+  function setPayer(st, name, as, open) {
+    st.payers = st.payers || []; let p = st.payers.find(x => keyOf(x.name) === keyOf(name)); if (!p) { p = { id: U.uid(), name }; st.payers.push(p); } p.as = as; if (as === 'varia') return 0; // cada pagamento é um caso: nada é mudado em lote
+    const off = E.pjAccountIds(st); let n = 0; for (const t of st.transactions) if (t.dir === 'entrada' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && payerOf(st, t) === p && !t.solo && !(open && t.catOk)) { // resposta dada só para aquele pagamento não muda
+      applyAs(st, t, as); n++; } return n;
   }
   function payersCard(s) {
     const L = s.payers || [], used = p => { const T = s.transactions.filter(t => t.dir === 'entrada' && payerOf(s, t) === p); return T.length ? `${T.length} vez(es), ${U.brl(U.sum(T, t => t.amount))}` : 'nenhum lançamento ainda'; };

@@ -75,3 +75,4 @@ jobs:
           node tests/e2e-inteligente.test.js
           node tests/e2e-movimentos.test.js
           node tests/e2e-tabelas.test.js
+          node tests/e2e-perguntas.test.js

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.40.0 — a publicar
+- **Perguntas rápidas com a lista completa:** quando a mesma pessoa ou empresa pagou várias vezes, aparecem todos os pagamentos, com data e valor. Marque os da mesma natureza e responda; os outros são perguntados em seguida.
+- **Ida e volta:** se você enviou e recebeu o mesmo valor em poucos dias, o app avisa, deixa o pagamento separado e sugere que não é renda.
+- **Dividir um pagamento:** dá para dizer que só uma parte é renda. O restante não entra nas contas.
+- Respostas diferentes para a mesma pessoa não viram regra: o app passa a perguntar a cada pagamento novo (Configurações → Quem me paga). Resposta dada a um pagamento não é trocada por regra nenhuma.
+- As respostas podem ser desfeitas na própria janela.
+
 ## v1.39.0 e servidor 0.10.0 — 25/12/2026
 - **Tabelas que cabem na tela, no app inteiro:** cada coluna tem a largura do que contém. O que não couber sai da linha, do menos para o mais importante, e abre ao tocar na seta. No celular, a linha que ainda assim não couber vira um cartão.
 - **Salário e extras:** 13º, férias e reembolsos de quem paga o seu salário entram ali, e não em "Outras receitas". O app reconhece o pagador pelo depósito do salário; se não achar, pergunta uma vez. Outros órgãos (ex.: perícia) continuam em "Outras receitas". Dá para corrigir em Rendas → Contracheque → "Quem paga meu salário".

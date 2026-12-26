@@ -405,7 +405,7 @@ MF.importer = (() => {
   function learnedMap(st, pj) {
     const PJ = new Set(st.accounts.filter(a => a.holder === 'pj').map(a => a.id)), m = new Map();
     for (const t of [...st.transactions].sort((a, b) => a.date < b.date ? -1 : 1)) {
-      if (t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda|estorno/.test(t.kind) || isAuto(t.desc) || MF.engine.BACK.test(U.norm(t.desc || ''))) continue;
+      if (t.solo || t.method === 'cartao' || PJ.has(t.accountId) !== pj || /medicina|ja_renda|estorno/.test(t.kind) || isAuto(t.desc) || MF.engine.BACK.test(U.norm(t.desc || ''))) continue;
       if (!t.catOk && (t.dir === 'entrada' || t.kind !== 'despesa' || ['compras', 'outros'].includes(t.category))) continue;
       const k = descKey(t.desc);
       if (pj && t.dir === 'entrada' && /^(liberacao|venda|recebimento|pagamento|pix|transferencia|credito|deposito)\b/.test(k) && !OWNMOVE.test(k)) continue; // texto genérico da maquininha: cada pagamento é um caso, não se aprende pela descrição
@@ -479,7 +479,8 @@ MF.importer = (() => {
         if (/\baplicac|\bresgate|\bcdb\b|\blci\b|\blca\b|tesouro direto|\bbolsa\b|poupanca|conta (de )?investimento/.test(n) || OWNMOVE.test(n)) { r.kind = 'transferencia'; r.hint = 'investimento: não é gasto nem renda'; continue; }
         if (out && (/(pag|pgto|pagto|deb).*(fatura|cartao)|\bfatura\b/.test(n) || st.cardInvoices.some(v => U.isNum(v.amount) && v.dueDate && Math.abs(v.amount - r.amount) < 0.01 && Math.abs(U.daysBetween(v.dueDate, r.date)) <= 7))) { r.kind = 'pagamento_fatura'; r.hint = 'fatura: as compras já contaram'; continue; }
         const inc = out ? null : incomeMatch(st, r); if (inc) { r.kind = 'ja_renda'; r.hint = inc; continue; }
-        const py = out || !MF.money ? null : MF.money.payerOf(st, r); if (py) { const k = MF.money.KIND[py.as]; r.kind = k.kind; r.kindNote = k.kindNote || ''; r.taxPct = k.taxPct; r.hint = `regra de quem me paga: ${py.name}`; r.payer = true;
+        const py = out || !MF.money ? null : MF.money.payerOf(st, r); if (py && py.as === 'varia') { r.kind = 'terceiro'; r.doubt = true; r.varia = true; r.hint = `${py.name}: você pediu para perguntar a cada pagamento`; continue; }
+        if (py) { const k = MF.money.KIND[py.as]; r.kind = k.kind; r.kindNote = k.kindNote || ''; r.taxPct = k.taxPct; r.hint = `regra de quem me paga: ${py.name}`; r.payer = true;
           if (k.kind === 'medicina') { const m = r.dup ? null : medMatch(st, r, used); if (m) { used.add(m.id); r.kind = 'ja_medicina'; r.medId = m.id; } } continue; }
         if (L) { r.kind = L.kind; r.kindNote = L.note; r.category = L.category; r.hint = 'como você classificou antes'; continue; }
         const own = ownName(st, r.desc);
