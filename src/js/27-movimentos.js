@@ -69,11 +69,46 @@ MF.money = (() => {
     return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to)), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)))))], { icon: 'refresh', anchor: 'caminho' });
   }
   /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
+  /* Extrato antigo importado sem dizer a conta: o app descobre comparando com as contas que já conhece. */
+  const loose = t => !t.accountId && !t.cardId && !t.planned && t.method !== 'cartao' && !!t.dir;
+  /** O mesmo lançamento, já presente numa conta. */
+  const twin = (s, t) => s.transactions.find(x => x.accountId && x.dir === t.dir && !x.planned && x.method !== 'cartao' && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1) || null;
+  const files = s => { const m = new Map(); for (const t of s.transactions) if (loose(t) && t.importId) { if (!m.has(t.importId)) m.set(t.importId, []); m.get(t.importId).push(t); } return m; };
+  /** Conta provável de um extrato sem conta. sure = vários lançamentos iguais numa única conta, ou o nome do arquivo aponta o único banco possível. */
+  function guessAccount(s, id, L) {
+    const n = new Map(); for (const t of L) { const x = twin(s, t); if (x) n.set(x.accountId, (n.get(x.accountId) || 0) + 1); } const R = [...n].sort((a, b) => b[1] - a[1]), imp = (s.imports || []).find(x => x.id === id) || {};
+    if (R.length && R[0][1] >= 3 && R[0][1] >= (R[1] ? R[1][1] * 4 : 0)) return { id: R[0][0], sure: true };
+    const b = MF.statements.bankOf(imp.file || ''), A = b ? s.accounts.filter(a => !a.potOf && a.holder !== 'outro' && MF.statements.bankOf(a.name) === b) : []; if (A.length === 1 && (!R.length || R[0][0] === A[0].id)) return { id: A[0].id, sure: true };
+    return { id: R.length ? R[0][0] : A.length ? A[0].id : null, sure: false };
+  }
+  /** Põe a conta em todo o extrato. O que já existe naquela conta não é repetido: sai a cópia sem conta. */
+  function setFileAccount(st, id, acc) {
+    const L = st.transactions.filter(t => loose(t) && t.importId === id), used = new Set(), drop = new Set(), a = st.accounts.find(x => x.id === acc); if (!a) return 0;
+    for (const t of L) { const x = st.transactions.find(y => y.accountId === acc && !used.has(y.id) && y.dir === t.dir && !y.planned && y.method !== 'cartao' && Math.abs(y.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(y.date, t.date)) <= 1);
+      if (!x) { t.accountId = acc; used.add(t.id); continue; } used.add(x.id); drop.add(t.id);
+      if (t.catOk && !x.catOk) for (const k of ['kind', 'category', 'kindNote', 'catOk', 'solo', 'nick', 'origin', 'part']) if (t[k] !== undefined) x[k] = t[k]; else if (k === 'kindNote') delete x[k]; // vale o que você já tinha decidido
+      if (t.medEntryId) { if (!x.medEntryId) x.medEntryId = t.medEntryId; else if (x.medEntryId !== t.medEntryId) { const e = st.medEntries.find(y => y.id === t.medEntryId); if (e && e.importId) st.medEntries = st.medEntries.filter(y => y !== e); } }
+      for (const v of st.cardInvoices) if (v.paidTx === t.id) v.paidTx = x.id; for (const o of st.cryptoOps) if (o.txId === t.id) o.txId = x.id; }
+    st.transactions = st.transactions.filter(t => !drop.has(t.id)); return L.length;
+  }
+  function fixFiles(st) { let n = 0; for (const [id, L] of files(st)) { const g = guessAccount(st, id, L); if (g.sure) n += setFileAccount(st, id, g.id); } return n; }
+  /** Uma pergunta por arquivo, com tudo o que ajuda a reconhecer. Resolve todos os lançamentos dele. */
+  function fileQuestions(s) {
+    const min = MF.smart.minAsk(s) * 5, out = [];
+    for (const [id, L] of files(s)) { const big = L.slice().sort((a, b) => b.amount - a.amount); if (!big.length || big[0].amount < min) continue; const imp = (s.imports || []).find(x => x.id === id) || {}, g = guessAccount(s, id, L), D = L.map(t => t.date).sort(), acc = s.accounts.filter(a => !a.potOf && a.holder !== 'outro').sort((a, b) => (b.id === g.id) - (a.id === g.id));
+      out.push({ type: 'file', id, title: 'De qual conta é este extrato?', text: 'Você importou este arquivo sem dizer a conta. Uma resposta resolve todos os lançamentos dele.', facts: [`Arquivo: ${imp.file || 'nome não guardado'}${imp.at ? `, importado em ${U.fmtDate(imp.at.slice(0, 10))}` : ''}`, `${L.length} lançamento(s), de ${U.fmtDate(D[0])} a ${U.fmtDate(D[D.length - 1])}`, ...big.slice(0, 4).map(t => `${t.dir === 'saida' ? 'Saiu' : 'Entrou'} ${U.brl(t.amount)} em ${U.fmtDate(t.date).slice(0, 5)}: “${U.clean(t.desc, 70)}”`)],
+        options: [...acc.map(a => ({ label: MF.smart.accNick(s, a.id) + (a.id === g.id ? ' (mais provável)' : ''), act: () => M('Conta do extrato informada', st => { setFileAccount(st, id, a.id); }) })), { label: 'É de uma conta que não está no app', act: () => M('Extrato de conta fora do app', st => { for (const t of st.transactions) if (loose(t) && t.importId === id) t.noAcc = true; }) }] }); }
+    return out.filter(q => s.transactions.some(t => t.importId === q.id && loose(t) && !t.noAcc)).slice(0, 3);
+  }
+  /** Saídas de mesmo valor, em dias próximos, que podem ser o outro lado deste dinheiro. */
+  const sources = (s, t) => s.transactions.filter(x => x.dir === 'saida' && !x.planned && x.method !== 'cartao' && x.id !== t.id && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 5 && !(x.accountId && x.accountId === t.accountId)).slice(0, 3);
   function originQuestions(s) {
-    const job = jobQuestions(s);
+    const job = jobQuestions(s), fq = fileQuestions(s), wait = new Set(fq.map(q => q.id));
     const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
-    return job.concat(moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId)).sort((a, b) => b.v - a.v).slice(0, 3).map(x => ({ type: 'origin', id: x.t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: `Dia ${U.fmtDate(x.t.date)}, entrou em ${x.to}, enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.`,
-      options: [...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(x.t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const t = st.transactions.find(y => y.id === x.t.id); if (t) t.originSkip = true; }) }] })));
+    return [...job, ...fq, ...moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId) && !(loose(x.t) && (wait.has(x.t.importId) || twin(s, x.t)))).sort((a, b) => b.v - a.v).slice(0, 3).map(x => { const t = x.t, src = sources(s, t), imp = !t.accountId && t.importId && (s.imports || []).find(y => y.id === t.importId);
+      return { type: 'origin', id: t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: 'Foi enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.',
+        facts: [t.accountId ? `Entrou em ${x.to}, dia ${U.fmtDate(t.date)}` : `Dia ${U.fmtDate(t.date)}, numa conta que não está no app${imp && imp.file ? ` (arquivo ${imp.file})` : t.importId ? '' : ' (lançado à mão ou na base inicial)'}`, `Texto do banco: “${U.clean(t.desc, 90)}”`, src.length ? 'Achei saída do mesmo valor em dias próximos: veja as primeiras opções' : 'Não achei saída do mesmo valor nas outras contas do app'],
+        options: [...src.map(y => ({ label: `Saiu de ${accLabel(s, y.accountId)} em ${U.fmtDate(y.date).slice(0, 5)}: ${U.clean(MF.smart.short(y), 50)}`, act: () => M('Origem ligada', st => { const a = st.transactions.find(z => z.id === t.id), b = st.transactions.find(z => z.id === y.id); if (!a || !b) return; a.kind = b.kind = 'transferencia'; a.catOk = b.catOk = true; a.origin = 'conta'; b.category = 'outros'; delete a.ask; delete b.ask; }) })), ...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const y = st.transactions.find(z => z.id === t.id); if (y) y.originSkip = true; }) }] }; })];
   }
   function setOrigin(id, k) {
     M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
@@ -133,8 +168,9 @@ MF.money = (() => {
   function fixSalary(st) { let n = 0; for (const t of st.transactions) if (t.kind === 'ja_renda' && !t.catOk && t.dir === 'entrada' && !t.planned && /salario|vencimentos|proventos|folha de pag/.test(U.norm(t.desc || '')) && E.paidSalary(st, U.ymOf(t.date), t) && !MF.importer.incomeMatch(st, t)) { t.kind = 'receita'; n++; } return n; }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
-    M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true });
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const go = () => { if (S()) M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true }); };
+    return n[n.length - 1] ? MF.session.snapshot('Antes de pôr a conta em extratos antigos').then(go) : go(); // junta lançamentos repetidos: guarda uma cópia antes
   }
 
   /* ----------------------- como foi pago, em grupos ----------------------- */
@@ -215,5 +251,5 @@ MF.money = (() => {
   }
   const unwatch = c => M('Carteira desligada', st => { const x = st.crypto.find(y => y.id === c.id); delete x.watch; delete x.watchAt; });
   function start() { const s = S(); if (!s) return; tidy(); for (const c of s.crypto) if ((c.watch || []).length) setTimeout(async () => { const x = (S() || { crypto: [] }).crypto.find(y => y.id === c.id); if (!x) return; if (!(x.watchAt && Date.now() - new Date(x.watchAt) < 12 * 3600e3)) await syncWallet(c.id); await syncCost(c.id); }, 6000); }
-  return { freeBox, fate, fateCard, AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
+  return { files, guessAccount, setFileAccount, fileQuestions, freeBox, fate, fateCard, AS, payerOf, KIND, applyAs, setPayer, payersCard, moves, paths, pathCard, originQuestions, setOrigin, settle, nameTwins, fixThird, tidy, payOf, groupOf, GROUPS, bars, secret, coinOf, coin, addCoin, editCoin, syncCost, costBox, cost, linkSales, jobQuestions, wallet, unwatch, syncWallet, start };
 })();

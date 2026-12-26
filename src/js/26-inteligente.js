@@ -132,9 +132,10 @@ MF.smart = (() => {
     const next = () => {
       const Q = questions().filter(q => !later.has(qid(q))), s = S(), q = Q[0];
       if (!q) { box.replaceChildren(h('div', { class: 'ask-end' }, UI.icon('check', 30), h('h3', null, later.size ? 'Por enquanto é isso' : 'Tudo organizado'), h('p', { class: 'muted' }, later.size ? `${later.size} pergunta(s) ficaram para depois.` : done.tx ? `Suas respostas classificaram ${num(done.tx)} e valem para os próximos.` : 'Não falta responder nada.'))); return; }
+      if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur(); // a opção tocada antes não pode parecer escolhida na pergunta nova
       const step = h('div', { class: 'ask-step' }, `${done.n + 1} de ${done.n + Q.length}`), act = f => async () => { const r = await f(); if (r === false) return; if (r !== 'parte') done.n++; next(); };
       const opt = (label, f, cls) => h('button', { type: 'button', class: 'ask-opt' + (cls ? ' ' + cls : ''), on: { click: act(f) } }, label), wait = opt('Não sei agora', () => { later.add(qid(q)); done.n--; done.n++; }, 'quiet');
-      if (q.type !== 'tx') { box.replaceChildren(...[step, h('h3', null, q.title), h('p', { class: 'muted' }, q.text), h('div', { class: 'ask-opts' }, q.options.map(o => opt(o.label, o.act))), wait].filter(Boolean)); return; }
+      if (q.type !== 'tx') { box.replaceChildren(...[step, h('h3', null, q.title), h('p', { class: 'muted' }, q.text), q.facts ? h('ul', { class: 'plain ask-facts' }, q.facts.map(x => h('li', null, x))) : null, h('div', { class: 'ask-opts' }, q.options.map(o => opt(o.label, o.act))), wait].filter(Boolean)); return; }
       const t = q.list[0], out = q.dir === 'saida', many = q.list.length > 1, back = new Map(q.list.map(x => [x.id, backOf(s, x)]).filter(x => x[1]));
       // lista completa: cada pagamento pode ter uma resposta diferente. O que foi e voltou começa desmarcado e é perguntado em seguida
       if (!picks.has(q.k)) picks.set(q.k, new Set(q.list.filter(x => back.size === q.list.length || !back.has(x.id)).map(x => x.id)));
