@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.44.0 — a publicar
+- **"De onde vieram estes R$…?"** ganhou três respostas: **Da minha poupança ou de outra conta minha** (com a lista das suas contas), **Acerto de contas com outra pessoa** e **Outra coisa: escrever**. O texto aparece no Caminho do dinheiro.
+- Ao escrever, o app reconhece poupança, banco e acerto. Se o acerto for com o(a) parceiro(a), oferece registrar em Casal, sem repetir um que já exista. Nada disso conta como renda.
+- A pergunta explica por que o app não achou sozinho: diz qual poupança não chega pela conexão ou está fora do app. A resposta da última vez vira a primeira opção.
+- Poupança que chega do banco não é mais confundida com a conta corrente do mesmo banco.
+
 ## v1.43.1 — 26/12/2026
 - Duas contas do mesmo banco não aparecem mais com o mesmo nome: o app diz qual é pessoal, da empresa ou conjunta, qual está ligada ao banco, ou mostra o saldo.
 - Lançamentos que vieram da conexão com o banco e ficaram sem conta são reconhecidos pelo nome e pelo final da conta. Se a corretora tem conta digital e de investimento, os próprios lançamentos dizem qual é. A pergunta não chama mais isso de "arquivo".

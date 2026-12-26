@@ -46,8 +46,8 @@ MF.money = (() => {
   }
 
   /* ------------------------ caminho do dinheiro ------------------------ */
-  const ORG = [['cripto', 'Venda de cripto'], ['invest', 'Venda ou resgate de investimento'], ['conta', 'Outra conta minha, fora do app'], ['empresa', 'Minha empresa'], ['cofre', 'Cofrinho, poupança ou dinheiro guardado']];
-  const orgName = k => ({ cripto: 'Criptomoedas', invest: 'Investimentos', conta: 'Outra conta minha', empresa: 'Minha empresa', cofre: 'Dinheiro guardado' })[k] || k;
+  const ORG = [['cripto', 'Venda de cripto'], ['invest', 'Venda ou resgate de investimento'], ['empresa', 'Minha empresa'], ['cofre', 'Cofrinho ou dinheiro guardado']];
+  const orgName = k => ({ cripto: 'Criptomoedas', invest: 'Investimentos', conta: 'Outra conta minha', empresa: 'Minha empresa', cofre: 'Dinheiro guardado', outro: 'Outra origem' })[k] || k;
   const accLabel = (s, id) => MF.smart.accNick(s, id) || 'Conta não informada';
   /** Cada movimento do próprio dinheiro com de onde saiu e para onde foi. known=false: ninguém sabe a origem. */
   function moves(s, ym) {
@@ -57,16 +57,16 @@ MF.money = (() => {
     const inv = t => { const b = t.accountId && MF.statements.bankOf((s.accounts.find(a => a.id === t.accountId) || {}).name); return b ? `Investimentos (${b})` : 'Investimentos'; };
     for (const t of T.filter(x => x.dir === 'entrada' && OWN.test(x.kind))) {
       const o = pool.find(x => !used.has(x) && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 3 && (x.accountId || null) !== (t.accountId || null)); if (o) used.add(o);
-      const org = t.origin ? orgName(t.origin) : o ? accLabel(s, o.accountId) : t.kind === 'investimento' && !/\bpix\b|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) ? inv(t) : t.kind === 'lucro' ? 'Minha empresa' : /poupanca|cofrinho|caixinha|reserva/.test(U.norm(t.desc || '')) ? 'Dinheiro guardado' : null;
+      const org = t.origin ? t.originName || orgName(t.origin) : o ? accLabel(s, o.accountId) : t.kind === 'investimento' && !/\bpix\b|\bted\b|\bdoc\b/.test(U.norm(t.desc || '')) ? inv(t) : t.kind === 'lucro' ? 'Minha empresa' : /poupanca|cofrinho|caixinha|reserva/.test(U.norm(t.desc || '')) ? 'Dinheiro guardado' : null;
       out.push({ t, from: org || 'Origem não identificada', to: accLabel(s, t.accountId), v: t.amount, known: !!org });
     }
     for (const t of T.filter(x => x.dir === 'saida' && OWN.test(x.kind) && !used.has(x))) out.push({ t, from: accLabel(s, t.accountId), to: t.kind === 'pagamento_fatura' ? card(t) : t.kind === 'investimento' ? inv(t) : 'Outra conta minha', v: t.amount, known: true });
     return out;
   }
-  function paths(s, ym) { const m = new Map(); for (const x of moves(s, ym)) { const k = x.from + '→' + x.to; if (!m.has(k)) m.set(k, { id: k, from: x.from, to: x.to, v: 0, n: 0, known: x.known, last: '' }); const p = m.get(k); p.v += x.v; p.n++; if (x.t.date > p.last) p.last = x.t.date; } return [...m.values()].sort((a, b) => a.known - b.known || b.v - a.v); }
+  function paths(s, ym) { const m = new Map(); for (const x of moves(s, ym)) { const k = x.from + '→' + x.to; if (!m.has(k)) m.set(k, { id: k, from: x.from, to: x.to, v: 0, n: 0, known: x.known, last: '', notes: [] }); const p = m.get(k); p.v += x.v; p.n++; if (x.t.originNote && !p.notes.includes(x.t.originNote)) p.notes.push(x.t.originNote); if (x.t.date > p.last) p.last = x.t.date; } return [...m.values()].sort((a, b) => a.known - b.known || b.v - a.v); }
   function pathCard(s, ym) {
     const P = paths(s, ym); if (!P.length) return null;
-    return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to)), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)))))], { icon: 'refresh', anchor: 'caminho' });
+    return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to), p.notes.length ? h('small', { class: 'muted d-block' }, p.notes.slice(0, 3).join('; ')) : null), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)))))], { icon: 'refresh', anchor: 'caminho' });
   }
   /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
   /* Extrato antigo importado sem dizer a conta: o app descobre comparando com as contas que já conhece. */
@@ -111,11 +111,48 @@ MF.money = (() => {
     const min = Math.max(1000, MF.smart.minAsk(s) * 5), from = U.addDays(U.today(), -45), off = E.pjAccountIds(s);
     return [...job, ...fq, ...moves(s).filter(x => !x.known && x.t.dir === 'entrada' && x.v >= min && x.t.date >= from && !x.t.originSkip && !off.has(x.t.accountId) && !(loose(x.t) && (wait.has(x.t.importId) || twin(s, x.t)))).sort((a, b) => b.v - a.v).slice(0, 3).map(x => { const t = x.t, src = sources(s, t), imp = !t.accountId && t.importId && (s.imports || []).find(y => y.id === t.importId);
       return { type: 'origin', id: t.id, title: `De onde vieram estes ${U.brl(x.v)}?`, text: 'Foi enviado por você mesmo. Não conta como renda; é só para o app saber de onde saiu.',
-        facts: [t.accountId ? `Entrou em ${x.to}, dia ${U.fmtDate(t.date)}` : `Dia ${U.fmtDate(t.date)}, numa conta que não está no app${imp && imp.file ? ` (arquivo ${imp.file})` : t.importId ? '' : ' (lançado à mão ou na base inicial)'}`, `Texto do banco: “${U.clean(t.desc, 90)}”`, src.length ? 'Achei saída do mesmo valor em dias próximos: veja as primeiras opções' : 'Não achei saída do mesmo valor nas outras contas do app'],
-        options: [...src.map(y => ({ label: `Saiu de ${accLabel(s, y.accountId)} em ${U.fmtDate(y.date).slice(0, 5)}: ${U.clean(MF.smart.short(y), 50)}`, act: () => M('Origem ligada', st => { const a = st.transactions.find(z => z.id === t.id), b = st.transactions.find(z => z.id === y.id); if (!a || !b) return; a.kind = b.kind = 'transferencia'; a.catOk = b.catOk = true; a.origin = 'conta'; b.category = 'outros'; delete a.ask; delete b.ask; }) })), ...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(t.id, k) })), { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const y = st.transactions.find(z => z.id === t.id); if (y) y.originSkip = true; }) }] }; })];
+        facts: [t.accountId ? `Entrou em ${x.to}, dia ${U.fmtDate(t.date)}` : `Dia ${U.fmtDate(t.date)}, numa conta que não está no app${imp && imp.file ? ` (arquivo ${imp.file})` : t.importId ? '' : ' (lançado à mão ou na base inicial)'}`, `Texto do banco: “${U.clean(t.desc, 90)}”`, src.length ? 'Achei saída do mesmo valor em dias próximos: veja as primeiras opções' : seen(s, t)],
+        options: [...src.map(y => ({ label: `Saiu de ${accLabel(s, y.accountId)} em ${U.fmtDate(y.date).slice(0, 5)}: ${U.clean(MF.smart.short(y), 50)}`, act: () => M('Origem ligada', st => { const a = st.transactions.find(z => z.id === t.id), b = st.transactions.find(z => z.id === y.id); if (!a || !b) return; a.kind = b.kind = 'transferencia'; a.catOk = b.catOk = true; a.origin = 'conta'; b.category = 'outros'; delete a.ask; delete b.ask; }) })), ...again(s, t).map(o => ({ label: `${o.originName}, como da última vez`, act: () => setOrigin(t.id, o.origin, o.originName) })), { label: 'Da minha poupança ou de outra conta minha', act: () => originForm(t.id, 'conta') }, { label: `Acerto de contas com ${s.profile.partnerName || 'outra pessoa'}`, act: () => originForm(t.id, 'acerto') }, ...ORG.map(([k, l]) => ({ label: l, act: () => setOrigin(t.id, k) })), { label: 'Outra coisa: escrever', act: () => originForm(t.id, 'outro') }, { label: 'Não precisa saber', act: () => M('Origem dispensada', st => { const y = st.transactions.find(z => z.id === t.id); if (y) y.originSkip = true; }) }] }; })];
   }
-  function setOrigin(id, k) {
-    M(`Origem do dinheiro: ${orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
+  /** Poupanças que a conexão trouxe e bancos conectados que não mandaram nenhuma. */
+  function savings(s) {
+    const L = (s.bank && s.bank.links) || {}, got = [], none = [];
+    for (const i of (s.bank && s.bank.enabled && s.bank.lastItems) || []) { if (!i.ok) continue; const P = (i.entries || []).filter(e => e.kind === 'account' && (e.sav || /poupan/.test(U.norm(`${e.plain || ''} ${e.name || ''}`)))), bank = MF.statements.bankOf(i.institution) || i.institution; if (P.length) got.push(...P.map(e => ({ bank, id: e.id, on: String(L[e.id] || '').startsWith('account:') }))); else if (!none.includes(bank)) none.push(bank); }
+    return { got, none: none.filter(b => !got.some(g => g.bank === b) && !s.accounts.some(a => isSav(a) && MF.statements.bankOf(a.name) === b)) };
+  }
+  const isSav = a => a.kind === 'poupanca' || /poupan/.test(U.norm(a.name || '')), savName = b => `Poupança (${b})`, SAVB = /^(Banco do Brasil|Caixa|Itaú|Bradesco|Santander|Inter|Sicoob|Sicredi|BRB|C6 Bank|Unicred)$/;
+  /** Contas que poderiam ser a origem: as do app e as poupanças que ele não recebe. */
+  function ownPlaces(s, t) {
+    const A = s.accounts.filter(a => !a.potOf && a.id !== t.accountId && a.holder !== 'outro').map(a => [a.id, accLabel(s, a.id)]), has = new Set(s.accounts.filter(isSav).map(a => MF.statements.bankOf(a.name)));
+    const B = [...new Set([...s.accounts.filter(a => a.holder !== 'pj' && a.holder !== 'outro').map(a => MF.statements.bankOf(a.name)), ...savings(s).none, ...savings(s).got.map(x => x.bank)])].filter(b => b && SAVB.test(b) && !has.has(b)).sort();
+    return { A, S: B.map(b => ['sav:' + b, savName(b)]) };
+  }
+  /** Por que o app não achou sozinho: em quais contas procurou e qual poupança não chega até ele. */
+  function seen(s, t) {
+    const v = savings(s), out = v.got.filter(x => !x.on).map(x => x.bank), miss = v.none.filter(b => SAVB.test(b)), lst = L => [...new Set(L)].join(', ').replace(/, ([^,]*)$/, ' e $1');
+    return 'Não achei saída do mesmo valor nas outras contas do app.' + (out.length ? ` A poupança de ${lst(out)} chega pela conexão, mas está fora do app.` : '') + (miss.length ? ` A conexão não traz a poupança de ${lst(miss)}: se saiu de lá, escolha abaixo.` : '');
+  }
+  /** A última origem escrita ou escolhida para dinheiro que entrou nesta mesma conta. */
+  const again = (s, t) => { const L = s.transactions.filter(x => x.id !== t.id && x.origin === 'conta' && x.originName && x.accountId === t.accountId).sort((a, b) => a.date < b.date ? 1 : -1); return L.slice(0, 1); };
+  /** Lê o que a pessoa escreveu: "poupança do BB, acerto do Fulano" → a conta e o acerto. */
+  function readOrigin(s, text) {
+    const n = U.norm(text || ''), bank = MF.statements.bankOf(text), pn = U.norm(s.profile.partnerName || '').split(' ')[0], sav = /poupan/.test(n);
+    return { place: sav ? (bank ? savName(bank) : 'Poupança') : null, deal: /\b(acert\w*|rateio|rate\w+|divis\w+|dividi\w*|reembols\w*)\b/.test(n) && (!pn || n.split(/[^a-z0-9]+/).includes(pn) || !/\bcom\b|\bd[eoa]\b/.test(n)), partner: pn.length > 1 && n.split(/[^a-z0-9]+/).includes(pn) };
+  }
+  async function originForm(id, mode) {
+    const s = S(), t = s.transactions.find(x => x.id === id); if (!t) return false; const { A, S: SV } = ownPlaces(s, t), P = s.profile.partnerName;
+    const place = { key: 'from', label: 'De qual conta saiu?', type: 'select', full: true, options: [...SV, ...A, ['?', mode === 'conta' ? 'Outra conta, fora do app' : 'Não sei ou não importa']] }, note = { key: 'note', label: mode === 'outro' ? 'Escreva com as suas palavras' : 'Quer anotar algo? (opcional)', full: true, required: mode === 'outro', placeholder: mode === 'outro' ? 'ex.: veio da poupança, acerto das contas de novembro' : 'ex.: contas de novembro' };
+    const v = await UI.form(`De onde vieram os ${U.brl(t.amount)}?`, mode === 'outro' ? [{ ...note, help: 'Não conta como renda. O app guarda o texto e tenta reconhecer a conta.' }] : mode === 'acerto' ? [{ key: 'who', label: 'Com quem foi o acerto?', required: true, full: true }, place, note] : [place, note], mode === 'outro' ? {} : { from: mode === 'acerto' ? '?' : (SV[0] || A[0] || ['?'])[0], who: P || '' });
+    if (!v) return false;
+    const R = readOrigin(s, v.note), acc = A.find(a => a[0] === v.from), sv = SV.find(a => a[0] === v.from), at = acc ? acc[1] : sv ? sv[1] : R.place, who = mode === 'acerto' ? U.clean(v.who || '', 60) : '', deal = mode === 'acerto' || R.deal, same = P && (R.partner && deal || U.norm(who).split(' ')[0] === U.norm(P).split(' ')[0] && !!who);
+    const name = at || (mode === 'acerto' ? `Acerto com ${who}` : mode === 'conta' ? 'Outra conta minha' : U.clean(v.note, 60)), text = [mode === 'acerto' && at ? `Acerto com ${who}` : '', name === v.note ? '' : U.clean(v.note || '', 160)].filter(Boolean).join(': ');
+    setOrigin(id, at || mode === 'conta' ? 'conta' : 'outro', name, text);
+    // acerto do casal: abate o que está pendente, se ainda não foi registrado
+    if (same) { const near = (s.shared.transfers || []).find(x => x.dir === 'in' && Math.abs(x.value - t.amount) < 0.01 && Math.abs(U.daysBetween(x.date, t.date)) <= 35); if (near) UI.toast(`O acerto de ${U.brl(near.value)} em ${U.fmtDate(near.date)} já estava registrado.`, 'ok'); else if (await UI.confirmBox(`Registrar também em Casal o que ${P} te passou? Isso abate o que ${P} te deve e não conta como renda. Você pode mudar o valor na próxima tela.`, { ok: 'Registrar', cancel: 'Agora não' })) await MF.forms.transfer({ value: t.amount, date: t.date, dir: 'in', note: U.clean(v.note || '', 120) }); }
+    return true;
+  }
+  function setOrigin(id, k, name, note) {
+    M(`Origem do dinheiro: ${name || orgName(k)}`, st => { const t = st.transactions.find(y => y.id === id); if (!t) return; t.origin = k; if (name) t.originName = name; else delete t.originName; if (note) t.originNote = note; else delete t.originNote; t.catOk = true; delete t.ask; t.kind = k === 'cripto' || k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia';
       // venda de cripto entra na apuração; a quantidade fica em branco, porque o extrato não informa
       if (k === 'cripto' && !st.cryptoOps.some(o => o.type === 'venda' && Math.abs((o.grossBRL || 0) - t.amount) <= Math.max(1, t.amount * 0.02) && Math.abs(U.daysBetween(o.date || t.date, t.date)) <= 7)) st.cryptoOps.push({ id: U.uid(), date: t.date, type: 'venda', symbol: st.crypto.length === 1 ? st.crypto[0].symbol : '', qty: null, grossBRL: t.amount, feeBRL: 0, exchange: '', foreign: false, note: 'criada pelo dinheiro que entrou no banco; confira quantidade e corretora', txId: t.id }); });
     if (k === 'cripto') UI.toast('Registrei a venda em Criptomoedas → Operações. Falta só a quantidade e a corretora.', 'ok', 7000);

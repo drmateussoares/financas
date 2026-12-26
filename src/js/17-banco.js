@@ -94,11 +94,12 @@ MF.bank = (() => {
   /* ------------------------------ vínculos ------------------------------ */
   /* Palpites de vínculo. Regra: sem correspondência clara → "Ignorar" (nunca criar novo sozinho);
      o mesmo destino não é sugerido para dois itens do banco; empate → saldo/valor mais próximo. */
+  const isSav = a => /saving/i.test(a.subtype || '') || /poupan/.test(U.norm(a.name || ''));
   function guess(a, s, used = new Set()) {
     const skip = /^(de|da|do|das|dos|sa|ltda|conta|corrente|cartao|credito|banco|meupluggy|visa|mastercard|master|black|infinite|platinum|gold|internacional|nacional)$/;
     const ws = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !skip.test(w));
     const own = ws(a.name), inst = ws(a.institution).filter(w => !own.includes(w));
-    const list = (a.type === 'CREDIT' ? s.cards : s.accounts).filter(x => !x.potOf && !clash(a.name, x.name)), pre = a.type === 'CREDIT' ? 'card:' : 'account:';
+    const list = (a.type === 'CREDIT' ? s.cards : s.accounts).filter(x => !x.potOf && !clash(a.name, x.name) && (a.type === 'CREDIT' || !isSav(a) || isSav(x) || x.kind === 'poupanca')), pre = a.type === 'CREDIT' ? 'card:' : 'account:';
     // pontos: final do número (10) > palavra do nome do produto (3 cada, ex.: "azul", "latam") > palavra do banco (1, ex.: "itau")
     const score = x => { const n = ws(x.name), raw = String(x.name || '') + ' ' + String(x.last4 || '');
       return (a.last4 && raw.includes(a.last4) ? 10 : 0) + 3 * own.filter(w => n.includes(w)).length + inst.filter(w => n.includes(w)).length; };
@@ -265,7 +266,7 @@ MF.bank = (() => {
         x.prov = 'banco'; sum.loans++; }
       st.bank = st.bank || {}; st.bank.lastSyncAt = new Date().toISOString(); st.bank.lastItems = (d.items || []).map(i => ({ id: i.id, institution: i.institution || i.label || 'Banco', ok: i.ok, error: i.error || null, ...(i.errorCode ? { errorCode: i.errorCode } : {}), status: i.status || null, lastUpdatedAt: i.lastUpdatedAt || null, consentExpiresAt: i.consentExpiresAt || null,
         // resumo do que o banco informou (para a conferência "banco × app"): só nome, valor e o id técnico do item
-        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, ...(idle(a) ? { idle: true } : {}), n: (a.transactions || []).length, name: label({ ...a, institution: i.institution }), plain: plain({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
+        entries: i.ok ? [...(i.accounts || []).map(a => ({ kind: a.type === 'CREDIT' ? 'card' : 'account', id: a.id, ...(idle(a) ? { idle: true } : {}), ...(isSav(a) ? { sav: true } : {}), n: (a.transactions || []).length, name: label({ ...a, institution: i.institution }), plain: plain({ ...a, institution: i.institution }), value: a.type === 'CREDIT' ? null : a.balance })),
           ...(i.investments || []).map(v => ({ kind: 'inv', id: v.id, name: v.name || v.subtype || 'Investimento', value: v.balance })),
           ...(i.loans || []).map(l => ({ kind: 'loan', id: l.id, name: l.product || 'Empréstimo', value: l.outstanding, noInstallments: !l.total }))] : [] }));
     }, { noUndo: true, auto: true });
