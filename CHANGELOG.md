@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.41.0 — a publicar
+## v1.41.0 — 26/12/2026
 - **Livre agora:** o número principal do Painel passa a ser o que está nas contas menos o que vence até o próximo salário. O que já foi recebido não é somado de novo, e renda estimada só conta quando cair. "Ver a conta" mostra cada parcela. Conta que já saiu do banco não é descontada outra vez.
 - O antigo "Saldo livre" passa a se chamar **Resultado do mês**: ganhos menos gastos do mês inteiro, sem dizer que o dinheiro está disponível.
 - **Para onde foi o dinheiro**, em Rendas → Entradas: o que entrou nas contas em cada mês, para onde saiu e quanto sobrou. Meses fechados ficam como história.

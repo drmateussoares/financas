@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Livre agora e destino do dinheiro (v1.41.0, aguardando publicação)
+- 🚀 Livre agora e destino do dinheiro (v1.41.0)
 - 🚀 Perguntas rápidas com lista, ida e volta e divisão (v1.40.0)
 - 🚀 Tabelas que cabem na tela, salário e extras, preço médio pela carteira (v1.39.0)
 - 🚀 Listas com páginas e filtros, quem me paga, caminho do dinheiro e carteira de Bitcoin (v1.37.0)
