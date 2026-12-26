@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.42.1 — a publicar
+- **Livre agora** passa a contar o dinheiro parado na conta de investimento da corretora, mostrado à parte. Ações, fundos e títulos continuam fora.
+- Conta sem ligação com o banco, quando outra do mesmo banco já está ligada, é apontada como possível repetida no "Livre agora", em "Saldos em contas" e em Conferência, com botão para conferir. Nada é apagado sozinho.
+
 ## v1.42.0 — 26/12/2026
 - **Saldos em contas**, no Painel: um toque mostra o saldo de cada conta, a data do dado, quais estão negativas, corretoras e empresa à parte.
 - **Saldo × extrato:** a cada busca nos bancos, o app confere se a mudança do saldo é igual à soma dos lançamentos novos. Se não fechar, diz de quanto é a diferença e se falta entrada ou saída. Uma diferença de uma busca só não gera alerta, porque o banco pode mandar o saldo antes do lançamento.

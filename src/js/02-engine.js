@@ -529,7 +529,7 @@ MF.engine = (() => {
     const paid = e => { const v = -e.amount, card = /^card:/.test(e.key), exp = /^exp:/.test(e.key); if (e.spread || e.nodate && !card && !exp) return false; const x = exp && s.expenses.find(y => e.key.startsWith('exp:' + y.id + ':'));
       const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? y.kind === 'despesa' && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
     const E1 = L.events.filter(e => e.date <= until), due = E1.filter(e => e.amount < 0 && !e.spread && !paid(e)).map(e => ({ date: e.date, label: e.label, v: -e.amount })), daily = U.r2(-U.sum(E1.filter(e => e.amount < 0 && e.spread), e => e.amount)), wait = U.r2(U.sum(E1.filter(e => e.amount > 0), e => e.amount));
-    const bank = L.start.bank, dueSum = U.r2(U.sum(due, x => x.v)); return { bank: U.r2(bank), due, dueSum, daily, wait, until, salary: sal ? sal.date : null, free: U.r2(bank - dueSum - daily) };
+    const bank = L.start.cash, dueSum = U.r2(U.sum(due, x => x.v)); return { bank: U.r2(bank), due, dueSum, daily, wait, until, salary: sal ? sal.date : null, free: U.r2(bank - dueSum - daily) };
   }
 
   /* --------------------------- PROJEÇÃO ------------------------------ */

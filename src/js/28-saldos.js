@@ -31,11 +31,13 @@ MF.saldos = (() => {
   const accept = id => M('Saldo conferido por você', st => { const a = st.accounts.find(x => x.id === id); if (!a) return; a.recon = anchor(st, a, a.reconAt); a.reconOk = a.reconAt; delete a.reconOff; });
   const item = (s, id) => { const src = Object.keys((s.bank || {}).links || {}).find(k => s.bank.links[k] === 'account:' + id); return src ? ((s.bank || {}).lastItems || []).find(i => (i.entries || []).some(e => e.id === src)) || null : null; };
   const stamp = t => /T/.test(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : U.fmtDate(t).slice(0, 5);
+  /** Conta sem ligação, do mesmo banco e titular de outra que já vem do banco: pode ser a mesma, criada antes da conexão. */
+  const twinOf = (s, a, link) => { if (link.has(a.id) || a.potOf || Math.abs(a.balance || 0) < 0.005) return null; const b = MF.statements.bankOf(a.name); return b ? s.accounts.find(x => x.id !== a.id && link.has(x.id) && !x.potOf && (x.holder || 'pf') === (a.holder || 'pf') && MF.statements.bankOf(x.name) === b) || null : null; };
   /** Situação de cada conta. */
   function accounts(s = S()) {
     const link = linkedIds(s), sh = E.accShare(s);
     return s.accounts.filter(a => a.holder !== 'outro' && U.isNum(a.balance)).map(a => { const it = item(s, a.id), auto = link.has(a.id), r = auto ? recon(s, a) : null, at = auto ? a.reconAt || (it && it.lastUpdatedAt) || a.balanceDate : a.balanceDate, old = at ? U.daysBetween(String(at).slice(0, 10), U.today()) : null;
-      return { a, id: a.id, name: MF.smart.accNick(s, a.id) || a.name, balance: a.balance, mine: U.r2(a.balance * (E.isPJ(a) ? 1 : sh(a.id))), share: E.isPJ(a) ? 1 : sh(a.id), group: E.isPJ(a) ? 'pj' : a.kind === 'corretora' ? 'inv' : 'pf', auto, at, old, r, neg: a.balance < -0.004, stale: auto && old !== null && old > 2, last: a.reconOk || null }; });
+      return { a, id: a.id, name: MF.smart.accNick(s, a.id) || a.name, balance: a.balance, mine: U.r2(a.balance * (E.isPJ(a) ? 1 : sh(a.id))), share: E.isPJ(a) ? 1 : sh(a.id), group: E.isPJ(a) ? 'pj' : a.kind === 'corretora' ? 'inv' : 'pf', auto, at, old, r, twin: twinOf(s, a, link), neg: a.balance < -0.004, stale: auto && old !== null && old > 2, last: a.reconOk || null }; });
   }
   /** Diferença que durou: o banco às vezes manda o saldo antes do lançamento, então uma leitura só não é problema. */
   const lasting = x => !!(x.r && !x.r.ok && x.r.since && x.a.reconAt && x.r.since !== x.a.reconAt && U.daysBetween(x.r.since.slice(0, 10), x.a.reconAt.slice(0, 10)) >= 1);
@@ -57,17 +59,18 @@ MF.saldos = (() => {
     for (const v of s.cardInvoices.filter(x => x.status === 'paga' && x.paidTx && x.dueDate >= first && x.dueDate <= today)) { const c = s.cards.find(x => x.id === v.cardId), t = s.transactions.find(x => x.id === v.paidTx); if (t && !used.has(t.id)) out.push({ ok: true, n: `Fatura ${c ? c.name : 'do cartão'}`, v: v.amount, why: `paga em ${U.fmtDate(t.date)}` }); }
     return { until, rows: out };
   }
-  function status(s = S()) { const A = accounts(s), R = month(s); return { A, R, neg: A.filter(x => x.neg), off: A.filter(lasting), miss: R.rows.filter(x => !x.ok && !x.wait && !x.info) }; }
+  function status(s = S()) { const A = accounts(s), R = month(s); return { A, R, neg: A.filter(x => x.neg), off: A.filter(lasting), miss: R.rows.filter(x => !x.ok && !x.wait && !x.info), twins: A.filter(x => x.twin) }; }
 
   /* ------------------------------- telas ------------------------------- */
   function kpiCard(s, B) {
-    const z = status(s), warn = z.off.length + z.miss.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
+    const z = status(s), warn = z.off.length + z.miss.length + z.twins.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
     return UI.kpi('Saldos em contas', U.brl(B.cash), { on: () => box(), goLabel: 'o saldo de cada conta', tone: z.neg.length ? 'red' : warn ? 'amber' : 'blue', sub });
   }
   const mark = (k, t) => h('small', { class: 'sd-m ' + k }, UI.icon(k === 'ok' ? 'check' : k === 'bad' ? 'alert' : 'info', 14), h('span', null, t));
   function accLine(s, x, redraw, close) {
     const r = x.r, notes = [], acts = [], see = () => { const from = r ? r.from.slice(0, 10) : U.today(); close(() => MF.app.goTo('despesas', { ids: moves(s, x.a, from).map(t => t.id), ui: { despTab: 'lanc', txMonth: U.ymNow() }, label: x.name, hint: 'Confira se falta algum lançamento desta conta ou se há um repetido.' })); };
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
+    if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
       if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
       else if (r || x.last) notes.push(mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
