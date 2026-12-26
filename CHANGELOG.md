@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.40.0 — a publicar
+## v1.40.0 — 26/12/2026
 - **Perguntas rápidas com a lista completa:** quando a mesma pessoa ou empresa pagou várias vezes, aparecem todos os pagamentos, com data e valor. Marque os da mesma natureza e responda; os outros são perguntados em seguida.
 - **Ida e volta:** se você enviou e recebeu o mesmo valor em poucos dias, o app avisa, deixa o pagamento separado e sugere que não é renda.
 - **Dividir um pagamento:** dá para dizer que só uma parte é renda. O restante não entra nas contas.
