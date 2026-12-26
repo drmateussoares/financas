@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.43.1 — a publicar
+- Duas contas do mesmo banco não aparecem mais com o mesmo nome: o app diz qual é pessoal, da empresa ou conjunta, qual está ligada ao banco, ou mostra o saldo.
+- Lançamentos que vieram da conexão com o banco e ficaram sem conta são reconhecidos pelo nome e pelo final da conta. Se a corretora tem conta digital e de investimento, os próprios lançamentos dizem qual é. A pergunta não chama mais isso de "arquivo".
+
 ## v1.43.0 — 26/12/2026
 - **"De onde vieram estes R$…?"** agora diz em qual conta entrou e o texto exato do banco. Se houver saída do mesmo valor em outra conta, em dias próximos, ela aparece como primeira opção.
 - **Extrato antigo importado sem conta:** o app descobre a conta comparando os lançamentos, ou pelo nome do arquivo. Se não tiver certeza, faz uma pergunta só por arquivo, que resolve todos os lançamentos dele. O que já existe naquela conta não fica repetido.

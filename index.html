@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-ACnOjSQnnEO1FYGzXwQ7DhdejE58fhtS+XnXum6yTok='; style-src 'sha256-GixYkBw6xv99hNulkmapAR7Bcva2lR1G9lOjCU/hnKU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E/02fx0kIy/xi44F6mfmbxJ7q8SWfezARbvxYx9T1uM='; style-src 'sha256-GixYkBw6xv99hNulkmapAR7Bcva2lR1G9lOjCU/hnKU='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -652,8 +652,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '21ecfa7ef787';
-MF.APP_VERSION = '1.43.0';
+MF.BUILD = '9dc5bae62f93';
+MF.APP_VERSION = '1.43.1';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -7960,7 +7960,10 @@ MF.smart = (() => {
     const x = m === 'Transferência' || !m ? (out ? 'Pagamento' : 'Dinheiro') : m, f = m === 'Transferência' ? 'a' : 'o';
     return m === 'Transferência' ? (out ? `Transferência que você fez para ${p}` : `Transferência que você recebeu de ${p}`) : m ? `${x} que você ${out ? 'enviou para' : 'recebeu de'} ${p}` : out ? `${x} para ${p}` : `${x} que veio de ${p}`;
   }
-  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  const nick0 = a => { const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  /** Nome curto da conta. Se duas ficarem iguais (ex.: Mercado Pago pessoal e da empresa), diz o que diferencia cada uma. */
+  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const n = nick0(a), H = x => x.holder || 'pf', same = s.accounts.filter(x => x.id !== id && !x.potOf === !a.potOf && x.holder !== 'outro' && nick0(x) === n); if (!same.length) return n;
+    const parts = []; if (same.some(x => H(x) !== H(a))) parts.push({ pj: 'da empresa', conj: 'conjunta' }[H(a)] || 'pessoal'); const eq = same.filter(x => H(x) === H(a)); if (eq.length) { const L = new Set(Object.values((s.bank || {}).links || {})), on = x => L.has('account:' + x.id); parts.push(eq.every(x => on(x) !== on(a)) ? (on(a) ? 'ligada ao banco' : 'sem ligação com o banco') : `saldo ${U.brl(a.balance || 0)}`); } return `${n} (${parts.join(', ')})`; };
   /** Descrição curta para listas: quem, sem o texto cru do banco. */
   const short = t => { if (t.nick) return t.nick; if (!t.importId && t.prov !== 'banco' && t.prov !== 'doc') return t.desc; if (E.isAuto(t.desc)) return 'Aplicação automática do banco'; const p = who(t), m = method(t.desc); return !p ? t.desc : m === 'Pix' || m === 'TED' || m === 'DOC' || m === 'Transferência' ? `${m} ${t.dir === 'saida' ? 'para' : 'de'} ${p}` : p; };
 
@@ -8175,10 +8178,14 @@ MF.money = (() => {
   /** O mesmo lançamento, já presente numa conta. */
   const twin = (s, t) => s.transactions.find(x => x.accountId && x.dir === t.dir && !x.planned && x.method !== 'cartao' && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 1) || null;
   const files = s => { const m = new Map(); for (const t of s.transactions) if (loose(t) && t.importId) { if (!m.has(t.importId)) m.set(t.importId, []); m.get(t.importId).push(t); } return m; };
+  const fromBank = imp => /··|••/.test(imp.file || '') || /^Banco/.test(imp.kind || '');
   /** Conta provável de um extrato sem conta. sure = vários lançamentos iguais numa única conta, ou o nome do arquivo aponta o único banco possível. */
   function guessAccount(s, id, L) {
     const n = new Map(); for (const t of L) { const x = twin(s, t); if (x) n.set(x.accountId, (n.get(x.accountId) || 0) + 1); } const R = [...n].sort((a, b) => b[1] - a[1]), imp = (s.imports || []).find(x => x.id === id) || {};
     if (R.length && R[0][1] >= 3 && R[0][1] >= (R[1] ? R[1][1] * 4 : 0)) return { id: R[0][0], sure: true };
+    // veio da conexão com o banco (ex.: "XP · XP ••0001"): é a conta de mesmo nome; se a corretora tem duas, os lançamentos dizem qual
+    if (fromBank(imp)) { const base = x => U.norm(x || '').replace(/ · conta (de investimento|digital)$/, '').trim(), l4 = (/••(\d{4})/.exec(imp.file) || [])[1], C = s.accounts.filter(a => !a.potOf && a.holder !== 'outro' && (base(a.name) === base(imp.file) || (l4 && a.name.includes('••' + l4) && MF.statements.bankOf(a.name) === MF.statements.bankOf(imp.file)))); if (C.length === 1) return { id: C[0].id, sure: true };
+      if (C.length > 1) { const N = L.map(t => U.norm(t.desc || '')), cc = N.filter(x => /\bpix\b|pagamento (para|de)|boleto|compra (com|no)|fatura/.test(x)).length, iv = N.filter(x => /\bbolsa\b|nota n|\bfii\b|dividendo|juros s|custodia|aplicacao|resgate|tesouro|\bcdb\b/.test(x)).length, r = MF.dups.roleOf(L.map(t => t.desc)) || (cc >= 3 && cc >= iv * 3 ? 'cc' : iv >= 3 && iv >= cc * 3 ? 'inv' : null), D = r ? C.filter(a => (a.kind === 'corretora' || /conta de investimento$/.test(a.name) ? 'inv' : 'cc') === r) : []; if (D.length === 1) return { id: D[0].id, sure: true }; } }
     const b = MF.statements.bankOf(imp.file || ''), A = b ? s.accounts.filter(a => !a.potOf && a.holder !== 'outro' && MF.statements.bankOf(a.name) === b) : []; if (A.length === 1 && (!R.length || R[0][0] === A[0].id)) return { id: A[0].id, sure: true };
     return { id: R.length ? R[0][0] : A.length ? A[0].id : null, sure: false };
   }
@@ -8197,7 +8204,7 @@ MF.money = (() => {
   function fileQuestions(s) {
     const min = MF.smart.minAsk(s) * 5, out = [];
     for (const [id, L] of files(s)) { const big = L.slice().sort((a, b) => b.amount - a.amount); if (!big.length || big[0].amount < min) continue; const imp = (s.imports || []).find(x => x.id === id) || {}, g = guessAccount(s, id, L), D = L.map(t => t.date).sort(), acc = s.accounts.filter(a => !a.potOf && a.holder !== 'outro').sort((a, b) => (b.id === g.id) - (a.id === g.id));
-      out.push({ type: 'file', id, title: 'De qual conta é este extrato?', text: 'Você importou este arquivo sem dizer a conta. Uma resposta resolve todos os lançamentos dele.', facts: [`Arquivo: ${imp.file || 'nome não guardado'}${imp.at ? `, importado em ${U.fmtDate(imp.at.slice(0, 10))}` : ''}`, `${L.length} lançamento(s), de ${U.fmtDate(D[0])} a ${U.fmtDate(D[D.length - 1])}`, ...big.slice(0, 4).map(t => `${t.dir === 'saida' ? 'Saiu' : 'Entrou'} ${U.brl(t.amount)} em ${U.fmtDate(t.date).slice(0, 5)}: “${U.clean(t.desc, 70)}”`)],
+      out.push({ type: 'file', id, title: fromBank(imp) ? 'De qual conta são estes lançamentos?' : 'De qual conta é este extrato?', text: fromBank(imp) ? 'Eles vieram da conexão com o banco, mas ficaram sem a conta. Uma resposta resolve todos.' : 'Você importou este arquivo sem dizer a conta. Uma resposta resolve todos os lançamentos dele.', facts: [fromBank(imp) ? `Banco: ${MF.statements.bankOf(imp.file || '') || 'não informado'}${/••(\d{4})/.test(imp.file || '') ? `, conta final ${/••(\d{4})/.exec(imp.file)[1]}` : ''}${imp.at ? `, recebidos em ${U.fmtDate(imp.at.slice(0, 10))}` : ''}` : `Arquivo: ${imp.file || 'nome não guardado'}${imp.at ? `, importado em ${U.fmtDate(imp.at.slice(0, 10))}` : ''}`, `${L.length} lançamento(s), de ${U.fmtDate(D[0])} a ${U.fmtDate(D[D.length - 1])}`, ...big.slice(0, 4).map(t => `${t.dir === 'saida' ? 'Saiu' : 'Entrou'} ${U.brl(t.amount)} em ${U.fmtDate(t.date).slice(0, 5)}: “${U.clean(t.desc, 70)}”`)],
         options: [...acc.map(a => ({ label: MF.smart.accNick(s, a.id) + (a.id === g.id ? ' (mais provável)' : ''), act: () => M('Conta do extrato informada', st => { setFileAccount(st, id, a.id); }) })), { label: 'É de uma conta que não está no app', act: () => M('Extrato de conta fora do app', st => { for (const t of st.transactions) if (loose(t) && t.importId === id) t.noAcc = true; }) }] }); }
     return out.filter(q => s.transactions.some(t => t.importId === q.id && loose(t) && !t.noAcc)).slice(0, 3);
   }

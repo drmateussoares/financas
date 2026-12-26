@@ -34,7 +34,10 @@ MF.smart = (() => {
     const x = m === 'Transferência' || !m ? (out ? 'Pagamento' : 'Dinheiro') : m, f = m === 'Transferência' ? 'a' : 'o';
     return m === 'Transferência' ? (out ? `Transferência que você fez para ${p}` : `Transferência que você recebeu de ${p}`) : m ? `${x} que você ${out ? 'enviou para' : 'recebeu de'} ${p}` : out ? `${x} para ${p}` : `${x} que veio de ${p}`;
   }
-  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  const nick0 = a => { const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  /** Nome curto da conta. Se duas ficarem iguais (ex.: Mercado Pago pessoal e da empresa), diz o que diferencia cada uma. */
+  const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const n = nick0(a), H = x => x.holder || 'pf', same = s.accounts.filter(x => x.id !== id && !x.potOf === !a.potOf && x.holder !== 'outro' && nick0(x) === n); if (!same.length) return n;
+    const parts = []; if (same.some(x => H(x) !== H(a))) parts.push({ pj: 'da empresa', conj: 'conjunta' }[H(a)] || 'pessoal'); const eq = same.filter(x => H(x) === H(a)); if (eq.length) { const L = new Set(Object.values((s.bank || {}).links || {})), on = x => L.has('account:' + x.id); parts.push(eq.every(x => on(x) !== on(a)) ? (on(a) ? 'ligada ao banco' : 'sem ligação com o banco') : `saldo ${U.brl(a.balance || 0)}`); } return `${n} (${parts.join(', ')})`; };
   /** Descrição curta para listas: quem, sem o texto cru do banco. */
   const short = t => { if (t.nick) return t.nick; if (!t.importId && t.prov !== 'banco' && t.prov !== 'doc') return t.desc; if (E.isAuto(t.desc)) return 'Aplicação automática do banco'; const p = who(t), m = method(t.desc); return !p ? t.desc : m === 'Pix' || m === 'TED' || m === 'DOC' || m === 'Transferência' ? `${m} ${t.dir === 'saida' ? 'para' : 'de'} ${p}` : p; };
 
