@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.42.1 — a publicar
+## v1.42.1 — 26/12/2026
 - **Livre agora** passa a contar o dinheiro parado na conta de investimento da corretora, mostrado à parte. Ações, fundos e títulos continuam fora.
 - Conta sem ligação com o banco, quando outra do mesmo banco já está ligada, é apontada como possível repetida no "Livre agora", em "Saldos em contas" e em Conferência, com botão para conferir. Nada é apagado sozinho.
 
