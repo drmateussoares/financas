@@ -33,6 +33,15 @@ MF.saldos = (() => {
   const stamp = t => /T/.test(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : U.fmtDate(t).slice(0, 5);
   /** Conta sem ligação, do mesmo banco e titular de outra que já vem do banco: pode ser a mesma, criada antes da conexão. */
   const twinOf = (s, a, link) => { if (link.has(a.id) || a.potOf || Math.abs(a.balance || 0) < 0.005) return null; const b = MF.statements.bankOf(a.name); return b ? s.accounts.find(x => x.id !== a.id && link.has(x.id) && !x.potOf && (x.holder || 'pf') === (a.holder || 'pf') && MF.statements.bankOf(x.name) === b) || null : null; };
+  const LIMIT = /cheque|especial|dias sem juros|limite|rotativo|adiantamento/i;
+  /** Limite que o banco diz estar em uso × saldo da conta. Com saldo positivo não há limite em uso: o banco só ainda não baixou o valor. */
+  function limits(s = S()) {
+    const b = s.bank || {}, L = b.links || {}, LL = b.loanLinks || {}, out = [];
+    for (const i of b.lastItems || []) for (const e of i.entries || []) { if (e.kind !== 'loan' || !e.noInstallments || !U.isNum(e.value) || !(e.value > 0) || String(LL[e.id] || '').startsWith('debt:')) continue;
+      const A = (i.entries || []).filter(x => x.kind === 'account' && String(L[x.id] || '').startsWith('account:')).map(x => s.accounts.find(a => a.id === L[x.id].slice(8))).filter(a => a && U.isNum(a.balance)), neg = A.filter(a => a.balance < -0.004), limit = LIMIT.test(e.name || '');
+      out.push({ ...e, institution: i.institution, limit, accounts: A, state: !limit ? 'outra' : !A.length ? 'semconta' : neg.length ? 'usando' : 'coberto' }); }
+    return out;
+  }
   /** Situação de cada conta. */
   function accounts(s = S()) {
     const link = linkedIds(s), sh = E.accShare(s);
@@ -68,7 +77,10 @@ MF.saldos = (() => {
   }
   const mark = (k, t) => h('small', { class: 'sd-m ' + k }, UI.icon(k === 'ok' ? 'check' : k === 'bad' ? 'alert' : 'info', 14), h('span', null, t));
   function accLine(s, x, redraw, close) {
-    const r = x.r, notes = [], acts = [], see = () => { const from = r ? r.from.slice(0, 10) : U.today(); close(() => MF.app.goTo('despesas', { ids: moves(s, x.a, from).map(t => t.id), ui: { despTab: 'lanc', txMonth: U.ymNow() }, label: x.name, hint: 'Confira se falta algum lançamento desta conta ou se há um repetido.' })); };
+    const r = x.r, lim = limits(s), notes = [], acts = [], see = () => { const from = r ? r.from.slice(0, 10) : U.today(); close(() => MF.app.goTo('despesas', { ids: moves(s, x.a, from).map(t => t.id), ui: { despTab: 'lanc', txMonth: U.ymNow() }, label: x.name, hint: 'Confira se falta algum lançamento desta conta ou se há um repetido.' })); };
+    for (const l of lim.filter(l => l.accounts.some(a => a.id === x.id))) { if (l.state === 'usando' && x.neg) notes.push(mark('bad', `O banco informa ${U.brl(l.value)} de limite em uso (${l.name})`)); else if (l.state === 'coberto') notes.push(mark('ok', `Limite já coberto. O banco ainda lista ${U.brl(l.value)} em "${l.name}", mas o saldo está positivo`)); }
+    if (x.a.potOf && x.a.parts && x.a.parts.length) { const rest = U.r2(x.balance - U.sum(x.a.parts, p => p.v || 0)); notes.push(h('ul', { class: 'pot-s' }, ...x.a.parts.map(p => h('li', null, h('span', null, p.name), h('b', null, U.brl(p.v)))), Math.abs(rest) > 0.004 ? h('li', { class: 'muted' }, h('span', null, 'Sem destino'), h('b', null, U.brl(rest))) : null)); }
+    if (x.a.potOf) { const m = s.accounts.find(a => a.id === x.a.potOf); if (m) acts.push(btn('Separar por destino', () => close(() => MF.pj.askPot(m)), 'sm')); }
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
     if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
@@ -88,5 +100,5 @@ MF.saldos = (() => {
         h('div', { class: 'btns' }, MF.server.paired() ? btn('Buscar nos bancos agora', () => close(() => MF.bank.syncNow(true)), 'sm primary', 'refresh') : null, btn('Editar contas', () => close(() => MF.app.goTo('liquidez', { anchor: 'contas' })), 'sm ghost', 'edit'))); };
     draw(); const wait = UI.modal('Saldos em contas', el, [{ label: 'Fechar', value: true, cls: 'primary' }]); done = () => { const m = el.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await wait; if (nav) nav(); else MF.app.render();
   }
-  return { recon, record, accept, accounts, month, status, lasting, kpiCard, box };
+  return { limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
 })();

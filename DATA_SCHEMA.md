@@ -84,3 +84,4 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - v1.43: `transactions[].noAcc` = extrato de conta que não está no app (não pergunta de novo).
 - v1.44: `transactions[].origin` aceita também `outro`; `.originName` = nome da origem mostrado no Caminho do dinheiro; `.originNote` = anotação livre; `bank.lastItems[].entries[].sav` = poupança. Campos opcionais, sem migração.
 - v1.44.1: `accounts[].autoBy: 'app'` = o app concluiu sozinho que a aplicação automática já está no saldo. Campo opcional, sem migração.
+- v1.45: cofrinho (`accounts[]` com `potOf`) pode ter `parts[]` = { id, name, v, rule? } (rule = divisão em `splits`) e `defPart` = destino padrão; `transactions[].potPart` = destino do dinheiro guardado ou retirado. Campos opcionais, sem migração.

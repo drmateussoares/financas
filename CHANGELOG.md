@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.45.0 — a publicar
+- **Cofrinhos por destino:** dentro de cada cofrinho dá para separar o dinheiro por origem ou finalidade (ex.: venda de um serviço em sociedade, impostos, reserva). O que chega no extrato vai para o destino padrão, para o recebimento dividido de mesmo valor ou para o nome escrito pelo banco, e pode ser mudado um a um. É só controle: não muda saldo nem renda.
+- **Cheque especial já coberto não é mais cobrado.** O banco pode demorar a baixar o valor do limite. Se a conta está positiva, o app entende que foi coberto. Se está negativa, o limite usado aparece junto da própria conta.
+- **Duas contas com o mesmo nome** são apontadas na Conferência, com um botão para juntar e escolher o saldo certo. A cópia vazia não pede mais extrato.
+- Liquidez: o nome das contas aparece inteiro e diz o que diferencia cada uma; "Dados de" volta a mostrar a hora da busca no banco.
+
 ## v1.44.1 — 27/12/2026
 - **Conferência não repete mais o que já foi respondido.** Um item a menos na lista, uma pequena variação de valor (até 25% ou R$ 50) ou juntar duas contas repetidas não apagam mais a resposta. Com dois aparelhos alterados ao mesmo tempo, as respostas dos dois valem.
 - **Menos perguntas:** saldo e aplicação automática com o mesmo valor são o mesmo dinheiro, e o app conclui isso sozinho. Fatura de R$ 0,00 não é mais apontada como aberta.

@@ -7,7 +7,7 @@
  * ===================================================================== */
 MF.pj = (() => {
   'use strict';
-  const U = MF.util, UI = MF.ui, { h } = UI;
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI;
   const S = () => MF.session.state;
   const BANKS = {
     mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo no botão abaixo. Se só aparecer PDF, ele também serve: o app confere o saldo e avisa se faltar algum lançamento.'] },
@@ -29,14 +29,53 @@ MF.pj = (() => {
     if (!p) { p = { id: U.uid(), name: `Cofrinhos · ${a.name}`, kind: a.kind || 'conta', potOf: accId }; st.accounts.splice(st.accounts.indexOf(a) + 1, 0, p); }
     p.holder = a.holder || 'pf'; if (U.isNum(a.myPct)) p.myPct = a.myPct; p.balance = U.r2(value); p.balanceDate = U.today();
   }
-  async function askPot(a) {
-    const p = potFor(S(), a.id), r = await UI.form(`Cofrinhos de ${a.name}`, [{ key: 'v', label: 'Total guardado hoje (R$)', type: 'money', required: true, full: true, help: 'Some todos os cofrinhos, caixinhas ou reservas que aparecem no aplicativo do banco. Esse dinheiro fica fora do saldo do extrato. Quando um extrato novo mostrar dinheiro guardado ou retirado, o app ajusta o total. O rendimento pode não aparecer: atualize o valor de vez em quando.' }], { v: p ? p.balance : null });
-    if (!r || !U.isNum(r.v)) return; MF.app.mutate(`Cofrinhos de ${a.name}: ${U.brl(r.v)}`, st => setPot(st, a.id, r.v)); UI.toast(`Cofrinhos de ${a.name}: ${U.brl(r.v)}.`, 'ok');
+  /* Destinos: para que é o dinheiro dos cofrinhos. parts = [{ id, name, v, rule? }]; o que sobra do total fica "sem destino". O total nunca muda por causa dos destinos. */
+  const partsOf = p => (p && p.parts) || [], partSum = L => U.r2(U.sum(L, x => x.v || 0)), signed = t => t.dir === 'saida' ? t.amount : -t.amount;
+  const isPotTx = t => !t.planned && t.method !== 'cartao' && t.kind === 'transferencia' && MF.importer.isPotMove(t.desc);
+  /** Para qual destino vai um dinheiro guardado: o nome escrito no extrato, o recebimento dividido de mesmo valor ou o destino padrão. */
+  function potDest(st, p, t) {
+    const L = partsOf(p); if (!L.length) return null; const w = U.norm(t.desc || '').split(/[^a-z0-9]+/), byName = L.filter(x => { const k = U.norm(x.name).split(/[^a-z0-9]+/).filter(y => y.length > 3); return k.length && k.every(y => w.includes(y)); }); if (byName.length === 1) return byName[0].id;
+    if (t.dir === 'saida') { const avg = E.medFeeAvgPct ? E.medFeeAvgPct(st) : 0, hit = new Set(); for (const e of st.medEntries) { if (e.status !== 'recebido' || !e.split || e.split.hold !== 'comum' || e.date > t.date || U.daysBetween(e.date, t.date) > 10) continue; const x = L.find(y => y.rule && y.rule === e.split.id); if (!x) continue; const N = E.entryNet(st, e, avg); if ([N.partners, N.full, e.gross].some(v => v > 0 && Math.abs(v - t.amount) <= Math.max(0.05, t.amount * 0.002))) hit.add(x.id); } if (hit.size === 1) return [...hit][0]; }
+    return L.some(x => x.id === p.defPart) ? p.defPart : null;
   }
-  /** Extrato novo com dinheiro guardado ou retirado depois do último valor informado: ajusta o total. */
+  const addPart = (L, id, v) => { const x = L.find(y => y.id === id); if (x) x.v = U.r2((x.v || 0) + v); };
+  /** Tipos de recebimento divididos e divisões em comum, para sugerir como destino (ex.: venda de um serviço em sociedade). */
+  function potIdeas(s) {
+    const B = new Map(E.ledger(s).pots.map(x => [x.id, x.bal])), R = E.splitsOf(s).filter(r => r.hold === 'comum'), T = E.workOf(s).types.filter(t => t.split && R.some(r => r.id === t.split));
+    return [...R.map(r => { const t = T.filter(x => x.split === r.id); return { name: t.length === 1 ? t[0].name : r.name, rule: r.id, bal: B.get(r.id) || 0 }; }), { name: 'Impostos' }, { name: 'Minha reserva' }];
+  }
+  async function askPot(a) {
+    const s0 = S(), p = potFor(s0, a.id), D = { v: p ? p.balance : null, parts: U.clone(partsOf(p)), def: (p && p.defPart) || '', tags: new Map() }, was = p ? p.balance : null;
+    const from = U.addDays(U.today(), -365), mv = s0.transactions.filter(t => t.accountId === a.id && isPotTx(t) && t.date >= from).sort((x, y) => x.date < y.date ? 1 : -1), dest = t => D.tags.has(t.id) ? D.tags.get(t.id) : t.potPart || '';
+    const el = h('div', { class: 'pot' }), left = h('div', { class: 'pot-left' }), inp = new Map();
+    const paint = () => { const r = U.r2((D.v || 0) - partSum(D.parts)), bad = D.parts.some(x => x.v < -0.004); left.replaceChildren(h('span', null, r < -0.004 ? 'Os destinos passam do total em' : 'Sem destino'), h('b', { class: r < -0.004 ? 'neg' : '' }, U.brl(Math.abs(r)))); left.classList.toggle('warn-t', r < -0.004 || bad); };
+    const draw = () => {
+      const L = E.ledger(S()).pots, ideas = potIdeas(S()).filter(i => !D.parts.some(x => (i.rule && x.rule === i.rule) || U.norm(x.name) === U.norm(i.name))), opts = [['', 'Sem destino'], ...D.parts.map(x => [x.id, x.name || 'Destino sem nome'])];
+      const add = i => { const free = Math.max(0, U.r2((D.v || 0) - partSum(D.parts))); D.parts.push({ id: U.uid(), name: i.name, v: i.rule && i.bal > 0 ? U.r2(Math.min(i.bal, free)) : 0, ...(i.rule ? { rule: i.rule } : {}) }); if (D.parts.length === 1) D.def = D.parts[0].id; draw(); };
+      el.replaceChildren(...[
+        h('label', { class: 'fld' }, h('span', null, 'Total guardado hoje (R$)'), UI.input('money', D.v, v => { D.v = v; paint(); }, { label: 'Total guardado hoje' }), h('small', null, 'Some todos os cofrinhos, caixinhas ou reservas que aparecem no aplicativo do banco. Esse dinheiro fica fora do saldo do extrato.')),
+        h('h4', null, 'Para que é esse dinheiro'), h('p', { class: 'muted' }, 'Separe o total por origem ou finalidade. É só um controle: não muda saldo nem renda.'),
+        D.parts.length ? h('ul', { class: 'pot-l' }, D.parts.map((x, i) => { const g = x.rule && L.find(y => y.id === x.rule); return h('li', null, h('div', { class: 'pot-r' }, UI.input('text', x.name, v => { x.name = U.clean(v || '', 50).trim(); }, { label: 'Nome do destino', placeholder: 'ex.: Venda de equipamentos' }), UI.input('money', x.v, v => { x.v = v || 0; paint(); }, { label: `Valor de ${x.name || 'destino'}` }), UI.iconBtn('trash', `Tirar ${x.name || 'destino'}`, () => { D.parts.splice(i, 1); for (const t of mv) if (dest(t) === x.id) D.tags.set(t.id, ''); if (D.def === x.id) D.def = ''; draw(); }, 'del')),
+          g && g.bal > 0.004 ? h('small', { class: 'muted' }, `Pelas suas divisões, ${U.brl(g.bal)} são de outras pessoas. ${x.v + 0.004 < g.bal ? `Aqui faltam ${U.brl(g.bal - x.v)} para cobrir essa parte.` : x.v - g.bal > 0.004 ? `O restante, ${U.brl(x.v - g.bal)}, é seu.` : 'O valor separado cobre essa parte.'}`) : null); })) : null, left,
+        h('div', { class: 'btns' }, ...ideas.map(i => UI.btn(i.name, () => add(i), 'sm', 'plus')), UI.btn('Outro destino', () => add({ name: '' }), 'sm ghost', 'plus')),
+        D.parts.length ? h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo guardado entra em'), UI.input('select', D.def, v => { D.def = v; }, { options: opts, label: 'Destino padrão' }), h('small', null, 'Vale para os próximos extratos. Se algum for diferente, mude só ele na lista abaixo.')) : null,
+        D.parts.length ? h('div', null, h('h4', null, 'Dinheiro guardado e retirado'), mv.length ? h('p', { class: 'muted' }, 'Ao mudar o destino, o valor passa de um lugar para o outro.') : h('p', { class: 'muted' }, 'Quando um extrato novo trouxer dinheiro guardado ou retirado, ele aparece aqui.'),
+          mv.length ? h('ul', { class: 'pot-m' }, mv.slice(0, 60).map(t => h('li', null, h('div', null, h('b', null, `${t.dir === 'saida' ? 'Guardou' : 'Retirou'} ${U.brl(t.amount)}`), h('small', { class: 'muted' }, `${U.fmtDate(t.date)}: ${U.clean(t.desc, 60)}`)), UI.input('select', dest(t), v => { addPart(D.parts, dest(t), -signed(t)); addPart(D.parts, v, signed(t)); D.tags.set(t.id, v); draw(); }, { options: opts, label: `Destino de ${U.brl(t.amount)}` })))) : null) : null].filter(Boolean)); paint(); };
+    draw();
+    const r = await UI.modal(`Cofrinhos de ${a.name}`, el, [{ label: 'Cancelar', value: null }, { label: 'Salvar', cls: 'primary', value: true, validate: () => { if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); if (!U.isNum(D.v)) { UI.toast('Digite o total guardado hoje. Se não houver nada, digite 0.', 'info'); return false; } if (D.parts.some(x => !x.name)) { UI.toast('Dê um nome para cada destino.', 'info'); return false; } if (partSum(D.parts) > D.v + 0.004 || D.parts.some(x => x.v < -0.004)) { UI.toast(D.parts.some(x => x.v < -0.004) ? 'Um destino ficou negativo. Ajuste o valor dele.' : 'Os destinos passam do total. Ajuste os valores.', 'info'); return false; } return true; } }]);
+    if (!r) return;
+    MF.app.mutate(`Cofrinhos de ${a.name}: ${U.brl(D.v)}`, st => { const old = potFor(st, a.id), day = old && old.balance === D.v ? old.balanceDate : null; setPot(st, a.id, D.v); const q = potFor(st, a.id); if (day) q.balanceDate = day;
+      if (D.parts.length) { q.parts = D.parts; if (D.def) q.defPart = D.def; else delete q.defPart; } else { delete q.parts; delete q.defPart; } const live = new Set(D.parts.map(x => x.id));
+      for (const t of st.transactions) if (D.tags.has(t.id)) { if (D.tags.get(t.id)) t.potPart = D.tags.get(t.id); else delete t.potPart; } for (const t of st.transactions) if (t.potPart && t.accountId === a.id && !live.has(t.potPart)) delete t.potPart; });
+    UI.toast(`Cofrinhos de ${a.name}: ${U.brl(D.v)}.`, 'ok');
+  }
+  /** Extrato novo com dinheiro guardado ou retirado depois do último valor informado: ajusta o total e o destino. */
   function movePots(st, accId, rows) {
     const p = potFor(st, accId); if (!p) return; const L = rows.filter(r => r.date > (p.balanceDate || '') && r.kind === 'transferencia' && MF.importer.isPotMove(r.desc)); if (!L.length) return;
-    p.balance = Math.max(0, U.r2(p.balance + U.sum(L, r => r.dir === 'saida' ? r.amount : -r.amount))); p.balanceDate = L.map(r => r.date).sort().pop();
+    p.balance = Math.max(0, U.r2(p.balance + U.sum(L, signed))); p.balanceDate = L.map(r => r.date).sort().pop();
+    if (!partsOf(p).length) return;
+    for (const r of L) { const id = potDest(st, p, r); if (!id) continue; const x = p.parts.find(y => y.id === id), v = Math.max(-x.v, signed(r)); x.v = U.r2(x.v + v); const t = r.extId && st.transactions.find(y => y.extId === r.extId && y.accountId === accId); if (t) t.potPart = id; }
+    for (const x of p.parts) { const over = U.r2(partSum(p.parts) - p.balance); if (over <= 0.004) break; if (x.id === p.defPart || p.parts.length === 1) x.v = Math.max(0, U.r2(x.v - over)); }
   }
   /** O que já foi trazido de cada conta da empresa: responde "os dados entraram?". */
   function status(s, a) {
@@ -93,6 +132,17 @@ MF.pj = (() => {
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
-  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35));
-  return { bankName, siblings, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
+  /** Contas com o mesmo nome: quase sempre a mesma, criada duas vezes. keep = a ligada ao banco ou a que tem mais lançamentos. */
+  function sameName(s) {
+    const link = new Set(Object.values((s.bank || {}).links || {})), n = a => s.transactions.filter(t => t.accountId === a.id).length, by = new Map(); for (const a of s.accounts) if (!a.potOf && a.holder !== 'outro' && !a.otherAcc) { const k = U.norm(a.name).trim(); if (!by.has(k)) by.set(k, []); by.get(k).push({ a, n: n(a), on: link.has('account:' + a.id) }); }
+    return [...by.values()].filter(L => L.length > 1 && L.filter(x => x.on).length < 2).map(L => { L.sort((x, y) => (y.on - x.on) || (y.n - x.n) || ((y.a.balance || 0) !== 0) - ((x.a.balance || 0) !== 0)); return { keep: L[0], drop: L[1] }; });
+  }
+  async function joinSame(g) {
+    const line = x => h('li', null, h('b', null, U.brl(x.a.balance)), ` de saldo, ${x.n} lançamento(s), ${x.a.holder === 'pj' ? 'conta da empresa' : x.a.holder === 'conj' ? 'conta conjunta' : 'conta pessoal'}${x.on ? ', ligada ao banco' : ''}`), vals = g.keep.on ? [g.keep.a.balance] : [...new Set([g.keep.a.balance, g.drop.a.balance].map(v => v || 0))];
+    const v = await UI.modal(`Juntar as contas "${g.keep.a.name}"`, h('div', null, h('p', null, 'Estas duas contas têm o mesmo nome:'), h('ul', { class: 'plain' }, line(g.keep), line(g.drop)), h('p', null, 'Ao juntar, os lançamentos das duas ficam numa conta só. ' + (vals.length > 1 ? 'Qual é o saldo certo hoje?' : 'Dá para desfazer.'))), [{ label: 'Cancelar', value: null }, ...vals.map(x => ({ label: vals.length > 1 ? `Juntar com saldo de ${U.brl(x)}` : 'Juntar', value: { x }, cls: x || vals.length === 1 ? 'primary' : '' }))]);
+    if (!v) return; await MF.session.snapshot('Antes de juntar contas com o mesmo nome');
+    MF.app.mutate(`Contas juntadas: ${g.keep.a.name}`, st => { MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); const k = st.accounts.find(x => x.id === g.keep.a.id); if (!k) return; k.balance = v.x; if (/\bpj\b/i.test(k.name)) k.holder = 'pj'; const p = potFor(st, k.id); if (p) p.holder = k.holder || 'pf'; }); UI.toast('Contas juntadas. Se algo saiu errado, toque em Desfazer.', 'ok', 8000);
+  }
+  const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
+  return { bankName, siblings, sameName, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();
