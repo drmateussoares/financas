@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.45.0 — a publicar
+## v1.45.0 — 27/12/2026
 - **Cofrinhos por destino:** dentro de cada cofrinho dá para separar o dinheiro por origem ou finalidade (ex.: venda de um serviço em sociedade, impostos, reserva). O que chega no extrato vai para o destino padrão, para o recebimento dividido de mesmo valor ou para o nome escrito pelo banco, e pode ser mudado um a um. É só controle: não muda saldo nem renda.
 - **Cheque especial já coberto não é mais cobrado.** O banco pode demorar a baixar o valor do limite. Se a conta está positiva, o app entende que foi coberto. Se está negativa, o limite usado aparece junto da própria conta.
 - **Duas contas com o mesmo nome** são apontadas na Conferência, com um botão para juntar e escolher o saldo certo. A cópia vazia não pede mais extrato.
