@@ -115,7 +115,8 @@
       h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
       h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
       h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.'),
-      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
+      ...MF.pj.sameName(s).filter(g => E.isPJ(g.keep.a) || E.isPJ(g.drop.a)).map(g => UI.note(h('div', null, h('p', null, `Há duas contas com o nome "${g.keep.a.name}".`), btn('Juntar numa só', () => MF.pj.joinSame(g), 'sm primary')), 'warn')),
+      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf && !MF.pj.sameName(s).some(g => g.drop.a.id === a.id)).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -136,7 +137,7 @@
     const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
     if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
   }
-  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).then(() => MF.money.start()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
+  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).then(() => MF.pj.joinCopies()).then(() => MF.money.start()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
   /** Realizado de um mês: somente o que foi registrado (nada estimado). */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-iIf3jXyodGstaSi0Wsc8ZyiQ1PkIUTB48ibETlS2jy4='; style-src 'sha256-tXN8e1d8ZEnsmZg4c2tPaSuuUToDB/P8qpfcn6eAg8M='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gdNLR8uBM3T+RPNqA8Dk2Wrog/JfuSlMhabIUBMpzMw='; style-src 'sha256-tXN8e1d8ZEnsmZg4c2tPaSuuUToDB/P8qpfcn6eAg8M='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -654,8 +654,8 @@ button.kpi.link:hover{background:var(--panel2);transform:none;box-shadow:0 0 0 .
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '62c5e0033077';
-MF.APP_VERSION = '1.45.1';
+MF.BUILD = '8369ce5d3430';
+MF.APP_VERSION = '1.45.2';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -4100,7 +4100,8 @@ MF.app = (() => {
       h('p', null, `Caixa da empresa: ${U.brl(B.pjCash)}${B.pjCardsOpen ? ` · cartões da empresa em uso: ${U.brl(B.pjCardsOpen)}` : ''}. ` + (B.pjIncluded ? 'Está somado ao seu patrimônio e às suas contas.' : 'Fica à parte: o dinheiro da empresa só vira seu quando sai como pró-labore ou lucro distribuído.')),
       h('label', { class: 'chk' }, UI.input('bool', !!s.settings.pjInNetWorth, v => M(v ? 'Patrimônio: somar a empresa (PJ)' : 'Patrimônio: empresa (PJ) à parte', x => { x.settings.pjInNetWorth = !!v; })), h('span', null, 'Somar o caixa e os cartões da empresa ao meu patrimônio e às minhas contas')),
       h('small', { class: 'muted' }, 'Os gastos das contas e cartões da empresa entram como "Profissional" e nunca somam nos seus gastos pessoais do mês.'),
-      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
+      ...MF.pj.sameName(s).filter(g => E.isPJ(g.keep.a) || E.isPJ(g.drop.a)).map(g => UI.note(h('div', null, h('p', null, `Há duas contas com o nome "${g.keep.a.name}".`), btn('Juntar numa só', () => MF.pj.joinSame(g), 'sm primary')), 'warn')),
+      h('div', { class: 'btns' }, ...s.accounts.filter(a => E.isPJ(a) && !a.potOf && !MF.pj.sameName(s).some(g => g.drop.a.id === a.id)).map(a => btn('Importar extrato: ' + a.name, () => MF.pj.importGuide(a), 'sm ghost', 'upload')), btn('Adicionar conta da empresa', () => MF.pj.wizard(), 'sm ghost', 'plus'))], { icon: 'building' }));
     root.appendChild(card('Bens (imóveis, veículos, equipamentos, outros)', table({
       rows: s.assets, onEdit: editRow('assets', 'Bem'), onDelete: delRow('assets', 'Bem'),
       columns: [{ key: 'name', label: 'Bem', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['imovel', 'Imóvel'], ['veiculo', 'Veículo'], ['equipamento', 'Equipamento'], ['outro', 'Outro']] }, { key: 'value', label: 'Valor de mercado', type: 'money', editable: true, sum: true }, { key: 'date', label: 'Data do valor', type: 'date', editable: true },
@@ -4121,7 +4122,7 @@ MF.app = (() => {
     const B = E.balances(st); const rec = { ym, assets: U.r2(B.assets), liabilities: U.r2(B.liabilities), net: U.r2(B.net), at: new Date().toISOString() };
     if (ex) Object.assign(ex, rec); else st.nwHistory.push(rec); return true;
   }
-  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).then(() => MF.money.start()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
+  MF.hooks = { onEnter() { const s = S(); if (s) MF.importer.autoFixOnce().then(() => MF.same.auto()).then(() => MF.pj.joinCopies()).then(() => MF.money.start()).catch(e => console.warn(e)); if (s && !s.nwHistory.find(x => x.ym === U.ymNow())) M('Fotografia mensal automática do patrimônio', st => snapshot(st, false), { noRender: true, auto: true }); } };
 
   /* =========================== RELATÓRIOS ============================ */
   /** Realizado de um mês: somente o que foi registrado (nada estimado). */
@@ -4928,7 +4929,7 @@ MF.importer = (() => {
     const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
-      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f, { accountId: opts.accountId });
       if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()), null, { accountId: opts.accountId });
       if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId, statement: l.meta }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
@@ -5652,13 +5653,13 @@ MF.pdfImport = (() => {
     try { await task.promise; return false; } catch (e) { return isPwErr(e); } finally { try { await task.destroy(); } catch (x) { } }
   }
   const NOT = 'Este PDF não é de um modelo que o app conhece. Mande o arquivo ao Claude, que ele gera um pacote de correções.';
-  async function handle(file) {
+  async function handle(file, opt = {}) {
     let pg; const t = UI.toast('Lendo o PDF no aparelho…', 'info', 2000);
     try { pg = await pages(file); } catch (e) { if (e.cancelled) return; console.warn(e); return UI.alertBox('Não foi possível ler o PDF', 'O arquivo pode estar danificado. ' + NOT); }
     const kind = P.detect(pg);
     if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
-    if (kind === 'mp-extrato') return MF.statements.run([file]);
+    if (kind === 'mp-extrato') return MF.statements.run([file], opt);
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
@@ -7306,9 +7307,22 @@ MF.pj = (() => {
     if (!v) return; const from = best && (best.a.balance || 0) === (v.x.a.balance || 0) ? best.a : v.x.a; await MF.session.snapshot('Antes de juntar contas com o mesmo nome');
     MF.app.mutate(`Contas juntadas: ${g.keep.a.name}`, st => { const get = { balance: from.balance || 0, balanceDate: from.balanceDate, prov: from.prov }; MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); const k = st.accounts.find(x => x.id === g.keep.a.id); if (!k) return; for (const [f, y] of Object.entries(get)) if (y !== undefined) k[f] = y; else delete k[f]; if (/\bpj\b/i.test(k.name)) k.holder = 'pj'; const p = potFor(st, k.id); if (p) p.holder = k.holder || 'pf'; }); UI.toast('Contas juntadas. Se algo saiu errado, toque em Desfazer.', 'ok', 8000);
   }
+  /** Cópia vazia de uma conta (mesmo nome e titular, sem lançamento, cofrinho, banco nem extrato), quando a outra tem extrato que confirma o saldo: junta sozinho.
+   *  Guarda uma cópia antes, avisa e dá para desfazer; se a pessoa desfizer ou já tiver dito "está certo assim", não junta de novo. */
+  async function joinCopies() {
+    let n = 0; for (let i = 0; i < 10 && S(); i++) {
+      const s = S(), done = s.meta.joinDone || {}, ok = s.meta.checksOk || {}, id = g => [g.keep.a.id, g.drop.a.id].sort().join('+');
+      const g = sameName(s).find(g => !done[id(g)] && !ok['samename:' + id(g)] && (g.keep.a.holder || 'pf') === (g.drop.a.holder || 'pf') && g.keep.n > 0 && balSource(g.keep).sure && g.drop.n === 0 && !g.drop.on && !balSource(g.drop).sure && g.drop.a.prov !== 'banco' && !potFor(s, g.drop.a.id)); if (!g) break;
+      const gone = g.drop.a.balance || 0, bal = g.keep.a.balance || 0, k = id(g), name = g.keep.a.name; await MF.session.snapshot('Antes de juntar a cópia de uma conta'); if (!S()) return n;
+      MF.app.mutate('Contas: marca de conferência', st => { st.meta.joinDone = { ...(st.meta.joinDone || {}), [k]: 1 }; }, { auto: true, noAudit: true, noUndo: true, noRender: true });
+      MF.app.mutate(`Cópia vazia da conta ${name} juntada à original (saldo de ${U.brl(gone)} sem extrato retirado)`, st => { const a = st.accounts.find(x => x.id === g.keep.a.id), had = { balance: a.balance, balanceDate: a.balanceDate, prov: a.prov }; MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); for (const [f, v] of Object.entries(had)) if (v !== undefined) a[f] = v; else delete a[f]; }, { auto: true }); n++;
+      UI.toast(`Havia duas contas "${name}". Juntei a cópia vazia à original, que tem o extrato. Saldo: ${U.brl(bal)}${Math.abs(gone) > 0.004 ? ` (os ${U.brl(gone)} da cópia não tinham extrato)` : ''}. Dá para desfazer.`, 'ok', 14000);
+    }
+    return n;
+  }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
-  return { bankName, siblings, sameName, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
+  return { bankName, siblings, sameName, joinCopies, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();
 
 /* ==========================================================================
@@ -7724,12 +7738,12 @@ MF.statements = (() => {
       UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
     if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
   }
-  async function run(files) {
+  async function run(files, opt = {}) {
     const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [];
     const t = UI.toast(`Lendo ${list.length} arquivo(s)…`, 'info', 240000);
     const add = (f, x) => { if (!x.list.length) return errs.push([f.name, 'O extrato não tem lançamentos.']);
       if (P.files.some(p => p.sig === JSON.stringify(x.list))) return errs.push([f.name, 'É igual a outro arquivo que você escolheu. Usei só um.']);
-      const rows = x.list.map(r => ({ ...r, id: U.uid(), extId: 'ofx:' + (r.fitid || [r.date, r.amount, U.norm(r.desc).replace(/[^a-z0-9]/g, '')].join('|')), amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 ? 'saida' : 'entrada' })), rc = I.reconcile(x.list, x.meta), a = pickAccount(S(), x), ds = rows.map(r => r.date).sort();
+      const rows = x.list.map(r => ({ ...r, id: U.uid(), extId: 'ofx:' + (r.fitid || [r.date, r.amount, U.norm(r.desc).replace(/[^a-z0-9]/g, '')].join('|')), amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 ? 'saida' : 'entrada' })), rc = I.reconcile(x.list, x.meta), a = opt.accountId && S().accounts.some(y => y.id === opt.accountId) ? { id: opt.accountId, sure: true } : pickAccount(S(), x), ds = rows.map(r => r.date).sort();
       P.files.push({ ...x, file: f.name, sig: JSON.stringify(x.list), rows, rc, acc: a.id, sure: a.sure, from: ds[0], to: ds[ds.length - 1], inc: !(rc && rc.ok === false) }); };
     for (const f of list) { const r = await readFile(f); if (r.st) add(f, r.st); else if (r.doc) docs.push([f, r.doc]); else if (r.ia) ia.push(f); else errs.push([f.name, r.err]); }
     t.remove();
@@ -7831,7 +7845,7 @@ MF.statements = (() => {
         (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, from: f.from, to: end > f.to ? end : f.to, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto(); MF.money.tidy();
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto(); await MF.pj.joinCopies(); MF.money.tidy();
   }
 
   /* --------------------------- lembrete --------------------------- */

@@ -110,12 +110,12 @@ MF.statements = (() => {
       UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
     if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
   }
-  async function run(files) {
+  async function run(files, opt = {}) {
     const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [];
     const t = UI.toast(`Lendo ${list.length} arquivo(s)…`, 'info', 240000);
     const add = (f, x) => { if (!x.list.length) return errs.push([f.name, 'O extrato não tem lançamentos.']);
       if (P.files.some(p => p.sig === JSON.stringify(x.list))) return errs.push([f.name, 'É igual a outro arquivo que você escolheu. Usei só um.']);
-      const rows = x.list.map(r => ({ ...r, id: U.uid(), extId: 'ofx:' + (r.fitid || [r.date, r.amount, U.norm(r.desc).replace(/[^a-z0-9]/g, '')].join('|')), amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 ? 'saida' : 'entrada' })), rc = I.reconcile(x.list, x.meta), a = pickAccount(S(), x), ds = rows.map(r => r.date).sort();
+      const rows = x.list.map(r => ({ ...r, id: U.uid(), extId: 'ofx:' + (r.fitid || [r.date, r.amount, U.norm(r.desc).replace(/[^a-z0-9]/g, '')].join('|')), amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 ? 'saida' : 'entrada' })), rc = I.reconcile(x.list, x.meta), a = opt.accountId && S().accounts.some(y => y.id === opt.accountId) ? { id: opt.accountId, sure: true } : pickAccount(S(), x), ds = rows.map(r => r.date).sort();
       P.files.push({ ...x, file: f.name, sig: JSON.stringify(x.list), rows, rc, acc: a.id, sure: a.sure, from: ds[0], to: ds[ds.length - 1], inc: !(rc && rc.ok === false) }); };
     for (const f of list) { const r = await readFile(f); if (r.st) add(f, r.st); else if (r.doc) docs.push([f, r.doc]); else if (r.ia) ia.push(f); else errs.push([f.name, r.err]); }
     t.remove();
@@ -217,7 +217,7 @@ MF.statements = (() => {
         (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Extrato', file: f.file, from: f.from, to: end > f.to ? end : f.to, summary: `${A.name}: ${k} lançamentos${km ? MF.w`, ${km} em Medicina` : ''}`, accountPrev: prev, ...(created ? { accountNew: created } : {}) }); n += k; nMed += km;
       }
     });
-    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto(); MF.money.tidy();
+    UI.toast(`Pronto: ${n} lançamentos de ${on.length} extrato(s)${nMed ? MF.w`, ${nMed} recebimentos novos em Medicina` : ''}. ${on.some(f => f.rows.some(r => r.dup)) ? ` ${U.sum(on, f => f.rows.filter(r => r.dup).length)} já estavam no app e não foram repetidos.` : ''} Para voltar atrás, use Desfazer.`, 'ok', 9000); await MF.same.auto(); await MF.pj.joinCopies(); MF.money.tidy();
   }
 
   /* --------------------------- lembrete --------------------------- */

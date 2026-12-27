@@ -64,13 +64,13 @@ MF.pdfImport = (() => {
     try { await task.promise; return false; } catch (e) { return isPwErr(e); } finally { try { await task.destroy(); } catch (x) { } }
   }
   const NOT = 'Este PDF não é de um modelo que o app conhece. Mande o arquivo ao Claude, que ele gera um pacote de correções.';
-  async function handle(file) {
+  async function handle(file, opt = {}) {
     let pg; const t = UI.toast('Lendo o PDF no aparelho…', 'info', 2000);
     try { pg = await pages(file); } catch (e) { if (e.cancelled) return; console.warn(e); return UI.alertBox('Não foi possível ler o PDF', 'O arquivo pode estar danificado. ' + NOT); }
     const kind = P.detect(pg);
     if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
-    if (kind === 'mp-extrato') return MF.statements.run([file]);
+    if (kind === 'mp-extrato') return MF.statements.run([file], opt);
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));

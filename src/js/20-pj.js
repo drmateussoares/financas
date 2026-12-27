@@ -152,7 +152,20 @@ MF.pj = (() => {
     if (!v) return; const from = best && (best.a.balance || 0) === (v.x.a.balance || 0) ? best.a : v.x.a; await MF.session.snapshot('Antes de juntar contas com o mesmo nome');
     MF.app.mutate(`Contas juntadas: ${g.keep.a.name}`, st => { const get = { balance: from.balance || 0, balanceDate: from.balanceDate, prov: from.prov }; MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); const k = st.accounts.find(x => x.id === g.keep.a.id); if (!k) return; for (const [f, y] of Object.entries(get)) if (y !== undefined) k[f] = y; else delete k[f]; if (/\bpj\b/i.test(k.name)) k.holder = 'pj'; const p = potFor(st, k.id); if (p) p.holder = k.holder || 'pf'; }); UI.toast('Contas juntadas. Se algo saiu errado, toque em Desfazer.', 'ok', 8000);
   }
+  /** Cópia vazia de uma conta (mesmo nome e titular, sem lançamento, cofrinho, banco nem extrato), quando a outra tem extrato que confirma o saldo: junta sozinho.
+   *  Guarda uma cópia antes, avisa e dá para desfazer; se a pessoa desfizer ou já tiver dito "está certo assim", não junta de novo. */
+  async function joinCopies() {
+    let n = 0; for (let i = 0; i < 10 && S(); i++) {
+      const s = S(), done = s.meta.joinDone || {}, ok = s.meta.checksOk || {}, id = g => [g.keep.a.id, g.drop.a.id].sort().join('+');
+      const g = sameName(s).find(g => !done[id(g)] && !ok['samename:' + id(g)] && (g.keep.a.holder || 'pf') === (g.drop.a.holder || 'pf') && g.keep.n > 0 && balSource(g.keep).sure && g.drop.n === 0 && !g.drop.on && !balSource(g.drop).sure && g.drop.a.prov !== 'banco' && !potFor(s, g.drop.a.id)); if (!g) break;
+      const gone = g.drop.a.balance || 0, bal = g.keep.a.balance || 0, k = id(g), name = g.keep.a.name; await MF.session.snapshot('Antes de juntar a cópia de uma conta'); if (!S()) return n;
+      MF.app.mutate('Contas: marca de conferência', st => { st.meta.joinDone = { ...(st.meta.joinDone || {}), [k]: 1 }; }, { auto: true, noAudit: true, noUndo: true, noRender: true });
+      MF.app.mutate(`Cópia vazia da conta ${name} juntada à original (saldo de ${U.brl(gone)} sem extrato retirado)`, st => { const a = st.accounts.find(x => x.id === g.keep.a.id), had = { balance: a.balance, balanceDate: a.balanceDate, prov: a.prov }; MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); for (const [f, v] of Object.entries(had)) if (v !== undefined) a[f] = v; else delete a[f]; }, { auto: true }); n++;
+      UI.toast(`Havia duas contas "${name}". Juntei a cópia vazia à original, que tem o extrato. Saldo: ${U.brl(bal)}${Math.abs(gone) > 0.004 ? ` (os ${U.brl(gone)} da cópia não tinham extrato)` : ''}. Dá para desfazer.`, 'ok', 14000);
+    }
+    return n;
+  }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
-  return { bankName, siblings, sameName, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
+  return { bankName, siblings, sameName, joinCopies, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();

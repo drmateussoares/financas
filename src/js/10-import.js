@@ -236,7 +236,7 @@ MF.importer = (() => {
     const sheetTitle = 'Extrato em planilha — ' + f.name;
     try {
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name)) return MF.ia.offer(f, 'Fotos e imagens são lidas pela IA do seu servidor.');
-      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f);
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return MF.pdfImport.handle(f, { accountId: opts.accountId });
       if (/\.(ofx|qfx)$/i.test(f.name)) return reviewOFX(f.name, parseOFX(await f.text()), null, { accountId: opts.accountId });
       if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const l = parseStatement(parseCSV(await f.arrayBuffer())); if (l) return reviewOFX(f.name, l, sheetTitle, { accountId: opts.accountId, statement: l.meta }); return UI.alertBox('Não reconheci as colunas', 'Preciso de uma coluna de data e uma de valor (ou crédito e débito). Se o banco oferecer, baixe o extrato em OFX.'); }
       const sheets = await MF.xlsx.read(await f.arrayBuffer()); const d = detect(sheets);
