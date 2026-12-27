@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.45.1 — a publicar
+## v1.45.1 — 27/12/2026
 - **Extrato do Mercado Pago em PDF é lido no próprio aparelho**, sem IA e sem custo. Só vale se saldo inicial, entradas, saídas e saldo final fecharem.
 - **Importar extrato não cria mais conta repetida.** Se já existe conta desse banco e titular, o app usa a existente ou pergunta. Extrato sem nada novo nunca cria conta.
 - **Juntar contas de mesmo nome** mostra de onde veio cada saldo e recomenda o que tem extrato que confirme, em vez de destacar o que não é zero.
