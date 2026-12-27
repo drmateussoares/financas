@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Cópia vazia de conta juntada sozinha (v1.45.2)
+- 🚀 Cópia vazia de conta juntada sozinha (v1.45.2)
 - 🚀 Extrato do Mercado Pago em PDF lido no aparelho e sem conta repetida (v1.45.1)
 - 🚀 Cofrinhos por destino, limite já coberto e contas de mesmo nome (v1.45.0)
 - 🚀 Conferência não repete o que já foi respondido (v1.44.1)

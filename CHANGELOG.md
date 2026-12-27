@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.45.2 — a publicar
+## v1.45.2 — 27/12/2026
 - **Cópia vazia de uma conta é juntada sozinha** quando a outra, de mesmo nome e titular, tem extrato que confirma o saldo. O app guarda uma cópia antes, avisa e dá para desfazer. Nos outros casos, continua perguntando.
 - Patrimônio: um só botão "Importar extrato" por conta. Se houver contas de mesmo nome, o aviso para juntar aparece ali mesmo.
 - "Importar extrato" de uma conta com PDF do Mercado Pago já entra naquela conta, sem perguntar de novo qual é.
