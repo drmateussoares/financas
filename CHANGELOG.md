@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.44.1 — a publicar
+## v1.44.1 — 27/12/2026
 - **Conferência não repete mais o que já foi respondido.** Um item a menos na lista, uma pequena variação de valor (até 25% ou R$ 50) ou juntar duas contas repetidas não apagam mais a resposta. Com dois aparelhos alterados ao mesmo tempo, as respostas dos dois valem.
 - **Menos perguntas:** saldo e aplicação automática com o mesmo valor são o mesmo dinheiro, e o app conclui isso sozinho. Fatura de R$ 0,00 não é mais apontada como aberta.
 - Ao juntar contas ou investimentos, o app mantém os cofrinhos, o preço médio e a escolha sobre a aplicação automática.
