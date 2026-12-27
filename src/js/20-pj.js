@@ -10,7 +10,7 @@ MF.pj = (() => {
   const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI;
   const S = () => MF.session.state;
   const BANKS = {
-    mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo no botão abaixo. Se só aparecer PDF, ele também serve: o app confere o saldo e avisa se faltar algum lançamento.'] },
+    mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv ou PDF. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo no botão abaixo. O PDF também é lido no próprio aparelho, sem custo: o app confere o saldo e avisa se faltar algum lançamento.'] },
     pagbank: { name: 'PagBank', how: ['No app ou no site do PagBank, entre na conta da empresa.', 'Abra "Extrato da conta", escolha o período e exporte/salve.', 'Se houver planilha (CSV/Excel) ou OFX, prefira; o PDF também serve se a leitura por IA do seu servidor estiver ligada.', 'Escolha o arquivo no botão abaixo.'] },
     outro: { name: '', how: ['No internet banking da empresa, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Escolha o arquivo no botão abaixo.'] }
   };
@@ -40,9 +40,11 @@ MF.pj = (() => {
   }
   const addPart = (L, id, v) => { const x = L.find(y => y.id === id); if (x) x.v = U.r2((x.v || 0) + v); };
   /** Tipos de recebimento divididos e divisões em comum, para sugerir como destino (ex.: venda de um serviço em sociedade). */
-  function potIdeas(s) {
+  /** Nomes dos cofrinhos que aparecem no extrato: "Dinheiro reservado Viagem" → Viagem. */
+  const potNames = L => { const m = new Map(); for (const t of L) { const x = /dinheiro (?:reservado|retirado|guardado)\s*[·:-]?\s*(.{3,40})$/i.exec(String(t.desc || '').trim()), n = x && x[1].trim(); if (n && !/^(cofrinho|caixinha|reserva)s?$/i.test(n) && !m.has(U.norm(n))) m.set(U.norm(n), n); } return [...m.values()].slice(0, 6); };
+  function potIdeas(s, mv = []) {
     const B = new Map(E.ledger(s).pots.map(x => [x.id, x.bal])), R = E.splitsOf(s).filter(r => r.hold === 'comum'), T = E.workOf(s).types.filter(t => t.split && R.some(r => r.id === t.split));
-    return [...R.map(r => { const t = T.filter(x => x.split === r.id); return { name: t.length === 1 ? t[0].name : r.name, rule: r.id, bal: B.get(r.id) || 0 }; }), { name: 'Impostos' }, { name: 'Minha reserva' }];
+    return [...R.map(r => { const t = T.filter(x => x.split === r.id); return { name: t.length === 1 ? t[0].name : r.name, rule: r.id, bal: B.get(r.id) || 0 }; }), ...potNames(mv).map(name => ({ name })), { name: 'Impostos' }, { name: 'Minha reserva' }];
   }
   async function askPot(a) {
     const s0 = S(), p = potFor(s0, a.id), D = { v: p ? p.balance : null, parts: U.clone(partsOf(p)), def: (p && p.defPart) || '', tags: new Map() }, was = p ? p.balance : null;
@@ -50,7 +52,7 @@ MF.pj = (() => {
     const el = h('div', { class: 'pot' }), left = h('div', { class: 'pot-left' }), inp = new Map();
     const paint = () => { const r = U.r2((D.v || 0) - partSum(D.parts)), bad = D.parts.some(x => x.v < -0.004); left.replaceChildren(h('span', null, r < -0.004 ? 'Os destinos passam do total em' : 'Sem destino'), h('b', { class: r < -0.004 ? 'neg' : '' }, U.brl(Math.abs(r)))); left.classList.toggle('warn-t', r < -0.004 || bad); };
     const draw = () => {
-      const L = E.ledger(S()).pots, ideas = potIdeas(S()).filter(i => !D.parts.some(x => (i.rule && x.rule === i.rule) || U.norm(x.name) === U.norm(i.name))), opts = [['', 'Sem destino'], ...D.parts.map(x => [x.id, x.name || 'Destino sem nome'])];
+      const L = E.ledger(S()).pots, ideas = potIdeas(S(), mv).filter(i => !D.parts.some(x => (i.rule && x.rule === i.rule) || U.norm(x.name) === U.norm(i.name))), opts = [['', 'Sem destino'], ...D.parts.map(x => [x.id, x.name || 'Destino sem nome'])];
       const add = i => { const free = Math.max(0, U.r2((D.v || 0) - partSum(D.parts))); D.parts.push({ id: U.uid(), name: i.name, v: i.rule && i.bal > 0 ? U.r2(Math.min(i.bal, free)) : 0, ...(i.rule ? { rule: i.rule } : {}) }); if (D.parts.length === 1) D.def = D.parts[0].id; draw(); };
       el.replaceChildren(...[
         h('label', { class: 'fld' }, h('span', null, 'Total guardado hoje (R$)'), UI.input('money', D.v, v => { D.v = v; paint(); }, { label: 'Total guardado hoje' }), h('small', null, 'Some todos os cofrinhos, caixinhas ou reservas que aparecem no aplicativo do banco. Esse dinheiro fica fora do saldo do extrato.')),
@@ -131,18 +133,26 @@ MF.pj = (() => {
     MF.app.mutate(`Conta da empresa criada: ${name}`, st => { st.profile.companies = splitNames(compIn.value); st.accounts.push({ id, name, kind: 'conta', holder: 'pj', pjBank: bank, balance: U.isNum(bal) ? bal : 0, ...(U.isNum(bal) ? { balanceDate: U.today() } : {}), ...(other ? { otherAcc: true } : {}) }); if (U.isNum(pot)) setPot(st, id, pot); });
     const acc = S().accounts.find(a => a.id === id); if (acc) return importGuide(acc);
   }
-  /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   /** Contas com o mesmo nome: quase sempre a mesma, criada duas vezes. keep = a ligada ao banco ou a que tem mais lançamentos. */
   function sameName(s) {
     const link = new Set(Object.values((s.bank || {}).links || {})), n = a => s.transactions.filter(t => t.accountId === a.id).length, by = new Map(); for (const a of s.accounts) if (!a.potOf && a.holder !== 'outro' && !a.otherAcc) { const k = U.norm(a.name).trim(); if (!by.has(k)) by.set(k, []); by.get(k).push({ a, n: n(a), on: link.has('account:' + a.id) }); }
     return [...by.values()].filter(L => L.length > 1 && L.filter(x => x.on).length < 2).map(L => { L.sort((x, y) => (y.on - x.on) || (y.n - x.n) || ((y.a.balance || 0) !== 0) - ((x.a.balance || 0) !== 0)); return { keep: L[0], drop: L[1] }; });
   }
-  async function joinSame(g) {
-    const line = x => h('li', null, h('b', null, U.brl(x.a.balance)), ` de saldo, ${x.n} lançamento(s), ${x.a.holder === 'pj' ? 'conta da empresa' : x.a.holder === 'conj' ? 'conta conjunta' : 'conta pessoal'}${x.on ? ', ligada ao banco' : ''}`), vals = g.keep.on ? [g.keep.a.balance] : [...new Set([g.keep.a.balance, g.drop.a.balance].map(v => v || 0))];
-    const v = await UI.modal(`Juntar as contas "${g.keep.a.name}"`, h('div', null, h('p', null, 'Estas duas contas têm o mesmo nome:'), h('ul', { class: 'plain' }, line(g.keep), line(g.drop)), h('p', null, 'Ao juntar, os lançamentos das duas ficam numa conta só. ' + (vals.length > 1 ? 'Qual é o saldo certo hoje?' : 'Dá para desfazer.'))), [{ label: 'Cancelar', value: null }, ...vals.map(x => ({ label: vals.length > 1 ? `Juntar com saldo de ${U.brl(x)}` : 'Juntar', value: { x }, cls: x || vals.length === 1 ? 'primary' : '' }))]);
-    if (!v) return; await MF.session.snapshot('Antes de juntar contas com o mesmo nome');
-    MF.app.mutate(`Contas juntadas: ${g.keep.a.name}`, st => { MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); const k = st.accounts.find(x => x.id === g.keep.a.id); if (!k) return; k.balance = v.x; if (/\bpj\b/i.test(k.name)) k.holder = 'pj'; const p = potFor(st, k.id); if (p) p.holder = k.holder || 'pf'; }); UI.toast('Contas juntadas. Se algo saiu errado, toque em Desfazer.', 'ok', 8000);
+  /** De onde veio o saldo de uma conta. sure = há um extrato ou o banco por trás do número. */
+  function balSource(x) {
+    const a = x.a, d = String(a.balanceDate || a.stmtUntil || '').slice(0, 10); if (x.on) return { sure: true, d: '9999', t: 'saldo informado pelo banco conectado' };
+    if (a.stmtUntil && a.prov === 'doc') return { sure: true, d, t: `saldo do extrato até ${U.fmtDate(d)}` }; if (a.prov === 'doc' && d) return { sure: true, d, t: `saldo do documento de ${U.fmtDate(d)}` };
+    return { sure: false, d, t: d && (a.balance || 0) !== 0 ? `saldo anotado em ${U.fmtDate(d)}, sem extrato que confirme` : 'nenhum extrato confirma este saldo' };
   }
+  async function joinSame(g) {
+    const X = [g.keep, g.drop].map(x => ({ ...x, src: balSource(x) })), line = x => h('li', null, h('b', null, U.brl(x.a.balance)), `: ${x.src.t}. ${x.n ? `${x.n} lançamento(s)` : 'Nenhum lançamento'}, ${x.a.holder === 'pj' ? 'conta da empresa' : x.a.holder === 'conj' ? 'conta conjunta' : 'conta pessoal'}.`);
+    const best = X.filter(x => x.src.sure).sort((a, b) => a.src.d < b.src.d ? 1 : -1)[0] || null, vals = g.keep.on ? [X[0]] : X.filter((x, i) => X.findIndex(y => (y.a.balance || 0) === (x.a.balance || 0)) === i), top = best || (vals.length === 1 ? vals[0] : null);
+    const order = vals.slice().sort((a, b) => ((a.a.balance || 0) === (top && (top.a.balance || 0))) - ((b.a.balance || 0) === (top && (top.a.balance || 0))));
+    const v = await UI.modal(`Juntar as contas "${g.keep.a.name}"`, h('div', null, h('p', null, 'Estas duas contas têm o mesmo nome:'), h('ul', { class: 'plain' }, X.map(line)), h('p', null, 'Ao juntar, os lançamentos das duas ficam numa conta só. ' + (vals.length === 1 ? 'Dá para desfazer.' : best ? `O saldo recomendado é ${U.brl(best.a.balance)}, porque tem ${best.on ? 'o banco' : 'um extrato'} que confirma.` : 'Nenhum dos dois saldos tem extrato que confirme. Veja no aplicativo do banco qual é o certo hoje.'))), [{ label: 'Cancelar', value: null }, ...order.map(x => ({ label: vals.length > 1 ? `Juntar com saldo de ${U.brl(x.a.balance)}` : 'Juntar', value: { x }, cls: top && (x.a.balance || 0) === (top.a.balance || 0) ? 'primary' : '' }))]);
+    if (!v) return; const from = best && (best.a.balance || 0) === (v.x.a.balance || 0) ? best.a : v.x.a; await MF.session.snapshot('Antes de juntar contas com o mesmo nome');
+    MF.app.mutate(`Contas juntadas: ${g.keep.a.name}`, st => { const get = { balance: from.balance || 0, balanceDate: from.balanceDate, prov: from.prov }; MF.dups.merge(st, 'accounts', g.keep.a.id, g.drop.a.id); const k = st.accounts.find(x => x.id === g.keep.a.id); if (!k) return; for (const [f, y] of Object.entries(get)) if (y !== undefined) k[f] = y; else delete k[f]; if (/\bpj\b/i.test(k.name)) k.holder = 'pj'; const p = potFor(st, k.id); if (p) p.holder = k.holder || 'pf'; }); UI.toast('Contas juntadas. Se algo saiu errado, toque em Desfazer.', 'ok', 8000);
+  }
+  /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
-  return { bankName, siblings, sameName, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
+  return { bankName, siblings, sameName, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();

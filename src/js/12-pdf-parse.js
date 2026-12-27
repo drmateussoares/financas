@@ -26,6 +26,7 @@ MF.pdfParse = (() => {
     if (t.length < 40) return 'sem-texto';
     if (/DEMONSTRATIVO DE PAGAMENTO|CONTRACHEQUE:/.test(t) && /JUSTICA FEDERAL|JFDF|PODER JUDICIARIO/.test(t) && /RUBRICA|BRUTO/.test(t)) return 'contracheque';
     if (/ITAU/.test(t) && /TOTAL DESTA FATURA/.test(t) && /LANCAMENTOS/.test(t)) return 'itau';
+    if (/EXTRATO DE CONTA/.test(t) && /MERCADO PAGO/.test(t) && /ID DA OPERACAO/.test(t) && /SALDO INICIAL/.test(t)) return 'mp-extrato';
     if (/EXTRATO DE OPERACAO/.test(t) && /CREDITO DIRETO AO CONSUMIDOR/.test(t) && /SALDO DEVEDOR/.test(t)) return 'bb-cdc';
     if (/DDC - DOCUMENTO DESCRITIVO DE CREDITO/.test(t) && /CRONOGRAMA DE PRESTACOES/.test(t)) return 'bb-ddc';
     return null;
@@ -139,5 +140,20 @@ MF.pdfParse = (() => {
     const okEnd = f.nextDue && f.endYM && f.remaining ? U.addM(U.ymOf(f.nextDue), f.remaining - 1) === f.endYM : null;
     return { fields: f, status: kv.status || null, late: int(kv.late) || 0, system: kv.system || null, ok: U.isNum(f.payment) && U.isNum(f.remaining) && okEnd !== false, okEnd, kind: 'ddc' };
   }
-  return { toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
+  /* ---------------------- extrato do Mercado Pago (PDF) ---------------------- */
+  /** Cada lançamento tem um número de operação; a descrição pode ocupar várias linhas em volta dele. Não guarda CPF/CNPJ nem o número da conta. */
+  function mpExtrato(pages) {
+    const t = allText(pages), g = re => { const m = re.exec(t); return m ? m[1] : null; }, val = s => { const n = num(String(s || '').replace(/\s/g, '')); return U.isNum(n) ? n : null; }, D = s => { const m = /(\d{2})-(\d{2})-(\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+    const V = '(R\\$\\s*-?\\s*[\\d.]+,\\d{2})', top = k => val(g(new RegExp(k + '\\s*:?\\s*' + V, 'i'))), list = [];
+    for (const p of pages) {
+      const A = []; for (const r of p.rows) { const s = rowText(r), m = /(?:^|\s)(\d{6,})\s+(R\$\s*-?\s*[\d.]+,\d{2})\s+(R\$\s*-?\s*[\d.]+,\d{2})\s*$/.exec(s); if (!m) continue; const at = r.items.find(i => String(i.str).includes(m[1])); A.push({ y: r.y, x: at ? at.x : 200, id: m[1], amount: val(m[2]), bal: val(m[3]), date: null, d: [] }); }
+      if (!A.length) continue; const yMax = Math.max(...A.map(a => a.y)) + 40;
+      for (const r of p.rows) { if (r.y > yMax) continue; const a = A.reduce((b, c) => Math.abs(c.y - r.y) < Math.abs(b.y - r.y) ? c : b); if (Math.abs(a.y - r.y) > 26) continue;
+        for (const i of r.items) { if (i.x >= a.x - 2) continue; let s = String(i.str).trim(); if (!s) continue; const d = /^(\d{2}-\d{2}-\d{4})\s*/.exec(s); if (d && Math.abs(a.y - r.y) < 5) { if (!a.date) a.date = D(d[1]); s = s.slice(d[0].length); } if (s && !/^(Data|Descri\S*)$/i.test(s)) a.d.push([r.y, i.x, s]); } }
+      for (const a of A) if (a.date && U.isNum(a.amount) && a.amount !== 0) list.push({ date: a.date, amount: a.amount, desc: a.d.sort((x, y) => y[0] - x[0] || x[1] - y[1]).map(x => x[2]).join(' ').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Lançamento', fitid: a.id, bal: a.bal });
+    }
+    const per = /De\s+(\d{2}-\d{2}-\d{4})\s+a[lo]?\s+(\d{2}-\d{2}-\d{4})/i.exec(t), doc = (g(/CPF\/CNPJ:\s*([\d./-]+)/i) || '').replace(/\D/g, ''), acc = (g(/Conta:\s*([\d-]+)/) || '').replace(/\D/g, '');
+    return { list, holder: doc.length === 14 ? 'pj' : doc.length === 11 ? 'pf' : null, last4: acc.slice(-4) || null, meta: { opening: top('Saldo inicial'), closing: top('Saldo final'), totalIn: top('Entradas'), totalOut: (v => U.isNum(v) ? Math.abs(v) : null)(top('Sa[ií]das')), periodEnd: per ? D(per[2]) : null, source: 'pdf' } };
+  }
+  return { mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();

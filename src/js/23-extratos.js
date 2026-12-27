@@ -41,7 +41,7 @@ MF.statements = (() => {
       if (/\.(ofx|qfx)$/i.test(f.name)) return { st: readOFX(decode(await f.arrayBuffer())) };
       if (/\.csv$/i.test(f.name) || f.type === 'text/csv') { const st = fromRows(I.parseCSV(await f.arrayBuffer()), f.name); return st ? { st } : { err: 'Não achei as colunas de data e valor.' }; }
       if (/\.xlsx$/i.test(f.name)) { const sh = await MF.xlsx.read(await f.arrayBuffer()); if (I.detect(sh).kind !== 'desconhecido') return { doc: () => I.open({ file: f }) }; for (const x of sh) { const st = fromRows(x.rows, f.name); if (st) return { st }; } return { err: 'Não achei as colunas de data e valor.' }; }
-      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { const k = await MF.pdfImport.localKind(f); return k ? { doc: () => MF.pdfImport.handle(f) } : { ia: true }; }
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { const x = await MF.pdfImport.localStatement(f); if (x) return { st: { ...x, bank: 'Mercado Pago', savings: false, exact: true, key: x.last4 ? `pdf:${flat('Mercado Pago')}:${x.last4}` : null } }; const k = await MF.pdfImport.localKind(f); return k ? { doc: () => MF.pdfImport.handle(f) } : { ia: true }; }
       if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) return { ia: true };
       return { err: 'Formato não aceito. Use OFX, CSV, Excel (.xlsx) ou PDF.' };
     } catch (e) { return { err: e.cancelled ? 'Senha do PDF não informada.' : e.message }; }
@@ -98,7 +98,7 @@ MF.statements = (() => {
   const gkey = (f, r) => [f.pj ? 'pj' : 'pf', r.dir, I.descKey(r.desc) || r.desc].join('|');
 
   /* ------------------------------ tela ------------------------------ */
-  const ACCEPT_NOTE = 'OFX (às vezes "Money") e planilha CSV/Excel são os melhores: lidos aqui no aparelho, linha por linha, sem custo. PDF também serve, lido pela IA do seu servidor.';
+  const ACCEPT_NOTE = 'OFX (às vezes "Money") e planilha CSV/Excel são os melhores: lidos aqui no aparelho, linha por linha, sem custo. PDF também serve: o do Mercado Pago é lido aqui no aparelho; os outros, pela IA do seu servidor.';
   const every = () => Number((S().settings || {}).stmtEvery) || 30;
   async function open() {
     const sel = UI.input('select', String(every()), v => MF.app.mutate('Lembrete de extratos', x => { x.settings.stmtEvery = Number(v); }, { noRender: true }), { options: [['7', 'toda semana'], ['15', 'a cada 15 dias'], ['30', 'todo mês']] });
@@ -179,19 +179,29 @@ MF.statements = (() => {
       if (!on.length) { await UI.alertBox('Nenhum extrato marcado', 'Marque pelo menos um extrato para importar.'); continue; }
       if (no.length) { await UI.alertBox('Falta escolher a conta', `Diga de qual conta é: ${no.map(f => f.file).join(', ')}. Ou desmarque o arquivo.`); continue; }
       const bad = on.filter(f => f.rc && f.rc.ok === false); if (bad.length && !(await UI.confirmBox(`A conta não fecha em: ${bad.map(f => f.file).join(', ')}. Faltaram lançamentos na leitura. Importar mesmo assim?`, { ok: 'Importar mesmo assim', cancel: 'Voltar' }))) continue;
+      if (!(await reuse(P))) { draw(); continue; }
       await apply(P); return true;
     }
   }
   /** O saldo do extrato só vale se for mais novo que o do app e a conta não vier do banco conectado. */
   function balanceUpdate(f) { if (!U.isNum(f.meta.closing) || !f.acc) return false; if (f.newHolder) return true; const A = S().accounts.find(a => a.id === f.acc); return !!A && !linked().has(A.id) && !(A.balanceDate && A.balanceDate.slice(0, 10) > (f.meta.periodEnd || f.to)); }
 
+  /** "Criar conta" para um banco que já tem conta no app: usa a existente, a não ser que a pessoa diga que é outra. Extrato sem nada novo nunca cria conta. */
+  async function reuse(P) {
+    let ch = false; for (const f of P.files) { if (!f.inc || !f.newHolder || f.other) continue;
+      const C = S().accounts.filter(a => !a.potOf && a.holder !== 'outro' && (a.holder === 'pj' ? 'pj' : 'pf') === f.newHolder && f.bank && bankOf(a.name) === f.bank && (isSav(a.name) || a.kind === 'poupanca') === !!f.savings); if (!C.length) continue;
+      const n = a => S().transactions.filter(t => t.accountId === a.id).length, A = C.slice().sort((x, y) => n(y) - n(x))[0], fresh = f.rows.some(r => r.inc && !r.dup);
+      const v = !fresh ? 'use' : await UI.modal('Você já tem esta conta', h('div', null, h('p', null, `"${I.accLabel(S().accounts, A)}" já está no app, com ${n(A)} lançamento(s).`), h('p', { class: 'muted' }, 'Se o extrato é dela, use a que já existe. Criar outra faria a mesma conta aparecer duas vezes.')), [{ label: 'Voltar', value: null }, { label: 'É outra conta', value: 'new' }, { label: 'Usar a que já existe', value: 'use', cls: 'primary' }]);
+      if (!v) return false; if (v === 'new') f.other = true; else { f.acc = A.id; f.sure = true; ch = true; } }
+    if (ch) compute(P); return true;
+  }
   async function apply(P) {
     const on = P.files.filter(f => f.inc && f.acc); await MF.session.snapshot(`Antes de juntar ${on.length} extrato(s)`); let n = 0, nMed = 0; const link = linked(), lim = MF.smart.minAsk();
     MF.app.mutate(`Extratos importados (${on.length})`, st => {
       const news = new Map();
       for (const f of on) {
         const id = 'imp-' + U.uid(); let created = null, A;
-        if (f.newHolder) { const nk = [f.newHolder, f.key || f.bank || f.file, f.savings].join('|'); A = news.get(nk); if (!A) { const nm = (f.bank || 'Conta') + (f.savings ? ' poupança' : '') + (f.newHolder === 'pj' ? ' PJ' : ''); A = { id: U.uid(), name: nm, kind: 'conta', holder: f.newHolder, balance: 0 }; st.accounts.push(A); news.set(nk, A); created = A.id; } }
+        if (f.newHolder) { const nk = [f.newHolder, f.key || f.bank || f.file, f.savings].join('|'); A = news.get(nk); if (!A) { const nm = (f.bank || 'Conta') + (f.savings ? ' poupança' : '') + (f.newHolder === 'pj' ? ' PJ' : ''); let nx = nm, i = 2; while (st.accounts.some(a => a.name === nx)) nx = `${nm} ${i++}`; A = { id: U.uid(), name: nx, kind: 'conta', holder: f.newHolder, balance: 0, ...(f.other ? { otherAcc: true } : {}) }; st.accounts.push(A); news.set(nk, A); created = A.id; } }
         else A = st.accounts.find(a => a.id === f.acc);
         const scope = I.scopeOf(st, A); let k = 0, km = 0;
         for (const r of f.rows) { if (!r.inc || r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null; if (!f.pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; }

@@ -74,6 +74,19 @@ for line in pairs:
     rows.append((y, toks)); y -= 14
 rows.append((y - 10, [(40, 'Cronograma de prestações (Valores em R$)')]))
 doc('ddc-ficticio.pdf', [rows])
+# extrato do Mercado Pago (descrição em várias linhas em volta do número da operação) — tudo fictício
+mp = [('01-12-2026', ['Pix enviado Fornecedor', 'Modelo Ltda'], '100000000001', '-500,00', '1.500,00'), ('03-12-2026', ['Liberação de dinheiro'], '100000000002', '1.000,00', '2.500,00'), ('03-12-2026', ['Liberação de dinheiro'], '100000000003', '1.000,00', '3.500,00'),
+  ('05-12-2026', ['Pagamento com Pix', 'EMPRESA EXEMPLO DE', 'TECNOLOGIA LTDA.'], '100000000004', '-80,50', '3.419,50'), ('07-12-2026', ['Dinheiro reservado Viagem', 'da turma'], '100000000005', '-2.000,00', '1.419,50'), ('18-12-2026', ['Pix enviado Pessoa', 'Exemplo da Silva'], '100000000006', '-1.419,50', '0,00')]
+rows = [(800, [(400, '1/1')]), (780, [(40, 'EXTRATO DE CONTA')]), (766, [(40, 'EMPRESA FICTICIA LTDA')]), (752, [(40, 'CPF/CNPJ: 00000000000000 Agência: 1 Conta: 00000001234')]), (738, [(40, 'Periodo: De 01-12-2026 al 26-12-2026')]),
+  (724, [(40, 'Saldo inicial: R$ 2.000,00')]), (710, [(40, 'Entradas: R$ 2.000,00')]), (696, [(40, 'Saidas: R$ -4.000,00')]), (670, [(40, 'DETALHE DOS MOVIMENTOS')]), (655, [(40, 'Data'), (89, 'Descrição'), (197, 'ID da operação'), (300, 'Valor'), (370, 'Saldo')])]; y = 625
+for d, desc, i, v, b in mp:
+    n = len(desc); L = [(y + 12 * (n - 1) / 2 - 12 * k, t) for k, t in enumerate(desc)]
+    for yy, t in L:
+        if abs(yy - y) > 1: rows.append((yy, [(89, t)]))
+    rows.append((y, [(40, d)] + [(89, t) for yy, t in L if abs(yy - y) <= 1] + [(197, i), (293, 'R$ ' + v), (364, 'R$ ' + b)])); y -= 46
+rows += [(y, [(300, 'Saldo final: R$ 0,00')]), (y - 40, [(40, 'Mercado Pago Instituição de Pagamento Ltda.')])]
+rows.sort(key=lambda r: -r[0])
+doc('extrato-mp-ficticio.pdf', [rows])
 print('ok')
 
 # fatura fictícia protegida por senha (como as do Itaú) — senha de teste: 1234

@@ -70,10 +70,11 @@ MF.pdfImport = (() => {
     const kind = P.detect(pg);
     if (kind === 'sem-texto') return MF.ia.offer(file, 'Este PDF é uma foto/digitalização (sem texto selecionável): os leitores do aparelho não leem imagens.');
     if (kind === 'contracheque') return reviewPayslip(file.name, P.payslip(pg));
+    if (kind === 'mp-extrato') return MF.statements.run([file]);
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
-    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: contracheque da Justiça Federal, fatura do cartão Itaú e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
+    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: contracheque da Justiça Federal, fatura do cartão Itaú, extrato do Mercado Pago e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -154,5 +155,7 @@ MF.pdfImport = (() => {
   }
   /** O aparelho reconhece este PDF (leitor local, sem IA)? */
   async function localKind(file) { const k = P.detect(await pages(file)); return ['contracheque', 'itau', 'bb-cdc', 'bb-ddc'].includes(k) ? k : null; }
-  return { handle, pages, load, reviewPayslip, reviewDebt, renderImages, isEncrypted, localKind };
+  /** Extrato de conta em PDF que o aparelho lê sozinho. Só vale se os saldos fecharem; senão, null (vai para a IA). */
+  async function localStatement(file) { const pg = await pages(file); if (P.detect(pg) !== 'mp-extrato') return null; const x = P.mpExtrato(pg), rc = MF.importer.reconcile(x.list, x.meta); return x.list.length && rc && rc.ok ? x : null; }
+  return { handle, pages, load, reviewPayslip, reviewDebt, renderImages, isEncrypted, localKind, localStatement };
 })();

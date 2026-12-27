@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.45.1 — a publicar
+- **Extrato do Mercado Pago em PDF é lido no próprio aparelho**, sem IA e sem custo. Só vale se saldo inicial, entradas, saídas e saldo final fecharem.
+- **Importar extrato não cria mais conta repetida.** Se já existe conta desse banco e titular, o app usa a existente ou pergunta. Extrato sem nada novo nunca cria conta.
+- **Juntar contas de mesmo nome** mostra de onde veio cada saldo e recomenda o que tem extrato que confirme, em vez de destacar o que não é zero.
+- Cofrinhos: os nomes que aparecem no extrato viram sugestão de destino.
+
 ## v1.45.0 — 27/12/2026
 - **Cofrinhos por destino:** dentro de cada cofrinho dá para separar o dinheiro por origem ou finalidade (ex.: venda de um serviço em sociedade, impostos, reserva). O que chega no extrato vai para o destino padrão, para o recebimento dividido de mesmo valor ou para o nome escrito pelo banco, e pode ser mudado um a um. É só controle: não muda saldo nem renda.
 - **Cheque especial já coberto não é mais cobrado.** O banco pode demorar a baixar o valor do limite. Se a conta está positiva, o app entende que foi coberto. Se está negativa, o limite usado aparece junto da própria conta.
