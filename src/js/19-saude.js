@@ -59,13 +59,20 @@ MF.checks = (() => {
   const openItem = (f, it) => MF.app.goTo(it.route, { ...it.to, back: f.id });
   /** Toque no quadrado: abre a tela que resolve (vínculos, repetidos, bancos…); quando o conserto é no próprio item, vai direto a ele. */
   function openPoint(f) { const n = (f.items || []).length; if (n && (f.itemsFirst || !f.fix)) return openItem(f, f.items[0]); if (f.fix) f.fix[1](); }
+  /** A resposta guardada ainda vale? Vale se tudo o que está no ponto agora já fazia parte dele quando você respondeu: um item a menos não reabre a pergunta.
+   *  near: o valor pode variar um pouco (até 25% ou R$ 50) sem perguntar de novo. */
+  function answered(was, now, near) {
+    if (was === undefined || was === null) return false; if (was === now) return true;
+    const W = String(was).split('|'), N = String(now).split('|'); if (!now || !N.every(Boolean)) return false; const cut = x => { const i = x.lastIndexOf(':'); return i > 0 && x.slice(i + 1).trim() !== '' && Number.isFinite(Number(x.slice(i + 1))) ? [x.slice(0, i), Number(x.slice(i + 1))] : null; };
+    return N.every(x => W.includes(x) || (near && (c => c && W.some(w => { const o = cut(w); return o && o[0] === c[0] && Math.abs(o[1] - c[1]) <= Math.max(50, Math.abs(o[1]) * 0.25); }))(cut(x))));
+  }
   /** Lista de pontos para conferir. level: 'alta' (mexe nos números) ou 'media'. */
   function run(s = S()) {
     if (!s) return [];
     const out = [], ok = (s.meta && s.meta.checksOk) || {};
-    const add = f => { if (ok[f.id] === f.key) return; out.push(f); };
+    const add = f => { if (answered(ok[f.id], f.key, f.near)) return; out.push(f); };
     // conferidos um a um: some só aquele item; se o valor dele mudar, volta a aparecer
-    const open = (id, list, keyOf, valOf) => list.filter(x => ok[id + '#' + keyOf(x)] !== fp(valOf(x)));
+    const open = (id, list, keyOf, valOf) => { const g = new Set(String(ok[id] || '').split('|')); return list.filter(x => ok[id + '#' + keyOf(x)] !== fp(valOf(x)) && !g.has(String(keyOf(x)))); };
     const one = (id, key, val, o = {}) => ({ okKey: id + '#' + key, okVal: fp(val), ...o });
     const bankOn = !!((s.settings.server || {}).token && s.bank && s.bank.lastSyncAt);
 
@@ -78,7 +85,7 @@ MF.checks = (() => {
     const dups = MF.dups ? MF.dups.pending(s) : [];
     if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()], items: dups.map(d => ({ ...place(d.kind, d.keep, { other: d.drop }), ...one('dups', MF.dups.pairKey(d), 'ok', { okLabel: 'Não é repetido', act: ['Conferir este', () => MF.dups.reviewOne(MF.dups.pairKey(d))] }) })) });
 
-    if (bankOn) for (const r of bankRecon(s)) if ((b0 => { r.loose = r.loose.filter(e => !e.idle && (b0.autoImport === false || ((e.kind === 'inv' ? b0.invLinks : e.kind === 'loan' ? b0.loanLinks : b0.links) || {})[e.id] || e.kind === 'loan')); return r.loose.length; })(s.bank || {})) add({ id: 'bank-loose:' + r.institution, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: `${r.institution} informa ${r.loose.length} item(ns) que não estão no app`, text: `${r.loose.slice(0, 4).map(e => `${e.name} (${U.brl(e.value)})`).join(', ')}${r.loose.length > 4 ? '…' : ''}. Se você ainda tem isso, ligue ao item certo do app (ou crie um novo); se já vendeu/encerrou, marque "Está certo assim".`, fix: ['Ver contas', () => MF.bank.link()] });
+    if (bankOn) for (const r of bankRecon(s)) if ((b0 => { r.loose = r.loose.filter(e => !e.idle && (b0.autoImport === false || ((e.kind === 'inv' ? b0.invLinks : e.kind === 'loan' ? b0.loanLinks : b0.links) || {})[e.id] || e.kind === 'loan')); return r.loose.length; })(s.bank || {})) add({ id: 'bank-loose:' + r.institution, near: true, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: `${r.institution} informa ${r.loose.length} item(ns) que não estão no app`, text: `${r.loose.slice(0, 4).map(e => `${e.name} (${U.brl(e.value)})`).join(', ')}${r.loose.length > 4 ? '…' : ''}. Se você ainda tem isso, ligue ao item certo do app (ou crie um novo); se já vendeu/encerrou, marque "Está certo assim".`, fix: ['Ver contas', () => MF.bank.link()] });
 
     if (bankOn) { const m = manualItems(s), old = open('manual', [...m.inv.map(i => ({ id: i.id, n: i.name, d: [i.priceDate, i.valueDate].filter(Boolean).map(String).sort().pop() || null, v: E.invValue(i), to: place('investments', i, { cell: U.isNum(i.qty) && U.isNum(i.price) ? 'price' : 'value', hint: 'Digite aqui o valor de hoje, como aparece no banco ou na corretora.' }) })), ...m.acc.map(a => ({ id: a.id, n: a.name, d: a.balanceDate || null, v: a.balance, to: place('accounts', a, { hint: 'Digite aqui o saldo de hoje, como aparece no banco.' }) }))].filter(x => x.d === null || ageDays(x.d) > 30), x => x.id, x => x.v);
       if (old.length) add({ id: 'manual', key: fp(...old.map(x => x.n + ':' + x.v)), level: 'media', title: `${old.length} valor(es) digitado(s) que nenhum banco atualiza`, text: 'Alguns itens (ex.: um segundo Tesouro do mesmo tipo) não vêm pelo Open Finance: toque em cada um e digite o valor atual.', fix: null, items: old.map(x => ({ ...x.to, ...one('manual', x.id, x.v), label: `${x.to.label} — ${x.d ? 'há ' + ageDays(x.d) + ' dias' : 'sem data'}` })) }); }
@@ -90,7 +97,7 @@ MF.checks = (() => {
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: null, items: qtyOff.map(i => ({ ...place('investments', i, { cell: 'qty', hint: 'Confira a quantidade com a da corretora.' }), ...one('qty', i.id, i.qty) })) });
 
     for (const a of (MF.pj ? MF.pj.stale(s) : [])) add({ id: 'pj:' + a.id, key: fp(U.ymNow()), level: 'media', title: `${a.name}: sem extrato importado neste mês`, text: 'Contas da empresa não vêm pelo Meu Pluggy. Baixe o extrato no banco e importe — leva 1 minuto e mantém o caixa da empresa em dia.', fix: ['Importar extrato', () => MF.pj.importGuide(a)] });
-    { const z = MF.saldos.status(s); if (z.neg.length) add({ id: 'neg', key: fp(...z.neg.map(x => x.id + ':' + Math.round(x.balance))), level: 'alta', title: `${z.neg.length} conta(s) negativa(s)`, text: z.neg.map(x => `${x.name}: ${U.brl(x.balance)}`).join('; ') + '. Juros de cheque especial costumam ser altos.', fix: ['Ver saldos', () => MF.saldos.box()] });
+    { const z = MF.saldos.status(s); if (z.neg.length) add({ id: 'neg', near: true, key: fp(...z.neg.map(x => x.id + ':' + Math.round(x.balance))), level: 'alta', title: `${z.neg.length} conta(s) negativa(s)`, text: z.neg.map(x => `${x.name}: ${U.brl(x.balance)}`).join('; ') + '. Juros de cheque especial costumam ser altos.', fix: ['Ver saldos', () => MF.saldos.box()] });
       if (z.twins.length) add({ id: 'twin', key: fp(...z.twins.map(x => x.id)), level: 'alta', title: `${z.twins.length} conta(s) pode(m) estar somada(s) duas vezes`, text: z.twins.map(x => `${x.name} (${U.brl(x.balance)}) não está ligada ao banco, mas ${MF.smart.accNick(s, x.twin.id)} está`).join('; ') + '.', fix: ['Ver saldos', () => MF.saldos.box()] });
       if (z.off.length) add({ id: 'recon', key: fp(...z.off.map(x => x.id + ':' + x.r.diff)), level: 'media', title: `Saldo e extrato não fecham em ${z.off.length} conta(s)`, text: z.off.map(x => `${x.name}: diferença de ${U.brl(Math.abs(x.r.diff))}`).join('; ') + '. Pode faltar um lançamento ou haver um repetido.', fix: ['Ver saldos', () => MF.saldos.box()] }); }
     { const L = MF.importer.badBacks(s); if (L.length) add({ id: 'backs', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} Pix recusado(s) ou devolução(ões) contado(s) como receita`, text: `Somam ${U.brl(U.sum(L, t => t.amount))} nas suas entradas, mas é dinheiro seu que voltou. "Corrigir" tira da receita e, quando acha a saída de mesmo valor, tira também do gasto.`, fix: ['Corrigir', () => MF.importer.fixBacks()], items: L.map(t => place('transactions', t)) }); }
@@ -100,7 +107,7 @@ MF.checks = (() => {
     { const L = MF.importer.badMoves(s).map(x => x.t); if (L.length) add({ id: 'moves', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} venda(s) de investimento ou transferência(s) sua(s) contada(s) como renda ou gasto`, text: `Somam ${U.brl(U.sum(L, t => t.amount))}. É dinheiro que já era seu. Dividendos, juros e rendimentos continuam contando como renda.`, fix: ['Corrigir', () => MF.importer.fixMoves()], items: L.map(t => place('transactions', t)) }); }
     { const L = MF.importer.badSweep(s); if (L.length) add({ id: 'sweep', key: fp(...L.map(t => t.id)), level: 'alta', title: `${L.length} lançamento(s) que entram e saem da mesma conta: aplicação automática?`, text: `${[...new Set(L.map(t => t.desc))].slice(0, 2).join('; ')}. Se é o banco aplicando o saldo parado, toque em "Corrigir": sai da renda e dos gastos, sem apagar nada. Se não é, abra cada um e escolha o que é.`, fix: ['Corrigir', () => MF.importer.fixAuto(MF.importer.badSweep(S()))], items: L.map(t => place('transactions', t)) }); }
     { const L = s.transactions.filter(t => t.dir === 'entrada' && t.kind === 'neutro' && t.kindNote === 'A confirmar'); if (L.length) add({ id: 'toconfirm', key: fp(...L.map(t => t.id)), level: 'media', title: `${L.length} entrada(s) a confirmar (${U.brl(U.sum(L, t => t.amount))})`, text: 'Não estão somando na sua renda até você dizer o que são, em "O que é".', fix: null, items: L.map(t => place('transactions', t)) }); }
-    for (const a of s.accounts) if (U.isNum(a.autoInv) && a.autoInv > 0.005 && !a.autoMode && a.holder !== 'outro') add({ id: 'autobal:' + a.id, key: 'v1', level: 'media', title: `${a.name}: ${U.brl(a.autoInv)} aplicados automaticamente`, text: `O banco informou esse valor separado do saldo de ${U.brl(a.balance)}. Confira no aplicativo do banco se o saldo já inclui essa aplicação, para o app não esquecer nem contar duas vezes.`, fix: ['Responder', () => MF.bank.askAuto(a.id)] });
+    for (const a of s.accounts) if (U.isNum(a.autoInv) && a.autoInv > 0.005 && !a.autoMode && a.holder !== 'outro') add({ id: 'autobal:' + a.id, key: 'v1', level: 'media', title: `${MF.smart.accNick(s, a.id)}: ${U.brl(a.autoInv)} aplicados automaticamente`, text: `O banco informou esse valor separado do saldo de ${U.brl(a.balance)}. Confira no aplicativo do banco se o saldo já inclui essa aplicação, para o app não esquecer nem contar duas vezes.`, fix: ['Responder', () => MF.bank.askAuto(a.id)] });
     { const L = MF.importer.badOwn(s); if (L.length) add({ id: 'ownmove', key: fp(...L.map(e => e.id)), level: 'alta', title: MF.w`${L.length} retirada(s) de cofrinho ou reserva contada(s) como consulta`, text: MF.w`Somam ${U.brl(U.sum(L, e => e.gross))} em Medicina, mas é dinheiro seu que só saiu da reserva. "Corrigir" tira da renda; os lançamentos continuam no extrato como transferência.`, fix: ['Corrigir', () => MF.importer.fixOwn()] }); }
     { const y = U.ymNow(), g = E.profitGap(s, y); if (g) add({ id: 'profit:' + y, key: fp(g.lucro, g.net), level: 'media', title: MF.w`Lucros da empresa maiores que a renda lançada em Medicina (diferença de ${U.brl(g.gap)})`, text: MF.w`Neste mês você recebeu ${U.brl(g.lucro)} da sua empresa, mas em Rendas → Medicina há ${U.brl(g.net)} líquidos lançados. Lucro não soma como renda; então, se faltam consultas, suas entradas estão menores do que a realidade. Junte o extrato da conta da empresa. Se o dinheiro é de consultas de meses anteriores, está certo assim.`, fix: ['Juntar extratos', () => MF.statements.open()] }); }
     const late = MF.statements ? MF.statements.stale(s) : [];
@@ -115,14 +122,22 @@ MF.checks = (() => {
     }
 
     const loans = ((s.bank || {}).lastItems || []).flatMap(i => (i.entries || []).filter(e => e.kind === 'loan' && e.noInstallments && U.isNum(e.value) && e.value > 0).map(e => ({ ...e, institution: i.institution })));
-    if (loans.length) add({ id: 'overdraft', key: fp(...loans.map(e => e.id + ':' + U.r2(e.value))), level: 'media', title: `Uso de limite/cheque especial: ${U.brl(U.sum(loans, e => e.value))}`, text: `${loans.map(e => `${e.institution} — ${e.name}`).join(', ')}. Não é uma dívida com parcelas, mas costuma ter juros altos: vale cobrir o quanto antes.`, fix: ['Abrir as contas', () => MF.app.goTo('liquidez', { anchor: 'contas', label: 'Uso de limite', hint: 'Confira o saldo das contas para cobrir o limite usado.' })] });
+    if (loans.length) add({ id: 'overdraft', near: true, key: fp(...loans.map(e => e.id + ':' + U.r2(e.value))), level: 'media', title: `Uso de limite/cheque especial: ${U.brl(U.sum(loans, e => e.value))}`, text: `${loans.map(e => `${e.institution} — ${e.name}`).join(', ')}. Não é uma dívida com parcelas, mas costuma ter juros altos: vale cobrir o quanto antes.`, fix: ['Abrir as contas', () => MF.app.goTo('liquidez', { anchor: 'contas', label: 'Uso de limite', hint: 'Confira o saldo das contas para cobrir o limite usado.' })] });
     return out.sort((a, b) => (a.level === 'alta' ? 0 : 1) - (b.level === 'alta' ? 0 : 1));
   }
 
-  function markOk(f) { MF.app.mutate(`Saúde dos dados: "${f.title}" — está certo assim`, st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), [f.id]: f.key }; }); }
+  function markOk(f) { MF.app.mutate(`Saúde dos dados: "${f.title}" — está certo assim`, st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), [f.id]: f.key, ...Object.fromEntries((f.items || []).filter(i => i.okKey).map(i => [i.okKey, i.okVal])) }; }); }
   /** Confere um item só da lista. */
   function markItem(it) { MF.app.mutate(`Saúde dos dados: ${it.label} — conferido`, st => { st.meta.checksOk = { ...(st.meta.checksOk || {}), [it.okKey]: it.okVal }; }); }
-  function resetOk() { MF.app.mutate('Saúde dos dados: voltar a perguntar tudo', st => { st.meta.checksOk = {}; }); }
+  async function resetOk() { if (await UI.confirmBox('Apagar as suas respostas da Conferência e perguntar tudo de novo?', { ok: 'Perguntar de novo' })) MF.app.mutate('Saúde dos dados: voltar a perguntar tudo', st => { st.meta.checksOk = {}; }); }
+
+  /** O que você respondeu em outro aparelho e não existe aqui (usado quando os dois mudaram ao mesmo tempo). Não troca nenhuma resposta. */
+  function mergeAnswers(st, other) {
+    const RST = /voltar a perguntar tudo/, reset = x => (x.audit || []).filter(e => RST.test(e.desc || '')).map(e => e.ts).pop() || ''; let n = 0;
+    if (reset(st) === reset(other)) for (const [k, v] of Object.entries((other.meta || {}).checksOk || {})) { const m = st.meta.checksOk = st.meta.checksOk || {}; if (m[k] === undefined) { m[k] = v; n++; } }
+    for (const a of st.accounts) { const o = (other.accounts || []).find(x => x.id === a.id); if (o && o.autoMode === 'inclui' && !a.autoMode) { a.autoMode = o.autoMode; if (o.autoBy) a.autoBy = o.autoBy; n++; } }
+    return n;
+  }
 
   const many = f => (f.items || []).filter(i => i.okKey).length > 1;
   /** Quadro da Conferência: lista com o botão que resolve e o "Está certo assim". */
@@ -141,7 +156,7 @@ MF.checks = (() => {
       h('p', { class: 'muted' }, 'O app confere sozinho repetidos, valores desatualizados, faturas antigas e se o que cada banco informa está no app. Toque num ponto para ir direto ao lugar de corrigir.'),
       body,
       recon.length ? UI.formula('Conferência banco × app', recon.map(r => `${r.institution}${r.at ? ` (dados de ${new Date(r.at).toLocaleDateString('pt-BR')})` : ''}: o banco informa ${U.brl(r.total)}; ${U.brl(r.linked)} estão ligados a itens do app${r.loose.length ? `; ${U.brl(U.sum(r.loose, e => e.value))} não estão (${r.loose.map(e => e.name).join(', ')})` : ' — tudo bate'}.`)) : null,
-      dismissed ? h('div', { class: 'btns' }, UI.btn(`Voltar a perguntar ${dismissed} ponto(s) marcados como "certo assim"`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude', anchor: 'saude' });
+      dismissed ? h('div', { class: 'btns' }, UI.btn(`Rever ${dismissed} resposta(s)`, resetOk, 'sm ghost', 'undo')) : null], { icon: 'check', cls: 'saude', anchor: 'saude' });
   }
-  return { run, card, markItem, readOnly, bankRecon, manualItems, markOk };
+  return { run, card, markItem, readOnly, bankRecon, manualItems, markOk, answered, mergeAnswers };
 })();

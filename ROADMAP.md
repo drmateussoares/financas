@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Conferência não repete o que já foi respondido (v1.44.1)
 - 🚀 Origem do dinheiro com poupança, acerto e texto livre (v1.44.0)
 - 🚀 Perguntas com a conta e o texto do banco; extrato sem conta (v1.43.0)
 - 🚀 Saldos em contas e conferência com os extratos (v1.42.0)

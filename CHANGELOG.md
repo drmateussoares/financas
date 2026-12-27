@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.44.1 — a publicar
+- **Conferência não repete mais o que já foi respondido.** Um item a menos na lista, uma pequena variação de valor (até 25% ou R$ 50) ou juntar duas contas repetidas não apagam mais a resposta. Com dois aparelhos alterados ao mesmo tempo, as respostas dos dois valem.
+- **Menos perguntas:** saldo e aplicação automática com o mesmo valor são o mesmo dinheiro, e o app conclui isso sozinho. Fatura de R$ 0,00 não é mais apontada como aberta.
+- Ao juntar contas ou investimentos, o app mantém os cofrinhos, o preço médio e a escolha sobre a aplicação automática.
+- "Rever respostas" cabe na tela do iPhone e pede confirmação antes de apagar.
+
 ## v1.44.0 — 26/12/2026
 - **"De onde vieram estes R$…?"** ganhou três respostas: **Da minha poupança ou de outra conta minha** (com a lista das suas contas), **Acerto de contas com outra pessoa** e **Outra coisa: escrever**. O texto aparece no Caminho do dinheiro.
 - Ao escrever, o app reconhece poupança, banco e acerto. Se o acerto for com o(a) parceiro(a), oferece registrar em Casal, sem repetir um que já exista. Nada disso conta como renda.

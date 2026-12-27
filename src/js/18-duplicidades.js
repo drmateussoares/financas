@@ -125,6 +125,11 @@ MF.dups = (() => {
     if (keep && drop && drop.prov === 'banco') { // o repetido veio do banco: os números dele são os mais recentes
       for (const f of kind === 'investments' ? ['value', 'qty', 'price', 'priceDate', 'priceSource'] : kind === 'accounts' ? ['balance', 'balanceDate'] : []) if (drop[f] !== undefined && drop[f] !== null) keep[f] = drop[f];
     }
+    if (keep && drop) { // o que você já tinha informado no item que sai continua valendo no que fica
+      for (const f of kind === 'investments' ? ['avgPrice', 'invested', 'ticker'] : kind === 'accounts' ? ['autoMode', 'autoBy', 'autoInv'] : []) if ((keep[f] === undefined || keep[f] === null) && drop[f] !== undefined && drop[f] !== null) keep[f] = drop[f];
+      if (kind === 'accounts') { const P = arr.filter(p => p.potOf === dropId || p.potOf === keepId); if (P.length) { P.sort((a, b) => String(a.balanceDate || '') < String(b.balanceDate || '') ? 1 : -1); P[0].potOf = keepId; const out = new Set(P.slice(1)); for (let i = arr.length - 1; i >= 0; i--) if (out.has(arr[i])) arr.splice(i, 1); } }
+      const ok = (st.meta || {}).checksOk; if (ok) for (const [k, v] of Object.entries(ok)) { if (k.startsWith('dups')) continue; const swap = x => x === dropId ? keepId : x.startsWith(dropId + ':') ? keepId + x.slice(dropId.length) : x, m = /^(.*?[:#])(.+)$/.exec(k), nk = m && m[2] === dropId ? m[1] + keepId : k, nv = typeof v === 'string' ? v.split('|').map(swap).join('|') : v; if (nk !== k) { if (ok[nk] === undefined) ok[nk] = nv; delete ok[k]; } else ok[k] = nv; }
+    }
     st[kind] = arr.filter(x => x.id !== dropId);
   }
   const KIND = { investments: 'Investimento', accounts: 'Conta', cards: 'Cartão', debts: 'Dívida', transactions: 'Lançamento' };

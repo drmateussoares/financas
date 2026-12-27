@@ -208,8 +208,15 @@ MF.money = (() => {
   /** Depósito que o app tomou pelo salário só pelo texto, mas o salário do mês já tinha caído: é extra do emprego. */
   function fixSalary(st) { let n = 0; for (const t of st.transactions) if (t.kind === 'ja_renda' && !t.catOk && t.dir === 'entrada' && !t.planned && /salario|vencimentos|proventos|folha de pag/.test(U.norm(t.desc || '')) && E.paidSalary(st, U.ymOf(t.date), t) && !MF.importer.incomeMatch(st, t)) { t.kind = 'receita'; n++; } return n; }
   /** Depois de cada busca e ao abrir: arruma o que é certo, sem perguntar. */
+  /** Conserta respostas perdidas: cofrinho cuja conta foi juntada a outra, e aplicação automática igual ao saldo. */
+  function fixAnswers(st) {
+    let n = 0; const ids = new Set(st.accounts.map(a => a.id)), bank = a => MF.statements.bankOf(String(a.name || '').replace(/^Cofrinhos · /, ''));
+    for (const p of st.accounts) if (p.potOf && !ids.has(p.potOf)) { const L = st.accounts.filter(a => !a.potOf && bank(a) && bank(a) === bank(p) && (a.holder || 'pf') === (p.holder || 'pf') && !st.accounts.some(q => q.potOf === a.id)); if (L.length === 1) { p.potOf = L[0].id; n++; } }
+    for (const a of st.accounts) if (MF.bank.sameAuto(a, a.balance)) n++;
+    return n;
+  }
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     const go = () => { if (S()) M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true }); };
     return n[n.length - 1] ? MF.session.snapshot('Antes de pôr a conta em extratos antigos').then(go) : go(); // junta lançamentos repetidos: guarda uma cópia antes
   }

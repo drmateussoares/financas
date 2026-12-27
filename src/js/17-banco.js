@@ -245,13 +245,15 @@ MF.bank = (() => {
 
   /* ----------------------- atualização automática ----------------------- */
   /** Aplica o que é "foto do momento" (saldos, valores, faturas fechadas, saldo de empréstimo). Devolve um resumo. */
+  /** Saldo e aplicação automática com o mesmo valor: é o mesmo dinheiro mostrado duas vezes pelo banco. Não precisa perguntar. */
+  const sameAuto = (x, bal) => { if (x.autoMode || !U.isNum(x.autoInv) || !U.isNum(bal) || x.autoInv <= 0.005 || Math.abs(x.autoInv - bal) > 0.01) return false; x.autoMode = 'inclui'; x.autoBy = 'app'; return true; };
   function applySnapshot(d) {
     const L = cfg().links || {}, IL = cfg().invLinks || {}, LL = cfg().loanLinks || {}; const sum = { accounts: 0, cards: 0, invest: 0, loans: 0 };
     MF.app.mutate('Bancos: saldos e valores atualizados', st => {
       for (const a of allAccounts(d)) {
         const v = L[a.id] || ''; const when = (a.updatedAt || d.fetchedAt || '').slice(0, 10) || today();
         if (v.startsWith('account:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesma conta do app para 2+ contas do banco: não sobrescreve um saldo com o outro
-        if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { const av = a.bank && U.isNum(a.bank.autoInvested) ? a.bank.autoInvested : null; if (av !== null) x.autoInv = av; x.balance = U.r2(a.balance + (x.autoMode === 'soma' && av ? av : 0)); x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
+        if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { const av = a.bank && U.isNum(a.bank.autoInvested) ? a.bank.autoInvested : null; if (av !== null) x.autoInv = av; sameAuto(x, a.balance); x.balance = U.r2(a.balance + (x.autoMode === 'soma' && av ? av : 0)); x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
         if (v.startsWith('card:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesmo cartão do app para 2+ cartões do banco: não mistura faturas (a Saúde dos dados avisa)
         if (v.startsWith('card:')) { const cardId = v.slice(5);
           for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today()) || b.dueDate < U.addDays(today(), -40)) continue; /* só a fatura fechada mais recente: o histórico já pago não é reescrito */ const ym = b.dueDate.slice(0, 7);
@@ -278,7 +280,7 @@ MF.bank = (() => {
     const a = S().accounts.find(x => x.id === id); if (!a) return; const sum = U.r2((a.balance || 0) + a.autoInv);
     const v = await UI.modal('Dinheiro aplicado automaticamente', h('div', null, h('p', null, `Em ${a.name}, o banco informou saldo de ${U.brl(a.balance)} e mais ${U.brl(a.autoInv)} na aplicação automática.`), h('p', null, 'Abra o aplicativo do banco. Quanto você tem disponível para usar agora?')), [{ label: `${U.brl(a.balance)} (já inclui)`, value: 'inclui' }, { label: `${U.brl(sum)} (é a soma)`, value: 'soma', cls: 'primary' }]);
     if (v !== 'inclui' && v !== 'soma') return;
-    MF.app.mutate(`Aplicação automática de ${a.name}: ${v === 'soma' ? 'somada ao saldo' : 'já incluída no saldo'}`, st => { const x = st.accounts.find(y => y.id === id); x.autoMode = v; if (v === 'soma') x.balance = sum; });
+    MF.app.mutate(`Aplicação automática de ${a.name}: ${v === 'soma' ? 'somada ao saldo' : 'já incluída no saldo'}`, st => { const x = st.accounts.find(y => y.id === id); x.autoMode = v; delete x.autoBy; if (v === 'soma') x.balance = sum; });
   }
 
   /* ----------------------- novidades para conferir ----------------------- */
@@ -420,7 +422,7 @@ MF.bank = (() => {
   }
 
   /** Faturas antigas registradas pelo banco (versões até 1.18) que ficaram "abertas" depois de vencidas há mais de 10 dias. */
-  const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate && v.dueDate < U.addDays(today(), -10));
+  const staleInvoices = (s = S()) => (s.cardInvoices || []).filter(v => v.prov === 'banco' && v.status === 'aberta' && !(U.isNum(v.amount) && Math.abs(v.amount) < 0.005) && v.dueDate && v.dueDate < U.addDays(today(), -10));
   /** only: id de uma fatura (sem ele, todas). */
   async function closeStale(only) {
     const l = staleInvoices().filter(v => !only || v.id === only); if (!l.length) return;
@@ -428,5 +430,5 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { openItems, autoLinks, plain, askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { openItems, sameAuto, autoLinks, plain, askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();

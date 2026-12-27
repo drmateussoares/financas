@@ -529,8 +529,11 @@ MF.app = (() => {
           pick = await UI.modal('Você mexeu em dois aparelhos', h('div', null, h('p', null, 'Os dois têm mudanças feitas por você. Escolha qual fica valendo:'), side('Neste aparelho', last(D.here), D.here), side('No outro aparelho', last(D.there), D.there), h('p', { class: 'muted' }, 'A outra versão não se perde: fica guardada em Configurações → Versões anteriores dos dados ou no histórico do servidor.')),
             [{ label: 'Decidir depois', value: null }, { label: 'Usar o outro aparelho', value: 'pull', cls: newer ? '' : 'primary' }, { label: 'Usar este aparelho', value: 'push', cls: newer ? 'primary' : '' }]);
         }
-        if (pick === 'push') await S.snapshot('Antes de enviar por cima do outro aparelho');
-        if (pick === 'pull') await pullRemote(a.remote, false, base); else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
+        // respostas da Conferência dadas em qualquer um dos dois valem nos dois, seja qual for a versão escolhida
+        const mineWas = { meta: { checksOk: { ...(s.meta.checksOk || {}) } }, accounts: s.accounts.map(x => ({ id: x.id, autoMode: x.autoMode, autoBy: x.autoBy })), audit: s.audit.slice() };
+        const join = o => { if (st() && MF.checks.mergeAnswers(U.clone(st()), o)) mutate('Respostas dos dois aparelhos reunidas', x => { MF.checks.mergeAnswers(x, o); }, { auto: true, noUndo: true }); };
+        if (pick === 'push') { await S.snapshot('Antes de enviar por cima do outro aparelho'); join(other); }
+        if (pick === 'pull') { await pullRemote(a.remote, false, base); if (st() !== s) join(mineWas); } else if (pick === 'push') await MF.sync.push(); else { setSyncState('conflict'); syncing = false; return; }
       }
       if (st().meta.updatedAt !== st().settings.sync.lastSyncAt) again = true; // mudou enquanto enviava: manda de novo
       setSyncState('idle');

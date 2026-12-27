@@ -83,3 +83,4 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - v1.42: `accounts[].recon` = { at, v, mode, seen[] } ponto de partida da conferência saldo × extrato (`seen` = data, direção e valor dos lançamentos já conhecidos), `.reconAt` = última leitura do banco, `.reconOk` = última vez que fechou, `.reconOff` = desde quando não fecha.
 - v1.43: `transactions[].noAcc` = extrato de conta que não está no app (não pergunta de novo).
 - v1.44: `transactions[].origin` aceita também `outro`; `.originName` = nome da origem mostrado no Caminho do dinheiro; `.originNote` = anotação livre; `bank.lastItems[].entries[].sav` = poupança. Campos opcionais, sem migração.
+- v1.44.1: `accounts[].autoBy: 'app'` = o app concluiu sozinho que a aplicação automática já está no saldo. Campo opcional, sem migração.
