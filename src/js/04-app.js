@@ -403,10 +403,11 @@ MF.app = (() => {
     const first = userMenu.querySelector('.um-seg.on') || userMenu.querySelector('[role=menuitem]'); if (first) first.focus();
   }
   function openDrawer() {
-    const d = h('div', { class: 'drawer' }, NAV.map(([k, label, ic]) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), on: { click: () => { ov.remove(); go(k); } } }, icon(ic, 20), h('span', null, label))),
-      h('button', { type: 'button', class: 'nav-i', on: { click: async () => { ov.remove(); if (await checkUpdate(true)) applyUpdate(); } } }, icon('refresh', 20), h('span', null, 'Atualizar app')),
+    if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
+    const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
-    const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) ov.remove(); } } }, d); document.body.appendChild(ov);
+    const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }
   /* Ir ao item exato: a Conferência abre a tela, rola até a linha, destaca o campo e mostra a barra "Voltar à Conferência". */
   let target = null;

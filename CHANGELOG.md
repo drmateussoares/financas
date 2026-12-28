@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.46.1 — a publicar
+- **Menu lateral no celular:** a página de trás não rola mais com o menu aberto. Era isso que fazia alguns toques não abrirem a opção. Vale para todas as janelas do app.
+- O destaque de "mouse em cima" não aparece mais em telas de toque, onde dava a impressão de opção escolhida.
+- Opções do menu com cor de texto normal, área de toque maior e ícones destacados; a página atual é a única marcada. No computador, a barra lateral também ficou mais legível.
+
 ## v1.46.0 — 27/12/2026
 - **Os quadros vêm fechados ao abrir uma tela ou trocar de aba**, para que todas as opções apareçam de uma vez. Enquanto você está na tela, o que abriu continua aberto.
 - Quem chega por um atalho, pela Conferência ou pela busca encontra aberto só o quadro procurado.

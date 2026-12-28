@@ -1,0 +1,33 @@
+// v1.46.1: menu lateral no celular — a página de trás fica parada, todo toque abre a opção, e as cores são legíveis. Dados 100% fictícios.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
+const path = require('path');
+const PORT = process.env.PORT || 8765, APP = `http://localhost:${PORT}/`;
+let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + n + (x ? ' — ' + x : '')); };
+const PASS = 'Senha-Teste-Longa-2030!';
+(async () => {
+  const b = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+  const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })).newPage(); p.setDefaultTimeout(15000); const errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
+  const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(path.resolve(__dirname, 'fixtures', 'sintetico.json'));
+  await p.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
+  const st = (f, a) => p.evaluate(f, a), shot = async n => { if (process.env.SHOTS) { await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }); } }, cdp = await p.context().newCDPSession(p);
+  const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }), drag = async (x, y, dy) => { await T('touchStart', x, y); for (let i = 1; i <= 12; i++) { await T('touchMove', x, y + dy * i / 12); await p.waitForTimeout(12); } await T('touchEnd'); await p.waitForTimeout(80); };
+  const open = async () => { await st(() => [...document.querySelectorAll('.top button')][0].click()); await p.waitForSelector('.drawer'); await p.waitForTimeout(250); }, Y = () => st(() => Math.round(scrollY)), route = () => st(() => MF.app.route);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }, { name: 'pointer', value: 'coarse' }] });
+  await st(() => { MF.app.go('mes'); }); await p.waitForTimeout(300); await drag(200, 600, -250); for (let a = -1, n = await Y(); a !== n; a = n, n = await Y()) await p.waitForTimeout(250); await p.waitForTimeout(600); const y0 = await Y(); ok('sem menu, a página rola normalmente', y0 > 50, String(y0));
+  await open(); await drag(120, 300, -200); await drag(120, 300, 220); await drag(120, 300, 400); await drag(120, 700, -500); await drag(120, 700, -500); await drag(370, 500, -250); ok('com o menu aberto, a página de trás fica parada', (await Y()) === y0, `${y0} → ${await Y()}`); await shot('menu-claro');
+  const c = await st(() => { const L = v => { const f = v.match(/[\d.]+/g).slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, R = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }; const out = []; for (const t of ['light', 'dark']) { document.documentElement.dataset.theme = t; const d = document.querySelector('.drawer'), n = d.querySelector('.nav-i:not(.on)'), o = d.querySelector('.nav-i.on'); out.push(R(getComputedStyle(n).color, getComputedStyle(d).backgroundColor), R(getComputedStyle(o).color, getComputedStyle(o).backgroundColor)); } document.documentElement.dataset.theme = 'light'; return out.map(x => Math.round(x * 10) / 10); });
+  ok('contraste das opções: pelo menos 7:1, claro e escuro', c.every(x => x >= 7), c.join(' '));
+  ok('área de toque de pelo menos 44 px, e só a página atual marcada', await st(() => { const B = [...document.querySelectorAll('.drawer .nav-i')]; return B.every(b => b.getBoundingClientRect().height >= 44) && B.filter(b => b.classList.contains('on')).length === 1; }));
+  const R = await st(() => MF.app.NAV.map(n => n[0])), bad = []; await st(() => document.querySelector('.overlay.dr').click()); ok('tocar fora fecha e a página volta a rolar', await st(() => !document.querySelector('.drawer') && !document.documentElement.classList.contains('still')));
+  for (const r of R) { await open(); const i = p.locator('.drawer .nav-i').nth(R.indexOf(r)); await i.scrollIntoViewIfNeeded(); const b = await i.boundingBox(); await drag(120, 400, -40); await i.scrollIntoViewIfNeeded(); const q = await i.boundingBox(); await T('touchStart', q.x + 60, q.y + 20); await T('touchEnd'); await p.waitForTimeout(150); if ((await route()) !== r || await p.locator('.drawer').count() || (await Y()) !== 0) bad.push(r); void b; } ok('cada opção abre no primeiro toque, mesmo depois de arrastar', !bad.length, bad.join());
+  await st(() => MF.ui.modal('Teste', MF.ui.h('p', null, 'x'.repeat(20)), [{ label: 'Ok', value: 1 }]) && 0); await st(() => scrollTo(0, 0)); await drag(200, 200, -150); ok('janelas também deixam a página parada', (await Y()) === 0, String(await Y())); await p.locator('.modal footer button').click(); await p.waitForTimeout(100); ok('ao fechar, libera', await st(() => !document.documentElement.classList.contains('still')));
+  await open(); await p.keyboard.press('Escape'); ok('Esc fecha o menu', await p.locator('.drawer').count() === 0);
+  await st(() => { document.documentElement.dataset.theme = 'dark'; }); await open(); await shot('menu-escuro'); await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 1400, height: 850 }); await p.waitForTimeout(200); await st(() => { document.documentElement.dataset.theme = 'light'; }); await shot('menu-mesa');
+  ok('sem erros no console', errs.length === 0, errs.join(' | '));
+  await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do menu passaram'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

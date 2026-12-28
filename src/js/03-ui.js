@@ -401,5 +401,13 @@ MF.ui = (() => {
   function pickFile(accept) {
     return new Promise(res => { const i = h('input', { type: 'file', accept, style: { display: 'none' } }); i.addEventListener('change', () => { res(i.files[0] || null); i.remove(); }); document.body.appendChild(i); i.click(); });
   }
+  /* Menu ou janela por cima: a página de trás não rola. No iPhone, arrastar fora de uma área rolável (ou além do fim dela) mexeria na página de trás,
+   * e o toque seguinte serviria só para parar esse movimento, sem abrir a opção escolhida. */
+  { const top = () => { const L = document.querySelectorAll('.overlay'); return L[L.length - 1] || null; }, sync = () => document.documentElement.classList.toggle('still', !!top()); let x0 = 0, y0 = 0;
+    new MutationObserver(sync).observe(document.body, { childList: true });
+    document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchmove', e => { const ov = top(); if (!ov || !e.cancelable || e.touches.length > 1) return; const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0; if (Math.abs(dx) > Math.abs(dy) || (e.target.matches && e.target.matches('input[type=range],textarea'))) return;
+      for (let n = e.target; n && n !== document.documentElement; n = n.parentElement) { if (n.scrollHeight > n.clientHeight + 1 && ov.contains(n) && /auto|scroll/.test(getComputedStyle(n).overflowY)) { const up = dy > 0; if (up ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1) return; } if (n === ov) break; }
+      e.preventDefault(); }, { passive: false }); }
   return { monthBtn, put, h, s, append, clear, icon, money, prov, badge, btn, iconBtn, card, kpi, progress, note, formula, tabs, toast, modal, choose, confirmBox, alertBox, askPassword, input, form, table, lineChart, barChart, donut, gauge, legend, download, pickFile, pickFiles, hideTip };
 })();

@@ -80,3 +80,4 @@ jobs:
           node tests/e2e-saldos.test.js
           node tests/e2e-cofrinhos.test.js
           node tests/e2e-pagamentos.test.js
+          node tests/e2e-menu.test.js
