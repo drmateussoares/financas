@@ -25,7 +25,9 @@ jobs:
       - name: Sem APIs perigosas de DOM
         run: "! grep -n -E '\\.innerHTML\\s*=|insertAdjacentHTML|document\\.write\\(|eval\\(|new Function\\(' src/js/*.js"
       - name: Testes do motor financeiro
-        run: node tests/engine.test.js
+        run: |
+          node tests/engine.test.js
+          node tests/guias.test.js
           node tests/pdf.test.mjs
           node server/test.mjs
           node server/bank.test.mjs
@@ -81,3 +83,4 @@ jobs:
           node tests/e2e-cofrinhos.test.js
           node tests/e2e-pagamentos.test.js
           node tests/e2e-menu.test.js
+          node tests/e2e-guias.test.js

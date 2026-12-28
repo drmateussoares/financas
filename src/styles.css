@@ -629,3 +629,8 @@ a.btn{text-decoration:none}
 .btn:active,.icon-btn:active,.ask-opt:active{opacity:.7}
 /* Com o menu ou uma janela aberta, a página de trás fica parada. */
 html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:contain}.overlay{touch-action:manipulation}
+/* guias e boletos separados */
+.bl{display:grid;gap:14px}.bl p{margin:0}.bl-l{display:grid;gap:10px}.bl-r{margin:0;min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr) 72px auto;gap:10px;align-items:end}.bl-r .fld{min-width:0}.bl-r .inp{width:100%}.bl-r>small{grid-column:1/-1}.bl-f{font-weight:600}.bl-h{display:grid;gap:10px}
+.pay-v{background:none;border:0;border-bottom:1px dashed var(--muted);color:inherit;font:inherit;font-weight:700;min-height:44px;padding:0 2px;cursor:pointer;justify-self:start}
+@media(max-width:640px){.bl-r{grid-template-columns:minmax(0,1fr) 72px}.bl-r .n,.bl-r .k{grid-column:1/-1}.bl-r>.btn{justify-self:start}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

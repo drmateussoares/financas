@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-34OWAnW8SNDvaJhDpW2ZDr2RiQ093n9UYzybtDo5nrE='; style-src 'sha256-79/8zOapNao8Jgk4IxySz6DSQLUAZ+Ilbap4kTB1iJ4='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IvluvwFACUG1GXJcC75mp2QKTNglmdEy5ej/2Wk6bpU='; style-src 'sha256-ss7v/xPYDhm9yXiWs66IIH/7UVQC9bgCTYdzyXut5/0='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -651,6 +651,11 @@ a.btn{text-decoration:none}
 .btn:active,.icon-btn:active,.ask-opt:active{opacity:.7}
 /* Com o menu ou uma janela aberta, a página de trás fica parada. */
 html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:contain}.overlay{touch-action:manipulation}
+/* guias e boletos separados */
+.bl{display:grid;gap:14px}.bl p{margin:0}.bl-l{display:grid;gap:10px}.bl-r{margin:0;min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr) 72px auto;gap:10px;align-items:end}.bl-r .fld{min-width:0}.bl-r .inp{width:100%}.bl-r>small{grid-column:1/-1}.bl-f{font-weight:600}.bl-h{display:grid;gap:10px}
+.pay-v{background:none;border:0;border-bottom:1px dashed var(--muted);color:inherit;font:inherit;font-weight:700;min-height:44px;padding:0 2px;cursor:pointer;justify-self:start}
+@media(max-width:640px){.bl-r{grid-template-columns:minmax(0,1fr) 72px}.bl-r .n,.bl-r .k{grid-column:1/-1}.bl-r>.btn{justify-self:start}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -668,8 +673,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'e6a62b9adac0';
-MF.APP_VERSION = '1.46.1';
+MF.BUILD = 'f423b230ac6c';
+MF.APP_VERSION = '1.47.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1410,17 +1415,32 @@ MF.engine = (() => {
    * Mês "completo" = tem a guia municipal (ISS) e a federal (PIS/COFINS/IRPJ/CSLL), ou um DAS do Simples,
    * ou foi marcado por você. Só então o valor real substitui a porcentagem da premissa naquele mês. */
   const FED = /pis|cofins|irpj|csll|darf/i;
+  /** Tipo do imposto pelo nome: das (Simples), iss, ir (IRPJ/CSLL), fed (PIS/COFINS/DARF) ou null. */
+  const taxNature = t => { const n = U.norm(t || ''); return /^das\b|\bdas$|\bdas (do )?(mei|simples)|simples nacional/.test(n) ? 'das' : /\biss(qn)?\b/.test(n) ? 'iss' : /pis\b|cofins/.test(n) ? 'fed' : /irpj|csll/.test(n) ? 'ir' : /darf|impostos? federa/.test(n) && !/inss/.test(n) ? 'fed' : null; };
+  /* Contas marcadas como imposto sobre o faturamento (expense.revTax = quantos meses a guia cobre: 1 ou 3).
+   * A guia de um mês é do faturamento do(s) mês(es) anterior(es). Não somam nas despesas: a receita já é contada sem elas. */
+  const taxMonthsOf = (e, payYM) => { const n = Number(e.revTax) || 1; return Array.from({ length: n }, (_, k) => U.addM(payYM, -(n - k))); };
+  const taxLines = s => (s.expenses || []).filter(e => e.revTax);
+  /** Guias lidas ou digitadas + valores reais das contas de imposto, sem contar a mesma guia duas vezes. */
+  function taxGuides(s) {
+    const base = s.taxPayments || [], out = [...base], nat = t => taxNature([t.type, ...(t.items || []).map(i => i.desc)].join(' '));
+    for (const e of taxLines(s)) for (const [pm, v] of Object.entries(e.actuals || {})) { if (!(v > 0)) continue; const ms = taxMonthsOf(e, pm), n = taxNature(e.name);
+      for (const ym of ms) { const val = U.r2(v / ms.length); if (base.some(t => t.ym === ym && (Math.abs(t.total - val) < 0.005 || Math.abs(t.total - v) < 0.005 || (n && nat(t) === n)))) continue; out.push({ id: `exp:${e.id}:${pm}:${ym}`, ym, type: e.name, total: val, dueDate: (e.dues || {})[pm] || null, paid: !!(s.paidMarks || {})[`exp:${e.id}:${pm}`], items: [], from: e.id }); } }
+    return out;
+  }
   function pjTaxMonth(s, ym) {
-    const list = (s.taxPayments || []).filter(t => t.ym === ym); if (!list.length) return null;
+    const list = taxGuides(s).filter(t => t.ym === ym); if (!list.length) return null;
     const total = U.r2(U.sum(list, t => t.total || 0)); const kinds = list.map(t => [t.type, ...(t.items || []).map(i => i.desc)].join(' '));
     const auto = list.some(t => /\bdas\b|simples/i.test(t.type || '')) || (kinds.some(k => /\biss/i.test(k)) && kinds.some(k => FED.test(k)));
-    const flag = (s.taxMonths || {})[ym]; const complete = flag === true || (flag !== false && auto);
-    return { ym, total, list, complete, auto };
+    // imposto trimestral cadastrado e ainda sem valor: o mês não está completo
+    const waits = taxLines(s).filter(e => e.active !== false && Number(e.revTax) === 3 && !list.some(t => t.from === e.id || (taxNature(e.name) && taxNature([t.type, ...(t.items || []).map(i => i.desc)].join(' ')) === taxNature(e.name)))).map(e => e.name);
+    const flag = (s.taxMonths || {})[ym]; const complete = flag === true || (flag !== false && auto && !waits.length);
+    return { ym, total, list, complete, auto: auto && !waits.length, waits };
   }
   /** Alíquota efetiva real: impostos pagos ÷ faturamento (notas emitidas) nos meses completos. */
   function pjEffectiveTax(s, months = 12) {
     const fisc = Object.fromEntries((s.medFiscal || []).map(x => [x.ym, x.gross]));
-    const yms = [...new Set((s.taxPayments || []).map(t => t.ym))].sort();
+    const yms = [...new Set(taxGuides(s).map(t => t.ym))].sort();
     const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym).filter(e => e.taxPct !== 0); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
     const use = rows.filter(r => r.complete && r.gross).slice(-months);
     const g = U.sum(use, r => r.gross), t = U.sum(use, r => r.tax);
@@ -1463,17 +1483,21 @@ MF.engine = (() => {
     if (use.length) return { value: U.r2(U.sum(use, k => act[k]) / use.length), real: false, basis: `média de ${use.length} ${use.length > 1 ? 'meses' : 'mês'}` };
     return { value: Number(e.amount) || 0, real: false, basis: 'estimativa digitada' };
   }
+  /** Dia de vencimento no mês: o da guia, se ela trouxe outro; senão, o dia de sempre. */
+  const dueOf = (e, ym) => (e.dues || {})[ym] || (e.dueDay ? U.dateOf(ym, e.dueDay) : null);
+  /** taxes = impostos sobre o faturamento: há o que pagar, mas não entram na soma (a receita já é contada sem eles). */
   function expensesFor(s, ym, startYM) {
-    let gross = 0, partner = 0; const items = [];
+    let gross = 0, partner = 0; const items = [], taxes = [];
     for (const e of s.expenses) {
       if (!expenseActive(e, ym)) continue;
       const f = Math.pow(1 + pctv(growthPct(s, e.growth)), yearSteps(startYM || U.ymNow(), ym, null));
       const va = e.variable ? variableAmount(e, ym) : null;
       const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`], base = (Number(e.amount) || 0) * f, own = base - (Number(e.partnerShare) || 0) * f; // pago com valor um pouco diferente: vale o que saiu do banco
       const g = va ? va.value : pl && pl.v > 0 && Math.abs(pl.v - base) <= base * 0.3 && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
+      if (e.revTax) { taxes.push({ e, gross: g, partner: 0, net: g, ...(va ? { real: va.real, basis: va.basis } : {}) }); continue; }
       gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(va ? { real: va.real, basis: va.basis } : {}) });
     }
-    return { gross, partner, net: gross - partner, items };
+    return { gross, partner, net: gross - partner, items, taxes };
   }
   function debtsOutFor(s, ym) {
     let own = 0, third = 0; const items = [];
@@ -1679,11 +1703,15 @@ MF.engine = (() => {
       if (date < fromDate || date > toDate) return; if (s.paidMarks[key]) return;
       ev.push({ date, key, label, amount, kind, ...meta });
     };
-    const startYM = U.ymOf(fromDate);
+    const startYM = U.ymOf(fromDate), gotNow = medEntriesOf(s, startYM), gotAll = U.sum(gotNow, e => e.gross || 0), gotShare = gotAll > 0 ? U.sum(gotNow.filter(e => e.status === 'recebido'), e => e.gross || 0) / gotAll : 0;
+    const taxCash = !!(s.settings && s.settings.pjInNetWorth) || !s.accounts.some(isPJ); // empresa com conta própria fora do saldo: o imposto sai de lá
     for (const ym of months) {
       const last = U.dateOf(ym, 31);
-      for (const x of expensesFor(s, ym, startYM).items) add(x.e.dueDay ? U.dateOf(ym, x.e.dueDay) : last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !x.e.dueDay, scope: x.e.scope });
-      const partner = expensesFor(s, ym, startYM).partner;
+      const EX = expensesFor(s, ym, startYM);
+      for (const x of EX.items) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !dueOf(x.e, ym), scope: x.e.scope });
+      // imposto do faturamento que já caiu na conta (cheio): o dinheiro ainda vai sair. O que falta receber já entra líquido.
+      if (taxCash) for (const x of EX.taxes) { const ms = taxMonthsOf(x.e, ym), k = U.sum(ms, m => m < startYM ? 1 : m === startYM ? gotShare : 0) / ms.length, v = U.r2(x.gross * k); if (v > 0) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -v, 'imposto', { nodate: !dueOf(x.e, ym), scope: x.e.scope }); }
+      const partner = EX.partner;
       if (partner > 0) add(U.dateOf(ym, s.assumptions.partnerSettlementDay || 22), `partner:${ym}`, `Acerto ${s.profile.partnerName || 'parceiro(a)'} — parte fixa`, partner, 'reembolso');
       for (const d of myDebts(s)) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
@@ -1736,7 +1764,7 @@ MF.engine = (() => {
     const outs = s.transactions.filter(t => t.dir === 'saida' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && !done.has(t.id) && t.date <= today && t.date >= U.addDays(today, -20)), words = x => U.norm(x || '').split(/[^a-z]+/).filter(w => w.length >= 5);
     /** Conta que venceria nos próximos dias, mas já saiu do banco: não desconta de novo. */
     const paid = e => { const v = -e.amount, card = /^card:/.test(e.key), exp = /^exp:/.test(e.key); if (e.spread || e.nodate && !card && !exp) return false; const x = exp && s.expenses.find(y => e.key.startsWith('exp:' + y.id + ':'));
-      const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? y.kind === 'despesa' && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
+      const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? (y.kind === 'despesa' || (x && x.revTax && y.kind === 'imposto')) && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
     const E1 = L.events.filter(e => e.date <= until), due = E1.filter(e => e.amount < 0 && !e.spread && !paid(e)).map(e => ({ date: e.date, label: e.label, v: -e.amount })), daily = U.r2(-U.sum(E1.filter(e => e.amount < 0 && e.spread), e => e.amount)), wait = U.r2(U.sum(E1.filter(e => e.amount > 0), e => e.amount));
     const bank = L.start.cash, dueSum = U.r2(U.sum(due, x => x.v)); return { bank: U.r2(bank), due, dueSum, daily, wait, until, salary: sal ? sal.date : null, free: U.r2(bank - dueSum - daily) };
   }
@@ -1962,7 +1990,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -3238,8 +3266,8 @@ MF.app = (() => {
     },
     /** Despesa fixa/recorrente (conta mensal: contador, escola, internet…). */
     async despesaFixa(initial = {}, title = 'Nova despesa fixa/recorrente') {
-      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, a média das últimas 3 guias.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
-      if (!v) return;
+      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, a média das últimas 3 guias.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'revTax', label: 'É imposto sobre o faturamento da empresa?', type: 'select', options: MF.bills.TAX, help: 'Aparece em Pagamentos, mas não soma nas despesas: a receita já é contada sem ele.' }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
+      if (!v) return; v.revTax = Number(v.revTax) || 0; if (!v.revTax) delete v.revTax; else { v.variable = true; v.scope = 'profissional'; v.partnerShare = null; if (v.revTax === 3 && !v.monthsTxt) v.monthsTxt = '1,4,7,10'; }
       const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
       const aym = v.actualYM || U.ymNow(); delete v.actualYM;
       if (v.variable) { v.actuals = { [aym]: v.amount }; v.growth = 'nenhum'; }
@@ -3560,7 +3588,7 @@ MF.app = (() => {
         onDelete: async r => { if (await UI.confirmBox(`Excluir as guias de ${U.ymLabel(r.ym)} (${U.brl(r.tax)})?`, { danger: true, ok: 'Excluir' })) M(`Guias de ${U.ymLabel(r.ym)} excluídas`, st => { st.taxPayments = st.taxPayments.filter(t => t.ym !== r.ym); if (st.taxMonths) delete st.taxMonths[r.ym]; }); },
         columns: [{ key: 'ym', label: 'Competência', type: 'ym' }, { key: 'kinds', label: 'Guias' }, { key: 'tax', label: 'Impostos pagos', type: 'money', sum: true }, { key: 'gross', label: 'Faturamento', type: 'money', fmt: r => r.gross === null ? '— (lance as notas)' : U.brl(r.gross) + (r.grossSource === 'lançamentos' ? ' (lançamentos)' : '') },
           { key: 'pct', label: 'Alíquota', fmt: r => r.pct === null ? '—' : U.numMax(r.pct, 2) + '%' }, { key: 'complete', label: 'Mês completo', type: 'bool', editable: true }] }) : null,
-      note(MF.w('Impostos sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não são despesa à parte: a receita da Medicina já sai líquida deles. As guias servem para medir a alíquota real e, nos meses completos (guia municipal + federal, ou DAS), substituir a porcentagem pelo valor pago. IRPJ e CSLL trimestrais entram no mês da competência informada na guia.'))], { icon: 'file' });
+      note(MF.w('Impostos sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não são despesa à parte: a receita da Medicina já sai líquida deles. As guias servem para medir a alíquota real e, nos meses completos (guia municipal + federal, ou DAS), substituir a porcentagem pelo valor pago. IRPJ e CSLL trimestrais entram no mês da competência informada na guia; a conta cadastrada como trimestral é dividida pelos três meses que cobre.'))], { icon: 'file' });
   }
 
   /* ============================= DESPESAS ============================ */
@@ -3569,17 +3597,19 @@ MF.app = (() => {
     ({ fixas, lanc, orc, cal, cats })[ui.despTab](root);
   };
   function fixas(root) {
-    const s = S(); const m = E.expensesFor(s, U.ymNow());
-    root.appendChild(h('div', { class: 'kpis' }, kpi('Despesas fixas brutas', money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.amount)), { tone: 'red', sub: 'sem sazonais; parcelas de dívidas ficam em Dívidas' }),
-      kpi(`Parte de ${partner()}`, money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.partnerShare || 0)), { tone: 'green', sub: 'sem sazonais; reduz o custo (não é renda)' }),
-      kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.amount - (e.partnerShare || 0))), { tone: 'blue' })));
+    const s = S(); const m = E.expensesFor(s, U.ymNow()); const fixVal = e => e.variable ? E.variableAmount(e, U.ymNow()).value : e.amount;
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Despesas fixas brutas', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), fixVal)), { tone: 'red', sub: 'sem sazonais; parcelas de dívidas ficam em Dívidas' }),
+      kpi(`Parte de ${partner()}`, money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => e.partnerShare || 0)), { tone: 'green', sub: 'sem sazonais; reduz o custo (não é renda)' }),
+      kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => fixVal(e) - (e.partnerShare || 0))), { tone: 'blue' })));
+    { const b = MF.bills.hint(s); if (b) root.appendChild(b); }
     { const c = MF.pay.card(s); if (c) root.appendChild(c); }
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })
-        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : editRow('expenses', 'Despesa fixa')(r, k, v),
+        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : k === 'revTax' ? M(v ? `Imposto do faturamento: ${r.name}` : `Volta a ser despesa: ${r.name}`, st => MF.bills.setTax(st, r.id, v)) : editRow('expenses', 'Despesa fixa')(r, k, v),
       onDelete: delRow('expenses', 'Despesa fixa'),
       columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'amount', label: 'Valor/mês (variável: estimativa inicial)', type: 'money', editable: true }, MF.pay.column(s, 'exp'),
+      { key: '_split', label: 'Separar', sort: false, fmt: r => btn('Separar', () => MF.bills.split(r.id), 'sm ghost') }, { key: 'revTax', label: 'Imposto do faturamento', type: 'select', options: MF.bills.TAX, editable: true, get: r => String(r.revTax || '') },
       { key: 'variable', label: 'Varia', type: 'bool', editable: true }, { key: '_real', label: `Real ${U.ymLabel(U.ymNow())}`, type: 'money', editable: true },
       { key: '_next', label: 'Próximos meses', fmt: r => { if (!r.variable) return ''; const va = E.variableAmount(r, U.addM(U.ymNow(), 1)); return `${U.brl(va.value)} (${va.basis})`; } },
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
@@ -5031,11 +5061,12 @@ MF.importer = (() => {
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
   const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Entre contas minhas ou acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const TAXO = ['imposto', 'Imposto da minha empresa (já descontado da receita)'], hasTax = () => { const s = MF.session.state; return !!s && ((s.expenses || []).some(e => e.revTax) || (s.taxPayments || []).length > 0 || (s.transactions || []).some(t => t.kind === 'imposto')); };
   const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['x:extra', '13º, férias, reembolso ou extra do trabalho (é renda)'], ['receita', 'Outra receita (dividendo, rendimento…)'], ['x:pix', 'Pix de outra pessoa: é renda minha'], ['terceiro', 'Pix de outra pessoa: acerto ou rateio (não é renda)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Entre contas minhas (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
-  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN).map(([k, t]) => [k, MF.w(t)]), BACKK(dir), ASK];
+  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN).map(([k, t]) => [k, MF.w(t)]), ...(!pj && dir === 'saida' && hasTax() ? [TAXO] : []), BACKK(dir), ASK];
   /** Opções comuns no fim da lista: dinheiro que voltou e texto livre. */
   const BACKK = dir => ['estorno', dir === 'saida' ? 'Pix recusado ou devolvido (o dinheiro voltou)' : 'Pix recusado, estorno ou devolução (não é renda)'], ASK = ['escrever', 'Outro: escrever o que é…'];
   /** Opções de "O que é" para uma linha: inclui o texto que você escreveu, se houver. */
@@ -5616,7 +5647,45 @@ MF.pdfParse = (() => {
     const per = /De\s+(\d{2}-\d{2}-\d{4})\s+a[lo]?\s+(\d{2}-\d{2}-\d{4})/i.exec(t), doc = (g(/CPF\/CNPJ:\s*([\d./-]+)/i) || '').replace(/\D/g, ''), acc = (g(/Conta:\s*([\d-]+)/) || '').replace(/\D/g, '');
     return { list, holder: doc.length === 14 ? 'pj' : doc.length === 11 ? 'pf' : null, last4: acc.slice(-4) || null, meta: { opening: top('Saldo inicial'), closing: top('Saldo final'), totalIn: top('Entradas'), totalOut: (v => U.isNum(v) ? Math.abs(v) : null)(top('Sa[ií]das')), periodEnd: per ? D(per[2]) : null, source: 'pdf' } };
   }
-  return { mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
+
+  /* ---------- guias e boletos: o código de barras traz o valor, com dígitos de conferência ---------- */
+  const mod10 = d => { let t = 0, w = 2; for (let i = d.length - 1; i >= 0; i--) { const x = Number(d[i]) * w; t += x > 9 ? x - 9 : x; w = 3 - w; } return (10 - t % 10) % 10; };
+  const sum11 = d => { let t = 0, w = 2; for (let i = d.length - 1; i >= 0; i--) { t += Number(d[i]) * w; w = w === 9 ? 2 : w + 1; } return t % 11; };
+  const mod11 = d => { const r = sum11(d); return r < 2 ? 0 : 11 - r; }, bar11 = d => { const x = 11 - sum11(d); return x > 9 || x === 0 ? 1 : x; };
+  /** Linha digitável (47 = boleto de banco, 48 = guia ou conta de consumo) → { v, due, seg } ou null se algum dígito não bate. */
+  function payCode(txt) {
+    const d = String(txt || '').replace(/\D/g, '');
+    if (d.length === 48 && d[0] === '8') {
+      const dv = /[67]/.test(d[2]) ? mod10 : /[89]/.test(d[2]) ? mod11 : null, B = [0, 12, 24, 36].map(i => d.slice(i, i + 12)); if (!dv || B.some(b => dv(b.slice(0, 11)) !== Number(b[11]))) return null;
+      const bar = B.map(b => b.slice(0, 11)).join(''); if (dv(bar.slice(0, 3) + bar.slice(4)) !== Number(bar[3])) return null;
+      return { type: 'guia', seg: d[1], v: /[68]/.test(d[2]) ? Number(bar.slice(4, 15)) / 100 : null, due: null };
+    }
+    if (d.length === 47) {
+      const F = [[0, 9], [10, 20], [21, 31]]; if (F.some(([a, b]) => mod10(d.slice(a, b)) !== Number(d[b]))) return null;
+      const bar = d.slice(0, 4) + d[32] + d.slice(33) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31); if (bar11(bar.slice(0, 4) + bar.slice(5)) !== Number(bar[4])) return null;
+      const f = Number(d.slice(33, 37)), v = Number(d.slice(37)) / 100; // o contador de dias recomeçou em 1000 no dia 22/02/2025
+      return { type: 'boleto', seg: null, v: v > 0 ? v : null, due: f >= 1000 ? U.addDays('2025-02-22', f - 1000) : null };
+    }
+    return null;
+  }
+  function findCode(rows) {
+    for (const r of rows) for (const m of rowText(r).match(/\d[\d.\s-]{44,}\d/g) || []) { const d = m.replace(/\D/g, ''); for (const n of [48, 47]) for (let i = 0; i + n <= d.length; i++) { const c = payCode(d.slice(i, i + n)); if (c) return c; } }
+    return null;
+  }
+  /** Guia de imposto, conta de consumo ou boleto. Só responde se achar um código de barras válido no documento. */
+  function bill(pages) {
+    const rows = pages.flatMap(p => p.rows), c = findCode(rows); if (!c) return null; const T = up(allText(pages)), g = re => { const m = re.exec(T); return m ? m[1] : null; };
+    let due = c.due || brDate(g(/PAGAR ATE:?\s*(\d{2}\/\d{2}\/\d{4})/)) || brDate(g(/VENCIMENTO:?\s*(\d{2}\/\d{2}\/\d{4})/));
+    if (!due) { const i = rows.findIndex(r => /VENCIMENTO/.test(up(rowText(r)))); if (i >= 0) for (let k = i; k < Math.min(rows.length, i + 4) && !due; k++) due = brDate(rowText(rows[k])); }
+    const pm = new RegExp(`(${MESES.join('|')})\\s*(?:\\/|DE)\\s*(20\\d{2})`).exec(T), pn = /(?:\bPA:?|\bREF(?:ERENTE|ERENCIA)?\.?(?: A)?:?|COMPETENCIA:?|APURACAO:?)\s*(0[1-9]|1[0-2])\/(20\d{2})/.exec(T);
+    const comp = pn ? `${pn[2]}-${pn[1]}` : pm ? `${pm[2]}-${String(MESES.indexOf(pm[1]) + 1).padStart(2, '0')}` : null;
+    let issuer = null; const bi = rows.findIndex(r => /BENEFICIARIO|CEDENTE/.test(up(rowText(r)))); if (bi >= 0) for (const r of rows.slice(bi, bi + 3)) { const t = rowText(r).replace(/.*(benefici[aá]rio( final)?|cedente)\s*:?/i, '').replace(/(CPF\/CNPJ|CNPJ|CPF|Ag[eê]ncia).*$/i, '').replace(/[\d./-]{6,}/g, '').trim(); if (t.length > 4 && /[a-z]{3}/i.test(t)) { issuer = t.slice(0, 60); break; } }
+    const is = re => re.test(T), t13 = is(/13.{0,3}\s*SALARIO|DECIMO TERCEIRO/), gov = c.type === 'guia' && /[15]/.test(c.seg);
+    const [nature, name, kind] = is(/ESOCIAL/) && is(/ARRECADACAO/) && !is(/COFINS|IRPJ/) ? ['esocial', t13 ? 'eSocial 13º salário' : 'eSocial (empregada doméstica)', t13 ? 'once' : 'pf'] : gov && is(/SIMPLES NACIONAL/) ? ['das', 'DAS (Simples Nacional)', 'fat1'] : gov && is(/\bISS(QN)?\b/) ? ['iss', 'ISS', 'fat1']
+      : gov && is(/COFINS|\bPIS\b/) ? ['fed', 'PIS e COFINS (DARF)', 'fat1'] : gov && is(/IRPJ|CSLL/) ? ['ir', 'IRPJ e CSLL (DARF)', 'fat3'] : gov && is(/RECEITAS FEDERAIS|\bDARF\b/) ? ['darf', 'DARF', 'pro'] : is(/CONTAB/) ? ['contador', 'Contador', 'pro'] : [null, issuer || 'Boleto', 'pf'];
+    return { ...c, due, comp, nature, name, kind, issuer, t13, inss: nature === 'fed' && is(/\bCP (SEGURADOS|PATRONAL|DESCONTADA)|PREVIDENCIARIA/) };
+  }
+  return { payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();
 
 /* =====================================================================
@@ -5695,7 +5764,8 @@ MF.pdfImport = (() => {
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
-    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: contracheque da Justiça Federal, fatura do cartão Itaú, extrato do Mercado Pago e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
+    const bill = P.bill(pg); if (bill) return MF.bills.receive(bill);
+    return MF.ia.offer(file, 'Os leitores do aparelho conhecem: guias de imposto e boletos com código de barras, contracheque da Justiça Federal, fatura do cartão Itaú, extrato do Mercado Pago e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }
 
   /* ------------------------------ contracheque ------------------------------ */
@@ -6253,7 +6323,7 @@ MF.ia = (() => {
     [{ label: 'Cancelar', value: false }, { label: 'Lançar como despesa mesmo assim', value: 'exp' }, { label: 'Registrar imposto da PJ', value: 'tax', cls: 'primary' }]);
     if (!ch) return;
     if (ch === 'exp') return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc: `${type} · comp. ${U.ymLabel(comp)}`, category: 'impostos', method: 'boleto', scope: 'profissional', planned: !(t.paid === true || iso(t.payment_date)), note: 'lido por IA', prov: 'doc' });
-    MF.app.mutate(`Imposto da PJ registrado: ${type} ${U.ymLabel(comp)} ${U.brl(total)}`, st => { (st.taxPayments = st.taxPayments || []).push({ id: U.uid(), ym: comp, type, total, dueDate: iso(t.due_date), paid: t.paid === true || !!iso(t.payment_date), items, prov: 'doc' }); });
+    MF.app.mutate(`Imposto da PJ registrado: ${type} ${U.ymLabel(comp)} ${U.brl(total)}`, st => { (st.taxPayments = st.taxPayments || []).push({ id: U.uid(), ym: comp, type, total, dueDate: iso(t.due_date), paid: t.paid === true || !!iso(t.payment_date), items, prov: 'doc' }); MF.bills.fill(st, comp, type, items, total, iso(t.due_date)); });
     const m = MF.engine.pjTaxMonth(S(), comp); const row = MF.engine.pjEffectiveTax(S()).rows.find(x => x.ym === comp);
     const kinds = m.list.map(x => [x.type, ...(x.items || []).map(i => i.desc)].join(' '));
     const missing = m.complete ? '' : kinds.some(k => /\biss/i.test(k)) ? ' Falta a guia federal (DARF: PIS/COFINS) para fechar o mês.' : ' Falta a guia municipal (ISS) para fechar o mês.';
@@ -7396,6 +7466,7 @@ MF.help = (() => {
       'Salário: importe o contracheque em PDF (Lançar → Importar arquivo). O app lê bruto, descontos e líquido.',
       'Medicina: lance cada recebimento pelo valor BRUTO (o que o paciente pagou) e a forma de pagamento. O app desconta o imposto e a taxa da maquininha.',
       'Imposto: enquanto não houver guia, o app usa a porcentagem das Premissas (ex.: 8%). Ao importar as guias do mês (DAS, ou ISS + federais), o valor real das guias substitui a porcentagem daquele mês, sem descontar duas vezes.',
+      'Cada boleto em uma conta: Despesas → Fixas e recorrentes → "Separar". No quadro "Pagamentos do mês", toque no valor para ajustar o mês, em "Paguei" para ligar ao banco e em "Ler guia ou boleto" para preencher pelo PDF ou pelo código de barras.',
       'Receitas extras (ex.: parcerias) entram em "Receita extra" e podem se repetir todo mês.'] },
     { id: 'trabalho', title: 'Deixar o app com a sua cara: trabalho, divisões e acertos', page: 'config', steps: [
       'Configurações → "Meu trabalho": escolha um modelo (saúde, direito, beleza, consultoria, aulas, vendas, criação, transporte…) e mude os nomes como quiser. O app passa a usar as suas palavras.',
@@ -8699,11 +8770,13 @@ MF.pay = (() => {
   const link = (s, k) => (s.payLinks || {})[k] || null, near = (a, b, p) => b > 0 && Math.abs(a - b) <= Math.max(0.011, b * p);
   const STOP = /^(pagamento|pagamentos|despesa|despesas|conta|contas|custo|custos|mensal|mensais|parcela|parcelas|emprestimo|financiamento|credito|banco|fixa|fixo|gastos?|valor|inclui|outros?|servicos?|compra|transferencia|enviado|cartao)$/;
   const words = t => [...new Set(U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.test(w) && !/^\d+$/.test(w)))];
+  /** Guia ou boleto aparece no extrato com o nome de quem recebe, não com o nome da conta. */
+  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|empregad|domestic/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
   /** Tudo o que há para pagar no mês, com a situação de cada um. */
   function items(s, ym) {
-    const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
+    const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
       out.push({ key, type, id: x.id, ym, name: x.name, v: U.r2(v), due, x, l, at: typeof at === 'string' ? at : null, done, state: done ? 'paga' : due && due < today ? 'vencida' : 'aberta', ...o }); };
-    for (const i of E.expensesFor(s, ym).items) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable });
+    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable });
     const mine = new Map(E.myDebts(s).map(d => [d.id, d]));
     for (const d of s.debts) { if (d.payroll || d.thirdParty || d.active === false || !(d.payment > 0)) continue; const k = `debt:${d.id}:${ym}`, on = E.debtActive(d, ym), next = d.nextDue && U.ymOf(d.nextDue) === nx; if (!on && !s.paidMarks[k] && !next) continue; const m = mine.get(d.id) || d;
       add('debt', d, m.payment, d.dueDay || (d.nextDue && Number(d.nextDue.slice(8, 10))), { alt: m.payment !== d.payment ? d.payment : null, done: !on && next }); }
@@ -8714,11 +8787,11 @@ MF.pay = (() => {
   const taken = (s, but) => { const u = new Set(); for (const [k, l] of Object.entries(s.payLinks || {})) if (k !== but) for (const id of l.tx || []) u.add(id); return u; };
   /** Saídas que podem ser o pagamento, da mais provável para a menos provável. */
   function candidates(s, it, all) {
-    const used = taken(s, it.key), no = new Set((s.payNo || {})[it.key] || []), from = it.due ? U.addDays(it.due, -20) : U.addDays(U.dateOf(it.ym, 1), -5), to = it.due ? U.addDays(it.due, 25) : U.addDays(U.dateOf(it.ym, 31), 10), W = words(it.x.name), L = [];
+    const used = taken(s, it.key), no = new Set((s.payNo || {})[it.key] || []), from = it.due ? U.addDays(it.due, -20) : U.addDays(U.dateOf(it.ym, 1), -5), to = it.due ? U.addDays(it.due, 25) : U.addDays(U.dateOf(it.ym, 31), 10), W = words(it.x.name), hint = it.type === 'exp' ? HINT.filter(([a]) => a.test(U.norm(it.x.name))).map(x => x[1]) : [], L = [];
     for (const t of s.transactions) {
       if (t.dir !== 'saida' || t.planned || used.has(t.id) || t.date < from || t.date > to || E.isAuto(t.desc)) continue;
       if (it.type === 'card' ? t.kind !== 'pagamento_fatura' : /^(pagamento_fatura|investimento|lucro|estorno|neutro)$/.test(t.kind || '')) continue;
-      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || W.some(w => n.includes(w)), vals = [it.v, it.alt].filter(v => v > 0);
+      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || W.some(w => n.includes(w)) || hint.some(re => re.test(n)) || (!!it.x.revTax && t.kind === 'imposto'), vals = [it.v, it.alt].filter(v => v > 0);
       const exact = vals.some(v => near(t.amount, v, 0)), close = exact || vals.some(v => near(t.amount, v, 0.05)), loose = close || vals.some(v => near(t.amount, v, it.variable ? 0.5 : 0.2)), gap = it.due ? Math.abs(U.daysBetween(t.date, it.due)) : 15, cat = !!t.category && t.category === it.x.category && t.category !== 'outros';
       if (own && !learned && !(name && close)) continue; if (!all && !(name && loose) && !close && !learned) continue;
       L.push({ t, full: near(t.amount, it.v, 0), exact, close, loose, name, learned, gap, cat, no: no.has(t.id), score: (learned ? 60 : name ? 45 : 0) + (exact ? 40 : close ? 28 : loose ? 12 : 0) + (gap <= 3 ? 12 : gap <= 8 ? 8 : gap <= 15 ? 3 : 0) + (cat ? 8 : 0) - (no.has(t.id) ? 200 : 0) });
@@ -8741,12 +8814,14 @@ MF.pay = (() => {
       l.adv = { was, now: { nextDue: x.nextDue, remaining: x.remaining, ...(it.type === 'cons' ? { paid: x.paid } : {}) } };
     }
     if (it.type === 'card') { const inv = st.cardInvoices.find(y => y.cardId === it.id && y.ym === it.ym); if (inv && inv.status !== 'paga') { l.inv = inv.status || 'aberta'; inv.status = 'paga'; if (T[0]) inv.paidTx = T[0].id; } }
+    if (x.revTax) for (const t of T) if (t.kind === 'despesa') { (l.kinds = l.kinds || {})[t.id] = 'despesa'; t.kind = 'imposto'; } // já descontado da receita: não conta também como gasto
     if (T.length === 1 && it.type !== 'card' && l.by === 'voce') { const k = MF.smart.partyKey(T[0]); if (k && k.length > 3) x.payee = k; }
     st.paidMarks[it.key] = date; (st.payLinks = st.payLinks || {})[it.key] = l; return true;
   }
   /** Desfaz a marca e devolve só o que ela mudou (se ninguém mexeu depois). */
   function undo(st, key) {
     const k = split(key), l = link(st, key); delete st.paidMarks[key]; if (!k || !l) return; delete st.payLinks[key]; const x = (st[ARR[k.type]] || []).find(y => y.id === k.id); if (!x) return;
+    for (const [id, was] of Object.entries(l.kinds || {})) { const t = st.transactions.find(y => y.id === id); if (t && t.kind === 'imposto') t.kind = was; }
     if (l.act && x.actuals && x.actuals[k.ym] === l.act.now) { if (l.act.was === null) delete x.actuals[k.ym]; else x.actuals[k.ym] = l.act.was; }
     if (l.adv && x.nextDue === l.adv.now.nextDue) for (const [f, v] of Object.entries(l.adv.was)) if (x[f] === l.adv.now[f]) x[f] = v;
     if (l.inv) { const inv = st.cardInvoices.find(y => y.cardId === k.id && y.ym === k.ym); if (inv && inv.status === 'paga') { inv.status = l.inv; delete inv.paidTx; } }
@@ -8784,7 +8859,7 @@ MF.pay = (() => {
     if (r === 'undo') { M(`Pagamento desmarcado: ${it.name}`, st => { refuse(st); undo(st, key); }); UI.toast(`${it.name} voltou para "a pagar".`, 'ok'); return true; }
     const T = r === 'ok' ? [...sel] : []; M(`${T.length ? 'Pagamento ligado' : 'Marcada como paga'}: ${it.name}`, st => { refuse(st); undo(st, key); const x = find(st, key); if (x) apply(st, x, st.transactions.filter(t => T.includes(t.id)), man); }); UI.toast(T.length ? say(it, s.transactions.filter(t => T.includes(t.id))) : `${it.name}: paga em ${U.fmtDate(man.date)}, sem extrato.`, 'ok'); return true;
   }
-  const how = (s, it) => { if (!it.done) return it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento'; const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
+  const how = (s, it) => { const tx = it.x.revTax ? 'imposto da empresa, ' : ''; if (!it.done) return tx + (it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento') + (it.variable && !U.isNum((it.x.actuals || {})[it.ym]) && it.v > 0 ? ' (valor previsto)' : ''); const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
   /** Botão de uma linha: "Paguei" ou "Paga". */
   function button(s, it) { if (!it) return h('span', { class: 'muted' }, '—'); return it.done ? btn(it.at ? `Paga ${it.at.slice(8, 10)}/${it.at.slice(5, 7)}` : 'Paga', () => it.at || it.type !== 'card' ? choose(it.key) : MF.app.go('cartoes'), 'sm ghost pay-ok', 'check') : btn('Paguei', () => pay(it.key), 'sm' + (it.state === 'vencida' ? ' pay-late' : '')); }
   /** Coluna "Paga em dez" para as tabelas de despesas, dívidas e consórcios. */
@@ -8793,12 +8868,105 @@ MF.pay = (() => {
   function card(s, types) {
     const ui = MF.uiState, cur = U.ymNow(), ym = ui.payYM || cur, L = items(s, ym).filter(i => !types || types.includes(i.type)), ok = L.filter(i => i.done), open = L.filter(i => !i.done), late = open.filter(i => i.state === 'vencida'), go = d => () => { ui.payYM = U.addM(ym, d); MF.app.render(); };
     if (!L.length && ym === cur) return null;
-    return UI.card(`Pagamentos do mês · ${ok.length} de ${L.length} pagos`, [h('div', { class: 'btns' }, UI.monthBtn(-1, go(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), ym < cur ? UI.monthBtn(1, go(1)) : null),
+    return UI.card(`Pagamentos do mês · ${ok.length} de ${L.length} pagos`, [h('div', { class: 'btns' }, UI.monthBtn(-1, go(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), ym <= cur ? UI.monthBtn(1, go(1)) : null, btn('Ler guia ou boleto', () => MF.bills.read(), 'sm', 'file')),
       h('p', null, open.length ? h('span', null, 'Falta pagar ', h('b', null, U.brl(U.sum(open, i => i.v))), late.length ? `. ${late.length === 1 ? 'Uma já venceu' : `${late.length} já venceram`} sem pagamento encontrado.` : '.') : L.length ? 'Tudo pago neste mês.' : 'Nenhuma conta neste mês.'),
-      h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento nos seus extratos. O que não deixa dúvida ele liga sozinho.'),
-      h('ul', { class: 'pay-i' }, L.map(it => h('li', { class: it.state, 'data-pay': it.key }, h('div', null, h('b', null, it.name), h('small', null, how(s, it))), h('b', { class: 'num' }, U.brl(it.l && it.l.v > 0 ? it.l.v : it.v)), button(s, it))))], { icon: 'check', anchor: 'pagamentos' });
+      h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento nos seus extratos. O que não deixa dúvida ele liga sozinho. Para mudar o valor ou o vencimento do mês, toque no valor.'),
+      h('ul', { class: 'pay-i' }, L.map(it => h('li', { class: it.state, 'data-pay': it.key }, h('div', null, h('b', null, it.name), h('small', null, how(s, it))), it.type === 'exp' ? h('button', { type: 'button', class: 'num pay-v', 'aria-label': `Ajustar o valor de ${it.name}`, on: { click: () => MF.bills.adjust(it.key) } }, it.v > 0 || it.l ? U.brl(it.l && it.l.v > 0 ? it.l.v : it.v) : 'Informar valor') : h('b', { class: 'num' }, U.brl(it.l && it.l.v > 0 ? it.l.v : it.v)), button(s, it))))], { icon: 'check', anchor: 'pagamentos' });
   }
   return { items, candidates, sure, apply, undo, auto, pay, choose, column, card, find };
+})();
+
+/* =====================================================================
+ * GUIAS E BOLETOS — uma conta por boleto, com valor que muda todo mês.
+ * expense.revTax = 1 (mensal) ou 3 (trimestral): imposto sobre o faturamento
+ *   da empresa. Aparece em Pagamentos e na Liquidez, mas não soma nas despesas:
+ *   a receita já é contada sem ele.
+ * expense.dues[mês] = vencimento daquele mês, quando a guia traz outro dia.
+ * expense.single = true: a pessoa disse que é uma conta só (não sugerir separar).
+ * O código de barras é lido na hora e nunca é guardado.
+ * ===================================================================== */
+MF.bills = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, { h, btn } = UI, S = () => MF.session.state, M = (...a) => MF.app.mutate(...a), P = MF.pdfParse;
+  const TAX = [['', 'Não'], ['1', 'Sim, todo mês'], ['3', 'Sim, por trimestre']], QUARTER = [1, 4, 7, 10];
+  const KINDS = [['fat1', 'Imposto do faturamento, mensal'], ['fat3', 'Imposto do faturamento, trimestral'], ['pro', 'Custo da empresa (ex.: contador)'], ['pf', 'Conta pessoal ou da casa']], ONCE = ['once', 'Só esta vez'];
+  const COVERS = 'Imposto sobre o faturamento aparece nos pagamentos do mês, mas não soma nas despesas, porque a receita já é contada sem ele.';
+  const WORK = /contador|contabil/, HOME = /esocial|empregad|domestic/, SKIP = /^(conta|contas|boleto|guia|imposto|impostos|empresa|mensal|servico|servicos|custo|custos|despesa|despesas|darf|ltda|salario)$/;
+  const nat = n => { const t = U.norm(n || ''); return MF.engine.taxNature(t) || (HOME.test(t) ? 'esocial' : WORK.test(t) ? 'contador' : null); };
+  const words = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !SKIP.test(w)), live = (e, ym) => e.active !== false && (!e.endYM || e.endYM >= ym);
+  /** Conta já cadastrada que é a mesma coisa (mesmo imposto, mesmo serviço ou mesmo nome). */
+  function twin(s, name, but, ym = U.ymNow()) { const n = nat(name), W = words(name), L = s.expenses.filter(e => e.id !== but && live(e, ym)); return (n && L.find(e => nat(e.name) === n)) || (W.length && L.find(e => { const V = words(e.name); return V.length && W.every(w => V.includes(w)); })) || null; }
+  const payMonth = (e, ym) => { let m = ym; for (let i = 0; i < 12 && e.months && e.months.length && !e.months.includes(Number(m.slice(5))); i++) m = U.addM(m, 1); return m; };
+  function setTax(st, id, v) { const e = st.expenses.find(x => x.id === id), n = Number(v) || 0; if (!e) return; if (!n) { delete e.revTax; return; } e.revTax = n; e.variable = true; e.actuals = e.actuals || {}; e.scope = 'profissional'; e.partnerShare = 0; e.growth = 'nenhum'; if (n === 3 && !(e.months && e.months.length)) e.months = [...QUARTER]; }
+  function setMonth(e, ym, v, due, sum) { if (U.isNum(v)) { e.variable = true; e.growth = 'nenhum'; e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v + (sum ? e.actuals[ym] || 0 : 0)); } if (due && U.ymOf(due) === ym) { const d = Number(due.slice(8, 10)); if (!e.dueDay) e.dueDay = d; if (e.dueDay !== d) (e.dues = e.dues || {})[ym] = due; else if (e.dues) delete e.dues[ym]; } }
+  const catOf = (st, k) => { const id = /^fat/.test(k) ? 'impostos' : 'contas'; return st.categories.some(c => c.id === id) ? id : 'outros'; };
+  /** Cria a conta. Sem valor informado, ela nasce "a informar": nada é estimado. */
+  function make(st, { name, kind, v, day, ym }) {
+    const e = { id: U.uid(), name: name.trim(), amount: 0, category: catOf(st, kind), scope: kind === 'pf' || kind === 'once' ? 'pessoal' : 'profissional', partnerShare: 0, growth: 'nenhum', variable: true, actuals: {}, dueDay: day || null, months: [], active: true, startYM: ym, prov: 'inf' };
+    st.expenses.push(e); if (/^fat/.test(kind)) setTax(st, e.id, kind.slice(3)); if (kind === 'once') e.endYM = ym;
+    if (v > 0) { const m = kind === 'once' ? ym : payMonth(e, ym); e.amount = v; e.actuals[m] = v; } return e;
+  }
+  const linked = (st, ids, ym) => { MF.pay.auto(st); return ids.filter(id => ((st.payLinks || {})[`exp:${id}:${ym}`] || {}).tx).length; };
+
+  /* ------------------------------ separar ------------------------------ */
+  async function split(id) {
+    const s = S(), old = s.expenses.find(e => e.id === id), ym = U.ymNow(), prev = U.addM(ym, -1); if (!old) return false; const was = MF.engine.expensesFor(s, ym), it = [...was.items, ...was.taxes].find(x => x.e.id === id), had = it ? it.gross : Number(old.amount) || 0;
+    const guides = (s.taxPayments || []).map(t => ({ t, n: MF.engine.taxNature([t.type, ...(t.items || []).map(i => i.desc)].join(' ')) })), read = n => { const x = guides.filter(g => g.t.ym === prev && g.n === n), d = x.find(g => g.t.dueDate && U.ymOf(g.t.dueDate) === ym); return { v: x.length ? U.r2(U.sum(x, g => g.t.total)) : null, day: d ? Number(d.t.dueDate.slice(8, 10)) : null }; };
+    const T = { presumido: [['ISS', 'fat1', 'iss'], ['PIS e COFINS (DARF)', 'fat1', 'fed'], ['IRPJ e CSLL (DARF)', 'fat3', null]], simples: [['DAS (Simples Nacional)', 'fat1', 'das']], branco: [['', old.scope === 'profissional' ? 'pro' : 'pf', null], ['', old.scope === 'profissional' ? 'pro' : 'pf', null]] };
+    let rows = []; const use = k => { rows = T[k].map(([name, kind, n]) => ({ name, kind, v: null, day: null, ...(n ? read(n) : {}) })); if (k !== 'branco' && !twin(s, 'Contador', id)) rows.push({ name: 'Contador', kind: 'pro', v: null, day: null }); };
+    use(old.scope !== 'profissional' ? 'branco' : guides.some(g => g.n === 'das') ? 'simples' : 'presumido');
+    const list = h('div', { class: 'bl-l' }), foot = h('p', { class: 'bl-f', 'aria-live': 'polite' }), apart = s.expenses.filter(e => e.id !== id && live(e, ym) && (e.scope === 'profissional' || nat(e.name)));
+    const sum = () => { const F = rows.filter(r => r.name.trim() && r.v > 0), t = U.r2(U.sum(F, r => r.v)), d = U.r2(had - t); foot.textContent = `Soma das contas: ${U.brl(t)}. "${old.name}" tinha ${U.brl(had)}${Math.abs(d) < 0.01 ? '.' : d > 0 ? `: faltam ${U.brl(d)}. Pode ser uma conta que ainda não está na lista ou um valor que estava a mais.` : `: ${U.brl(-d)} a mais.`}`; };
+    const draw = () => { list.replaceChildren(...rows.map((r, i) => { const tw = r.name.trim() ? twin(s, r.name, id) : null, F = (l, el, c) => h('label', { class: 'fld ' + (c || '') }, h('span', null, l), el);
+      return h('fieldset', { class: 'bl-r' }, h('legend', { class: 'sr-only' }, `Conta ${i + 1}`), F('Conta', UI.input('text', r.name, v => { r.name = v || ''; draw(); }, { placeholder: 'ex.: Contador' }), 'n'), F('Tipo', UI.input('select', r.kind, v => { r.kind = v; }, { options: KINDS }), 'k'), F(r.kind === 'fat3' ? 'Valor da próxima guia' : `Valor de ${U.ymLabel(ym)}`, UI.input('money', r.v, v => { r.v = v; sum(); })), F('Dia', UI.input('day', r.day, v => { r.day = v; })),
+        btn('Tirar', () => { rows.splice(i, 1); draw(); }, 'sm ghost'), tw ? h('small', { class: 'full' }, `Já existe "${tw.name}". O valor vai para ela, sem criar outra.`) : null); })); sum(); };
+    draw(); const body = h('div', { class: 'bl' }, h('p', null, `"${old.name}" vira uma conta para cada boleto. O valor de cada uma muda todo mês. Se não souber algum, deixe vazio e informe quando a guia chegar.`),
+      old.scope === 'profissional' ? h('div', { class: 'btns' }, btn('Lucro presumido', () => { use('presumido'); draw(); }, 'sm'), btn('Simples Nacional', () => { use('simples'); draw(); }, 'sm'), btn('Em branco', () => { use('branco'); draw(); }, 'sm')) : null,
+      list, h('div', { class: 'btns' }, btn('Mais uma conta', () => { rows.push({ name: '', kind: old.scope === 'profissional' ? 'pro' : 'pf', v: null, day: null }); draw(); }, 'sm', 'plus')), foot,
+      apart.length ? h('p', { class: 'muted' }, `Já cadastradas à parte, não repita: ${apart.map(e => e.name).join(', ')}.`) : null, h('p', { class: 'muted' }, `${COVERS} "${old.name}" fica guardada até ${U.ymLabel(prev)}.`));
+    const ok = await UI.modal(`Separar ${old.name}`, body, [{ label: 'Cancelar', value: false }, { label: 'Separar', cls: 'primary', value: true, validate: () => { document.activeElement && document.activeElement.blur(); if (rows.some(r => r.name.trim())) return true; UI.toast('Escreva o nome de pelo menos uma conta.', 'err'); return false; } }], { wide: true });
+    if (!ok) return false; const L = rows.filter(r => r.name.trim()); let n = 0; const ids = []; MF.uiState.payYM = ym;
+    M(`${old.name}: separada em ${L.length} contas`, st => {
+      const o = st.expenses.find(e => e.id === id); MF.pay.undo(st, `exp:${id}:${ym}`); if (o.startYM && o.startYM >= ym) o.active = false; else o.endYM = prev;
+      for (const r of L) { const tw = twin(st, r.name, id); if (tw) { if (r.v > 0) { const m = payMonth(tw, ym); setMonth(tw, m, r.v); } if (r.day) tw.dueDay = r.day; if (/^fat/.test(r.kind) && !tw.revTax) setTax(st, tw.id, r.kind.slice(3)); ids.push(tw.id); } else ids.push(make(st, { ...r, ym }).id); }
+      n = linked(st, ids, ym);
+    });
+    UI.toast(`Pronto: ${L.length} ${L.length === 1 ? 'conta' : 'contas'} no lugar de "${old.name}".${n ? ` ${n === 1 ? 'Uma já foi ligada' : `${n} já foram ligadas`} ao pagamento no banco.` : ' Toque em "Paguei" em cada uma para ligar ao banco.'}`, 'ok', 8000); return true;
+  }
+  /** Aviso: uma conta fixa que parece somar vários impostos e custos da empresa. */
+  function hint(s) {
+    const e = s.expenses.find(x => live(x, U.ymNow()) && !x.revTax && !x.single && !nat(x.name) && /impost|tribut|\bguias?\b|administrativ|(custos?|despesas?|gastos?|contas?) (da |do |de )?(pj|empresa|cnpj)/.test(U.norm(x.name))); if (!e) return null;
+    return h('div', { class: 'banner info bl-h' }, h('span', null, h('b', null, `"${e.name}" junta mais de um boleto? `), 'Separe para acompanhar e ligar cada um ao banco. Imposto sobre o faturamento dentro dela está sendo descontado duas vezes.'), h('div', { class: 'btns' }, btn('Separar', () => split(e.id), 'sm primary'), btn('É uma conta só', () => M(`${e.name}: conta única`, st => { st.expenses.find(x => x.id === e.id).single = true; }), 'sm ghost')));
+  }
+
+  /* ---------------------- valor e vencimento do mês ---------------------- */
+  async function adjust(key) {
+    const it = MF.pay.find(S(), key); if (!it) return false; if (it.done && it.at) return MF.pay.choose(key); const e = it.x, fixed = !e.variable;
+    const v = await UI.form(`${e.name}, ${U.ymLabel(it.ym)}`, [{ key: 'v', label: 'Valor', type: 'money', required: true }, { key: 'due', label: 'Vencimento', type: 'date', help: `Um dia de ${U.ymLong(it.ym)}.` }, ...(fixed ? [{ key: 'all', label: 'Vale para todos os meses', type: 'bool', full: true, help: 'Desmarque se o valor muda todo mês.' }] : [])], { v: it.v > 0 ? it.v : null, due: it.due, all: true });
+    if (!v) return false; const off = v.due && U.ymOf(v.due) !== it.ym;
+    M(`${e.name}: ${U.brl(v.v)} em ${U.ymLabel(it.ym)}`, st => { const x = st.expenses.find(y => y.id === e.id); if (fixed && v.all) { x.amount = v.v; setMonth(x, it.ym, null, off ? null : v.due); } else setMonth(x, it.ym, v.v, off ? null : v.due); MF.pay.auto(st); });
+    UI.toast(off ? `Valor salvo. O vencimento não mudou: escolha um dia de ${U.ymLong(it.ym)}.` : 'Salvo.', off ? 'info' : 'ok'); return true;
+  }
+  /** Guia lida por IA que é de uma conta já separada: leva o valor para o mês em que ela vence. */
+  function fill(st, comp, type, items, total, due) { const n = MF.engine.taxNature([type, ...(items || []).map(i => i.desc)].join(' ')), e = n && st.expenses.find(x => x.revTax && live(x, comp) && MF.engine.taxNature(x.name) === n), ym = due ? U.ymOf(due) : U.addM(comp, 1); if (e && !U.isNum((e.actuals || {})[ym])) { setMonth(e, ym, total, due); MF.pay.auto(st); } }
+
+  /* ------------------------- ler guia ou boleto ------------------------- */
+  async function read() {
+    let code = null; const inp = UI.input('text', '', () => { }, { placeholder: 'números do código de barras', label: 'Código do boleto' }); inp.inputMode = 'numeric'; inp.autocomplete = 'off';
+    const r = await UI.modal('Ler guia ou boleto', h('div', { class: 'bl' }, h('p', null, 'Escolha o PDF, ou cole a linha de números do boleto. O app tira o valor e o vencimento ali mesmo, no aparelho.'), h('label', { class: 'fld' }, h('span', null, 'Números do boleto'), inp)), [{ label: 'Cancelar', value: null }, { label: 'Escolher PDF', value: 'pdf' }, { label: 'Ler números', cls: 'primary', value: 'code', validate: () => { code = P.payCode(inp.value); if (code) return true; UI.toast('Esses números não formam um código de boleto válido. Confira se copiou todos.', 'err'); return false; } }]);
+    if (r === 'code') return receive({ ...code, name: '', kind: 'pf', nature: null }); if (r !== 'pdf') return false;
+    const f = await UI.pickFile('application/pdf,.pdf'); return f ? MF.pdfImport.handle(f) : false;
+  }
+  async function receive(b) {
+    const s = S(), base = b.due ? U.ymOf(b.due) : U.ymNow(), L = s.expenses.filter(e => live(e, base)), tw = b.t13 ? null : (b.nature && L.find(e => nat(e.name) === b.nature)) || (b.name && twin(s, b.name, null, base)), now = tw && U.isNum((tw.actuals || {})[base]) ? tw.actuals[base] : null;
+    const v = await UI.form(b.type === 'guia' ? 'Guia lida' : 'Boleto lido', [{ key: 'v', label: 'Valor', type: 'money', required: true }, { key: 'due', label: 'Vencimento', type: 'date', required: true }, { key: 'to', label: 'De qual conta é?', type: 'select', full: true, options: [['new', 'Conta nova'], ...L.map(e => [e.id, e.name])], help: b.comp ? `Referente a ${U.ymLabel(b.comp)}.` : '' }, ...(now !== null && Math.abs(now - (b.v || 0)) > 0.005 ? [{ key: 'sum', label: `Somar aos ${U.brl(now)} que já estão em ${U.ymLabel(base)}`, type: 'bool', full: true, help: 'Marque se são duas guias da mesma conta no mês.' }] : []), { type: 'section', label: 'Se for conta nova' }, { key: 'name', label: 'Nome', placeholder: 'ex.: Contador' }, { key: 'kind', label: 'Tipo', type: 'select', options: [...KINDS, ONCE], help: COVERS }], { v: b.v, due: b.due, to: tw ? tw.id : 'new', name: b.name, kind: b.kind });
+    if (!v) return false; const ym = U.ymOf(v.due), day = Number(v.due.slice(8, 10)); let id = v.to, name = v.name; if (id === 'new' && !String(name || '').trim()) name = 'Boleto'; let n = 0;
+    if (ym >= U.addM(U.ymNow(), -1) && ym <= U.addM(U.ymNow(), 1)) MF.uiState.payYM = ym;
+    M(`Guia ou boleto: ${id === 'new' ? name : s.expenses.find(e => e.id === id).name} ${U.brl(v.v)}`, st => { if (id === 'new') { const e = make(st, { name, kind: v.kind, v: v.v, day, ym }); if (v.kind === 'fat3') { e.months = [0, 3, 6, 9].map(k => (Number(ym.slice(5)) - 1 + k) % 12 + 1).sort((a, c) => a - c); e.actuals = { [ym]: v.v }; } id = e.id; } else setMonth(st.expenses.find(e => e.id === id), ym, v.v, v.due, v.sum); n = linked(st, [id], ym); });
+    const e = S().expenses.find(x => x.id === id);
+    UI.toast(`${e.name}: ${U.brl(v.v)}, vence em ${U.fmtDate(v.due)}.${n ? ' Pagamento achado no banco e ligado.' : ''}${b.inss ? ' A guia inclui um valor de INSS; ele ficou junto.' : ''}`, 'ok', 8000); return true;
+  }
+  return { TAX, split, hint, adjust, fill, read, receive, setTax, twin };
 })();
 
 MF.app.boot();

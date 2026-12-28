@@ -205,17 +205,32 @@ MF.engine = (() => {
    * Mês "completo" = tem a guia municipal (ISS) e a federal (PIS/COFINS/IRPJ/CSLL), ou um DAS do Simples,
    * ou foi marcado por você. Só então o valor real substitui a porcentagem da premissa naquele mês. */
   const FED = /pis|cofins|irpj|csll|darf/i;
+  /** Tipo do imposto pelo nome: das (Simples), iss, ir (IRPJ/CSLL), fed (PIS/COFINS/DARF) ou null. */
+  const taxNature = t => { const n = U.norm(t || ''); return /^das\b|\bdas$|\bdas (do )?(mei|simples)|simples nacional/.test(n) ? 'das' : /\biss(qn)?\b/.test(n) ? 'iss' : /pis\b|cofins/.test(n) ? 'fed' : /irpj|csll/.test(n) ? 'ir' : /darf|impostos? federa/.test(n) && !/inss/.test(n) ? 'fed' : null; };
+  /* Contas marcadas como imposto sobre o faturamento (expense.revTax = quantos meses a guia cobre: 1 ou 3).
+   * A guia de um mês é do faturamento do(s) mês(es) anterior(es). Não somam nas despesas: a receita já é contada sem elas. */
+  const taxMonthsOf = (e, payYM) => { const n = Number(e.revTax) || 1; return Array.from({ length: n }, (_, k) => U.addM(payYM, -(n - k))); };
+  const taxLines = s => (s.expenses || []).filter(e => e.revTax);
+  /** Guias lidas ou digitadas + valores reais das contas de imposto, sem contar a mesma guia duas vezes. */
+  function taxGuides(s) {
+    const base = s.taxPayments || [], out = [...base], nat = t => taxNature([t.type, ...(t.items || []).map(i => i.desc)].join(' '));
+    for (const e of taxLines(s)) for (const [pm, v] of Object.entries(e.actuals || {})) { if (!(v > 0)) continue; const ms = taxMonthsOf(e, pm), n = taxNature(e.name);
+      for (const ym of ms) { const val = U.r2(v / ms.length); if (base.some(t => t.ym === ym && (Math.abs(t.total - val) < 0.005 || Math.abs(t.total - v) < 0.005 || (n && nat(t) === n)))) continue; out.push({ id: `exp:${e.id}:${pm}:${ym}`, ym, type: e.name, total: val, dueDate: (e.dues || {})[pm] || null, paid: !!(s.paidMarks || {})[`exp:${e.id}:${pm}`], items: [], from: e.id }); } }
+    return out;
+  }
   function pjTaxMonth(s, ym) {
-    const list = (s.taxPayments || []).filter(t => t.ym === ym); if (!list.length) return null;
+    const list = taxGuides(s).filter(t => t.ym === ym); if (!list.length) return null;
     const total = U.r2(U.sum(list, t => t.total || 0)); const kinds = list.map(t => [t.type, ...(t.items || []).map(i => i.desc)].join(' '));
     const auto = list.some(t => /\bdas\b|simples/i.test(t.type || '')) || (kinds.some(k => /\biss/i.test(k)) && kinds.some(k => FED.test(k)));
-    const flag = (s.taxMonths || {})[ym]; const complete = flag === true || (flag !== false && auto);
-    return { ym, total, list, complete, auto };
+    // imposto trimestral cadastrado e ainda sem valor: o mês não está completo
+    const waits = taxLines(s).filter(e => e.active !== false && Number(e.revTax) === 3 && !list.some(t => t.from === e.id || (taxNature(e.name) && taxNature([t.type, ...(t.items || []).map(i => i.desc)].join(' ')) === taxNature(e.name)))).map(e => e.name);
+    const flag = (s.taxMonths || {})[ym]; const complete = flag === true || (flag !== false && auto && !waits.length);
+    return { ym, total, list, complete, auto: auto && !waits.length, waits };
   }
   /** Alíquota efetiva real: impostos pagos ÷ faturamento (notas emitidas) nos meses completos. */
   function pjEffectiveTax(s, months = 12) {
     const fisc = Object.fromEntries((s.medFiscal || []).map(x => [x.ym, x.gross]));
-    const yms = [...new Set((s.taxPayments || []).map(t => t.ym))].sort();
+    const yms = [...new Set(taxGuides(s).map(t => t.ym))].sort();
     const rows = yms.map(ym => { const m = pjTaxMonth(s, ym); const ents = medEntriesOf(s, ym).filter(e => e.taxPct !== 0); const gross = U.isNum(fisc[ym]) ? fisc[ym] : ents.length ? U.sum(ents, e => e.gross) : null; return { ym, tax: m.total, complete: m.complete, auto: m.auto, gross, pct: gross ? U.r2(m.total / gross * 100) : null, grossSource: U.isNum(fisc[ym]) ? 'notas' : ents.length ? 'lançamentos' : null, items: m.list }; });
     const use = rows.filter(r => r.complete && r.gross).slice(-months);
     const g = U.sum(use, r => r.gross), t = U.sum(use, r => r.tax);
@@ -258,17 +273,21 @@ MF.engine = (() => {
     if (use.length) return { value: U.r2(U.sum(use, k => act[k]) / use.length), real: false, basis: `média de ${use.length} ${use.length > 1 ? 'meses' : 'mês'}` };
     return { value: Number(e.amount) || 0, real: false, basis: 'estimativa digitada' };
   }
+  /** Dia de vencimento no mês: o da guia, se ela trouxe outro; senão, o dia de sempre. */
+  const dueOf = (e, ym) => (e.dues || {})[ym] || (e.dueDay ? U.dateOf(ym, e.dueDay) : null);
+  /** taxes = impostos sobre o faturamento: há o que pagar, mas não entram na soma (a receita já é contada sem eles). */
   function expensesFor(s, ym, startYM) {
-    let gross = 0, partner = 0; const items = [];
+    let gross = 0, partner = 0; const items = [], taxes = [];
     for (const e of s.expenses) {
       if (!expenseActive(e, ym)) continue;
       const f = Math.pow(1 + pctv(growthPct(s, e.growth)), yearSteps(startYM || U.ymNow(), ym, null));
       const va = e.variable ? variableAmount(e, ym) : null;
       const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`], base = (Number(e.amount) || 0) * f, own = base - (Number(e.partnerShare) || 0) * f; // pago com valor um pouco diferente: vale o que saiu do banco
       const g = va ? va.value : pl && pl.v > 0 && Math.abs(pl.v - base) <= base * 0.3 && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
+      if (e.revTax) { taxes.push({ e, gross: g, partner: 0, net: g, ...(va ? { real: va.real, basis: va.basis } : {}) }); continue; }
       gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(va ? { real: va.real, basis: va.basis } : {}) });
     }
-    return { gross, partner, net: gross - partner, items };
+    return { gross, partner, net: gross - partner, items, taxes };
   }
   function debtsOutFor(s, ym) {
     let own = 0, third = 0; const items = [];
@@ -474,11 +493,15 @@ MF.engine = (() => {
       if (date < fromDate || date > toDate) return; if (s.paidMarks[key]) return;
       ev.push({ date, key, label, amount, kind, ...meta });
     };
-    const startYM = U.ymOf(fromDate);
+    const startYM = U.ymOf(fromDate), gotNow = medEntriesOf(s, startYM), gotAll = U.sum(gotNow, e => e.gross || 0), gotShare = gotAll > 0 ? U.sum(gotNow.filter(e => e.status === 'recebido'), e => e.gross || 0) / gotAll : 0;
+    const taxCash = !!(s.settings && s.settings.pjInNetWorth) || !s.accounts.some(isPJ); // empresa com conta própria fora do saldo: o imposto sai de lá
     for (const ym of months) {
       const last = U.dateOf(ym, 31);
-      for (const x of expensesFor(s, ym, startYM).items) add(x.e.dueDay ? U.dateOf(ym, x.e.dueDay) : last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !x.e.dueDay, scope: x.e.scope });
-      const partner = expensesFor(s, ym, startYM).partner;
+      const EX = expensesFor(s, ym, startYM);
+      for (const x of EX.items) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !dueOf(x.e, ym), scope: x.e.scope });
+      // imposto do faturamento que já caiu na conta (cheio): o dinheiro ainda vai sair. O que falta receber já entra líquido.
+      if (taxCash) for (const x of EX.taxes) { const ms = taxMonthsOf(x.e, ym), k = U.sum(ms, m => m < startYM ? 1 : m === startYM ? gotShare : 0) / ms.length, v = U.r2(x.gross * k); if (v > 0) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -v, 'imposto', { nodate: !dueOf(x.e, ym), scope: x.e.scope }); }
+      const partner = EX.partner;
       if (partner > 0) add(U.dateOf(ym, s.assumptions.partnerSettlementDay || 22), `partner:${ym}`, `Acerto ${s.profile.partnerName || 'parceiro(a)'} — parte fixa`, partner, 'reembolso');
       for (const d of myDebts(s)) if (!d.payroll && debtActive(d, ym)) { const dt = U.dateOf(ym, d.dueDay || 1); if (!d.nextDue || dt >= d.nextDue) add(dt, `debt:${d.id}:${ym}`, d.name, -d.payment, 'divida'); }
       for (const x of consortiaFor(s, ym, startYM).items) add(U.dateOf(ym, x.c.dueDay || 10), `cons:${x.c.id}:${ym}`, x.c.name, -x.amount, 'divida');
@@ -531,7 +554,7 @@ MF.engine = (() => {
     const outs = s.transactions.filter(t => t.dir === 'saida' && !t.planned && t.method !== 'cartao' && !off.has(t.accountId) && !done.has(t.id) && t.date <= today && t.date >= U.addDays(today, -20)), words = x => U.norm(x || '').split(/[^a-z]+/).filter(w => w.length >= 5);
     /** Conta que venceria nos próximos dias, mas já saiu do banco: não desconta de novo. */
     const paid = e => { const v = -e.amount, card = /^card:/.test(e.key), exp = /^exp:/.test(e.key); if (e.spread || e.nodate && !card && !exp) return false; const x = exp && s.expenses.find(y => e.key.startsWith('exp:' + y.id + ':'));
-      const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? y.kind === 'despesa' && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
+      const t = outs.find(y => !used.has(y.id) && U.daysBetween(y.date, e.date) <= 20 && Math.abs(y.amount - v) <= Math.max(0.01, v * (exp ? 0.05 : 0.01)) && (card ? y.kind === 'pagamento_fatura' : exp ? (y.kind === 'despesa' || (x && x.revTax && y.kind === 'imposto')) && (words(x && x.name).some(w => U.norm(y.desc || '').includes(w)) || (x && y.category === x.category && Math.abs(y.amount - v) <= v * 0.01)) : y.kind === 'despesa')); if (t) used.add(t.id); return !!t; };
     const E1 = L.events.filter(e => e.date <= until), due = E1.filter(e => e.amount < 0 && !e.spread && !paid(e)).map(e => ({ date: e.date, label: e.label, v: -e.amount })), daily = U.r2(-U.sum(E1.filter(e => e.amount < 0 && e.spread), e => e.amount)), wait = U.r2(U.sum(E1.filter(e => e.amount > 0), e => e.amount));
     const bank = L.start.cash, dueSum = U.r2(U.sum(due, x => x.v)); return { bank: U.r2(bank), due, dueSum, daily, wait, until, salary: sal ? sal.date : null, free: U.r2(bank - dueSum - daily) };
   }
@@ -757,7 +780,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

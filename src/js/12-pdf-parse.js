@@ -155,5 +155,43 @@ MF.pdfParse = (() => {
     const per = /De\s+(\d{2}-\d{2}-\d{4})\s+a[lo]?\s+(\d{2}-\d{2}-\d{4})/i.exec(t), doc = (g(/CPF\/CNPJ:\s*([\d./-]+)/i) || '').replace(/\D/g, ''), acc = (g(/Conta:\s*([\d-]+)/) || '').replace(/\D/g, '');
     return { list, holder: doc.length === 14 ? 'pj' : doc.length === 11 ? 'pf' : null, last4: acc.slice(-4) || null, meta: { opening: top('Saldo inicial'), closing: top('Saldo final'), totalIn: top('Entradas'), totalOut: (v => U.isNum(v) ? Math.abs(v) : null)(top('Sa[ií]das')), periodEnd: per ? D(per[2]) : null, source: 'pdf' } };
   }
-  return { mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
+
+  /* ---------- guias e boletos: o código de barras traz o valor, com dígitos de conferência ---------- */
+  const mod10 = d => { let t = 0, w = 2; for (let i = d.length - 1; i >= 0; i--) { const x = Number(d[i]) * w; t += x > 9 ? x - 9 : x; w = 3 - w; } return (10 - t % 10) % 10; };
+  const sum11 = d => { let t = 0, w = 2; for (let i = d.length - 1; i >= 0; i--) { t += Number(d[i]) * w; w = w === 9 ? 2 : w + 1; } return t % 11; };
+  const mod11 = d => { const r = sum11(d); return r < 2 ? 0 : 11 - r; }, bar11 = d => { const x = 11 - sum11(d); return x > 9 || x === 0 ? 1 : x; };
+  /** Linha digitável (47 = boleto de banco, 48 = guia ou conta de consumo) → { v, due, seg } ou null se algum dígito não bate. */
+  function payCode(txt) {
+    const d = String(txt || '').replace(/\D/g, '');
+    if (d.length === 48 && d[0] === '8') {
+      const dv = /[67]/.test(d[2]) ? mod10 : /[89]/.test(d[2]) ? mod11 : null, B = [0, 12, 24, 36].map(i => d.slice(i, i + 12)); if (!dv || B.some(b => dv(b.slice(0, 11)) !== Number(b[11]))) return null;
+      const bar = B.map(b => b.slice(0, 11)).join(''); if (dv(bar.slice(0, 3) + bar.slice(4)) !== Number(bar[3])) return null;
+      return { type: 'guia', seg: d[1], v: /[68]/.test(d[2]) ? Number(bar.slice(4, 15)) / 100 : null, due: null };
+    }
+    if (d.length === 47) {
+      const F = [[0, 9], [10, 20], [21, 31]]; if (F.some(([a, b]) => mod10(d.slice(a, b)) !== Number(d[b]))) return null;
+      const bar = d.slice(0, 4) + d[32] + d.slice(33) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31); if (bar11(bar.slice(0, 4) + bar.slice(5)) !== Number(bar[4])) return null;
+      const f = Number(d.slice(33, 37)), v = Number(d.slice(37)) / 100; // o contador de dias recomeçou em 1000 no dia 22/02/2025
+      return { type: 'boleto', seg: null, v: v > 0 ? v : null, due: f >= 1000 ? U.addDays('2025-02-22', f - 1000) : null };
+    }
+    return null;
+  }
+  function findCode(rows) {
+    for (const r of rows) for (const m of rowText(r).match(/\d[\d.\s-]{44,}\d/g) || []) { const d = m.replace(/\D/g, ''); for (const n of [48, 47]) for (let i = 0; i + n <= d.length; i++) { const c = payCode(d.slice(i, i + n)); if (c) return c; } }
+    return null;
+  }
+  /** Guia de imposto, conta de consumo ou boleto. Só responde se achar um código de barras válido no documento. */
+  function bill(pages) {
+    const rows = pages.flatMap(p => p.rows), c = findCode(rows); if (!c) return null; const T = up(allText(pages)), g = re => { const m = re.exec(T); return m ? m[1] : null; };
+    let due = c.due || brDate(g(/PAGAR ATE:?\s*(\d{2}\/\d{2}\/\d{4})/)) || brDate(g(/VENCIMENTO:?\s*(\d{2}\/\d{2}\/\d{4})/));
+    if (!due) { const i = rows.findIndex(r => /VENCIMENTO/.test(up(rowText(r)))); if (i >= 0) for (let k = i; k < Math.min(rows.length, i + 4) && !due; k++) due = brDate(rowText(rows[k])); }
+    const pm = new RegExp(`(${MESES.join('|')})\\s*(?:\\/|DE)\\s*(20\\d{2})`).exec(T), pn = /(?:\bPA:?|\bREF(?:ERENTE|ERENCIA)?\.?(?: A)?:?|COMPETENCIA:?|APURACAO:?)\s*(0[1-9]|1[0-2])\/(20\d{2})/.exec(T);
+    const comp = pn ? `${pn[2]}-${pn[1]}` : pm ? `${pm[2]}-${String(MESES.indexOf(pm[1]) + 1).padStart(2, '0')}` : null;
+    let issuer = null; const bi = rows.findIndex(r => /BENEFICIARIO|CEDENTE/.test(up(rowText(r)))); if (bi >= 0) for (const r of rows.slice(bi, bi + 3)) { const t = rowText(r).replace(/.*(benefici[aá]rio( final)?|cedente)\s*:?/i, '').replace(/(CPF\/CNPJ|CNPJ|CPF|Ag[eê]ncia).*$/i, '').replace(/[\d./-]{6,}/g, '').trim(); if (t.length > 4 && /[a-z]{3}/i.test(t)) { issuer = t.slice(0, 60); break; } }
+    const is = re => re.test(T), t13 = is(/13.{0,3}\s*SALARIO|DECIMO TERCEIRO/), gov = c.type === 'guia' && /[15]/.test(c.seg);
+    const [nature, name, kind] = is(/ESOCIAL/) && is(/ARRECADACAO/) && !is(/COFINS|IRPJ/) ? ['esocial', t13 ? 'eSocial 13º salário' : 'eSocial (empregada doméstica)', t13 ? 'once' : 'pf'] : gov && is(/SIMPLES NACIONAL/) ? ['das', 'DAS (Simples Nacional)', 'fat1'] : gov && is(/\bISS(QN)?\b/) ? ['iss', 'ISS', 'fat1']
+      : gov && is(/COFINS|\bPIS\b/) ? ['fed', 'PIS e COFINS (DARF)', 'fat1'] : gov && is(/IRPJ|CSLL/) ? ['ir', 'IRPJ e CSLL (DARF)', 'fat3'] : gov && is(/RECEITAS FEDERAIS|\bDARF\b/) ? ['darf', 'DARF', 'pro'] : is(/CONTAB/) ? ['contador', 'Contador', 'pro'] : [null, issuer || 'Boleto', 'pf'];
+    return { ...c, due, comp, nature, name, kind, issuer, t13, inss: nature === 'fed' && is(/\bCP (SEGURADOS|PATRONAL|DESCONTADA)|PREVIDENCIARIA/) };
+  }
+  return { payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();

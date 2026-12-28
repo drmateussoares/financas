@@ -95,3 +95,8 @@ _w = PdfWriter(clone_from=PdfReader(os.path.join(os.path.dirname(__file__), 'fat
 _w.encrypt(user_password='1234', owner_password='dono-teste', algorithm='AES-128')
 with open(os.path.join(os.path.dirname(__file__), 'fatura-itau-ficticia-senha.pdf'), 'wb') as f: _w.write(f)
 print('ok senha')
+
+# guia de ISS fictícia (código de barras inventado, com dígitos de conferência válidos)
+doc('guia-iss-ficticia.pdf', [[
+ (800, [(40, 'Governo Exemplo')]), (780, [(200, 'DOCUMENTO DE ARRECADAÇÃO - DAR')]), (760, [(40, 'EMPRESA EXEMPLO LTDA'), (300, '11.111.111/0001-11')]),
+ (740, [(40, 'Vencimento'), (100, '21/12/2026')]), (720, [(40, 'Ref. a 11/2026 ISSQN Prest. Serv. Próprio'), (300, '200,00')]), (700, [(40, 'Linha Digitável :'), (120, '85640000002-7 00001234567-4 89012345678-6 90123456789-8')])]])

@@ -306,11 +306,12 @@ MF.importer = (() => {
 
   /* ---- natureza: conta pessoal × conta da empresa (PJ) ---- */
   const NAT_PF_OUT = [['despesa', 'Despesa'], ['transferencia', 'Entre contas minhas ou acerto (não é gasto)'], ['investimento', 'Investi: compra ou aplicação (não é gasto)'], ['pagamento_fatura', 'Pagamento de fatura (as compras já contam)']];
+  const TAXO = ['imposto', 'Imposto da minha empresa (já descontado da receita)'], hasTax = () => { const s = MF.session.state; return !!s && ((s.expenses || []).some(e => e.revTax) || (s.taxPayments || []).length > 0 || (s.transactions || []).some(t => t.kind === 'imposto')); };
   const NAT_PF_IN = [['lucro', 'Lucros da minha empresa (isento)'], ['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_renda', 'Já está em Rendas (salário etc.), não soma de novo'], ['x:extra', '13º, férias, reembolso ou extra do trabalho (é renda)'], ['receita', 'Outra receita (dividendo, rendimento…)'], ['x:pix', 'Pix de outra pessoa: é renda minha'], ['terceiro', 'Pix de outra pessoa: acerto ou rateio (não é renda)'], ['investimento', 'Venda ou resgate de investimento (não é renda)'], ['transferencia', 'Entre contas minhas (não é renda)']];
   const NAT_PJ_IN = [['medicina', 'Recebimento de paciente → lançar em Medicina'], ['ja_medicina', 'Já está em Medicina (não soma de novo)'], ['transferencia', 'Transferência / aporte (não é renda)'], ['receita', 'Outra receita da empresa']];
   const NAT_PJ_OUT = [['despesa', 'Despesa da empresa'], ['imposto', 'Imposto (DAS, DARF, ISS) — já descontado em Medicina'], ['taxa', 'Taxa da maquininha — já descontada em Medicina'], ['transferencia', 'Transferência para você / outra conta (não é despesa)'], ['pagamento_fatura', 'Pagamento de fatura (não é despesa)']];
   /** Opções de "O que é" conforme a conta (pessoal ou empresa) e o sentido: entrada nunca mostra opção de gasto, e vice-versa. */
-  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN).map(([k, t]) => [k, MF.w(t)]), BACKK(dir), ASK];
+  const natFor = (pj, dir) => [...(pj ? (dir === 'saida' ? NAT_PJ_OUT : NAT_PJ_IN) : dir === 'saida' ? NAT_PF_OUT : NAT_PF_IN).map(([k, t]) => [k, MF.w(t)]), ...(!pj && dir === 'saida' && hasTax() ? [TAXO] : []), BACKK(dir), ASK];
   /** Opções comuns no fim da lista: dinheiro que voltou e texto livre. */
   const BACKK = dir => ['estorno', dir === 'saida' ? 'Pix recusado ou devolvido (o dinheiro voltou)' : 'Pix recusado, estorno ou devolução (não é renda)'], ASK = ['escrever', 'Outro: escrever o que é…'];
   /** Opções de "O que é" para uma linha: inclui o texto que você escreveu, se houver. */

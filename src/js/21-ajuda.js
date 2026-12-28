@@ -37,6 +37,7 @@ MF.help = (() => {
       'Salário: importe o contracheque em PDF (Lançar → Importar arquivo). O app lê bruto, descontos e líquido.',
       'Medicina: lance cada recebimento pelo valor BRUTO (o que o paciente pagou) e a forma de pagamento. O app desconta o imposto e a taxa da maquininha.',
       'Imposto: enquanto não houver guia, o app usa a porcentagem das Premissas (ex.: 8%). Ao importar as guias do mês (DAS, ou ISS + federais), o valor real das guias substitui a porcentagem daquele mês, sem descontar duas vezes.',
+      'Cada boleto em uma conta: Despesas → Fixas e recorrentes → "Separar". No quadro "Pagamentos do mês", toque no valor para ajustar o mês, em "Paguei" para ligar ao banco e em "Ler guia ou boleto" para preencher pelo PDF ou pelo código de barras.',
       'Receitas extras (ex.: parcerias) entram em "Receita extra" e podem se repetir todo mês.'] },
     { id: 'trabalho', title: 'Deixar o app com a sua cara: trabalho, divisões e acertos', page: 'config', steps: [
       'Configurações → "Meu trabalho": escolha um modelo (saúde, direito, beleza, consultoria, aulas, vendas, criação, transporte…) e mude os nomes como quiser. O app passa a usar as suas palavras.',

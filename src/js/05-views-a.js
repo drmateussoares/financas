@@ -46,8 +46,8 @@
     },
     /** Despesa fixa/recorrente (conta mensal: contador, escola, internet…). */
     async despesaFixa(initial = {}, title = 'Nova despesa fixa/recorrente') {
-      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, a média das últimas 3 guias.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
-      if (!v) return;
+      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, a média das últimas 3 guias.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'revTax', label: 'É imposto sobre o faturamento da empresa?', type: 'select', options: MF.bills.TAX, help: 'Aparece em Pagamentos, mas não soma nas despesas: a receita já é contada sem ele.' }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
+      if (!v) return; v.revTax = Number(v.revTax) || 0; if (!v.revTax) delete v.revTax; else { v.variable = true; v.scope = 'profissional'; v.partnerShare = null; if (v.revTax === 3 && !v.monthsTxt) v.monthsTxt = '1,4,7,10'; }
       const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
       const aym = v.actualYM || U.ymNow(); delete v.actualYM;
       if (v.variable) { v.actuals = { [aym]: v.amount }; v.growth = 'nenhum'; }
@@ -368,7 +368,7 @@
         onDelete: async r => { if (await UI.confirmBox(`Excluir as guias de ${U.ymLabel(r.ym)} (${U.brl(r.tax)})?`, { danger: true, ok: 'Excluir' })) M(`Guias de ${U.ymLabel(r.ym)} excluídas`, st => { st.taxPayments = st.taxPayments.filter(t => t.ym !== r.ym); if (st.taxMonths) delete st.taxMonths[r.ym]; }); },
         columns: [{ key: 'ym', label: 'Competência', type: 'ym' }, { key: 'kinds', label: 'Guias' }, { key: 'tax', label: 'Impostos pagos', type: 'money', sum: true }, { key: 'gross', label: 'Faturamento', type: 'money', fmt: r => r.gross === null ? '— (lance as notas)' : U.brl(r.gross) + (r.grossSource === 'lançamentos' ? ' (lançamentos)' : '') },
           { key: 'pct', label: 'Alíquota', fmt: r => r.pct === null ? '—' : U.numMax(r.pct, 2) + '%' }, { key: 'complete', label: 'Mês completo', type: 'bool', editable: true }] }) : null,
-      note(MF.w('Impostos sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não são despesa à parte: a receita da Medicina já sai líquida deles. As guias servem para medir a alíquota real e, nos meses completos (guia municipal + federal, ou DAS), substituir a porcentagem pelo valor pago. IRPJ e CSLL trimestrais entram no mês da competência informada na guia.'))], { icon: 'file' });
+      note(MF.w('Impostos sobre o faturamento (ISS, PIS, COFINS, IRPJ, CSLL, DAS) não são despesa à parte: a receita da Medicina já sai líquida deles. As guias servem para medir a alíquota real e, nos meses completos (guia municipal + federal, ou DAS), substituir a porcentagem pelo valor pago. IRPJ e CSLL trimestrais entram no mês da competência informada na guia; a conta cadastrada como trimestral é dividida pelos três meses que cobre.'))], { icon: 'file' });
   }
 
   /* ============================= DESPESAS ============================ */
@@ -377,17 +377,19 @@
     ({ fixas, lanc, orc, cal, cats })[ui.despTab](root);
   };
   function fixas(root) {
-    const s = S(); const m = E.expensesFor(s, U.ymNow());
-    root.appendChild(h('div', { class: 'kpis' }, kpi('Despesas fixas brutas', money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.amount)), { tone: 'red', sub: 'sem sazonais; parcelas de dívidas ficam em Dívidas' }),
-      kpi(`Parte de ${partner()}`, money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.partnerShare || 0)), { tone: 'green', sub: 'sem sazonais; reduz o custo (não é renda)' }),
-      kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => e.active !== false && !(e.months && e.months.length)), e => e.amount - (e.partnerShare || 0))), { tone: 'blue' })));
+    const s = S(); const m = E.expensesFor(s, U.ymNow()); const fixVal = e => e.variable ? E.variableAmount(e, U.ymNow()).value : e.amount;
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Despesas fixas brutas', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), fixVal)), { tone: 'red', sub: 'sem sazonais; parcelas de dívidas ficam em Dívidas' }),
+      kpi(`Parte de ${partner()}`, money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => e.partnerShare || 0)), { tone: 'green', sub: 'sem sazonais; reduz o custo (não é renda)' }),
+      kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => fixVal(e) - (e.partnerShare || 0))), { tone: 'blue' })));
+    { const b = MF.bills.hint(s); if (b) root.appendChild(b); }
     { const c = MF.pay.card(s); if (c) root.appendChild(c); }
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })
-        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : editRow('expenses', 'Despesa fixa')(r, k, v),
+        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : k === 'revTax' ? M(v ? `Imposto do faturamento: ${r.name}` : `Volta a ser despesa: ${r.name}`, st => MF.bills.setTax(st, r.id, v)) : editRow('expenses', 'Despesa fixa')(r, k, v),
       onDelete: delRow('expenses', 'Despesa fixa'),
       columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'amount', label: 'Valor/mês (variável: estimativa inicial)', type: 'money', editable: true }, MF.pay.column(s, 'exp'),
+      { key: '_split', label: 'Separar', sort: false, fmt: r => btn('Separar', () => MF.bills.split(r.id), 'sm ghost') }, { key: 'revTax', label: 'Imposto do faturamento', type: 'select', options: MF.bills.TAX, editable: true, get: r => String(r.revTax || '') },
       { key: 'variable', label: 'Varia', type: 'bool', editable: true }, { key: '_real', label: `Real ${U.ymLabel(U.ymNow())}`, type: 'money', editable: true },
       { key: '_next', label: 'Próximos meses', fmt: r => { if (!r.variable) return ''; const va = E.variableAmount(r, U.addM(U.ymNow(), 1)); return `${U.brl(va.value)} (${va.basis})`; } },
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },

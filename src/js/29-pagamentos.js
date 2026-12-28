@@ -13,11 +13,13 @@ MF.pay = (() => {
   const link = (s, k) => (s.payLinks || {})[k] || null, near = (a, b, p) => b > 0 && Math.abs(a - b) <= Math.max(0.011, b * p);
   const STOP = /^(pagamento|pagamentos|despesa|despesas|conta|contas|custo|custos|mensal|mensais|parcela|parcelas|emprestimo|financiamento|credito|banco|fixa|fixo|gastos?|valor|inclui|outros?|servicos?|compra|transferencia|enviado|cartao)$/;
   const words = t => [...new Set(U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.test(w) && !/^\d+$/.test(w)))];
+  /** Guia ou boleto aparece no extrato com o nome de quem recebe, não com o nome da conta. */
+  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|empregad|domestic/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
   /** Tudo o que há para pagar no mês, com a situação de cada um. */
   function items(s, ym) {
-    const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
+    const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
       out.push({ key, type, id: x.id, ym, name: x.name, v: U.r2(v), due, x, l, at: typeof at === 'string' ? at : null, done, state: done ? 'paga' : due && due < today ? 'vencida' : 'aberta', ...o }); };
-    for (const i of E.expensesFor(s, ym).items) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable });
+    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable });
     const mine = new Map(E.myDebts(s).map(d => [d.id, d]));
     for (const d of s.debts) { if (d.payroll || d.thirdParty || d.active === false || !(d.payment > 0)) continue; const k = `debt:${d.id}:${ym}`, on = E.debtActive(d, ym), next = d.nextDue && U.ymOf(d.nextDue) === nx; if (!on && !s.paidMarks[k] && !next) continue; const m = mine.get(d.id) || d;
       add('debt', d, m.payment, d.dueDay || (d.nextDue && Number(d.nextDue.slice(8, 10))), { alt: m.payment !== d.payment ? d.payment : null, done: !on && next }); }
@@ -28,11 +30,11 @@ MF.pay = (() => {
   const taken = (s, but) => { const u = new Set(); for (const [k, l] of Object.entries(s.payLinks || {})) if (k !== but) for (const id of l.tx || []) u.add(id); return u; };
   /** Saídas que podem ser o pagamento, da mais provável para a menos provável. */
   function candidates(s, it, all) {
-    const used = taken(s, it.key), no = new Set((s.payNo || {})[it.key] || []), from = it.due ? U.addDays(it.due, -20) : U.addDays(U.dateOf(it.ym, 1), -5), to = it.due ? U.addDays(it.due, 25) : U.addDays(U.dateOf(it.ym, 31), 10), W = words(it.x.name), L = [];
+    const used = taken(s, it.key), no = new Set((s.payNo || {})[it.key] || []), from = it.due ? U.addDays(it.due, -20) : U.addDays(U.dateOf(it.ym, 1), -5), to = it.due ? U.addDays(it.due, 25) : U.addDays(U.dateOf(it.ym, 31), 10), W = words(it.x.name), hint = it.type === 'exp' ? HINT.filter(([a]) => a.test(U.norm(it.x.name))).map(x => x[1]) : [], L = [];
     for (const t of s.transactions) {
       if (t.dir !== 'saida' || t.planned || used.has(t.id) || t.date < from || t.date > to || E.isAuto(t.desc)) continue;
       if (it.type === 'card' ? t.kind !== 'pagamento_fatura' : /^(pagamento_fatura|investimento|lucro|estorno|neutro)$/.test(t.kind || '')) continue;
-      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || W.some(w => n.includes(w)), vals = [it.v, it.alt].filter(v => v > 0);
+      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || W.some(w => n.includes(w)) || hint.some(re => re.test(n)) || (!!it.x.revTax && t.kind === 'imposto'), vals = [it.v, it.alt].filter(v => v > 0);
       const exact = vals.some(v => near(t.amount, v, 0)), close = exact || vals.some(v => near(t.amount, v, 0.05)), loose = close || vals.some(v => near(t.amount, v, it.variable ? 0.5 : 0.2)), gap = it.due ? Math.abs(U.daysBetween(t.date, it.due)) : 15, cat = !!t.category && t.category === it.x.category && t.category !== 'outros';
       if (own && !learned && !(name && close)) continue; if (!all && !(name && loose) && !close && !learned) continue;
       L.push({ t, full: near(t.amount, it.v, 0), exact, close, loose, name, learned, gap, cat, no: no.has(t.id), score: (learned ? 60 : name ? 45 : 0) + (exact ? 40 : close ? 28 : loose ? 12 : 0) + (gap <= 3 ? 12 : gap <= 8 ? 8 : gap <= 15 ? 3 : 0) + (cat ? 8 : 0) - (no.has(t.id) ? 200 : 0) });
@@ -55,12 +57,14 @@ MF.pay = (() => {
       l.adv = { was, now: { nextDue: x.nextDue, remaining: x.remaining, ...(it.type === 'cons' ? { paid: x.paid } : {}) } };
     }
     if (it.type === 'card') { const inv = st.cardInvoices.find(y => y.cardId === it.id && y.ym === it.ym); if (inv && inv.status !== 'paga') { l.inv = inv.status || 'aberta'; inv.status = 'paga'; if (T[0]) inv.paidTx = T[0].id; } }
+    if (x.revTax) for (const t of T) if (t.kind === 'despesa') { (l.kinds = l.kinds || {})[t.id] = 'despesa'; t.kind = 'imposto'; } // já descontado da receita: não conta também como gasto
     if (T.length === 1 && it.type !== 'card' && l.by === 'voce') { const k = MF.smart.partyKey(T[0]); if (k && k.length > 3) x.payee = k; }
     st.paidMarks[it.key] = date; (st.payLinks = st.payLinks || {})[it.key] = l; return true;
   }
   /** Desfaz a marca e devolve só o que ela mudou (se ninguém mexeu depois). */
   function undo(st, key) {
     const k = split(key), l = link(st, key); delete st.paidMarks[key]; if (!k || !l) return; delete st.payLinks[key]; const x = (st[ARR[k.type]] || []).find(y => y.id === k.id); if (!x) return;
+    for (const [id, was] of Object.entries(l.kinds || {})) { const t = st.transactions.find(y => y.id === id); if (t && t.kind === 'imposto') t.kind = was; }
     if (l.act && x.actuals && x.actuals[k.ym] === l.act.now) { if (l.act.was === null) delete x.actuals[k.ym]; else x.actuals[k.ym] = l.act.was; }
     if (l.adv && x.nextDue === l.adv.now.nextDue) for (const [f, v] of Object.entries(l.adv.was)) if (x[f] === l.adv.now[f]) x[f] = v;
     if (l.inv) { const inv = st.cardInvoices.find(y => y.cardId === k.id && y.ym === k.ym); if (inv && inv.status === 'paga') { inv.status = l.inv; delete inv.paidTx; } }
@@ -98,7 +102,7 @@ MF.pay = (() => {
     if (r === 'undo') { M(`Pagamento desmarcado: ${it.name}`, st => { refuse(st); undo(st, key); }); UI.toast(`${it.name} voltou para "a pagar".`, 'ok'); return true; }
     const T = r === 'ok' ? [...sel] : []; M(`${T.length ? 'Pagamento ligado' : 'Marcada como paga'}: ${it.name}`, st => { refuse(st); undo(st, key); const x = find(st, key); if (x) apply(st, x, st.transactions.filter(t => T.includes(t.id)), man); }); UI.toast(T.length ? say(it, s.transactions.filter(t => T.includes(t.id))) : `${it.name}: paga em ${U.fmtDate(man.date)}, sem extrato.`, 'ok'); return true;
   }
-  const how = (s, it) => { if (!it.done) return it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento'; const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
+  const how = (s, it) => { const tx = it.x.revTax ? 'imposto da empresa, ' : ''; if (!it.done) return tx + (it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento') + (it.variable && !U.isNum((it.x.actuals || {})[it.ym]) && it.v > 0 ? ' (valor previsto)' : ''); const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
   /** Botão de uma linha: "Paguei" ou "Paga". */
   function button(s, it) { if (!it) return h('span', { class: 'muted' }, '—'); return it.done ? btn(it.at ? `Paga ${it.at.slice(8, 10)}/${it.at.slice(5, 7)}` : 'Paga', () => it.at || it.type !== 'card' ? choose(it.key) : MF.app.go('cartoes'), 'sm ghost pay-ok', 'check') : btn('Paguei', () => pay(it.key), 'sm' + (it.state === 'vencida' ? ' pay-late' : '')); }
   /** Coluna "Paga em dez" para as tabelas de despesas, dívidas e consórcios. */
@@ -107,10 +111,10 @@ MF.pay = (() => {
   function card(s, types) {
     const ui = MF.uiState, cur = U.ymNow(), ym = ui.payYM || cur, L = items(s, ym).filter(i => !types || types.includes(i.type)), ok = L.filter(i => i.done), open = L.filter(i => !i.done), late = open.filter(i => i.state === 'vencida'), go = d => () => { ui.payYM = U.addM(ym, d); MF.app.render(); };
     if (!L.length && ym === cur) return null;
-    return UI.card(`Pagamentos do mês · ${ok.length} de ${L.length} pagos`, [h('div', { class: 'btns' }, UI.monthBtn(-1, go(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), ym < cur ? UI.monthBtn(1, go(1)) : null),
+    return UI.card(`Pagamentos do mês · ${ok.length} de ${L.length} pagos`, [h('div', { class: 'btns' }, UI.monthBtn(-1, go(-1)), h('b', { class: 'month-lbl' }, U.ymLong(ym)), ym <= cur ? UI.monthBtn(1, go(1)) : null, btn('Ler guia ou boleto', () => MF.bills.read(), 'sm', 'file')),
       h('p', null, open.length ? h('span', null, 'Falta pagar ', h('b', null, U.brl(U.sum(open, i => i.v))), late.length ? `. ${late.length === 1 ? 'Uma já venceu' : `${late.length} já venceram`} sem pagamento encontrado.` : '.') : L.length ? 'Tudo pago neste mês.' : 'Nenhuma conta neste mês.'),
-      h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento nos seus extratos. O que não deixa dúvida ele liga sozinho.'),
-      h('ul', { class: 'pay-i' }, L.map(it => h('li', { class: it.state, 'data-pay': it.key }, h('div', null, h('b', null, it.name), h('small', null, how(s, it))), h('b', { class: 'num' }, U.brl(it.l && it.l.v > 0 ? it.l.v : it.v)), button(s, it))))], { icon: 'check', anchor: 'pagamentos' });
+      h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento nos seus extratos. O que não deixa dúvida ele liga sozinho. Para mudar o valor ou o vencimento do mês, toque no valor.'),
+      h('ul', { class: 'pay-i' }, L.map(it => h('li', { class: it.state, 'data-pay': it.key }, h('div', null, h('b', null, it.name), h('small', null, how(s, it))), it.type === 'exp' ? h('button', { type: 'button', class: 'num pay-v', 'aria-label': `Ajustar o valor de ${it.name}`, on: { click: () => MF.bills.adjust(it.key) } }, it.v > 0 || it.l ? U.brl(it.l && it.l.v > 0 ? it.l.v : it.v) : 'Informar valor') : h('b', { class: 'num' }, U.brl(it.l && it.l.v > 0 ? it.l.v : it.v)), button(s, it))))], { icon: 'check', anchor: 'pagamentos' });
   }
   return { items, candidates, sure, apply, undo, auto, pay, choose, column, card, find };
 })();

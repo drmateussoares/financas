@@ -193,7 +193,7 @@ MF.ia = (() => {
     [{ label: 'Cancelar', value: false }, { label: 'Lançar como despesa mesmo assim', value: 'exp' }, { label: 'Registrar imposto da PJ', value: 'tax', cls: 'primary' }]);
     if (!ch) return;
     if (ch === 'exp') return MF.forms.despesa({ date: iso(t.payment_date) || iso(t.due_date) || U.today(), amount: total, desc: `${type} · comp. ${U.ymLabel(comp)}`, category: 'impostos', method: 'boleto', scope: 'profissional', planned: !(t.paid === true || iso(t.payment_date)), note: 'lido por IA', prov: 'doc' });
-    MF.app.mutate(`Imposto da PJ registrado: ${type} ${U.ymLabel(comp)} ${U.brl(total)}`, st => { (st.taxPayments = st.taxPayments || []).push({ id: U.uid(), ym: comp, type, total, dueDate: iso(t.due_date), paid: t.paid === true || !!iso(t.payment_date), items, prov: 'doc' }); });
+    MF.app.mutate(`Imposto da PJ registrado: ${type} ${U.ymLabel(comp)} ${U.brl(total)}`, st => { (st.taxPayments = st.taxPayments || []).push({ id: U.uid(), ym: comp, type, total, dueDate: iso(t.due_date), paid: t.paid === true || !!iso(t.payment_date), items, prov: 'doc' }); MF.bills.fill(st, comp, type, items, total, iso(t.due_date)); });
     const m = MF.engine.pjTaxMonth(S(), comp); const row = MF.engine.pjEffectiveTax(S()).rows.find(x => x.ym === comp);
     const kinds = m.list.map(x => [x.type, ...(x.items || []).map(i => i.desc)].join(' '));
     const missing = m.complete ? '' : kinds.some(k => /\biss/i.test(k)) ? ' Falta a guia federal (DARF: PIS/COFINS) para fechar o mês.' : ' Falta a guia municipal (ISS) para fechar o mês.';
