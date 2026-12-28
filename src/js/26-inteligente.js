@@ -95,7 +95,7 @@ MF.smart = (() => {
         const A = st.accounts.find(a => a.id === g.accountId); if (!A) continue; const rows = g.list.map(toRow), pj = MF.importer.classify(st, rows, A.id), scope = MF.importer.scopeOf(st, A), fresh = [];
         for (const r of rows) { if (r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
           if (!pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; } // na dúvida, não soma
-          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...(pj ? {} : { feePct: 0 }), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: r.payer ? who(r) || U.clean(r.desc, 60) : U.clean(r.desc, 60), importId: id, prov: 'banco' }); }
+          if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: MF.engine.baseType(st), ...(r.method ? { method: r.method } : {}), ...(pj ? {} : { feePct: 0 }), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: r.payer ? who(r) || U.clean(r.desc, 60) : U.clean(r.desc, 60), importId: id, prov: 'banco' }); }
           st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'banco', ...(r.who ? { who: r.who } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) });
           MF.importer.applyPair(st, r, id); fresh.push(r); n++; const k = r.kind; R.by[k] = (R.by[k] || 0) + 1; R.sum[k] = U.r2((R.sum[k] || 0) + r.amount); }
         if (n) { if (MF.pj) MF.pj.movePots(st, A.id, fresh); (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Banco (automático)', file: g.name, summary: num(n) }); R.n += n; }
@@ -131,7 +131,7 @@ MF.smart = (() => {
     const ids = new Set(g.list.map(t => t.id));
     MF.app.mutate(`Respondido: ${U.clean(phrase(g.list[0]), 80)}`, st => { for (const t of st.transactions) if (ids.has(t.id)) { delete t.ask; if (solo) t.solo = true; if (a.skip) { t.flagOk = true; continue; }
       t.kind = a.kind; t.category = a.category || (a.kind === 'despesa' ? t.category : 'outros'); t.catOk = true; if (a.kindNote) t.kindNote = a.kindNote; else delete t.kindNote;
-      if (a.kind === 'medicina' && !t.medEntryId) { const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: t.amount, status: 'recebido', type: 'consulta', feePct: 0, source: U.clean(who(t) || t.desc, 60), prov: 'banco' }); t.medEntryId = id; } } });
+      if (a.kind === 'medicina' && !t.medEntryId) { const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: t.amount, status: 'recebido', type: MF.engine.baseType(st), feePct: 0, source: U.clean(who(t) || t.desc, 60), prov: 'banco' }); t.medEntryId = id; } } });
   }
   /** Uma pergunta por vez, na mesma janela. onDone recebe quantas foram respondidas. */
   async function ask() {

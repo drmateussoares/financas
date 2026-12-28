@@ -154,7 +154,7 @@ MF.checks = (() => {
       h('div', { class: 'btns' }, f.fix ? UI.btn(f.fix[0] + (many(f) ? ' (todos)' : ''), f.fix[1], 'sm primary') : null, f.noOk ? null : UI.btn(many(f) ? 'Todos estão certos' : 'Está certo assim', () => markOk(f), 'sm ghost', 'check')))))
       : h('p', null, '✓ Tudo conferido: nenhum ponto pendente.');
     const recon = bankRecon(s);
-    return UI.card('Saúde dos dados', [
+    return UI.card('Saúde dos dados' + (list.length ? ` · ${list.length}` : ''), [
       h('p', { class: 'muted' }, 'O app confere sozinho repetidos, valores desatualizados, faturas antigas e se o que cada banco informa está no app. Toque num ponto para ir direto ao lugar de corrigir.'),
       body,
       recon.length ? UI.formula('Conferência banco × app', recon.map(r => `${r.institution}${r.at ? ` (dados de ${new Date(r.at).toLocaleDateString('pt-BR')})` : ''}: o banco informa ${U.brl(r.total)}; ${U.brl(r.linked)} estão ligados a itens do app${r.loose.length ? `; ${U.brl(U.sum(r.loose, e => e.value))} não estão (${r.loose.map(e => e.name).join(', ')})` : ' — tudo bate'}.`)) : null,

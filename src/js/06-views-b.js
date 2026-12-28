@@ -21,10 +21,11 @@
       kpi('Juros futuros embutidos', money(futInt), { tone: 'red', sub: 'só dívidas com taxa conhecida' }),
       kpi('Consórcios (parcelas/mês)', money(U.sum(E.myCons(s), c => c.payment)), { tone: 'amber', sub: `crédito não contemplado ${U.brlShort(U.sum(E.myCons(s), c => c.credit))} (fora do patrimônio)` })));
     const rows = s.debts;
+    { const c = MF.pay.card(s, ['debt', 'cons']); if (c) root.appendChild(c); }
     root.appendChild(card('Empréstimos e financiamentos', table({
       rows, onEdit: editRow('debts', 'Dívida'), onDelete: delRow('debts', 'Dívida'), rowClass: r => r.thirdParty ? 'third' : '',
       columns: [{ key: 'name', label: 'Dívida', editable: true }, { key: 'kind', label: 'Tipo', type: 'select', options: KIND, editable: true }, { key: 'payroll', label: 'Em folha', type: 'bool', editable: true },
-      { key: 'payment', label: 'Parcela (cheia)', type: 'money', editable: true }, { key: 'myPct', label: 'Minha parte %', type: 'pct', editable: true, get: r => U.isNum(r.myPct) ? r.myPct : 100, size: 4 }, { key: 'dueDay', label: 'Dia', type: 'day', editable: true, size: 3 }, { key: 'nextDue', label: 'Próx. vencimento', type: 'date', editable: true },
+      { key: 'payment', label: 'Parcela (cheia)', type: 'money', editable: true }, MF.pay.column(s, 'debt'), { key: 'myPct', label: 'Minha parte %', type: 'pct', editable: true, get: r => U.isNum(r.myPct) ? r.myPct : 100, size: 4 }, { key: 'dueDay', label: 'Dia', type: 'day', editable: true, size: 3 }, { key: 'nextDue', label: 'Próx. vencimento', type: 'date', editable: true },
       { key: 'remaining', label: 'Parcelas restantes', type: 'int', editable: true, size: 4 }, { key: 'end', label: 'Última parcela', get: r => E.debtEndYM(r), fmt: r => h('span', null, U.ymLabel(E.debtEndYM(r)), r.endEstimated ? UI.badge('estimada', 'b-est') : null) },
       { key: 'rateMonthlyPct', label: 'Juros % a.m.', type: 'pct', editable: true, size: 5 }, { key: 'cetAnnualPct', label: 'CET % a.a.', type: 'pct', editable: true, size: 5 },
       { key: 'balance', label: 'Saldo informado', type: 'money', editable: true }, { key: 'balanceDate', label: 'Data do saldo', type: 'date', editable: true },
@@ -92,7 +93,7 @@
     // consórcios
     root.appendChild(card('Consórcios', table({
       rows: s.consortia, onEdit: editRow('consortia', 'Consórcio'), onDelete: delRow('consortia', 'Consórcio'),
-      columns: [{ key: 'name', label: 'Cota', editable: true }, { key: 'group', label: 'Grupo', editable: true, size: 7 }, { key: 'credit', label: 'Crédito', type: 'money', editable: true }, { key: 'payment', label: 'Parcela', type: 'money', editable: true },
+      columns: [{ key: 'name', label: 'Cota', editable: true }, { key: 'group', label: 'Grupo', editable: true, size: 7 }, { key: 'credit', label: 'Crédito', type: 'money', editable: true }, { key: 'payment', label: 'Parcela', type: 'money', editable: true }, MF.pay.column(s, 'cons'),
       { key: 'paid', label: 'Pagas', type: 'int', editable: true, size: 4 }, { key: 'total', label: 'Total', type: 'int', editable: true, size: 4 }, { key: 'prog', label: 'Progresso', fmt: r => r.total ? U.pct(r.paid / r.total) : '—' },
       { key: 'nextDue', label: 'Próx. vencimento', type: 'date', editable: true }, { key: 'remaining', label: 'Restantes', type: 'int', editable: true, size: 4 }, { key: 'end', label: 'Fim estimado', get: r => E.consEndYM(r), type: 'ym' },
       { key: 'contemplated', label: 'Contemplada', type: 'bool', editable: true }, { key: 'adminFeePct', label: 'Taxa adm. %', type: 'pct', editable: true, size: 5 }, { key: 'adjIndex', label: 'Índice reajuste', editable: true, size: 6 }, { key: 'nextAssembly', label: 'Próx. assembleia', type: 'date', editable: true }],

@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.45.2';
+MF.APP_VERSION = '1.46.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -207,7 +207,7 @@ MF.schema = (() => {
         CAT('moradia', 'Moradia', '#6366f1', 'essencial'), CAT('casa', 'Casa e funcionários', '#8b5cf6', 'essencial'),
         CAT('mercado', 'Supermercado', '#10b981', 'essencial'), CAT('contas', 'Contas (energia, água, internet)', '#0ea5e9', 'essencial'),
         CAT('transporte', 'Transporte', '#f59e0b', 'essencial'), CAT('saude', 'Saúde', '#ef4444', 'essencial'),
-        CAT('profissional', 'Profissional / Clínica', '#0d9488', 'profissional'), CAT('assinaturas', 'Assinaturas', '#a855f7', 'estilo'),
+        CAT('profissional', 'Profissional / Trabalho', '#0d9488', 'profissional'), CAT('assinaturas', 'Assinaturas', '#a855f7', 'estilo'),
         CAT('lazer', 'Lazer e restaurantes', '#ec4899', 'estilo'), CAT('educacao', 'Educação', '#14b8a6', 'estilo'),
         CAT('pets', 'Pets', '#f97316', 'estilo'), CAT('vestuario', 'Vestuário', '#e11d48', 'estilo'),
         CAT('compras', 'Compras diversas', '#64748b', 'estilo'), CAT('dividas', 'Dívidas', '#b91c1c', 'divida'),

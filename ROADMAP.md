@@ -3,6 +3,8 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 "Paguei": pagamento achado no extrato e parcela baixada (v1.46.0)
+- 🧪 Quadros fechados ao abrir cada tela (v1.46.0)
 - 🚀 Cópia vazia de conta juntada sozinha (v1.45.2)
 - 🚀 Extrato do Mercado Pago em PDF lido no aparelho e sem conta repetida (v1.45.1)
 - 🚀 Cofrinhos por destino, limite já coberto e contas de mesmo nome (v1.45.0)

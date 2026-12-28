@@ -44,6 +44,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('dívida 50% minha: parcela e saldo devedor pela metade', dv.join() === '1000,500,2', dv.join());
   const cap = await st(() => { const s = MF.session.state; return MF.engine.entryNet(s, { gross: 100, feePct: 0, split: { base: 'bruto', parts: [{ who: 'A', mode: 'fixo', v: 500 }] } }).net; }); ok('ninguém recebe mais do que sobra', cap === 0);
   ok('cofre novo: área neutra e sem Funpresp; quem já usava continua vendo', await st(() => { const d = MF.schema.defaults(), v = MF.trabalho.showFunp(d); d.meta.neutral = true; const w = MF.engine.workOf(d); return v && !MF.trabalho.showFunp(d) && w.preset === 'outro' && !/Medicina/.test(JSON.stringify(w)); }));
+  ok('recebimento do extrato usa o tipo da área da pessoa', await st(() => { const E = MF.engine, U = MF.util, d = MF.schema.defaults(), T = Object.keys(E.WORK).every(k => { const s = { ...d, work: { ...U.clone(E.WORK[k]), preset: k } }; return E.workOf(s).types.some(t => t.id === E.baseType(s)); }); return T && E.baseType({ ...d, work: { ...U.clone(E.WORK.direito), preset: 'direito' } }) === 'honorarios' && E.baseType({ ...d, work: { ...U.clone(E.WORK.medicina), preset: 'medicina' } }) === 'consulta' && !/cl[ií]nica/i.test(JSON.stringify(d.categories)); }));
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes do trabalho personalizável passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

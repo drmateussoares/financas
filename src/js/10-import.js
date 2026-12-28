@@ -298,7 +298,7 @@ MF.importer = (() => {
       st.settings.nfAtPayment = asReceived.v;
       for (const m of p.months) { const ex = st.medFiscal.find(x => x.ym === m.ym); const rec = { ym: m.ym, gross: U.r2(m.valid), count: m.count, annulled: U.r2(m.annulled), prov: 'doc', importId: id }; if (ex) Object.assign(ex, rec); else st.medFiscal.push(rec); }
       st.medFiscal.sort((a, b) => a.ym < b.ym ? -1 : 1);
-      if (asReceived.v) for (const n of p.notes) if (!n.anulada && !existing.has(n.nf)) { st.medEntries.push({ id: U.uid(), date: n.date, gross: n.gross, status: 'recebido', type: 'consulta', source: 'NFS-e nº ' + n.nf, nf: n.nf, importId: id, prov: 'doc' }); nE++; }
+      if (asReceived.v) for (const n of p.notes) if (!n.anulada && !existing.has(n.nf)) { st.medEntries.push({ id: U.uid(), date: n.date, gross: n.gross, status: 'recebido', type: MF.engine.baseType(st), source: 'NFS-e nº ' + n.nf, nf: n.nf, importId: id, prov: 'doc' }); nE++; }
       (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Notas fiscais', file, summary: `${p.months.length} meses${nE ? `, ${nE} receitas lançadas` : ''}`, prevFiscal });
     });
     UI.toast(`Importado: ${p.months.length} meses${nE ? ` e ${nE} receitas` : ''}.`, 'ok', 5000);
@@ -600,7 +600,7 @@ MF.importer = (() => {
       const A = st.accounts.find(a => a.id === acc.v); const scope = scopeOf(st, A);
       for (const r of rows) if (r.inc) {
         let medId = r.kind === 'ja_medicina' ? r.medId : null;
-        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: 'consulta', ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
+        if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: U.r2(r.amount), status: 'recebido', type: MF.engine.baseType(st), ...(r.method ? { method: r.method } : {}), ...((stm && stm.net) || !pj ? { feePct: 0 } : {}), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: U.clean(r.desc, 60), importId: id, prov: 'doc' }); nMed++; }
         st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: U.r2(r.amount), dir: r.dir, kind: r.kind, method: 'transferencia', ...(acc.v ? { accountId: acc.v } : {}), category: r.category, scope, extId: r.extId, importId: id, prov: 'doc', ...(r.catOk ? { catOk: true } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}) }); applyPair(st, r, id); n++; }
       if (A && MF.pj) MF.pj.movePots(st, A.id, rows.filter(r => r.inc));
       if (A && stm && U.isNum(stm.closing) && bal.v) { prev = { id: A.id, had: ['balance', 'balanceDate', 'prov'].filter(k => k in A), balance: A.balance, balanceDate: A.balanceDate, prov: A.prov }; A.balance = U.r2(stm.closing); A.balanceDate = stm.periodEnd || U.today(); A.prov = 'doc'; }

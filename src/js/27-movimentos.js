@@ -28,7 +28,7 @@ MF.money = (() => {
       if (mine) { if (U.isNum(k.taxPct)) mine.taxPct = k.taxPct; else if (mine.payer) delete mine.taxPct; if (U.isNum(k.taxPct)) mine.feePct = 0; mine.gross = val; mine.payer = true; return; }
       const near = st.medEntries.find(e => e.status !== 'cancelado' && Math.abs((e.gross || 0) - val) < 0.01 && Math.abs(U.daysBetween(e.date, t.date)) <= 3 && !st.transactions.some(x => x.medEntryId === e.id)); // já lançado à mão: liga, não repete
       if (near) { t.medEntryId = near.id; t.kind = 'ja_medicina'; if (U.isNum(k.taxPct)) { near.taxPct = k.taxPct; near.feePct = 0; } return; }
-      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: val, status: 'recebido', type: 'consulta', feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
+      const id = U.uid(); st.medEntries.push({ id, date: t.date, gross: val, status: 'recebido', type: MF.engine.baseType(st), feePct: 0, ...(U.isNum(k.taxPct) ? { taxPct: k.taxPct } : {}), source: nameOf(t), payer: true, prov: 'banco' }); t.medEntryId = id;
     } else if (mine && mine.payer) { st.medEntries = st.medEntries.filter(e => e !== mine); delete t.medEntryId; }
   }
   /** Cria ou muda a regra e aplica a tudo o que essa pessoa ou empresa já pagou. */
@@ -39,7 +39,7 @@ MF.money = (() => {
   }
   function payersCard(s) {
     const L = s.payers || [], used = p => { const T = s.transactions.filter(t => t.dir === 'entrada' && payerOf(s, t) === p); return T.length ? `${T.length} vez(es), ${U.brl(U.sum(T, t => t.amount))}` : 'nenhum lançamento ainda'; };
-    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Clínica Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Quem me paga: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
+    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Empresa Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Quem me paga: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
     return UI.card('Quem me paga', [h('p', { class: 'muted' }, 'Uma regra por pessoa ou empresa. Quando o nome aparecer no extrato, o app já sabe o que é e se desconta imposto. Mudar aqui corrige também o que já entrou.'),
       L.length ? UI.table({ rows: L, search: false, stack: true, onEdit: (r, k, v) => M(`Quem me paga: ${r.name}`, st => { const p = st.payers.find(x => x.id === r.id); if (!p) return; if (k === 'as') setPayer(st, p.name, v); else p[k] = v; }), onDelete: async r => { if (await UI.confirmBox(`Tirar a regra de "${r.name}"? O que já foi classificado fica como está.`, { ok: 'Tirar' })) M('Regra de pagador retirada', st => { st.payers = st.payers.filter(x => x.id !== r.id); }); }, columns: [{ key: 'name', label: 'Nome', editable: true }, { key: 'as', label: 'O que é', type: 'select', options: AS, editable: true }, { key: 'u', label: 'Já recebido', fmt: used }] }) : UI.note('Nenhuma regra ainda. Elas também nascem das suas respostas nas perguntas rápidas.'),
       h('div', { class: 'btns' }, btn('Adicionar', add, 'sm', 'plus'))], { icon: 'income', anchor: 'pagadores' });
@@ -216,7 +216,7 @@ MF.money = (() => {
     return n;
   }
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), MF.pay.auto(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     const go = () => { if (S()) M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true }); };
     return n[n.length - 1] ? MF.session.snapshot('Antes de pôr a conta em extratos antigos').then(go) : go(); // junta lançamentos repetidos: guarda uma cópia antes
   }

@@ -79,3 +79,4 @@ jobs:
           node tests/e2e-livre.test.js
           node tests/e2e-saldos.test.js
           node tests/e2e-cofrinhos.test.js
+          node tests/e2e-pagamentos.test.js

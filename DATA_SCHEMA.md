@@ -86,3 +86,4 @@ Operações `set`, `merge`, `push`, `remove`; caminhos como `debts[id=sant].rate
 - v1.44.1: `accounts[].autoBy: 'app'` = o app concluiu sozinho que a aplicação automática já está no saldo. Campo opcional, sem migração.
 - v1.45: cofrinho (`accounts[]` com `potOf`) pode ter `parts[]` = { id, name, v, rule? } (rule = divisão em `splits`) e `defPart` = destino padrão; `transactions[].potPart` = destino do dinheiro guardado ou retirado. Campos opcionais, sem migração.
 - v1.45.2: `meta.joinDone` = pares de contas de mesmo nome já tratados pelo app (não junta de novo depois de desfazer). Campo opcional, sem migração.
+- v1.46: `payLinks[chave]` = { tx: [ids], v, by, act?, adv?, inv? } liga o pagamento à conta do mês (chave igual à de `paidMarks`, que continua guardando o dia); `payNo[chave]` = lançamentos recusados; `payee` em despesas, dívidas e consórcios = quem costuma receber. Campos opcionais, sem migração.

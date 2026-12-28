@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-gdNLR8uBM3T+RPNqA8Dk2Wrog/JfuSlMhabIUBMpzMw='; style-src 'sha256-tXN8e1d8ZEnsmZg4c2tPaSuuUToDB/P8qpfcn6eAg8M='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-+pV4fphmqPfl0WdvkdIy57YIwT/3mtWQliSQKa4T4dQ='; style-src 'sha256-ZB9C+5SQs59eQqnvbglonYl2rMJMSY8NJtwdflAdO0M='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer

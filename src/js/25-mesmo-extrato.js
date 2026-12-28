@@ -52,7 +52,7 @@ MF.same = (() => {
     }
     return out;
   }
-  const edited = e => !!(e && (e.flagOk || e.split || U.isNum(e.myPct) || (e.type && e.type !== 'consulta')));
+  const edited = e => !!(e && (e.flagOk || e.split || U.isNum(e.myPct) || (e.type && e.type !== 'consulta' && e.type !== MF.engine.baseType(MF.session.state))));
   function fix(st, g) {
     const drop = new Set(g.pairs.map(x => x.drop.id)), meds = new Set();
     for (const { keep, drop: d } of g.pairs) { if (!d.medEntryId || d.medEntryId === keep.medEntryId) continue; const de = st.medEntries.find(e => e.id === d.medEntryId), ke = st.medEntries.find(e => e.id === keep.medEntryId); if (!de) continue; meds.add(de.id);

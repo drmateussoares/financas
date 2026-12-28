@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.46.0 — a publicar
+- **Os quadros vêm fechados ao abrir uma tela ou trocar de aba**, para que todas as opções apareçam de uma vez. Enquanto você está na tela, o que abriu continua aberto.
+- Quem chega por um atalho, pela Conferência ou pela busca encontra aberto só o quadro procurado.
+- "Alertas e insights" e "Saúde dos dados" mostram a quantidade no título, mesmo fechados.
+- **"Paguei" em cada conta.** Despesas fixas, dívidas, consórcios e faturas ganham um botão que procura o pagamento nos extratos (Pix, boleto, débito, transferência) e liga à conta do mês. Se houver dúvida, mostra os mais prováveis; dá para marcar mais de um, ou marcar sem extrato.
+- O que não deixa dúvida (nome e valor) é ligado sozinho a cada extrato. O app aprende quem recebe cada conta, e tudo pode ser trocado ou desfeito.
+- Parcela paga é baixada: o próximo vencimento anda e a quantidade restante diminui. A conta paga sai do Livre agora e não conta também como gasto variável.
+- Quadro "Pagamentos do mês" em Despesas e em Dívidas, com o que falta pagar e o que venceu sem pagamento encontrado.
+- Corrigido: "Ativa" aparecia desmarcada em despesas ativas; "Parte de…" somava também as contas sazonais.
+- **Outras profissões:** recebimento que chega do extrato usa o primeiro tipo da área da pessoa, e não mais "consulta". Categoria e exemplos sem termos médicos em cofres novos.
+- "Deixar todos os quadros sempre abertos" (Configurações → Aparência) continua valendo.
+
 ## v1.45.2 — 27/12/2026
 - **Cópia vazia de uma conta é juntada sozinha** quando a outra, de mesmo nome e titular, tem extrato que confirma o saldo. O app guarda uma cópia antes, avisa e dá para desfazer. Nos outros casos, continua perguntando.
 - Patrimônio: um só botão "Importar extrato" por conta. Se houver contas de mesmo nome, o aviso para juntar aparece ali mesmo.
