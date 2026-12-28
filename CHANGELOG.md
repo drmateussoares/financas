@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.47.0 — a publicar
+## v1.47.0 — 28/12/2026
 - **Uma conta para cada guia ou boleto.** "Separar", em Despesas → Fixas, troca uma conta que juntava vários boletos por contas próprias, com modelos para Lucro presumido e Simples Nacional. Aproveita as guias já lidas, não repete conta já cadastrada, guarda a antiga até o mês passado e pode ser desfeita.
 - **Imposto sobre o faturamento não é descontado duas vezes.** ISS, PIS, COFINS, IRPJ, CSLL e DAS aparecem nos pagamentos do mês e ligam ao banco, mas não somam nas despesas, porque a receita já é contada sem eles. Na Liquidez e no Livre agora, sai o imposto do que já foi recebido.
 - **Valor e vencimento de cada mês:** em "Pagamentos do mês", toque no valor. O quadro agora mostra também o mês seguinte.
@@ -9,7 +9,7 @@
 - IRPJ e CSLL trimestrais são divididos pelos três meses que cobrem; enquanto faltar o valor, o mês não é dado como completo.
 - Corrigido: a soma das despesas fixas incluía contas já encerradas e usava a estimativa inicial nas que variam.
 
-## v1.46.1 — a publicar
+## v1.46.1 — 28/12/2026
 - **Menu lateral no celular:** a página de trás não rola mais com o menu aberto. Era isso que fazia alguns toques não abrirem a opção. Vale para todas as janelas do app.
 - O destaque de "mouse em cima" não aparece mais em telas de toque, onde dava a impressão de opção escolhida.
 - Opções do menu com cor de texto normal, área de toque maior e ícones destacados; a página atual é a única marcada. No computador, a barra lateral também ficou mais legível.

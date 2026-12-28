@@ -3,8 +3,8 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Guias e boletos separados, leitura sem IA e imposto sem contar em dobro (v1.47.0)
-- 🧪 Menu lateral: toque confiável e opções legíveis (v1.46.1)
+- 🚀 Guias e boletos separados, leitura sem IA e imposto sem contar em dobro (v1.47.0)
+- 🚀 Menu lateral: toque confiável e opções legíveis (v1.46.1)
 - 🚀 "Paguei": pagamento achado no extrato e parcela baixada (v1.46.0)
 - 🚀 Quadros fechados ao abrir cada tela (v1.46.0)
 - 🚀 Cópia vazia de conta juntada sozinha (v1.45.2)
