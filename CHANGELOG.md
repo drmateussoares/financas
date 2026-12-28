@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.46.0 — a publicar
+## v1.46.0 — 27/12/2026
 - **Os quadros vêm fechados ao abrir uma tela ou trocar de aba**, para que todas as opções apareçam de uma vez. Enquanto você está na tela, o que abriu continua aberto.
 - Quem chega por um atalho, pela Conferência ou pela busca encontra aberto só o quadro procurado.
 - "Alertas e insights" e "Saúde dos dados" mostram a quantidade no título, mesmo fechados.
