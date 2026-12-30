@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.48.0 — a publicar
+## v1.48.0 — 30/12/2026
 - **Print do extrato:** o app usa o ano certo mesmo quando o print não mostra, avisa e deixa trocar. Antes, um ano lido errado impedia reconhecer o que já estava registrado.
 - **O que é novo aparece em destaque** antes de importar, com a contagem do que já estava no app. Se não há nada novo, a tela diz isso.
 - **Valor coberto no print** (por um botão flutuante, por exemplo) não é adivinhado: o app mostra qual lançamento já registrado considerou ou pede para digitar.
