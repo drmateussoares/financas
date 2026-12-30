@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.49.0 — a publicar
+## v1.49.0 — 30/12/2026
 - **Painel com três saldos.** Em destaque, o total em todas as contas (bancos conectados e últimos extratos enviados, com a parte da empresa indicada). Abaixo, só os bancos conectados e o Livre agora, que continua com a mesma conta.
 - O Livre agora negativo é explicado em palavras: quanto falta, até quando e quanto ainda deve entrar. Tocar em cada saldo mostra os detalhes.
 - **"Juntar extrato ou print" no menu**, sempre no topo, e também no Painel. No computador, no alto da barra lateral.

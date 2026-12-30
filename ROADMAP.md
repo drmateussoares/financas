@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Painel com três saldos e atalho para juntar extrato no menu (v1.49.0)
+- 🚀 Painel com três saldos e atalho para juntar extrato no menu (v1.49.0)
 - 🚀 Print do extrato: ano certo, só o que é novo, taxa real e botão na tela dos bancos (v1.48.0)
 - 🚀 Guias e boletos separados, leitura sem IA e imposto sem contar em dobro (v1.47.0)
 - 🚀 Menu lateral: toque confiável e opções legíveis (v1.46.1)
