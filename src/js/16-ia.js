@@ -97,19 +97,23 @@ MF.ia = (() => {
     } else { list = await collectPages(imgs); if (!list) return; }
     if (!(await consent())) return;
     let res, payload; const t = UI.toast(list.length > 1 ? `Lendo ${list.length} páginas com IA… pode levar até 2 minutos.` : 'Lendo com IA… pode levar até 1 minuto.', 'info', 240000);
-    try { payload = await prepare(list, encrypted); res = await MF.server.extract(payload); }
+    try { payload = await prepare(list, encrypted); res = await MF.server.extract({ ...payload, hint: tip() }); }
     catch (e) { if (e.cancelled) return; return UI.alertBox('Não foi possível ler com IA', e.message); }
     finally { if (t) t.remove(); }
     const name = list.length > 1 ? `${list.length} páginas (${U.clean(list[0].name || 'foto', 30)}…)` : list[0].name;
+    if (!pdfs.length && (res.result || {}).kind === 'extrato_bancario') return MF.statements.fromPhoto(name, res.result, MF.importer.takeAccount());
     return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
   }
 
   /** Lê um arquivo sem abrir telas (envio em lote). Devolve { result, check, model }. */
   async function readQuiet(file) {
-    const payload = await prepare([file], isPdf(file) && await MF.pdfImport.isEncrypted(file)); const res = await MF.server.extract(payload);
+    const L = Array.isArray(file) ? file : [file], payload = await prepare(L, L.length === 1 && isPdf(L[0]) && await MF.pdfImport.isEncrypted(L[0])); const res = await MF.server.extract({ ...payload, hint: tip() });
     return { result: res.result || {}, check: res.check || { ok: true, issues: [] }, model: res.model };
   }
-  const statementOf = r => { const b = r.bank_statement || {}; return { list: map.extrato_bancario(r), meta: { opening: num(b.opening_balance), closing: num(b.closing_balance), totalIn: num(b.total_in), totalOut: num(b.total_out) === null ? null : Math.abs(num(b.total_out)), periodEnd: iso(b.period_end), source: 'ia' },
+  /** O print do banco quase nunca mostra o ano: sem saber que dia é hoje, a IA chuta. */
+  const tip = () => `Hoje é ${U.fmtDate(U.today())}. Ano não impresso: use o mais recente até hoje. Valor coberto ou cortado: amount null. Linha repetida em dois prints: conte uma vez.`;
+  /** hidden = true: devolve também as linhas cujo valor não aparece (amount 0, hidden), para a pessoa completar. */
+  const statementOf = (r, hidden) => { const b = r.bank_statement || {}; return { list: map.extrato_bancario(r, hidden), meta: { opening: num(b.opening_balance), closing: num(b.closing_balance), totalIn: num(b.total_in), totalOut: num(b.total_out) === null ? null : Math.abs(num(b.total_out)), periodEnd: iso(b.period_end), source: 'ia' },
     bank: txt(r.issuer), last4: /^\d{4}$/.test(b.account_last4 || '') ? b.account_last4 : null, savings: b.account_kind === 'poupanca', holder: b.holder_type === 'PJ' ? 'pj' : b.holder_type === 'PF' ? 'pf' : null }; };
 
   /* ---------------------- resumo da leitura (1ª conferência) ---------------------- */
@@ -223,9 +227,9 @@ MF.ia = (() => {
       const gross = num(p.gross), ded = num(p.deductions), net = num(p.net);
       return { comp: ymOk(p.comp), kind: p.kind === 'natalina' ? 'natalina' : undefined, items, gross, ded, net, sumR, sumD, ok: gross !== null && ded !== null && Math.abs(sumR - gross) < 0.02 && Math.abs(sumD - ded) < 0.02 };
     },
-    extrato_bancario(r) {
+    extrato_bancario(r, hidden) {
       const b = r.bank_statement || {};
-      return (b.transactions || []).filter(t => iso(t.date) && num(t.amount) !== null && txt(t.desc)).map(t => ({ date: t.date, desc: t.desc.trim(), fitid: '', amount: t.dir === 'saida' ? -Math.abs(t.amount) : Math.abs(t.amount) }));
+      return (b.transactions || []).filter(t => iso(t.date) && (num(t.amount) || hidden) && txt(t.desc)).map(t => num(t.amount) ? { date: t.date, desc: t.desc.trim(), fitid: '', amount: t.dir === 'saida' ? -Math.abs(t.amount) : Math.abs(t.amount) } : { date: t.date, desc: t.desc.trim(), fitid: '', amount: 0, hidden: true, out: t.dir === 'saida' });
     },
   };
 

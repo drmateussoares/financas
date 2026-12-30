@@ -84,3 +84,4 @@ jobs:
           node tests/e2e-pagamentos.test.js
           node tests/e2e-menu.test.js
           node tests/e2e-guias.test.js
+          node tests/e2e-print.test.js

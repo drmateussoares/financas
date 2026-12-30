@@ -19,7 +19,7 @@ MF.same = (() => {
   }
   /** Períodos já trazidos, um por importação: [{ from, to }]. */
   function periods(list, imports = []) {
-    const by = new Map(); for (const t of list) if (t.importId && t.date && !t.planned) { const p = by.get(t.importId); if (!p) by.set(t.importId, { from: t.date, to: t.date }); else { if (t.date < p.from) p.from = t.date; if (t.date > p.to) p.to = t.date; } }
+    const by = new Map(); for (const t of list) if (t.importId && !t.importId.startsWith('imp-foto-') && t.date && !t.planned) { const p = by.get(t.importId); if (!p) by.set(t.importId, { from: t.date, to: t.date }); else { if (t.date < p.from) p.from = t.date; if (t.date > p.to) p.to = t.date; } }
     for (const m of imports) { const p = by.get(m.id); if (p && m.from && m.to) { if (m.from < p.from) p.from = m.from; if (m.to > p.to) p.to = m.to; } } return [...by.values()].sort((a, b) => a.from < b.from ? -1 : 1);
   }
   /** Períodos emendados: 10/12 a 10/01 e 01/01 a 01/02 viram 10/12 a 01/02. */
@@ -30,7 +30,7 @@ MF.same = (() => {
   /** O que este extrato repete e o que falta entre ele e os anteriores, em uma frase. */
   function overlapText(s, ids, from, to, dup, nw) {
     const C = coverOf(s, ids); if (!C.length) return null; const f = U.fmtDate, O = C.map(p => ({ from: p.from > from ? p.from : from, to: p.to < to ? p.to : to })).filter(p => p.from <= p.to), out = [];
-    if (O.length) out.push(`De ${O.map(p => p.from === p.to ? f(p.from) : `${f(p.from)} a ${f(p.to)}`).join(' e de ')} eu já tinha os lançamentos: reconheci ${dup} e não repeti.${nw ? ` Entram só os ${nw} novos.` : ' Não há nada novo.'}`);
+    if (O.length) out.push(`De ${O.map(p => p.from === p.to ? f(p.from) : `${f(p.from)} a ${f(p.to)}`).join(' e de ')} eu já tinha os lançamentos: reconheci ${dup} e não repeti.${nw ? (nw === 1 ? ' Entra só o que é novo.' : ` Entram só os ${nw} novos.`) : ' Não há nada novo.'}`);
     const before = C.filter(p => p.to < from).pop(), after = C.find(p => p.from > to);
     const gap = (a, b) => U.daysBetween(a, b) > 5 ? `Pode faltar o extrato de ${f(U.addDays(a, 1))} a ${f(U.addDays(b, -1))}.` : null; if (!O.length) for (const g of [before && gap(before.to, from), after && gap(to, after.from)]) if (g) out.push(g);
     return out.length ? out.join(' ') : null;

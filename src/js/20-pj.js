@@ -10,9 +10,9 @@ MF.pj = (() => {
   const U = MF.util, UI = MF.ui, E = MF.engine, { h } = UI;
   const S = () => MF.session.state;
   const BANKS = {
-    mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv ou PDF. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo no botão abaixo. O PDF também é lido no próprio aparelho, sem custo: o app confere o saldo e avisa se faltar algum lançamento.'] },
-    pagbank: { name: 'PagBank', how: ['No app ou no site do PagBank, entre na conta da empresa.', 'Abra "Extrato da conta", escolha o período e exporte/salve.', 'Se houver planilha (CSV/Excel) ou OFX, prefira; o PDF também serve se a leitura por IA do seu servidor estiver ligada.', 'Escolha o arquivo no botão abaixo.'] },
-    outro: { name: '', how: ['No internet banking da empresa, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Escolha o arquivo no botão abaixo.'] }
+    mercadopago: { name: 'Mercado Pago', how: ['Abra o aplicativo do Mercado Pago (não o do Mercado Livre: lá o extrato não oferece planilha) e entre na conta da empresa. No computador, use o site mercadopago.com.br.', 'Na área do saldo, toque em "Ir ao extrato". Na tela "Saldos e Extratos", toque em "Consultar transações".', 'Toque nos três pontos no canto de cima e escolha "Gerar extrato da conta".', 'Toque em "Gerar novo extrato", escolha o período (ex.: o mês passado) e o formato .csv ou PDF. Toque em "Gerar" e baixe o arquivo.', 'Volte aqui e escolha o arquivo. O PDF também é lido no próprio aparelho, sem custo: o app confere o saldo e avisa se faltar algum lançamento.'] },
+    pagbank: { name: 'PagBank', how: ['No app ou no site do PagBank, entre na conta da empresa.', 'Abra "Extrato da conta", escolha o período e exporte/salve.', 'Se houver planilha (CSV/Excel) ou OFX, prefira; o PDF também serve se a leitura por IA do seu servidor estiver ligada.', 'Volte aqui e escolha o arquivo.'] },
+    outro: { name: '', how: ['No aplicativo ou site do banco, abra o extrato da conta.', 'Procure "Exportar" e escolha OFX (às vezes aparece como "Money" ou "Quicken"); planilha CSV/Excel também serve.', 'Volte aqui e escolha o arquivo.'] }
   };
   const which = a => { const n = U.norm((a && a.name) || ''); return /mercado ?pago/.test(n) ? 'mercadopago' : /pag ?bank|pagseguro/.test(n) ? 'pagbank' : (a && a.pjBank) || 'outro'; };
   const bankName = a => (a.pjBank && a.pjBank !== 'outro' && BANKS[a.pjBank] ? BANKS[a.pjBank].name : null) || (MF.statements && MF.statements.bankOf(a.name)) || null;
@@ -84,22 +84,26 @@ MF.pj = (() => {
     const T = s.transactions.filter(t => t.accountId === a.id && !t.planned), d = T.map(t => t.date).sort(), ids = new Set(T.map(t => t.importId)), imp = (s.imports || []).filter(x => ids.has(x.id)).pop();
     return { n: T.length, from: d[0], to: d[d.length - 1], at: imp ? imp.at : null, pot: potFor(s, a.id) };
   }
-  const showTx = a => { const T = S().transactions.filter(t => t.accountId === a.id && !t.planned).sort((x, y) => x.date < y.date ? 1 : -1); return UI.modal(`Lançamentos de ${a.name} (${T.length})`, h('div', null, UI.table({ rows: T, compact: true, stack: true, search: true, columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: t => t.dir === 'saida' ? -t.amount : t.amount }, { key: 'kind', label: 'O que é', fmt: t => (MF.importer.natRow(true, t).find(k => k[0] === MF.importer.kindVal(t)) || ['', t.kind])[1] }] })), [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true }); };
+  /** Contas que não chegam pelo banco conectado: as da empresa e as pessoais. */
+  const byHand = s => { const on = MF.statements.linked(s); return s.accounts.filter(a => !a.potOf && a.holder !== 'outro' && !on.has(a.id) && (a.holder === 'pj' || !/corretora|carteira|dinheiro/.test(a.kind || ''))); };
+  const showTx = a => { const T = S().transactions.filter(t => t.accountId === a.id && !t.planned).sort((x, y) => x.date < y.date ? 1 : -1); return UI.modal(`Lançamentos de ${a.name} (${T.length})`, h('div', null, UI.table({ rows: T, compact: true, stack: true, search: true, columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'desc', label: 'Descrição' }, { key: 'amount', label: 'Valor', type: 'money', get: t => t.dir === 'saida' ? -t.amount : t.amount }, { key: 'kind', label: 'O que é', fmt: t => (MF.importer.natRow(a.holder === 'pj', t).find(k => k[0] === MF.importer.kindVal(t)) || ['', t.kind])[1] }] })), [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true }); };
   function list(s) {
-    const L = mainAcc(s); if (!L.length) return null;
-    return h('div', { class: 'pj-list' }, h('b', null, 'Contas da empresa (entram por extrato)'), L.map(a => { const x = status(s, a);
+    const L = byHand(s); if (!L.length) return null;
+    return h('div', { class: 'pj-list' }, h('b', null, 'Contas que entram por extrato ou print'), L.map(a => { const x = status(s, a);
       return h('div', { class: 'pj-row', 'data-acc': a.id }, h('div', null, h('span', null, `${x.n ? '✓' : '⚠'} ${a.name} — `, x.n ? `${x.n} lançamento(s), de ${U.fmtDate(x.from)} a ${U.fmtDate(x.to)}` : h('b', { class: 'warn-t' }, 'conta criada, mas nenhum extrato foi importado ainda')),
         h('small', { class: 'muted d-block' }, [(() => { const C = MF.same.coverOf(s, new Set([a.id])), g = C.slice(1).map((p, i) => [C[i].to, p.from]).filter(([x1, y1]) => U.daysBetween(x1, y1) > 5).pop(); return g ? `pode faltar o extrato de ${U.fmtDate(U.addDays(g[0], 1))} a ${U.fmtDate(U.addDays(g[1], -1))}` : null; })(), `Saldo ${U.brl(a.balance)}${a.balanceDate ? ' em ' + U.fmtDate(a.balanceDate) : ''}`, x.pot ? `cofrinhos ${U.brl(x.pot.balance)}` : null, x.at ? `última importação em ${new Date(x.at).toLocaleString('pt-BR')}` : null].filter(Boolean).join(' · '))),
-        h('div', { class: 'btns' }, UI.btn('Importar extrato', () => importGuide(a), 'sm', 'upload'), x.n ? UI.btn('Ver lançamentos', () => showTx(a), 'sm ghost', 'eye') : null, UI.btn('Cofrinhos', () => askPot(a), 'sm ghost'))); }));
+        h('div', { class: 'btns' }, UI.btn('Importar extrato', () => importGuide(a), 'sm', 'upload'), x.n ? UI.btn('Ver lançamentos', () => showTx(a), 'sm ghost', 'eye') : null, a.holder === 'pj' ? UI.btn('Cofrinhos', () => askPot(a), 'sm ghost') : null)); }));
   }
   /** Tela "como baixar o extrato" com o botão que já abre a importação ligada à conta. */
   function importGuide(acc) {
     const b = BANKS[which(acc)];
-    const pick = UI.btn('Escolher o arquivo do extrato', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); MF.importer.open({ accountId: acc.id }); }, 'primary', 'upload');
+    const pick = UI.btn('Escolher arquivo ou prints', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); MF.statements.pick(acc.id); }, 'primary', 'upload');
     return UI.modal(`Extrato de ${acc.name}`, h('div', null,
-      h('ol', { class: 'wiz' }, b.how.map(t => h('li', { class: 'wiz-step' }, h('span', null, t)))),
       h('div', { class: 'btns' }, pick),
-      h('p', { class: 'muted' }, 'Os lançamentos entram como "Profissional" e ligados a esta conta, sem somar nos seus gastos pessoais. Pode importar todo mês: o que já entrou não é duplicado.')),
+      h('p', null, 'O que já está no app é reconhecido e não entra de novo. Antes de gravar, você vê só o que é novo.'),
+      h('details', null, h('summary', null, 'Como tirar o print'), h('ul', { class: 'plain' }, ['Abra o extrato no aplicativo do banco e role até ver os lançamentos novos.', 'Nenhum valor pode ficar atrás de um botão flutuante: role mais um pouco se precisar.', 'Se não couber em uma tela, tire vários prints e escolha todos de uma vez.'].map(t => h('li', null, t)))),
+      h('details', null, h('summary', null, 'Como baixar o extrato completo'), h('ol', { class: 'wiz' }, b.how.map(t => h('li', { class: 'wiz-step' }, h('span', null, t))))),
+      acc.holder === 'pj' ? h('p', { class: 'muted' }, 'Os lançamentos ficam ligados à empresa, sem somar nos seus gastos pessoais.') : null),
       [{ label: 'Fechar', value: false }], { wide: true });
   }
   /** "Empresa A Ltda; Empresa B" → lista sem repetidos. */

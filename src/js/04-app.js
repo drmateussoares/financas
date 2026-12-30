@@ -463,7 +463,7 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', MF.w('Receita médica'), 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extratos do banco (vários de uma vez)', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extrato ou print do banco', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
     if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();

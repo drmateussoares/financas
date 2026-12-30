@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.48.0 — a publicar
+- **Print do extrato:** o app usa o ano certo mesmo quando o print não mostra, avisa e deixa trocar. Antes, um ano lido errado impedia reconhecer o que já estava registrado.
+- **O que é novo aparece em destaque** antes de importar, com a contagem do que já estava no app. Se não há nada novo, a tela diz isso.
+- **Valor coberto no print** (por um botão flutuante, por exemplo) não é adivinhado: o app mostra qual lançamento já registrado considerou ou pede para digitar.
+- **Taxa real do cartão:** no recebimento novo da empresa, informe quanto o cliente pagou; o app calcula a taxa e o imposto sobre o valor cheio. Se o atendimento já estava lançado, dá para ligar os dois sem repetir.
+- **Botão "Juntar extrato ou print"** na tela dos bancos, para qualquer banco não conectado. A lista de contas que entram por extrato agora inclui as pessoais.
+- Vários prints da mesma conta são lidos juntos, em uma leitura só. Print sem o nome do banco é reconhecido pelos lançamentos iguais.
+- Pix de mesmo valor e dia para pessoas diferentes não é tratado como repetido também ao juntar extratos.
+
 ## v1.47.0 — 28/12/2026
 - **Uma conta para cada guia ou boleto.** "Separar", em Despesas → Fixas, troca uma conta que juntava vários boletos por contas próprias, com modelos para Lucro presumido e Simples Nacional. Aproveita as guias já lidas, não repete conta já cadastrada, guarda a antiga até o mês passado e pode ser desfeita.
 - **Imposto sobre o faturamento não é descontado duas vezes.** ISS, PIS, COFINS, IRPJ, CSLL e DAS aparecem nos pagamentos do mês e ligam ao banco, mas não somam nas despesas, porque a receita já é contada sem eles. Na Liquidez e no Livre agora, sai o imposto do que já foi recebido.
