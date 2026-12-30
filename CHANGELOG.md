@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.49.0 — a publicar
+- **Painel com três saldos.** Em destaque, o total em todas as contas (bancos conectados e últimos extratos enviados, com a parte da empresa indicada). Abaixo, só os bancos conectados e o Livre agora, que continua com a mesma conta.
+- O Livre agora negativo é explicado em palavras: quanto falta, até quando e quanto ainda deve entrar. Tocar em cada saldo mostra os detalhes.
+- **"Juntar extrato ou print" no menu**, sempre no topo, e também no Painel. No computador, no alto da barra lateral.
+- O quadro "Contas e bancos" mostra se há algo a conferir, sem repetir o total.
+
 ## v1.48.0 — 30/12/2026
 - **Print do extrato:** o app usa o ano certo mesmo quando o print não mostra, avisa e deixa trocar. Antes, um ano lido errado impedia reconhecer o que já estava registrado.
 - **O que é novo aparece em destaque** antes de importar, com a contagem do que já estava no app. Se não há nada novo, a tela diz isso.

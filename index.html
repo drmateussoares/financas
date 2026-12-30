@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bDNqauyM1pRFvbWIQch86TLFSpJ2S9d4kE/RDVb1+nE='; style-src 'sha256-rvKvsloE4k1lU1Wb4ooSsg4hNy+GK82RrBcbnCd2jtw='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7b4olungJARw/VbShgams5gdisZW2dYK/HXDZk6pRwk='; style-src 'sha256-RtZP+UyrU9gVqJq8D+8cOw38oSgIc1eb51oeasj2Ekg='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -298,7 +298,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
 @media (max-width:860px){.my-row{grid-template-columns:repeat(6,minmax(0,1fr))}.month-big{font-size:18px}}
 
 /* ocultar valores (modo privacidade) */
-.hide-values .money,.hide-values .inc-v,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
+.hide-values .money,.hide-values .bal-v,.hide-values .inc-v,.hide-values .kpi-v,.hide-values .donut-v,.hide-values .cc-used,.hide-values .mchip span,.hide-values .chart .ax,.hide-values .timeline em,.hide-values .cal-e b,.hide-values .chart-tip{filter:blur(7px);transition:filter .2s}
 .hide-values .tbl td .inp.t-money{filter:blur(6px)}
 .tbl tr.neg-row td{background:var(--red-s)}
 
@@ -658,6 +658,11 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .stm-ph{display:grid;gap:8px}.stm-ph .fld{max-width:340px}.stm-ph p{margin:0}.stm-none{margin:0;font-weight:600}
 .stm-news{background:var(--green-s);border-radius:10px;padding:12px;min-width:0}.stm-news ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:12px}.stm-news li{display:grid;gap:8px;min-width:0}.stm-nl{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.stm-nl span{min-width:0;overflow-wrap:anywhere}.stm-nl small{display:block;color:var(--muted)}.stm-nl .num{white-space:nowrap}
+.bal-top,.bal-r{background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%;padding:0}.bal-top>span{display:block}.bal-top .kpi-v.neg{color:var(--red)}
+.bal-l{width:100%;margin:14px 0 16px;border-top:1px solid var(--line)}.bal-r{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:56px;padding:10px 0;border-bottom:1px solid var(--line)}.bal-r>span{min-width:0}.bal-r b{font-weight:600}.bal-r small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35;margin-top:2px}.bal-v{white-space:nowrap;font-feature-settings:"tnum"}
+.dr-act{position:sticky;top:calc(-16px - var(--safe-t));z-index:1;background:var(--panel);padding:8px 2px 10px;margin-top:-8px}.dr-act .btn{width:100%;min-height:46px;justify-content:center}.side-act{padding:10px 12px}.side-act .btn{width:100%}
+.side .side-act .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}.side .side-act .btn .ic{color:var(--accent)}
+@media(hover:hover){.side .side-act .btn:hover{background:rgba(255,255,255,.1)}}
 </style>
 </head>
 <body>
@@ -675,8 +680,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'f32c650bcc81';
-MF.APP_VERSION = '1.48.0';
+MF.BUILD = '581bc33bb088';
+MF.APP_VERSION = '1.49.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -2934,7 +2939,7 @@ MF.app = (() => {
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
-    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'side-act' }, btn('Juntar extrato', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
       h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
     const top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
@@ -3031,7 +3036,7 @@ MF.app = (() => {
   function openDrawer() {
     if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
     const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
-    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'dr-act' }, btn('Juntar extrato ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }
@@ -3356,10 +3361,10 @@ MF.app = (() => {
     // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
     const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));
     root.appendChild(h('div', { class: 'kpis stmt' },
-      ui.dashMonth ? null : (() => { const f = E.freeNow(s); return kpi('Livre agora', money(f.free), { tone: 'hero ' + (f.free >= 0 ? 'green' : 'red'), extra: btn('Ver a conta', () => MF.money.freeBox(), 'sm ghost'), sub: `dinheiro em conta menos o que vence até ${f.salary ? 'o salário de ' + U.fmtDate(f.salary).slice(0, 5) : U.fmtDate(f.until).slice(0, 5)}` }); })(),
+      ui.dashMonth ? null : MF.saldos.hero(s),
       kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half green', extra: flow('Entradas', m.inflow, 'in', [['Salário e extras do emprego', m.sal.net + E.jobIncome(s, ym)], [MF.w('Medicina'), m.med.net], ['Outras extras', m.extras - E.jobIncome(s, ym)], ['Outras receitas', m.bankIn]]), sub: MF.w`salário ${U.brlShort(m.sal.net + E.jobIncome(s, ym))} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half red', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
-      MF.saldos.kpiCard(s, B),
+      MF.saldos.kpiCard(s, B, !ui.dashMonth),
       kpi('Resultado do mês', money(m.result), { go: 'mes', goLabel: 'Mês a mês', tone: (ui.dashMonth ? 'hero ' : '') + (m.result >= 0 ? 'green' : 'red'), sub: m.result < 0 ? MF.w`equilíbrio: faturar ${U.brlShort(m.medNeededGross)} na medicina` : `${U.pct(m.inflow ? m.result / m.inflow : 0)} do que entra; mês inteiro, não é o que está em conta` }),
       kpi('Patrimônio líquido', money(B.net), { go: 'patrimonio', goLabel: 'Patrimônio', tone: B.net >= 0 ? 'green' : 'red', sub: `ativos ${U.brlShort(B.assets)} − passivos ${U.brlShort(B.liabilities)}` }),
       kpi('Endividamento', U.pct(grossIn ? debtSvc / grossIn : 0), { go: 'dividas', goLabel: 'Dívidas', tone: debtSvc / grossIn > 0.3 ? 'red' : 'amber', sub: 'parcelas próprias ÷ renda bruta' })));
@@ -8785,8 +8790,23 @@ MF.saldos = (() => {
   function status(s = S()) { const A = accounts(s), R = month(s); return { A, R, neg: A.filter(x => x.neg), off: A.filter(lasting), miss: R.rows.filter(x => !x.ok && !x.wait && !x.info), twins: A.filter(x => x.twin) }; }
 
   /* ------------------------------- telas ------------------------------- */
-  function kpiCard(s, B) {
+  /** Os três saldos: tudo o que existe nas contas, só o que vem do banco conectado e o que sobra depois das contas a pagar. */
+  function three(s = S()) {
+    const A = accounts(s).filter(x => x.share > 0), sum = L => U.r2(U.sum(L, x => x.mine)), on = A.filter(x => x.auto), off = A.filter(x => !x.auto), old = L => L.map(x => String(x.at || '')).filter(Boolean).sort()[0] || null;
+    return { all: sum(A), on: sum(on), nOn: on.length, nOff: off.length, n: A.length, pj: sum(A.filter(x => x.group === 'pj')), atOn: old(on), atOff: old(off.filter(x => Math.abs(x.balance) > 0.004)), free: E.freeNow(s) };
+  }
+  function hero(s) {
+    const t = three(s), f = t.free, d = U.fmtDate(f.salary || f.until).slice(0, 5), short = f.free < -0.004;
+    const line = (k, label, v, sub, act) => h('button', { type: 'button', class: 'bal-r', 'data-bal': k, on: { click: act } }, h('span', null, h('b', null, label), h('small', null, sub)), h('b', { class: 'bal-v' }, U.brl(v)));
+    return h('div', { class: 'kpi hero bal' }, h('button', { type: 'button', class: 'bal-top', 'data-bal': 'todas', 'aria-label': `Em todas as contas: ${U.brl(t.all)}. Ver cada conta`, on: { click: () => box() } }, h('span', { class: 'kpi-l' }, 'Em todas as contas'), h('span', { class: 'kpi-v' + (t.all < 0 ? ' neg' : '') }, U.brl(t.all)),
+      h('span', { class: 'kpi-s' }, [t.nOff ? 'bancos conectados e últimos extratos enviados' : `${t.n} ${t.n === 1 ? 'conta' : 'contas'}`, Math.abs(t.pj) > 0.004 ? `inclui ${U.brl(t.pj)} da empresa` : ''].filter(Boolean).join('; '))),
+      h('div', { class: 'bal-l' }, t.nOn && t.nOff ? line('conectados', 'Só nos bancos conectados', t.on, t.atOn ? `atualizado em ${stamp(t.atOn)}` : 'atualizado pelo banco', () => box()) : null,
+        line('livre', 'Livre agora', f.free, (short ? `faltam para cobrir tudo o que vence ${f.salary ? 'até o salário de' : 'até'} ${d}` : `sobra depois do que vence ${f.salary ? 'até o salário de' : 'até'} ${d}`) + (f.wait > 0.5 ? `, sem contar ${U.brl(f.wait)} que ainda deve entrar` : ''), () => MF.money.freeBox())),
+      btn('Juntar extrato ou print', () => MF.statements.open(), 'sm', 'upload'));
+  }
+  function kpiCard(s, B, noTotal) {
     const z = status(s), warn = z.off.length + z.miss.length + z.twins.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
+    if (noTotal) return UI.kpi('Contas e bancos', warn ? (warn === 1 ? '1 a conferir' : `${warn} a conferir`) : z.neg.length ? `${z.neg.length} negativa(s)` : 'Tudo certo', { on: () => box(), goLabel: 'o saldo de cada conta', tone: z.neg.length ? 'red' : warn ? 'amber' : 'green', sub: [z.neg.length ? `negativa: ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`].filter(Boolean).join('; ') });
     return UI.kpi('Saldos em contas', U.brl(B.cash), { on: () => box(), goLabel: 'o saldo de cada conta', tone: z.neg.length ? 'red' : warn ? 'amber' : 'blue', sub });
   }
   const mark = (k, t) => h('small', { class: 'sd-m ' + k }, UI.icon(k === 'ok' ? 'check' : k === 'bad' ? 'alert' : 'info', 14), h('span', null, t));
@@ -8814,7 +8834,7 @@ MF.saldos = (() => {
         h('div', { class: 'btns' }, MF.server.paired() ? btn('Buscar nos bancos agora', () => close(() => MF.bank.syncNow(true)), 'sm primary', 'refresh') : null, btn('Editar contas', () => close(() => MF.app.goTo('liquidez', { anchor: 'contas' })), 'sm ghost', 'edit'))); };
     draw(); const wait = UI.modal('Saldos em contas', el, [{ label: 'Fechar', value: true, cls: 'primary' }]); done = () => { const m = el.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await wait; if (nav) nav(); else MF.app.render();
   }
-  return { limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
+  return { three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
 })();
 
 /* =====================================================================

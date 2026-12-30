@@ -71,8 +71,23 @@ MF.saldos = (() => {
   function status(s = S()) { const A = accounts(s), R = month(s); return { A, R, neg: A.filter(x => x.neg), off: A.filter(lasting), miss: R.rows.filter(x => !x.ok && !x.wait && !x.info), twins: A.filter(x => x.twin) }; }
 
   /* ------------------------------- telas ------------------------------- */
-  function kpiCard(s, B) {
+  /** Os três saldos: tudo o que existe nas contas, só o que vem do banco conectado e o que sobra depois das contas a pagar. */
+  function three(s = S()) {
+    const A = accounts(s).filter(x => x.share > 0), sum = L => U.r2(U.sum(L, x => x.mine)), on = A.filter(x => x.auto), off = A.filter(x => !x.auto), old = L => L.map(x => String(x.at || '')).filter(Boolean).sort()[0] || null;
+    return { all: sum(A), on: sum(on), nOn: on.length, nOff: off.length, n: A.length, pj: sum(A.filter(x => x.group === 'pj')), atOn: old(on), atOff: old(off.filter(x => Math.abs(x.balance) > 0.004)), free: E.freeNow(s) };
+  }
+  function hero(s) {
+    const t = three(s), f = t.free, d = U.fmtDate(f.salary || f.until).slice(0, 5), short = f.free < -0.004;
+    const line = (k, label, v, sub, act) => h('button', { type: 'button', class: 'bal-r', 'data-bal': k, on: { click: act } }, h('span', null, h('b', null, label), h('small', null, sub)), h('b', { class: 'bal-v' }, U.brl(v)));
+    return h('div', { class: 'kpi hero bal' }, h('button', { type: 'button', class: 'bal-top', 'data-bal': 'todas', 'aria-label': `Em todas as contas: ${U.brl(t.all)}. Ver cada conta`, on: { click: () => box() } }, h('span', { class: 'kpi-l' }, 'Em todas as contas'), h('span', { class: 'kpi-v' + (t.all < 0 ? ' neg' : '') }, U.brl(t.all)),
+      h('span', { class: 'kpi-s' }, [t.nOff ? 'bancos conectados e últimos extratos enviados' : `${t.n} ${t.n === 1 ? 'conta' : 'contas'}`, Math.abs(t.pj) > 0.004 ? `inclui ${U.brl(t.pj)} da empresa` : ''].filter(Boolean).join('; '))),
+      h('div', { class: 'bal-l' }, t.nOn && t.nOff ? line('conectados', 'Só nos bancos conectados', t.on, t.atOn ? `atualizado em ${stamp(t.atOn)}` : 'atualizado pelo banco', () => box()) : null,
+        line('livre', 'Livre agora', f.free, (short ? `faltam para cobrir tudo o que vence ${f.salary ? 'até o salário de' : 'até'} ${d}` : `sobra depois do que vence ${f.salary ? 'até o salário de' : 'até'} ${d}`) + (f.wait > 0.5 ? `, sem contar ${U.brl(f.wait)} que ainda deve entrar` : ''), () => MF.money.freeBox())),
+      btn('Juntar extrato ou print', () => MF.statements.open(), 'sm', 'upload'));
+  }
+  function kpiCard(s, B, noTotal) {
     const z = status(s), warn = z.off.length + z.miss.length + z.twins.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
+    if (noTotal) return UI.kpi('Contas e bancos', warn ? (warn === 1 ? '1 a conferir' : `${warn} a conferir`) : z.neg.length ? `${z.neg.length} negativa(s)` : 'Tudo certo', { on: () => box(), goLabel: 'o saldo de cada conta', tone: z.neg.length ? 'red' : warn ? 'amber' : 'green', sub: [z.neg.length ? `negativa: ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`].filter(Boolean).join('; ') });
     return UI.kpi('Saldos em contas', U.brl(B.cash), { on: () => box(), goLabel: 'o saldo de cada conta', tone: z.neg.length ? 'red' : warn ? 'amber' : 'blue', sub });
   }
   const mark = (k, t) => h('small', { class: 'sd-m ' + k }, UI.icon(k === 'ok' ? 'check' : k === 'bad' ? 'alert' : 'info', 14), h('span', null, t));
@@ -100,5 +115,5 @@ MF.saldos = (() => {
         h('div', { class: 'btns' }, MF.server.paired() ? btn('Buscar nos bancos agora', () => close(() => MF.bank.syncNow(true)), 'sm primary', 'refresh') : null, btn('Editar contas', () => close(() => MF.app.goTo('liquidez', { anchor: 'contas' })), 'sm ghost', 'edit'))); };
     draw(); const wait = UI.modal('Saldos em contas', el, [{ label: 'Fechar', value: true, cls: 'primary' }]); done = () => { const m = el.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await wait; if (nav) nav(); else MF.app.render();
   }
-  return { limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
+  return { three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
 })();

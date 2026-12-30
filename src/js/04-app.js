@@ -308,7 +308,7 @@ MF.app = (() => {
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
-    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'side-act' }, btn('Juntar extrato', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
       h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
     const top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
@@ -405,7 +405,7 @@ MF.app = (() => {
   function openDrawer() {
     if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
     const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
-    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'dr-act' }, btn('Juntar extrato ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }

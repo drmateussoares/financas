@@ -23,7 +23,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
       await p.waitForSelector(`#page-title:has-text("${title}")`).catch(() => {});
       ok(`[${vp.name}] "${k}" abre ${title}`, (await p.textContent('#page-title')).trim() === title, await p.textContent('#page-title'));
     }
-    await p.evaluate(() => MF.app.go('painel')); { const q = p.locator('button.kpi.link', { hasText: 'Saldos em contas' }); if (vp.touch) await q.tap(); else await q.click(); } await p.waitForSelector('.sd-l li'); ok(`[${vp.name}] "Saldos em contas" mostra cada conta`, await p.locator('.sd-l li').count() >= 1); await p.click('.modal button:has-text("Editar contas")'); await p.waitForFunction(() => document.querySelector('#page-title').textContent.trim() === 'Liquidez diária').catch(() => {});
+    await p.evaluate(() => MF.app.go('painel')); { const q = p.locator('button.kpi.link', { hasText: 'Contas e bancos' }); if (vp.touch) await q.tap(); else await q.click(); } await p.waitForSelector('.sd-l li'); ok(`[${vp.name}] "Saldos em contas" mostra cada conta`, await p.locator('.sd-l li').count() >= 1); await p.click('.modal button:has-text("Editar contas")'); await p.waitForFunction(() => document.querySelector('#page-title').textContent.trim() === 'Liquidez diária').catch(() => {});
     await p.waitForTimeout(200);
     const r = await p.evaluate(() => { const el = document.querySelector('[data-anchor="contas"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, h: innerHeight }; });
     ok(`[${vp.name}] "Em contas" rola até a lista de contas`, r && r.top >= -5 && r.top < r.h * 0.6, JSON.stringify(r));

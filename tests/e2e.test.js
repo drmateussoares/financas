@@ -85,14 +85,14 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await page.waitForSelector('.auth-form button[type=submit]:has-text("Entrar")'); // a tela de entrada de fato (não um botão "Entrar com minha conta" de outra tela)
   ok('bloquear agora → tela de login', true);
   await page.reload();
-  try { await page.waitForSelector('button:has-text("Entrar")'); }
+  try { await page.waitForSelector('.auth-form button:has-text("Entrar")'); }
   catch (e) { console.log('DIAGNÓSTICO após recarregar:', JSON.stringify({ url: page.url(), body: (await page.evaluate(() => document.body ? document.body.innerText.slice(0, 600) : '(sem body)').catch(x => 'falhou: ' + x.message)), erros: errors.slice(-8) })); throw e; }
   const li = page.locator('.auth-form input');
-  for (let i = 0; i < 3; i++) { await li.nth(1).fill('senha-errada-123'); await page.click('button:has-text("Entrar")'); await page.waitForFunction(() => /incorretos|Aguarde/.test(document.querySelector('.auth-err').textContent), null, { timeout: 15000 }); }
+  for (let i = 0; i < 3; i++) { await li.nth(1).fill('senha-errada-123'); await page.click('.auth-form button:has-text("Entrar")'); await page.waitForFunction(() => /incorretos|Aguarde/.test(document.querySelector('.auth-err').textContent), null, { timeout: 15000 }); }
   const msg = await page.locator('.auth-err').innerText(); ok('atraso progressivo após 3 erros', /Aguarde|Nova tentativa/.test(msg), msg);
-  ok('botão desabilitado durante espera', await page.locator('button:has-text("Entrar")').isDisabled());
+  ok('botão desabilitado durante espera', await page.locator('.auth-form button:has-text("Entrar")').isDisabled());
   await page.waitForTimeout(5600);
-  await li.nth(0).fill(USER); await li.nth(1).fill(PASS); await page.click('button:has-text("Entrar")');
+  await li.nth(0).fill(USER); await li.nth(1).fill(PASS); await page.click('.auth-form button:has-text("Entrar")');
   await page.waitForSelector('#page-title', { timeout: 20000 });
   await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Fixas e recorrentes")');
   const val = await page.locator('main table tbody tr').nth(await rowIdx(page)).locator('td[data-k=amount] input').inputValue();
@@ -104,7 +104,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await pw.nth(0).fill(PASS); await pw.nth(1).fill(NEW); await pw.nth(2).fill(NEW); await page.click('.modal footer button:has-text("Trocar")');
   await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Senha alterada')) || document.querySelector('.modal h2') && /Não foi possível/.test(document.querySelector('.modal h2').textContent), null, { timeout: 20000 });
   const errModal = await page.locator('.modal').allInnerTexts(); ok('troca de senha', !errModal.join().includes('Não foi possível'), errModal.join(' ').slice(0, 200));
-  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await li.nth(1).fill(NEW); await page.click('button:has-text("Entrar")');
+  await page.click('[data-user-btn]'); await page.click('button[title^="Bloquear agora"]'); await li.nth(1).fill(NEW); await page.click('.auth-form button:has-text("Entrar")');
   await page.waitForSelector('#page-title', { timeout: 20000 }); ok('entra com a nova senha', true);
   // import do backup antigo (senha antiga)
   await page.click('.side .nav-i[data-r="config"]');

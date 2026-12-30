@@ -80,7 +80,7 @@ const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinu
   // 5) escolha lembrada antes de destravar (tela de entrada já no modo certo)
   await p.waitForTimeout(300);
   await p.evaluate(() => MF.app.flushSave && MF.app.flushSave()); await p.waitForTimeout(300);
-  await p.reload(); await p.waitForSelector('button:has-text("Entrar"), #page-title', { timeout: 20000 });
+  await p.reload(); await p.waitForSelector('.auth-form button:has-text("Entrar"), #page-title', { timeout: 20000 });
   ok('ao reabrir, já começa no modo escolhido (noturno)', await theme() === 'dark');
 
   ok('sem erros de JavaScript/CSP', errs.length === 0, errs.join(' | ').slice(0, 300));
