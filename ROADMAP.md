@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Painel com "Para fazer agora" e independência financeira (v1.51.0)
+- 🚀 Painel com "Para fazer agora" e independência financeira (v1.51.0)
 - 🚀 Print atualiza investimento, saldo, empréstimo e consórcio; Conferência mostra o que é cada item; menu em grupos (v1.50.0, servidor 0.11.0)
 - 🚀 Painel com três saldos e atalho para juntar extrato no menu (v1.49.0)
 - 🚀 Print do extrato: ano certo, só o que é novo, taxa real e botão na tela dos bancos (v1.48.0)

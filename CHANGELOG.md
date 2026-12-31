@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.51.0 — a publicar
+## v1.51.0 — 31/12/2026
 - **"Para fazer agora" no Painel.** Uma lista só, por urgência: contas que vencem hoje ou em até 7 dias, contas vencidas sem pagamento achado, pontos que mexem nos números e perguntas. Cada linha resolve ali. Sem pendências, diz "Tudo em dia" e mostra a próxima conta.
 - **Independência financeira no Painel e em Liberdade financeira.** Quanto é necessário, quanto já está investido, em que mês você chega no ritmo de hoje e quanto guardar a mais para chegar em 10, 20 ou 30 anos. Se faltar uma premissa, o app pergunta; não inventa data.
 - O necessário considera o seu custo de vida sem parcelas e sem custos do trabalho, e só vale com as dívidas pagas.
