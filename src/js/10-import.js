@@ -361,7 +361,7 @@ MF.importer = (() => {
    */
   function reclassMed(st, id, v, keepId) {
     const e = st.medEntries.find(x => x.id === id); if (!e) return; const T = st.transactions.filter(t => t.medEntryId === id);
-    if (!v.startsWith('x:')) return MF.engine.setType(st, e, v);
+    if (!v.startsWith('x:')) { e.typeOk = true; return MF.engine.setType(st, e, v); }
     if (v === 'x:igual') { const k = st.medEntries.find(x => x.id === keepId); if (!k || k === e) return; if (k.gross > e.gross && e.gross > 0) k.feePct = U.r2((1 - e.gross / k.gross) * 100); for (const t of T) { t.kind = 'ja_medicina'; t.medEntryId = k.id; } }
     else for (const t of T) { t.kind = v.slice(2); t.catOk = true; delete t.medEntryId; }
     st.medEntries = st.medEntries.filter(x => x.id !== id);

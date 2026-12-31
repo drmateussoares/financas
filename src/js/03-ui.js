@@ -186,6 +186,15 @@ MF.ui = (() => {
     if (opts.size) el.size = opts.size;
     return el;
   }
+  /** Nome editável no celular: quebra linha e cresce, para nunca ficar cortado. Enter confirma. */
+  function longText(value, onChange, label) {
+    const el = h('textarea', { class: 'inp t-text t-long', rows: 1, cols: 1, 'aria-label': label || '', enterkeyhint: 'done' }); el.value = fieldIO.text.show(value);
+    const grow = () => { if (!el.clientWidth) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+    el.addEventListener('input', grow); el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    el.addEventListener('change', () => { const v = fieldIO.text.read(el.value.replace(/\s*\n\s*/g, ' ')); el.value = fieldIO.text.show(v); onChange(v); });
+    if (typeof ResizeObserver === 'function') { let w = 0; new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; grow(); } }).observe(el); } else setTimeout(grow, 0);
+    return el;
+  }
   /** Formulário em modal. fields: [{key,label,type,options,required,help}] → Promise<valores|null> */
   function form(title, fields, initial = {}, opts = {}) {
     const vals = { ...initial };
@@ -248,7 +257,7 @@ MF.ui = (() => {
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
       const editable = typeof c.editable === 'function' ? c.editable(row) : c.editable;
-      if (editable && o.onEdit) { const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
+      if (editable && o.onEdit) { if ((!c.type || c.type === 'text') && phone()) return longText(v, nv => o.onEdit(row, c.key, nv), c.label); const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
       if (c.fmt) { const r = c.fmt(row, v); return r instanceof Node ? r : document.createTextNode(r ?? ''); }
       if (c.type === 'money') return money(v);
       if (c.type === 'pct') return document.createTextNode(U.isNum(v) ? U.numMax(v, 2) + '%' : '—');

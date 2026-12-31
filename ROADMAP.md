@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Cofrinho no caminho do dinheiro, serviço reconhecido pelo preço, divisão com custos e impostos pela lei (v1.53.0)
 - 🚀 Previsão pela média real, parcelas que acabam e mudanças previstas (v1.52.0)
 - 🚀 Painel com "Para fazer agora" e independência financeira (v1.51.0)
 - 🚀 Print atualiza investimento, saldo, empréstimo e consórcio; Conferência mostra o que é cada item; menu em grupos (v1.50.0, servidor 0.11.0)

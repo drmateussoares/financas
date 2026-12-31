@@ -171,19 +171,20 @@ MF.engine = (() => {
   /** Guarda no recebimento uma cópia da regra: mudar a regra depois não altera o passado. */
   function setSplit(st, e, r) {
     const x = r && typeof r === 'object' ? r : splitsOf(st).find(q => q.id === r); delete e.myPct; delete e.split; if (!x || !x.parts.length) return;
-    e.split = U.clone({ ...(x.id ? { id: x.id } : {}), name: x.name, base: x.base, hold: x.hold, parts: x.parts });
-    if (x.base === 'liquido' && x.parts.every(p => p.mode === 'pct')) e.myPct = U.r2(100 - U.sum(x.parts, p => p.v)); // aparelhos com a versão anterior leem este campo
+    e.split = U.clone({ ...(x.id ? { id: x.id } : {}), name: x.name, base: x.base, hold: x.hold, parts: x.parts, ...((x.costs || []).length ? { costs: x.costs } : {}) });
+    if (x.base === 'liquido' && !(x.costs || []).length && x.parts.every(p => p.mode === 'pct')) e.myPct = U.r2(100 - U.sum(x.parts, p => p.v)); // aparelhos com a versão anterior leem este campo
   }
   function setType(st, e, id) { const t = workOf(st).types.find(x => x.id === id), was = workOf(st).types.find(x => x.id === e.type); e.type = id; if (t && t.split) setSplit(st, e, t.split); else if (!e.split || (was && was.split && e.split.id === was.split)) setSplit(st, e, null); }
-  /** Parte de cada um num recebimento. Ninguém recebe mais do que sobra depois do imposto e da taxa. */
+  /** Parte de cada um num recebimento. Ninguém recebe mais do que sobra depois do imposto e da taxa.
+   *  costs = custos do serviço (insumo, ponteira, sala) que saem antes de dividir; reduzem só a base da divisão, porque o pagamento deles já aparece como gasto. */
   function sharesOf(e, g, tax, fee) {
     const left = Math.max(0, g - tax - fee), sp = e.split || (U.isNum(e.myPct) && e.myPct < 100 ? { base: 'liquido', hold: 'comum', name: 'Dividido com sócios', parts: [{ who: 'Sócios', mode: 'pct', v: 100 - U.clamp(e.myPct, 0, 100) }] } : null); if (!sp) return [];
-    const pool = sp.base === 'bruto' ? g : sp.base === 'taxa' ? g - fee : g - tax - fee, L = (sp.parts || []).filter(p => U.isNum(p.v)).map(p => ({ who: p.who, v: p.mode === 'fixo' ? p.v : Math.max(0, pool) * p.v / 100 })), t = U.sum(L, p => p.v), k = t > left && t > 0 ? left / t : 1;
+    const cost = U.sum((sp.costs || []).filter(c => U.isNum(c.v)), c => c.mode === 'pct' ? g * c.v / 100 : c.v), pool = (sp.base === 'bruto' ? g : sp.base === 'taxa' ? g - fee : g - tax - fee) - cost, L = (sp.parts || []).filter(p => U.isNum(p.v)).map(p => ({ who: p.who, v: p.mode === 'fixo' ? p.v : Math.max(0, pool) * p.v / 100 })), t = U.sum(L, p => p.v), k = t > left && t > 0 ? left / t : 1;
     return L.map(p => ({ who: p.who, v: p.v * k }));
   }
   /** Líquido = bruto − imposto − taxa − parte dos outros. O que é dos outros não é renda da pessoa. */
   function entryNet(s, e, avg, taxK = 1) {
-    const g = e.gross || 0, tax = g * (U.isNum(e.taxPct) ? e.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct)) * taxK, fee = g * entryFeePct(s, e, avg) / 100;
+    const g = e.gross || 0, tt = e.type && !U.isNum(e.taxPct) ? workOf(s).types.find(t => t.id === e.type) : null, tax = g * (U.isNum(e.taxPct) ? e.taxPct / 100 : tt && U.isNum(tt.taxPct) ? tt.taxPct / 100 : pctv((s.assumptions || {}).medTaxPct)) * taxK, fee = g * entryFeePct(s, e, avg) / 100;
     const full = g - tax - fee, shares = sharesOf(e, g, tax, fee), partners = U.sum(shares, x => x.v); return { tax, fee, full, shares, partners, net: full - partners };
   }
   /** Acertos: quanto é de cada pessoa (recebimentos "a repassar" + acertos avulsos) e o que está guardado em comum. bal > 0 = você deve. */
@@ -204,9 +205,9 @@ MF.engine = (() => {
   /* ------------------- impostos da PJ pagos por guia (competência) -------------------
    * Mês "completo" = tem a guia municipal (ISS) e a federal (PIS/COFINS/IRPJ/CSLL), ou um DAS do Simples,
    * ou foi marcado por você. Só então o valor real substitui a porcentagem da premissa naquele mês. */
-  const FED = /pis|cofins|irpj|csll|darf/i;
+  const FED = /pis|cofins|irpj|csll|darf|\bcbs\b/i;
   /** Tipo do imposto pelo nome: das (Simples), iss, ir (IRPJ/CSLL), fed (PIS/COFINS/DARF) ou null. */
-  const taxNature = t => { const n = U.norm(t || ''); return /^das\b|\bdas$|\bdas (do )?(mei|simples)|simples nacional/.test(n) ? 'das' : /\biss(qn)?\b/.test(n) ? 'iss' : /pis\b|cofins/.test(n) ? 'fed' : /irpj|csll/.test(n) ? 'ir' : /darf|impostos? federa/.test(n) && !/inss/.test(n) ? 'fed' : null; };
+  const taxNature = t => { const n = U.norm(t || ''); return /^das\b|\bdas$|\bdas (do )?(mei|simples)|simples nacional/.test(n) ? 'das' : /\biss(qn)?\b/.test(n) ? 'iss' : /pis\b|cofins/.test(n) ? 'fed' : /irpj|csll/.test(n) ? 'ir' : /\bcbs\b/.test(n) ? 'cbs' : /darf|impostos? federa/.test(n) && !/inss/.test(n) ? 'fed' : null; };
   /* Contas marcadas como imposto sobre o faturamento (expense.revTax = quantos meses a guia cobre: 1 ou 3).
    * A guia de um mês é do faturamento do(s) mês(es) anterior(es). Não somam nas despesas: a receita já é contada sem elas. */
   const taxMonthsOf = (e, payYM) => { const n = Number(e.revTax) || 1; return Array.from({ length: n }, (_, k) => U.addM(payYM, -(n - k))); };
@@ -269,13 +270,15 @@ MF.engine = (() => {
     return kind === 'aluguel' ? (U.isNum(A.rentAdjPct) ? A.rentAdjPct : A.inflationPct) : kind === 'profissional' ? (U.isNum(A.profCostGrowthPct) ? A.profCostGrowthPct : A.inflationPct) : kind === 'nenhum' ? 0 : A.inflationPct;
   }
   const expenseActive = (e, ym) => e.active !== false && (!e.startYM || ym >= e.startYM) && (!e.endYM || ym <= e.endYM) && (!e.months || !e.months.length || e.months.includes(Number(ym.slice(5))));
-  /** Conta mensal de valor variável (impostos de folha, energia…): valor real do mês, se houver;
-   *  senão, média das últimas 3 guias reais anteriores; sem guias, o valor digitado (estimativa). */
+  /** Conta mensal de valor variável (guias, energia…): valor real do mês, se houver; senão, a estimativa pela lei que a pessoa
+   *  escolheu (est); senão, o último valor pago; sem nenhum, o valor digitado. A guia doméstica que vence em dezembro e janeiro
+   *  traz 13º: só vale de base para os outros meses se não houver outra. */
   function variableAmount(e, ym) {
     const act = e.actuals || {}; if (U.isNum(act[ym])) return { value: act[ym], real: true, basis: 'real' };
-    const keys = Object.keys(act).filter(k => U.isNum(act[k])).sort(); const before = keys.filter(k => k < ym); const use = (before.length ? before : keys).slice(-3);
-    if (use.length) return { value: U.r2(U.sum(use, k => act[k]) / use.length), real: false, basis: `média de ${use.length} ${use.length > 1 ? 'meses' : 'mês'}` };
-    return { value: Number(e.amount) || 0, real: false, basis: 'estimativa digitada' };
+    if (U.isNum((e.est || {})[ym])) return { value: e.est[ym], real: false, basis: 'calculado pela lei' };
+    const keys = Object.keys(act).filter(k => U.isNum(act[k])).sort(), plain = /esocial|empregad|domestic/.test(U.norm(e.name || '')) && !/-(01|12)$/.test(ym) ? keys.filter(k => !/-(01|12)$/.test(k)) : [], K = plain.length ? plain : keys, last = K.filter(k => k < ym).pop() || K[0];
+    if (last) return { value: act[last], real: false, basis: `igual a ${U.ymLabel(last)}` };
+    return { value: Number(e.amount) || 0, real: false, basis: 'estimativa inicial' };
   }
   /** Dia de vencimento no mês: o da guia, se ela trouxe outro; senão, o dia de sempre. */
   const dueOf = (e, ym) => (e.dues || {})[ym] || (e.dueDay ? U.dateOf(ym, e.dueDay) : null);

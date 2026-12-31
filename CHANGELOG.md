@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.53.0 — a publicar
+- **Cofrinho no "Caminho do dinheiro".** Dinheiro guardado ou retirado aparece como "Cofrinhos (nome do banco)", e não mais como "Origem não identificada". Quando o texto do banco não diz, "Dizer de onde veio" mostra cada lançamento; uma resposta vale para os próximos iguais. Print da tela de cofrinhos atualiza o total deles sem mexer no saldo da conta (servidor 0.12.0).
+- **O app reconhece qual serviço foi pago** pelos preços e palavras de cada tipo de recebimento, mesmo com a taxa da maquininha já descontada, e aplica a divisão certa. O que já estava lançado só muda com confirmação. Se dois serviços servem, não escolhe.
+- **Divisões mais completas:** custos que saem antes de dividir (insumo, ponteira, sala) e imposto próprio por serviço. Em Rendas, "O que é seu em cada serviço" mostra entrada, imposto, taxa, parte dos outros e a sua.
+- **Contas que variam repetem o último valor pago**, até o banco ou a guia trazer o valor do mês (antes, média de três meses). Guia que muda de valor é ligada ao pagamento quando só um serve. O boleto lido guarda quem emitiu, para achar o pagamento.
+- **"Impostos e encargos: o que vem"** (Despesas): explica cada guia, o vencimento e quanto a lei daria com o faturamento. Regras com data: PIS e COFINS até as vendas de fevereiro de 2027, CBS e IBS de março em diante, presunção do IRPJ/CSLL conforme LC 224/2025 e LC 239/2026. Avisa do trimestral e da troca do PIS/COFINS.
+- No celular, nomes em tabelas aparecem inteiros, e a seta não cobre mais o número em "Linhas".
+
 ## v1.52.0 — 31/12/2026
 - **Previsão que aprende com a renda real** (Rendas → aba do trabalho). O app calcula a média líquida dos últimos 12 meses fechados, depois de impostos, taxas e parte de sócios, e usa as notas emitidas nos meses sem recebimento lançado. Mês atípico pode ser desmarcado. "Usar nas projeções" atualiza o cenário realista e, a partir de 4 meses, o conservador e o otimista.
 - **Aviso de fechamento do ano:** entre janeiro e março, "Para fazer agora" sugere atualizar a previsão. Também avisa se a renda real se afastar 15% ou mais da prevista. Nada muda sem você tocar em "Usar".

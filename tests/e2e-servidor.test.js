@@ -169,7 +169,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   await modalBtn('Atualizar'); await modalBtn('Salvar');
   const es2 = await p.evaluate(() => { const l = MF.session.state.expenses.filter(e => /Encargos de empregado/.test(e.name)); return { n: l.length, a: l[0].actuals, next: MF.engine.variableAmount(l[0], '2027-03').value }; });
   ok('2ª guia: guarda o real de jan/2027 sem criar outra conta', es2.n === 1 && es2.a['2026-12'] === 840.68 && es2.a['2027-01'] === 870, JSON.stringify(es2));
-  ok('meses seguintes usam a média das guias (R$ 855,34)', es2.next === 855.34, String(es2.next));
+  ok('meses seguintes repetem a última guia (R$ 870,00)', es2.next === 870, String(es2.next));
   // 13º: anual → lançamento avulso, sem perguntar conta fixa
   await readDoc(esocial(420.68, '2027-01-20', '2026-12', '13_salario')); await modalBtn('Continuar'); await p.waitForSelector('.modal >> text=Despesa / gasto');
   ok('guia do 13º vai direto para lançamento avulso', await p.locator('text=Conta fixa ou avulsa?').count() === 0);

@@ -207,11 +207,12 @@ const M = MF.ia.map;
 console.log('— Conta mensal de valor variável');
 { const e = { amount: 800, variable: true, actuals: { '2026-10': 800, '2026-11': 820, '2026-12': 840.68 } };
   eq('mês com guia: usa o valor real', E.variableAmount(e, '2026-12').value, 840.68); ok('…marcado como real', E.variableAmount(e, '2026-12').real === true);
-  eq('mês futuro: média das 3 últimas guias', E.variableAmount(e, '2027-01').value, 820.23);
+  eq('mês futuro: repete a última guia', E.variableAmount(e, '2027-01').value, 840.68); eq('…a estimativa escolhida vale só naquele mês', E.variableAmount({ ...e, est: { '2027-01': 700 } }, '2027-01').value, 700); eq('…e não no seguinte', E.variableAmount({ ...e, est: { '2027-01': 700 } }, '2027-02').value, 840.68);
+  { const d = { name: 'eSocial', variable: true, actuals: { '2026-11': 600, '2026-12': 900, '2027-01': 950 } }; eq('doméstica: guia com 13º não vira base dos outros meses', E.variableAmount(d, '2027-02').value, 600); }
   eq('sem guias: estimativa digitada', E.variableAmount({ amount: 500, variable: true, actuals: {} }, '2027-01').value, 500);
   const st = fresh(); st.expenses = [{ id: 'v1', name: 'Encargos', amount: 800, variable: true, actuals: { '2026-12': 840.68 }, active: true, growth: 'inflacao' }];
   eq('expensesFor usa o valor real e não aplica reajuste à conta variável', E.expensesFor(st, '2026-12').gross, 840.68);
-  eq('expensesFor no mês seguinte usa a média (sem reajuste)', E.expensesFor(st, '2028-01', '2026-12').gross, 840.68); }
+  eq('expensesFor no mês seguinte repete a última guia (sem reajuste)', E.expensesFor(st, '2028-01', '2026-12').gross, 840.68); }
 console.log('— Impostos da PJ pelas guias');
 { const st = fresh(); st.assumptions.medTaxPct = 8; st.medFiscal = [{ ym: '2026-11', gross: 17900 }];
   st.taxPayments = [{ id: 't1', ym: '2026-11', type: 'ISS', total: 358, items: [] }];

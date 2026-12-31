@@ -14,7 +14,7 @@ MF.pay = (() => {
   const STOP = /^(pagamento|pagamentos|despesa|despesas|conta|contas|custo|custos|mensal|mensais|parcela|parcelas|emprestimo|financiamento|credito|banco|fixa|fixo|gastos?|valor|inclui|outros?|servicos?|compra|transferencia|enviado|cartao)$/;
   const words = t => [...new Set(U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.test(w) && !/^\d+$/.test(w)))];
   /** Guia ou boleto aparece no extrato com o nome de quem recebe, não com o nome da conta. */
-  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|empregad|domestic/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
+  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/\bcbs\b/, /\bcbs\b|\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|empregad|domestic/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
   /** Tudo o que há para pagar no mês, com a situação de cada um. */
   function items(s, ym) {
     const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
@@ -27,6 +27,8 @@ MF.pay = (() => {
     for (const c of s.cards) { if (c.holder === 'pj' || c.holder === 'outro') continue; const m = E.cardMonth(s, c, ym); if (!(m.amount > 0)) continue; const inv = m.invoice; add('card', { ...c, name: `Fatura ${c.name}` }, m.amount, inv && inv.dueDate ? null : c.dueDay, { inv, done: !!m.paid, ...(inv && inv.dueDate ? { due: inv.dueDate, state: m.paid || s.paidMarks[`card:${c.id}:${ym}`] ? 'paga' : inv.dueDate < today ? 'vencida' : 'aberta' } : {}) }); }
     return out.sort((a, b) => (a.done - b.done) || String(a.due || '9').localeCompare(String(b.due || '9')) || b.v - a.v);
   }
+  /** Quem emite o boleto, guardado quando ele é lido: o banco mostra esse nome no pagamento. Exige nome e sobrenome. */
+  const issued = (x, n) => { const w = U.norm(x.issuer || '').split(/[^a-z]+/).filter(k => k.length > 2 && !/^(ltda|eireli|epp|das|dos)$/.test(k)); return w.length >= 2 && w.slice(0, 2).every(k => n.includes(k)); };
   const taken = (s, but) => { const u = new Set(); for (const [k, l] of Object.entries(s.payLinks || {})) if (k !== but) for (const id of l.tx || []) u.add(id); return u; };
   /** Saídas que podem ser o pagamento, da mais provável para a menos provável. */
   function candidates(s, it, all) {
@@ -34,10 +36,10 @@ MF.pay = (() => {
     for (const t of s.transactions) {
       if (t.dir !== 'saida' || t.planned || used.has(t.id) || t.date < from || t.date > to || E.isAuto(t.desc)) continue;
       if (it.type === 'card' ? t.kind !== 'pagamento_fatura' : /^(pagamento_fatura|investimento|lucro|estorno|neutro)$/.test(t.kind || '')) continue;
-      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || W.some(w => n.includes(w)) || hint.some(re => re.test(n)) || (!!it.x.revTax && t.kind === 'imposto'), vals = [it.v, it.alt].filter(v => v > 0);
+      const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || issued(it.x, n) || W.some(w => n.includes(w)) || hint.some(re => re.test(n)) || (!!it.x.revTax && t.kind === 'imposto'), vals = [it.v, it.alt].filter(v => v > 0);
       const exact = vals.some(v => near(t.amount, v, 0)), close = exact || vals.some(v => near(t.amount, v, 0.05)), loose = close || vals.some(v => near(t.amount, v, it.variable ? 0.5 : 0.2)), gap = it.due ? Math.abs(U.daysBetween(t.date, it.due)) : 15, cat = !!t.category && t.category === it.x.category && t.category !== 'outros';
       if (own && !learned && !(name && close)) continue; if (!all && !(name && loose) && !close && !learned) continue;
-      L.push({ t, full: near(t.amount, it.v, 0), exact, close, loose, name, learned, gap, cat, no: no.has(t.id), score: (learned ? 60 : name ? 45 : 0) + (exact ? 40 : close ? 28 : loose ? 12 : 0) + (gap <= 3 ? 12 : gap <= 8 ? 8 : gap <= 15 ? 3 : 0) + (cat ? 8 : 0) - (no.has(t.id) ? 200 : 0) });
+      L.push({ t, full: near(t.amount, it.v, 0), exact, close, loose, name, learned, tax: hint.some(re => re.test(n)), gap, cat, no: no.has(t.id), score: (learned ? 60 : name ? 45 : 0) + (exact ? 40 : close ? 28 : loose ? 12 : 0) + (gap <= 3 ? 12 : gap <= 8 ? 8 : gap <= 15 ? 3 : 0) + (cat ? 8 : 0) - (no.has(t.id) ? 200 : 0) });
     }
     return L.sort((a, b) => b.score - a.score || a.gap - b.gap);
   }
@@ -45,6 +47,8 @@ MF.pay = (() => {
   function sure(s, it, auto) {
     const L = candidates(s, it).filter(c => !c.no); if (!L.length) return null;
     const strong = L.filter(c => it.type === 'card' ? c.exact : (c.learned && (it.variable ? c.loose : c.close)) || (c.name && c.close)); if (strong.length === 1) return strong[0]; if (strong.length > 1) { const ex = strong.filter(c => c.exact); return ex.length === 1 ? ex[0] : null; }
+    // guia que muda de valor: vale o que saiu do banco, se só um pagamento serve para esta conta e ele não serve para outra guia aberta
+    if (it.type === 'exp' && it.variable) { const G = L.filter(c => c.tax && c.gap <= 12 && (c.loose || !(it.v > 0))); if (G.length !== 1) return null; const n = U.norm(`${G[0].t.desc || ''} ${G[0].t.nick || ''}`), rival = items(s, it.ym).some(o => o.key !== it.key && o.type === 'exp' && !(o.l && o.l.tx.length) && (near(G[0].t.amount, o.v, 0) || (o.variable && HINT.some(([a, re]) => a.test(U.norm(o.name)) && re.test(n))))); return rival ? null : G[0]; }
     if (auto || it.variable) return null; const ex = L.filter(c => c.full); return ex.length === 1 && it.due && ex[0].gap <= 7 ? ex[0] : null;
   }
   /** Grava o pagamento. Na dívida e no consórcio, a parcela é baixada: o próximo vencimento anda e a data final não muda. */

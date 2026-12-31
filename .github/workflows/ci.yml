@@ -89,3 +89,5 @@ jobs:
           node tests/e2e-juntar.test.js
           node tests/e2e-agora.test.js
           node tests/e2e-previsao.test.js
+          node tests/fisco.test.js
+          node tests/e2e-servicos.test.js

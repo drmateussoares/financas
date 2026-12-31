@@ -209,6 +209,7 @@
     const job = E.jobTx(s, ym), yes = I.filter(t => E.inKind(s, ym, t) === 'receita' && !job.includes(t)), no = I.filter(t => E.inKind(s, ym, t) !== 'receita');
     if (yes.length) root.appendChild(card(`Outras receitas do banco · ${U.brl(m.bankIn)}`, [h('p', { class: 'muted' }, 'Soma nas entradas. Se algum não for renda, mude em "O que é" e o total muda na hora.'), txT(yes)], { icon: 'bank', anchor: 'inc-banco' }));
     const med = E.medEntriesOf(s, ym);
+    { const b = MF.servicos.banner(s); if (b) root.appendChild(b); const c = MF.servicos.monthCard(s, ym); if (c) root.appendChild(c); }
     root.appendChild(card(MF.w`Medicina · ${U.brl(m.med.net)}`, med.length ? [h('p', { class: 'muted' }, 'Dê o nome que quiser e diga o que é cada um. Se um recebimento é dividido com alguém, escolha a divisão: só a sua parte conta. O que não for renda sai da soma, sem sumir do extrato.'),
       m.med.partners > 0.005 ? note(h('span', null, `Parte de outras pessoas neste mês: ${U.brl(m.med.partners)}. Não conta como renda sua. `, h('button', { type: 'button', class: 'linkbtn', on: { click: () => { ui.rendasTab = 'acertos'; MF.app.render(); } } }, 'Ver acertos'))) : null,
       table({ rows: med.slice().sort(first), compact: true, stack: true, search: med.length > 15, onEdit: editMed, onDelete: delRow('medEntries', MF.w('Receita médica')), columns: [{ key: 'date', label: 'Data', type: 'date' }, { key: 'source', label: 'Nome', editable: true }, { key: 'type', label: 'O que é', type: 'select', editable: true, options: MOPT, get: r => r.type || 'outro' }, { key: 'split', label: 'Divisão', type: 'select', editable: true, get: MF.trabalho.splitVal, options: MF.trabalho.splitOpts }, { key: 'gross', label: 'Bruto', type: 'money', editable: true }, { key: 'net', label: 'Líquido (meu)', type: 'money', get: r => E.entryNet(s, r).net }, warn] })].filter(Boolean)
@@ -382,6 +383,7 @@
       kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => fixVal(e) - (e.partnerShare || 0))), { tone: 'blue' })));
     { const b = MF.bills.hint(s); if (b) root.appendChild(b); }
     { const c = MF.pay.card(s); if (c) root.appendChild(c); }
+    { const c = MF.fisco.card(s); if (c) root.appendChild(c); }
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })

@@ -31,7 +31,7 @@ MF.pj = (() => {
   }
   /* Destinos: para que é o dinheiro dos cofrinhos. parts = [{ id, name, v, rule? }]; o que sobra do total fica "sem destino". O total nunca muda por causa dos destinos. */
   const partsOf = p => (p && p.parts) || [], partSum = L => U.r2(U.sum(L, x => x.v || 0)), signed = t => t.dir === 'saida' ? t.amount : -t.amount;
-  const isPotTx = t => !t.planned && t.method !== 'cartao' && t.kind === 'transferencia' && MF.importer.isPotMove(t.desc);
+  const isPotTx = t => !t.planned && t.method !== 'cartao' && t.kind === 'transferencia' && (MF.importer.isPotMove(t.desc) || t.origin === 'cofre');
   /** Para qual destino vai um dinheiro guardado: o nome escrito no extrato, o recebimento dividido de mesmo valor ou o destino padrão. */
   function potDest(st, p, t) {
     const L = partsOf(p); if (!L.length) return null; const w = U.norm(t.desc || '').split(/[^a-z0-9]+/), byName = L.filter(x => { const k = U.norm(x.name).split(/[^a-z0-9]+/).filter(y => y.length > 3); return k.length && k.every(y => w.includes(y)); }); if (byName.length === 1) return byName[0].id;
@@ -171,5 +171,5 @@ MF.pj = (() => {
   }
   /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
-  return { bankName, siblings, sameName, joinCopies, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
+  return { isPotTx, bankName, siblings, sameName, joinCopies, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();
