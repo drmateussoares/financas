@@ -329,7 +329,7 @@ details.amort summary{cursor:pointer;color:var(--brand);font-weight:600}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:30;left:0;right:0;bottom:0;padding:6px 6px calc(6px + var(--safe-b));background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
   .tb-i{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--muted);padding:4px 0;cursor:pointer}
   .tb-i.on{color:var(--brand)}
-  .tb-add{justify-self:center;width:54px;height:54px;margin-top:-18px;border-radius:18px;border:0;color:var(--accent);background:var(--brand);box-shadow:0 8px 20px rgba(14,26,43,.35);display:grid;place-items:center;cursor:pointer}
+  .tb-add{justify-self:center;width:54px;height:48px;margin-top:0;align-self:center;border-radius:18px;border:0;color:var(--accent);background:var(--brand);box-shadow:0 8px 20px rgba(14,26,43,.35);display:grid;place-items:center;cursor:pointer}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .kpi{padding:12px}.kpi-v{font-size:18px}.kpi-l{font-size:11px}
   .card-h{padding:12px 14px}.card-b{padding:12px 14px}

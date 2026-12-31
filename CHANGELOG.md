@@ -6,7 +6,7 @@
 - Ação sem preço médio: botão para juntar o print direto do aviso.
 - Diferença de centavos entre saldo e extrato não pede mais conferência (até R$ 0,99).
 - **Menu em quatro grupos:** Dia a dia, O que tenho e devo, Meu futuro e Organizar.
-- No celular: botões com pelo menos 44 px de altura, títulos sem corte e quadros sem espaço vazio. Em Investimentos, a carteira vem primeiro. Fórmulas e termos técnicos saíram da frente.
+- No celular: botões com pelo menos 44 px de altura, títulos sem corte e quadros sem espaço vazio. Em Investimentos, a carteira vem primeiro. Fórmulas e termos técnicos saíram da frente. O botão + não cobre mais o conteúdo.
 
 ## v1.49.0 — 30/12/2026
 - **Painel com três saldos.** Em destaque, o total em todas as contas (bancos conectados e últimos extratos enviados, com a parte da empresa indicada). Abaixo, só os bancos conectados e o Livre agora, que continua com a mesma conta.

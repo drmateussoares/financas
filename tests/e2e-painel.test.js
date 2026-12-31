@@ -19,10 +19,12 @@ const PASS = 'Senha-Teste-Longa-2030!';
     for (const [k, title] of cases) {
       await p.evaluate(() => MF.app.go('painel')); await p.waitForSelector('button.kpi.link');
       const q = p.locator('button.kpi.link').filter({ has: p.locator('.kpi-l', { hasText: new RegExp('^' + k + '$', 'i') }) });
+      await q.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150);
       if (vp.touch) await q.tap(); else await q.click();
       await p.waitForSelector(`#page-title:has-text("${title}")`).catch(() => {});
       ok(`[${vp.name}] "${k}" abre ${title}`, (await p.textContent('#page-title')).trim() === title, await p.textContent('#page-title'));
     }
+    if (vp.touch) { await p.evaluate(() => MF.app.go('painel')); await p.waitForTimeout(200); ok(`[${vp.name}] o botão + não cobre o conteúdo`, await p.evaluate(() => document.querySelector('.tb-add').getBoundingClientRect().top >= document.querySelector('.tabbar').getBoundingClientRect().top)); }
     await p.evaluate(() => MF.app.go('painel')); { const q = p.locator('button.kpi.link', { hasText: 'Contas e bancos' }); if (vp.touch) await q.tap(); else await q.click(); } await p.waitForSelector('.sd-l li'); ok(`[${vp.name}] "Saldos em contas" mostra cada conta`, await p.locator('.sd-l li').count() >= 1); await p.click('.modal button:has-text("Editar contas")'); await p.waitForFunction(() => document.querySelector('#page-title').textContent.trim() === 'Liquidez diária').catch(() => {});
     await p.waitForTimeout(200);
     const r = await p.evaluate(() => { const el = document.querySelector('[data-anchor="contas"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, h: innerHeight }; });
