@@ -277,6 +277,7 @@
       h('label', { class: 'fld' }, h('span', null, 'Cenário usado no app'), UI.input('select', A.medScenario, v => M('Cenário ativo', st => { st.assumptions.medScenario = v; }), { options: [['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']] })),
       h('label', { class: 'fld' }, h('span', null, 'Impostos médios (%)'), UI.input('pct', A.medTaxPct, v => M(MF.w('Alíquota medicina'), st => { st.assumptions.medTaxPct = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Crescimento anual (%)'), UI.input('pct', A.medGrowthPct, v => M(MF.w('Crescimento medicina'), st => { st.assumptions.medGrowthPct = v; }))));
+    root.appendChild(MF.forecast.historyCard(s));
     root.appendChild(card('Cenários e premissas', [scen, note('Cenários conservador e otimista são premissas de simulação, não rendimentos garantidos. Meses que tiverem lançamentos usam os lançamentos; os demais usam o cenário ativo.')], { icon: 'target' }));
     // taxas da maquininha
     const feeAvg = E.medFeeAvgPct(s); const F = A.cardFees || {};

@@ -19,6 +19,7 @@ MF.agora = (() => {
     if (hi.length > 2) out.push({ k: 'check', t: `Mais ${hi.length - 2} ${hi.length === 3 ? 'ponto que mexe' : 'pontos que mexem'} nos seus números`, sub: 'na Conferência', act: ['Ver', chk()] });
     const q = MF.smart.questions(s).length; if (q) out.push({ k: 'ask', t: q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`, sub: 'para o app classificar certo', act: ['Responder', () => MF.smart.ask()] });
     for (const i of next.filter(i => i.due !== today)) out.push(row(i));
+    const fc = MF.forecast.nudge(s); if (fc) out.push(fc);
     if (lo) out.push({ k: 'later', t: lo === 1 ? '1 conferência sem pressa' : `${lo} conferências sem pressa`, sub: 'quando puder', act: ['Ver', chk()] });
     return out;
   }

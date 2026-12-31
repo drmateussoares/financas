@@ -88,3 +88,4 @@ jobs:
           node tests/e2e-tres-saldos.test.js
           node tests/e2e-juntar.test.js
           node tests/e2e-agora.test.js
+          node tests/e2e-previsao.test.js

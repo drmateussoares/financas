@@ -257,7 +257,11 @@ MF.engine = (() => {
   }
   /** Receita recorrente (ex.: parcerias sem nota): vale como previsão só para meses FUTUROS; o mês atual usa os lançamentos reais. */
   const recurringOn = (e, ym) => e.repeat === 'mensal' && e.status !== 'cancelado' && ym > U.ymNow() && ym >= U.ymOf(e.date) && (!e.untilYM || ym <= e.untilYM);
-  const extrasFor = (s, ym) => U.sum(s.extraIncomes.filter(e => e.repeat === 'mensal' ? recurringOn(e, ym) : (U.ymOf(e.date) === ym && e.status !== 'cancelado')), e => e.value);
+  /** Mudanças futuras que a pessoa prevê (renda nova ou custo novo por mês). Só valem para meses futuros. */
+  const plansFor = (s, ym) => ym <= U.ymNow() ? 0 : U.sum(((s.assumptions || {}).plans || []).filter(p => p.on !== false && U.isNum(p.v) && p.fromYM && ym >= p.fromYM && (!p.untilYM || ym <= p.untilYM)), p => p.v);
+  const extrasFor = (s, ym) => plansFor(s, ym) + extrasOnly(s, ym);
+  /** Extras avulsas: nos meses futuros, a média real (se a pessoa escolheu usar) ou o que já está lançado, o que for maior. */
+  const extrasOnly = (s, ym) => { const one = U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status !== 'cancelado'), e => e.value), avg = (s.assumptions || {}).extraAvg; return U.sum(s.extraIncomes.filter(e => e.repeat === 'mensal' && recurringOn(e, ym)), e => e.value) + (ym > U.ymNow() && U.isNum(avg) ? Math.max(one, avg) : one); };
 
   /* ---------------------------- DESPESAS ----------------------------- */
   function growthPct(s, kind) {
@@ -780,7 +784,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

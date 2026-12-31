@@ -85,7 +85,7 @@ MF.freedom = (() => {
   /** Resumo do Painel. */
   function tile(s) {
     const x = independence(s), { h, btn } = MF.ui;
-    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)),
+    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)), (t => t ? h('p', { class: 'ind-n' }, t) : null)(MF.forecast.relief(s)),
       h('div', { class: 'btns' }, x.missing.length ? btn('Completar', setup, 'sm primary') : btn('Ver como chegar', () => MF.app.goTo('liberdade', { anchor: 'independencia' }), 'sm'), x.missing.length ? null : btn('Ajustar', setup, 'sm ghost')));
   }
   /** Quadro da tela Liberdade financeira. */
@@ -119,6 +119,7 @@ MF.freedom = (() => {
       kpi('Renda comprometida no fim', U.pct(last.pct), { tone: 'blue', sub: U.ymLabel(last.ym) })));
     root.appendChild(h('div', { class: 'row-between' }, UI.tabs([['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']], sc, k => { ui.libScen = k; MF.app.render(); }), h('small', { class: 'muted' }, MF.w('Cenário da medicina usado no superávit estrutural'))));
     root.appendChild(F.indepCard(s));
+    root.appendChild(MF.forecast.aheadCard(s, proj));
     // gráfico: compromisso e liberado
     const pts = ms.filter((m, i) => i % 3 === 0 || i === ms.length - 1);
     root.appendChild(card('Compromissos mensais × renda liberada', [UI.lineChart({ labels: pts.map(m => m.ym), series: [{ name: 'Compromissos contratados', color: '#dc2626', values: pts.map(m => m.total) }, { name: 'Liberado por mês (vs. hoje)', color: '#16a34a', values: pts.map(m => m.freed) }], area: true, markers: E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: pts.find(p => p.ym >= x.freeFrom) ? pts.find(p => p.ym >= x.freeFrom).ym : x.freeFrom, label: '' })) }),

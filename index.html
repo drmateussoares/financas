@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-W6/gAduco+oaoYbzNlxu/U5fCqDU1dftOtfxyp1rMvo='; style-src 'sha256-ALlUbn58IytjXR5eEPNBnX/pH3swRZhrfGlUrmPM5ac='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-L+JK43tB9eDlnd8z6LslIUALil+3ux10VAkyl4guBIU='; style-src 'sha256-SlR+vVqStGvPwoYsBGuvyKNEWfQEL+ncfaR5WnbjNlA='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -679,6 +679,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .ag-l{list-style:none;margin:6px 0 0;padding:0}.ag-l li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);min-height:56px}.ag-l li:first-child{border-top:0}.ag-t{flex:1;min-width:0;overflow-wrap:anywhere}.ag-t b{font-weight:600}.ag-t small{display:block;color:var(--muted);font-size:13.5px;margin-top:1px}.ag-v{white-space:nowrap;font-weight:600;font-feature-settings:"tnum"}.ag-0{margin:8px 0 0}
 .indep p{margin:6px 0 0}.indep .btns{margin-top:12px}.ind-b{margin:10px 0 4px}.indep .ind-n{color:var(--muted)}.indep .ind-n b{color:var(--text)}
 @media (max-width:860px){.stmt .agora,.stmt .indep{grid-column:1/-1;order:0}.ag-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.ag-l li .btn{grid-column:2;grid-row:1/3;align-self:center}.ag-v{grid-column:1}.ag-l li>.ag-t:nth-last-child(2){grid-row:1/3}}
+.fw-l{list-style:none;margin:0;padding:0}.fw-l li{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--line)}.fw-l li>div{min-width:0;overflow-wrap:anywhere}.fw-l b::first-letter{text-transform:uppercase}.fw-l small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}.fw-v{text-align:right;white-space:nowrap}
+.fw-l li.off{opacity:.6}.fw-l .btns{margin-top:8px}
 </style>
 </head>
 <body>
@@ -696,8 +698,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '87b492ae9874';
-MF.APP_VERSION = '1.51.0';
+MF.BUILD = 'baca0adec26a';
+MF.APP_VERSION = '1.52.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1490,7 +1492,11 @@ MF.engine = (() => {
   }
   /** Receita recorrente (ex.: parcerias sem nota): vale como previsão só para meses FUTUROS; o mês atual usa os lançamentos reais. */
   const recurringOn = (e, ym) => e.repeat === 'mensal' && e.status !== 'cancelado' && ym > U.ymNow() && ym >= U.ymOf(e.date) && (!e.untilYM || ym <= e.untilYM);
-  const extrasFor = (s, ym) => U.sum(s.extraIncomes.filter(e => e.repeat === 'mensal' ? recurringOn(e, ym) : (U.ymOf(e.date) === ym && e.status !== 'cancelado')), e => e.value);
+  /** Mudanças futuras que a pessoa prevê (renda nova ou custo novo por mês). Só valem para meses futuros. */
+  const plansFor = (s, ym) => ym <= U.ymNow() ? 0 : U.sum(((s.assumptions || {}).plans || []).filter(p => p.on !== false && U.isNum(p.v) && p.fromYM && ym >= p.fromYM && (!p.untilYM || ym <= p.untilYM)), p => p.v);
+  const extrasFor = (s, ym) => plansFor(s, ym) + extrasOnly(s, ym);
+  /** Extras avulsas: nos meses futuros, a média real (se a pessoa escolheu usar) ou o que já está lançado, o que for maior. */
+  const extrasOnly = (s, ym) => { const one = U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status !== 'cancelado'), e => e.value), avg = (s.assumptions || {}).extraAvg; return U.sum(s.extraIncomes.filter(e => e.repeat === 'mensal' && recurringOn(e, ym)), e => e.value) + (ym > U.ymNow() && U.isNum(avg) ? Math.max(one, avg) : one); };
 
   /* ---------------------------- DESPESAS ----------------------------- */
   function growthPct(s, kind) {
@@ -2013,7 +2019,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -3523,6 +3529,7 @@ MF.app = (() => {
       h('label', { class: 'fld' }, h('span', null, 'Cenário usado no app'), UI.input('select', A.medScenario, v => M('Cenário ativo', st => { st.assumptions.medScenario = v; }), { options: [['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']] })),
       h('label', { class: 'fld' }, h('span', null, 'Impostos médios (%)'), UI.input('pct', A.medTaxPct, v => M(MF.w('Alíquota medicina'), st => { st.assumptions.medTaxPct = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Crescimento anual (%)'), UI.input('pct', A.medGrowthPct, v => M(MF.w('Crescimento medicina'), st => { st.assumptions.medGrowthPct = v; }))));
+    root.appendChild(MF.forecast.historyCard(s));
     root.appendChild(card('Cenários e premissas', [scen, note('Cenários conservador e otimista são premissas de simulação, não rendimentos garantidos. Meses que tiverem lançamentos usam os lançamentos; os demais usam o cenário ativo.')], { icon: 'target' }));
     // taxas da maquininha
     const feeAvg = E.medFeeAvgPct(s); const F = A.cardFees || {};
@@ -5498,7 +5505,7 @@ MF.freedom = (() => {
   /** Resumo do Painel. */
   function tile(s) {
     const x = independence(s), { h, btn } = MF.ui;
-    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)),
+    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)), (t => t ? h('p', { class: 'ind-n' }, t) : null)(MF.forecast.relief(s)),
       h('div', { class: 'btns' }, x.missing.length ? btn('Completar', setup, 'sm primary') : btn('Ver como chegar', () => MF.app.goTo('liberdade', { anchor: 'independencia' }), 'sm'), x.missing.length ? null : btn('Ajustar', setup, 'sm ghost')));
   }
   /** Quadro da tela Liberdade financeira. */
@@ -5532,6 +5539,7 @@ MF.freedom = (() => {
       kpi('Renda comprometida no fim', U.pct(last.pct), { tone: 'blue', sub: U.ymLabel(last.ym) })));
     root.appendChild(h('div', { class: 'row-between' }, UI.tabs([['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']], sc, k => { ui.libScen = k; MF.app.render(); }), h('small', { class: 'muted' }, MF.w('Cenário da medicina usado no superávit estrutural'))));
     root.appendChild(F.indepCard(s));
+    root.appendChild(MF.forecast.aheadCard(s, proj));
     // gráfico: compromisso e liberado
     const pts = ms.filter((m, i) => i % 3 === 0 || i === ms.length - 1);
     root.appendChild(card('Compromissos mensais × renda liberada', [UI.lineChart({ labels: pts.map(m => m.ym), series: [{ name: 'Compromissos contratados', color: '#dc2626', values: pts.map(m => m.total) }, { name: 'Liberado por mês (vs. hoje)', color: '#16a34a', values: pts.map(m => m.freed) }], area: true, markers: E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: pts.find(p => p.ym >= x.freeFrom) ? pts.find(p => p.ym >= x.freeFrom).ym : x.freeFrom, label: '' })) }),
@@ -9272,6 +9280,7 @@ MF.agora = (() => {
     if (hi.length > 2) out.push({ k: 'check', t: `Mais ${hi.length - 2} ${hi.length === 3 ? 'ponto que mexe' : 'pontos que mexem'} nos seus números`, sub: 'na Conferência', act: ['Ver', chk()] });
     const q = MF.smart.questions(s).length; if (q) out.push({ k: 'ask', t: q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`, sub: 'para o app classificar certo', act: ['Responder', () => MF.smart.ask()] });
     for (const i of next.filter(i => i.due !== today)) out.push(row(i));
+    const fc = MF.forecast.nudge(s); if (fc) out.push(fc);
     if (lo) out.push({ k: 'later', t: lo === 1 ? '1 conferência sem pressa' : `${lo} conferências sem pressa`, sub: 'quando puder', act: ['Ver', chk()] });
     return out;
   }
@@ -9287,6 +9296,78 @@ MF.agora = (() => {
       L.length > SHOW ? h('button', { type: 'button', class: 'linkbtn', on: { click: () => { MF.uiState.agAll = !all; MF.app.render(); } } }, all ? 'Mostrar menos' : `Ver mais ${L.length - SHOW}`) : null);
   }
   return { list, tile };
+})();
+
+/* =====================================================================
+ * PREVISÃO QUE APRENDE — a renda futura sai do que entrou de verdade.
+ * • Histórico: líquido de cada mês fechado (depois de impostos, taxas e
+ *   parte de sócios). Mês sem recebimento lançado usa as notas emitidas.
+ * • Previsão: média = realista; quarto pior mês em cada quatro = conservador;
+ *   quarto melhor = otimista. Nada muda sem a pessoa tocar em "Usar".
+ * • O que vem pela frente: quando cada parcela acaba, quanto libera, e as
+ *   mudanças que a pessoa prevê (assumptions.plans).
+ * ===================================================================== */
+MF.forecast = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn, card, table, kpi, money, note, formula } = UI, S = () => MF.session.state, M = (d, f, o) => MF.app.mutate(d, f, o);
+  const mean = L => L.length ? U.sum(L, x => x) / L.length : null, quart = (L, q) => { const a = [...L].sort((x, y) => x - y), i = (a.length - 1) * q, k = Math.floor(i); return a[k] + (a[Math.min(k + 1, a.length - 1)] - a[k]) * (i - k); };
+  /** Fração do faturamento que sobra depois de imposto e taxa, como a projeção calcula. */
+  const keep = s => 1 - (s.assumptions.medTaxPct || 0) / 100 - E.medFeeAvgPct(s).pct / 100;
+  /** Até 12 meses fechados, do mais antigo ao mais novo: { ym, net, extra, src, skip }. */
+  function history(s = S(), n = 12) {
+    const out = [], skip = new Set(s.assumptions.fcSkip || []); for (let k = n; k >= 1; k--) { const ym = U.addM(U.ymNow(), -k), L = E.medEntriesOf(s, ym).filter(e => e.status === 'recebido'), fx = (s.medFiscal || []).find(x => x.ym === ym && x.gross > 0), extra = U.r2(U.sum(s.extraIncomes.filter(e => e.repeat !== 'mensal' && U.ymOf(e.date) === ym && e.status === 'recebido'), e => e.value));
+      if (L.length) { const m = E.medFor(s, ym), part = m.gross > 0 ? m.received / m.gross : 0; out.push({ ym, net: U.r2(m.net * part), extra, src: 'recebido', skip: skip.has(ym) }); } else if (fx) out.push({ ym, net: U.r2(fx.gross * keep(s)), extra, src: 'notas', skip: skip.has(ym) }); }
+    return out;
+  }
+  /** Sugestão a partir dos meses contados. Os cenários do app são brutos: converte o líquido para o faturamento que dá o mesmo líquido. */
+  function suggest(s = S()) {
+    const H = history(s), L = H.filter(x => !x.skip), k = keep(s); if (!L.length || !(k > 0.05)) return { H, n: L.length, ok: false };
+    const V = L.map(x => x.net), g = v => U.r2(v / k), net = { real: U.r2(mean(V)), cons: U.r2(quart(V, 0.25)), otim: U.r2(quart(V, 0.75)) }, now = s.assumptions.medScenarios.real ?? s.medBaseline.monthlyGross, cur = U.isNum(now) ? U.r2(now * k) : null;
+    return { H, n: L.length, ok: true, net, gross: { real: g(net.real), cons: g(net.cons), otim: g(net.otim) }, extra: U.r2(mean(L.map(x => x.extra))), cur, diff: cur > 0 ? net.real / cur - 1 : null };
+  }
+  function use() {
+    const x = suggest(); if (!x.ok) return; M(MF.w`Previsão de Medicina pela média real de ${x.n} ${x.n === 1 ? 'mês' : 'meses'}`, st => { const A = st.assumptions; A.medScenarios = { ...A.medScenarios, real: x.gross.real, ...(x.n >= 4 ? { cons: x.gross.cons, otim: x.gross.otim } : {}) }; st.medBaseline.monthlyGross = x.gross.real; if (x.extra > 0) A.extraAvg = x.extra; else delete A.extraAvg; A.fcAt = U.today(); A.fcN = x.n; delete A.fcAsk; });
+    UI.toast('Pronto. As projeções agora usam a sua média real.', 'ok', 6000);
+  }
+  const trust = n => n >= 12 ? 'Um ano completo: boa base para prever os próximos.' : n >= 6 ? `${n} meses: já serve de base. Com 12, inclui os meses fracos e fortes do ano.` : `Só ${n} ${n === 1 ? 'mês' : 'meses'} até agora: use com cuidado. A previsão melhora a cada mês fechado.`;
+  function historyCard(s) {
+    const x = suggest(s), A = s.assumptions; if (!x.H.length) return card('Previsão pela sua média real', h('p', null, 'Ainda não há mês fechado com recebimentos. Quando houver, o app calcula a média e sugere a previsão dos próximos anos.'), { icon: 'trend', anchor: 'previsao' });
+    return card('Previsão pela sua média real', [x.ok ? h('p', null, h('b', null, MF.w`Em média, a Medicina rende ${U.brl(x.net.real)} líquidos por mês. `), trust(x.n)) : h('p', null, 'Marque pelo menos um mês para calcular a média.'),
+      x.ok ? h('div', { class: 'kpis' }, kpi('Média real, líquida', money(x.net.real), { tone: 'green', sub: `equivale a faturar ${U.brl(x.gross.real)}` }), kpi('Usado hoje na projeção', money(x.cur), { sub: U.isNum(x.diff) ? Math.abs(x.diff) < 0.02 ? 'igual à média real' : `a média real é ${U.pct(Math.abs(x.diff))} ${x.diff > 0 ? 'maior' : 'menor'}` : 'ainda sem previsão' }), x.n >= 4 ? kpi('Mês fraco e mês forte', `${U.brlShort(x.net.cons)} e ${U.brlShort(x.net.otim)}`, { sub: 'viram os cenários conservador e otimista' }) : null, x.extra > 0 ? kpi('Extras avulsas, em média', money(x.extra), { sub: 'por mês' }) : null) : null,
+      table({ rows: x.H.map(r => ({ ...r, id: r.ym, on: !r.skip })), search: false, compact: true, onEdit: (r, k, v) => M(`Previsão: ${U.ymLabel(r.ym)} ${v ? 'conta' : 'não conta'}`, st => { const L = new Set(st.assumptions.fcSkip || []); if (v) L.delete(r.ym); else L.add(r.ym); st.assumptions.fcSkip = [...L]; }), columns: [{ key: 'on', label: 'Contar', type: 'bool', editable: true }, { key: 'ym', label: 'Mês', type: 'ym' }, { key: 'net', label: 'Líquido', type: 'money' }, { key: 'extra', label: 'Extras avulsas', type: 'money' }, { key: 'src', label: 'Origem', fmt: r => r.src === 'notas' ? 'notas emitidas' : 'recebimentos' }] }),
+      h('p', { class: 'muted' }, 'Desmarque um mês incompleto ou fora do comum, como férias longas ou uma venda única.'), x.ok ? h('div', { class: 'btns' }, btn('Usar nas projeções', use, 'primary', 'check')) : null, A.fcAt ? h('p', { class: 'muted' }, `Última atualização em ${U.fmtDate(A.fcAt)}, com ${A.fcN} ${A.fcN === 1 ? 'mês' : 'meses'}.`) : null,
+      formula('Como calculamos', ['Líquido = recebido no mês − impostos − taxas de cartão − parte de sócios. Só entram meses já fechados, no máximo os 12 últimos.', 'Realista = média. Conservador e otimista = o valor que separa o quarto mais fraco e o quarto mais forte dos meses (a partir de 4 meses).', 'O passado é o melhor ponto de partida, não uma garantia.'])], { icon: 'trend', anchor: 'previsao' });
+  }
+  /** Linha em "Para fazer agora": fechou o ano, ou a renda real se afastou da prevista. Uma vez por situação. */
+  function nudge(s = S()) {
+    const A = s.assumptions, x = suggest(s); if (!x.ok || x.n < 3) return null; const y = Number(U.today().slice(0, 4)) - 1, jan = Number(U.today().slice(5, 7)) <= 3 && x.H.filter(r => r.ym.startsWith(String(y))).length >= 6 && !(A.fcAt && A.fcAt >= `${y + 1}-01-01`), off = x.cur === null || Math.abs(x.diff) >= 0.15, k = jan ? 'ano' + y : off ? 'dif' + U.ymNow() : null; if (!k || (!jan && A.fcAt && U.daysBetween(A.fcAt, U.today()) < 60) || A.fcAsk === k) return null;
+    return { k: 'forecast', t: jan ? `${y} fechou: atualizar a previsão dos próximos anos?` : 'Sua renda real está diferente da prevista', sub: x.cur > 0 ? `média de ${U.brl(x.net.real)} por mês; a projeção usa ${U.brl(x.cur)}` : `média de ${U.brl(x.net.real)} por mês; a projeção ainda não usa nada`, act: ['Ver', () => { M('Previsão: aviso visto', st => { st.assumptions.fcAsk = k; }, { noUndo: true, noRender: true, auto: true }); MF.app.goTo('rendas', { ui: { rendasTab: 'medicina' }, anchor: 'previsao' }); }] };
+  }
+
+  /* ------------------------ o que vem pela frente ------------------------ */
+  /** Parcelas que terminam, agrupadas pelo mês em que o dinheiro fica livre. */
+  function steps(s = S()) {
+    const G = new Map(); for (const x of E.milestones(s)) { if (!(x.amount > 0)) continue; const g = G.get(x.freeFrom) || { ym: x.freeFrom, v: 0, L: [], est: false }; g.v += x.amount; g.L.push({ n: x.label.replace(/^Fim( parcelamento)?: /, ''), v: x.amount, est: x.estimated }); g.est = g.est || x.estimated; G.set(x.freeFrom, g); }
+    let acc = 0; return [...G.values()].sort((a, b) => a.ym < b.ym ? -1 : 1).map(g => ({ ...g, v: U.r2(g.v), acc: U.r2(acc += g.v), L: g.L.sort((a, b) => b.v - a.v) }));
+  }
+  /** Frase do maior alívio, para o Painel. */
+  function relief(s = S()) { const L = steps(s), b = L.reduce((a, x) => !a || x.v > a.v ? x : a, null); return b && b.v >= 100 ? `Maior alívio: em ${U.ymLong(b.ym)}, ${U.brl(b.v)} por mês ficam livres com o fim de ${b.L[0].n}${b.L.length > 1 ? ` e mais ${b.L.length - 1}` : ''}.` : ''; }
+  async function plan(id) {
+    const p = id ? (S().assumptions.plans || []).find(x => x.id === id) : null, v = await UI.form(p ? 'Mudança prevista' : 'Nova mudança prevista', [{ key: 'name', label: 'O que vai mudar', required: true, full: true, placeholder: 'ex.: renda do equipamento já quitado' }, { key: 'dir', label: 'Efeito', type: 'select', options: [['1', 'Entra mais dinheiro'], ['-1', 'Sai mais dinheiro']] }, { key: 'v', label: 'Por mês', type: 'money', required: true, help: 'O valor líquido, só a sua parte, em valores de hoje.' }, { key: 'fromYM', label: 'A partir de', type: 'ym', required: true }, { key: 'untilYM', label: 'Até (vazio = sem fim)', type: 'ym' }], p ? { ...p, dir: p.v < 0 ? '-1' : '1', v: Math.abs(p.v) } : { dir: '1', fromYM: U.addM(U.ymNow(), 1) });
+    if (!v) return false; M(`Mudança prevista: ${v.name}`, st => { const L = st.assumptions.plans = st.assumptions.plans || [], n = { id: p ? p.id : U.uid(), name: v.name, v: U.r2(Math.abs(v.v) * Number(v.dir || 1)), fromYM: v.fromYM, untilYM: v.untilYM || null, on: p ? p.on !== false : true }, i = L.findIndex(x => x.id === n.id); if (i >= 0) L[i] = n; else L.push(n); }); return true;
+  }
+  /** Mês típico de um ano da projeção: média dos meses. */
+  function yearAvg(P) { const G = {}; for (const m of P.months) (G[m.ym.slice(0, 4)] = G[m.ym.slice(0, 4)] || []).push(m); return Object.entries(G).map(([y, L]) => ({ id: y, y, n: L.length, inflow: mean(L.map(m => m.inflow)), commit: mean(L.map(m => m.debts + m.consortia + m.cards + m.loansPayroll)), result: mean(L.map(m => m.result)) })); }
+  function aheadCard(s, P) {
+    const L = steps(s), big = L.filter(x => x.v >= 250).slice(0, 12), Y = yearAvg(P).slice(0, 8), plans = s.assumptions.plans || [], r = relief(s), turn = Y.find((y, i) => i > 0 && y.result > 0 && Y[i - 1].result <= 0);
+    return card('O que vem pela frente', [h('p', null, h('b', null, r || 'Nenhuma parcela com data para acabar.'), L.length ? ` Quando todas acabarem, serão ${U.brl(L[L.length - 1].acc)} por mês a mais do que hoje.` : ''), turn ? h('p', null, `${turn.y} é o primeiro ano em que, na média, passa a sobrar dinheiro: ${U.brl(turn.result)} por mês.`) : null,
+      big.length ? h('ol', { class: 'fw-l' }, big.map(g => h('li', null, h('div', null, h('b', null, U.ymLong(g.ym)), h('small', null, `Acaba: ${g.L.map(x => `${x.n} (${U.brl(x.v)})`).join('; ')}${g.est ? '. Data estimada' : ''}`)), h('span', { class: 'fw-v' }, h('b', { class: 'money pos' }, `+${U.brl(g.v)}`), h('small', null, `total livre ${U.brl(g.acc)}`))))) : null,
+      h('h4', null, 'Seu mês, em média, a cada ano'), h('ul', { class: 'fw-l', 'data-years': '1' }, Y.map(y => h('li', null, h('div', null, h('b', null, y.y), h('small', null, `entram ${U.brl(y.inflow)}; parcelas e cartões levam ${U.brl(y.commit)}`)), h('span', { class: 'fw-v' }, h('b', { class: 'money ' + (y.result >= 0 ? 'pos' : 'neg') }, U.brl(y.result)), h('small', null, y.result >= 0 ? 'sobra por mês' : 'falta por mês'))))),
+      h('h4', null, 'Mudanças que você prevê'), h('p', { class: 'muted' }, 'Renda ou custo que ainda não existe hoje, como o ganho de um equipamento depois de quitado. Entra em todas as projeções e na sua independência financeira.'),
+      plans.length ? h('ul', { class: 'fw-l' }, plans.map(p => h('li', { class: p.on === false ? 'off' : '' }, h('div', null, h('b', null, p.name), h('small', null, `${p.untilYM ? `de ${U.ymLabel(p.fromYM)} a ${U.ymLabel(p.untilYM)}` : `a partir de ${U.ymLabel(p.fromYM)}`}${p.on === false ? '. Desligada: não conta' : ''}`), h('div', { class: 'btns' }, btn('Editar', () => plan(p.id), 'sm'), btn(p.on === false ? 'Ligar' : 'Desligar', () => M(`Mudança prevista: ${p.name} ${p.on === false ? 'ligada' : 'desligada'}`, st => { st.assumptions.plans.find(x => x.id === p.id).on = p.on === false; }), 'sm ghost'), btn('Excluir', () => M(`Mudança prevista excluída: ${p.name}`, st => { st.assumptions.plans = st.assumptions.plans.filter(x => x.id !== p.id); }), 'sm ghost'))), h('span', { class: 'fw-v' }, h('b', { class: 'money ' + (p.v >= 0 ? 'pos' : 'neg') }, `${p.v > 0 ? '+' : ''}${U.brl(p.v)}`), h('small', null, 'por mês'))))) : null,
+      h('div', { class: 'btns' }, btn('Adicionar mudança', () => plan(), 'sm', 'plus')), formula('Como calculamos', ['Cada parcela entra só com a sua parte. O dinheiro fica livre no mês seguinte ao da última parcela.', 'A média do ano soma tudo o que está cadastrado: salário, renda do trabalho pela previsão, extras, contas, dívidas, consórcios e cartões.', 'As mudanças previstas não são corrigidas pela inflação.'])], { icon: 'calendar', anchor: 'frente' });
+  }
+  return { history, suggest, use, historyCard, nudge, steps, relief, aheadCard, yearAvg, plan };
 })();
 
 MF.app.boot();
