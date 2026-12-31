@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.52.0 — a publicar
+## v1.52.0 — 31/12/2026
 - **Previsão que aprende com a renda real** (Rendas → aba do trabalho). O app calcula a média líquida dos últimos 12 meses fechados, depois de impostos, taxas e parte de sócios, e usa as notas emitidas nos meses sem recebimento lançado. Mês atípico pode ser desmarcado. "Usar nas projeções" atualiza o cenário realista e, a partir de 4 meses, o conservador e o otimista.
 - **Aviso de fechamento do ano:** entre janeiro e março, "Para fazer agora" sugere atualizar a previsão. Também avisa se a renda real se afastar 15% ou mais da prevista. Nada muda sem você tocar em "Usar".
 - **"O que vem pela frente"** (Liberdade financeira): o mês em que cada parcela acaba, quanto libera só na sua parte, o total livre e como fica o seu mês, em média, a cada ano. O maior alívio aparece também no Painel.
