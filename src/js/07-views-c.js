@@ -75,7 +75,7 @@
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Meta atual de reserva (R$)'), UI.input('money', A.emergencyTarget, v => M('Meta reserva', st => { st.assumptions.emergencyTarget = v; const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = v; }))),
         h('label', { class: 'fld' }, h('span', null, 'Meses desejados'), UI.input('select', String(A.emergencyMonths), v => M('Meses de reserva', st => { st.assumptions.emergencyMonths = Number(v); }), { options: [['3', '3 meses'], ['6', '6 meses'], ['9', '9 meses'], ['12', '12 meses']] })),
         btn(`Usar ${A.emergencyMonths} meses (${U.brl(ess * A.emergencyMonths)}) como meta`, () => M('Meta de reserva por meses', st => { st.assumptions.emergencyTarget = U.r2(ess * A.emergencyMonths); const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = st.assumptions.emergencyTarget; }), 'sm')),
-      note('Os R$ 25.000 iniciais são uma meta de recomposição de caixa, não necessariamente a reserva definitiva. Previdência e investimentos de risco não contam como reserva.')], { icon: 'target' }));
+      note('Previdência e investimentos de risco não contam como reserva.')], { icon: 'target' }));
     const pmt = (fv, pv, n) => { if (n <= 0) return null; if (!r) return (fv - pv) / n; return (fv - pv * Math.pow(1 + r, n)) * r / (Math.pow(1 + r, n) - 1); };
     root.appendChild(card('Metas', table({
       rows: s.goals, onEdit: editRow('goals', 'Meta'), onDelete: delRow('goals', 'Meta'),

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-p1n6jIOflR5Kg8Bd81Fvxx5a+N3SKucCiuOXMzL1FjM='; style-src 'sha256-meBDL1lfgSNnKJsiwO8FNFe7Q2sRmbXgTvpFlpRdRzM='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-W6/gAduco+oaoYbzNlxu/U5fCqDU1dftOtfxyp1rMvo='; style-src 'sha256-ALlUbn58IytjXR5eEPNBnX/pH3swRZhrfGlUrmPM5ac='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -674,6 +674,11 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
   .kpis:not(.stmt)>.kpi:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media (pointer:coarse){.btn.sm,.tab,.fold-all .linkbtn{min-height:44px}.top .icon-btn{min-height:44px}}
+/* Painel: para fazer agora e independência financeira */
+.stmt .agora,.stmt .indep{grid-column:span 2;order:9;min-width:0}.stmt .agora .kpi-l,.stmt .indep .kpi-l{font-size:15px}
+.ag-l{list-style:none;margin:6px 0 0;padding:0}.ag-l li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);min-height:56px}.ag-l li:first-child{border-top:0}.ag-t{flex:1;min-width:0;overflow-wrap:anywhere}.ag-t b{font-weight:600}.ag-t small{display:block;color:var(--muted);font-size:13.5px;margin-top:1px}.ag-v{white-space:nowrap;font-weight:600;font-feature-settings:"tnum"}.ag-0{margin:8px 0 0}
+.indep p{margin:6px 0 0}.indep .btns{margin-top:12px}.ind-b{margin:10px 0 4px}.indep .ind-n{color:var(--muted)}.indep .ind-n b{color:var(--text)}
+@media (max-width:860px){.stmt .agora,.stmt .indep{grid-column:1/-1;order:0}.ag-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.ag-l li .btn{grid-column:2;grid-row:1/3;align-self:center}.ag-v{grid-column:1}.ag-l li>.ag-t:nth-last-child(2){grid-row:1/3}}
 </style>
 </head>
 <body>
@@ -691,8 +696,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '7131fdc720b2';
-MF.APP_VERSION = '1.50.0';
+MF.BUILD = '87b492ae9874';
+MF.APP_VERSION = '1.51.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -3368,14 +3373,12 @@ MF.app = (() => {
     const opts = []; for (let k = 0; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
     const picker = h('div', { class: 'month-pick' }, UI.monthBtn(-1, () => setOff(ui.dashMonth - 1)), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), UI.monthBtn(1, () => setOff(ui.dashMonth + 1)),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
-    root.appendChild(h('div', { class: 'row-between' }, picker,
-      h('div', { class: 'btns' }, (() => { const q = MF.smart.questions(s).length, hi = MF.checks.run(s).filter(f => f.level === 'alta').length; // só o que muda a conta; o resto espera em Conferência
-        return [q ? h('button', { type: 'button', class: 'pill warn', 'data-ask': '1', on: { click: () => MF.smart.ask() } }, icon('help', 16), q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`) : null, hi ? h('button', { type: 'button', class: 'pill bad', on: { click: () => MF.app.goTo('conferencia', { anchor: 'saude' }) } }, icon('check', 16), hi === 1 ? '1 ponto importante' : `${hi} pontos importantes`) : null]; })())));
+    root.appendChild(h('div', { class: 'row-between' }, picker));
     const grossIn = m.sal.gross + m.med.gross - (m.med.partners || 0) + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
     const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));
     root.appendChild(h('div', { class: 'kpis stmt' },
-      ui.dashMonth ? null : MF.saldos.hero(s),
+      ui.dashMonth ? null : MF.saldos.hero(s), ui.dashMonth ? null : MF.agora.tile(s), ui.dashMonth ? null : MF.freedom.tile(s),
       kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half green', extra: flow('Entradas', m.inflow, 'in', [['Salário e extras do emprego', m.sal.net + E.jobIncome(s, ym)], [MF.w('Medicina'), m.med.net], ['Outras extras', m.extras - E.jobIncome(s, ym)], ['Outras receitas', m.bankIn]]), sub: MF.w`salário ${U.brlShort(m.sal.net + E.jobIncome(s, ym))} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half red', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       MF.saldos.kpiCard(s, B, !ui.dashMonth),
@@ -4143,7 +4146,7 @@ MF.app = (() => {
       h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Meta atual de reserva (R$)'), UI.input('money', A.emergencyTarget, v => M('Meta reserva', st => { st.assumptions.emergencyTarget = v; const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = v; }))),
         h('label', { class: 'fld' }, h('span', null, 'Meses desejados'), UI.input('select', String(A.emergencyMonths), v => M('Meses de reserva', st => { st.assumptions.emergencyMonths = Number(v); }), { options: [['3', '3 meses'], ['6', '6 meses'], ['9', '9 meses'], ['12', '12 meses']] })),
         btn(`Usar ${A.emergencyMonths} meses (${U.brl(ess * A.emergencyMonths)}) como meta`, () => M('Meta de reserva por meses', st => { st.assumptions.emergencyTarget = U.r2(ess * A.emergencyMonths); const g = st.goals.find(x => x.kind === 'reserva'); if (g) g.target = st.assumptions.emergencyTarget; }), 'sm')),
-      note('Os R$ 25.000 iniciais são uma meta de recomposição de caixa, não necessariamente a reserva definitiva. Previdência e investimentos de risco não contam como reserva.')], { icon: 'target' }));
+      note('Previdência e investimentos de risco não contam como reserva.')], { icon: 'target' }));
     const pmt = (fv, pv, n) => { if (n <= 0) return null; if (!r) return (fv - pv) / n; return (fv - pv * Math.pow(1 + r, n)) * r / (Math.pow(1 + r, n) - 1); };
     root.appendChild(card('Metas', table({
       rows: s.goals, onEdit: editRow('goals', 'Meta'), onDelete: delRow('goals', 'Meta'),
@@ -5450,7 +5453,65 @@ MF.freedom = (() => {
     for (const m of months) { v = v * (1 + r) + m.freed * share; vals.push(v); }
     return vals;
   }
-  return { commitments, series, horizon, structuralSurplus, investFreed };
+  /* ------------------- independência financeira -------------------
+   * Independente = o que está investido, depois de quitar as dívidas, sustenta o seu custo de vida.
+   * Necessário = (custo por mês − outra renda que continua) × 12 ÷ retirada anual (premissa, padrão 4%).
+   * Tudo em dinheiro de hoje: na projeção, o necessário sobe com a inflação. Sem rentabilidade definida, não há data. */
+  const DRAW = 4;
+  /** Custo de vida sem trabalhar e sem dívidas: contas pessoais (média de 12 meses), assinaturas no cartão e o orçamento do dia a dia. */
+  function lifeCost(s) {
+    const a = U.addM(U.ymNow(), 1); let sum = 0; for (let k = 0; k < 12; k++) sum += U.sum(E.expensesFor(s, U.addM(a, k), a).items.filter(i => i.e.scope !== 'profissional'), i => i.net);
+    const cards = U.sum(s.cardItems.filter(it => it.recurring && E.itemInMonth(it, a) && !E.isPJ(s.cards.find(c => c.id === it.cardId))), it => it.amount), A = s.assumptions, daily = U.isNum(A.variableBudget) ? A.variableBudget : null;
+    return { fixed: U.r2(sum / 12), cards: U.r2(cards), daily, total: U.r2(sum / 12 + cards + (daily || 0)) };
+  }
+  let memo = null;
+  function independence(s) {
+    const key = `${s.meta.updatedAt}|${U.today()}|${s.assumptions.fiMonthly}|${s.assumptions.investReturnPct}`; if (memo && memo.s === s && memo.key === key) return memo.v;
+    const A = s.assumptions, life = lifeCost(s), monthly = U.isNum(A.fiMonthly) ? A.fiMonthly : life.total, other = A.fiOther || 0, draw = A.fiDrawPct > 0 ? A.fiDrawPct : DRAW, B = E.balances(s), reserve = U.isNum(A.emergencyTarget) ? A.emergencyTarget : 0;
+    const target = U.r2(Math.max(0, monthly - other) * 1200 / draw), now = U.r2(B.invest + B.crypto + Math.max(0, B.cash - reserve)), out = { life, own: U.isNum(A.fiMonthly), monthly, other, draw, target, now, debts: B.debt, pct: target > 0 ? Math.max(0, now / target) : null, rate: A.investReturnPct, infl: A.inflationPct, retire: s.profile.retireYM || null };
+    out.missing = [monthly > 0 ? null : 'custo', U.isNum(A.investReturnPct) ? null : 'rentabilidade', U.isNum(A.inflationPct) ? null : 'inflacao'].filter(Boolean);
+    if (!out.missing.length) {
+      const P = E.projection(s, { endYM: s.profile.retireYM && s.profile.retireYM > U.addM(U.ymNow(), 12) ? s.profile.retireYM : U.addM(U.ymNow(), 480), startCash: E.liquidity(s, U.today(), 40).endOfMonth }), ri = E.monthlyRate(A.investReturnPct), rf = E.monthlyRate(A.inflationPct);
+      const free = m => m.invest + B.crypto + Math.max(0, m.cash - reserve) + Math.min(0, m.cash) - m.liab, hit = x => P.months.find((m, k) => free(m) + x[k] >= target * m.deflator);
+      /** Quanto rende, até cada mês, guardar mais 1 real por mês (corrigido pela inflação). */
+      let v = 0; const one = P.months.map((m, k) => (v = v * (1 + ri) + Math.pow(1 + rf, k))), zero = one.map(() => 0), at = hit(zero), end = P.months[P.months.length - 1];
+      Object.assign(out, { at: at ? at.ym : null, end: end.ym, endPct: target > 0 ? Math.max(0, free(end) / (target * end.deflator)) : null, short: P.firstShortfall, surplus: P.firstSurplus, more: 1000, moreAt: (h => h ? h.ym : null)(hit(one.map(x => x * 1000))) });
+      out.goals = [10, 20, 30].map(y => ({ y, k: y * 12 - 1 })).filter(g => P.months[g.k]).map(g => { const m = P.months[g.k]; return { y: g.y, ym: m.ym, extra: U.r2(Math.max(0, (target * m.deflator - free(m)) / one[g.k])) }; });
+    }
+    memo = { s, key, v: out }; return out;
+  }
+  const years = ym => { const n = U.diffM(U.ymNow(), ym); return n < 12 ? `${n} ${n === 1 ? 'mês' : 'meses'}` : `${Math.floor(n / 12)} ${n < 24 ? 'ano' : 'anos'}${n % 12 ? ` e ${n % 12} ${n % 12 === 1 ? 'mês' : 'meses'}` : ''}`; };
+  /** Uma frase honesta sobre o ritmo de hoje. */
+  function say(x) {
+    if (x.missing.length) return x.missing[0] === 'custo' ? 'Diga quanto você quer ter por mês para viver sem depender do trabalho.' : `Falta informar ${x.missing.includes('rentabilidade') ? 'a rentabilidade esperada dos investimentos' : 'a inflação esperada'} para calcular a data.`;
+    if (x.target <= 0) return 'Sua outra renda já cobre o custo de vida informado.';
+    if (x.at) return `No ritmo de hoje, você chega em ${U.ymLong(x.at)}, daqui a ${years(x.at)}.`;
+    return `No ritmo de hoje, até ${U.ymLong(x.end)} você teria ${U.pct(x.endPct)} do necessário.${x.short ? ` A projeção mostra falta de dinheiro em ${U.ymLong(x.short)}: resolver isso vem antes.` : ''}`;
+  }
+  async function setup() {
+    const s = MF.session.state, A = s.assumptions, x = independence(s), L = x.life, UI = MF.ui;
+    const v = await UI.form('Sua independência financeira', [{ key: 'm', label: 'Quanto você quer ter por mês, em valores de hoje', type: 'money', required: true, full: true, help: `Suas contas pessoais somam ${U.brl(L.fixed + L.cards)} por mês${L.daily ? `, mais ${U.brl(L.daily)} do dia a dia` : ', sem contar mercado, lazer e outros gastos do dia a dia. Some esses gastos aqui'}. Parcelas e custos do trabalho ficaram de fora.` }, { key: 'o', label: 'Renda que continua sem trabalhar', type: 'money', full: true, help: 'Aluguel ou pensão, por exemplo. Deixe vazio se não houver.' }, { key: 'r', label: 'Rentabilidade dos investimentos (% ao ano)', type: 'pct', required: true, help: 'Antes da inflação.' }, { key: 'i', label: 'Inflação (% ao ano)', type: 'pct', required: true }, { key: 'd', label: 'Retirada por ano (% do investido)', type: 'pct', help: 'Padrão: 4%. Quanto menor, mais seguro e maior o valor necessário.' }, { key: 'a', label: 'Aposentadoria planejada', type: 'ym' }], { m: x.monthly || null, o: x.other || null, r: A.investReturnPct, i: A.inflationPct, d: x.draw, a: s.profile.retireYM });
+    if (!v) return false;
+    MF.app.mutate('Independência financeira: premissas', st => { const B = st.assumptions; B.fiMonthly = v.m; B.fiOther = v.o || 0; B.fiDrawPct = v.d > 0 ? v.d : DRAW; if (v.r !== A.investReturnPct) { B.investReturnPct = v.r; B.investReturnAuto = false; } if (v.i !== A.inflationPct) { B.inflationPct = v.i; B.inflationAuto = false; } if (v.a) st.profile.retireYM = v.a; }); return true;
+  }
+  const bar = x => MF.ui.h('div', { class: 'ind-b', role: 'img', 'aria-label': `${U.pct(x.pct || 0)} do necessário` }, MF.ui.progress(x.pct || 0, 'green'));
+  /** Resumo do Painel. */
+  function tile(s) {
+    const x = independence(s), { h, btn } = MF.ui;
+    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)),
+      h('div', { class: 'btns' }, x.missing.length ? btn('Completar', setup, 'sm primary') : btn('Ver como chegar', () => MF.app.goTo('liberdade', { anchor: 'independencia' }), 'sm'), x.missing.length ? null : btn('Ajustar', setup, 'sm ghost')));
+  }
+  /** Quadro da tela Liberdade financeira. */
+  function indepCard(s) {
+    const x = independence(s), { h, btn, card, kpi, money, table, formula, note } = MF.ui, kids = [h('p', null, h('b', null, say(x)))];
+    if (x.target > 0) kids.push(bar(x), h('div', { class: 'kpis' }, kpi('Necessário', money(x.target), { sub: `para ter ${U.brl(x.monthly)} por mês${x.other ? `, com ${U.brl(x.other)} de outra renda` : ''}` }), kpi('Já investido', money(x.now), { tone: 'green', sub: `${U.pct(x.pct)} do necessário` }), kpi('Dívidas a quitar antes', money(x.debts), { tone: x.debts > 0 ? 'red' : 'green', sub: 'a data só vale com elas pagas' })));
+    if (x.goals && x.goals.length && x.target > 0) kids.push(h('h4', null, 'Quanto guardar a mais por mês para chegar em'), table({ rows: x.goals, search: false, compact: true, columns: [{ key: 'y', label: 'Prazo', fmt: r => `${r.y} anos (${U.ymLabel(r.ym)})` }, { key: 'extra', label: 'A mais por mês', align: 'right', fmt: r => r.extra > 0.5 ? U.brl(r.extra) : 'nada: já chega antes' }] }));
+    if (x.moreAt && x.moreAt !== x.at) kids.push(h('p', null, `Guardar mais ${U.brl(x.more)} por mês leva a data para ${U.ymLong(x.moreAt)}${x.at ? `, ${years(U.addM(U.ymNow(), U.diffM(x.moreAt, x.at)))} antes` : ''}.`));
+    if (!x.own && x.life.daily === null && !x.missing.includes('custo')) kids.push(note('O custo usado soma só as contas cadastradas. Toque em "Ajustar" e inclua mercado, lazer e outros gastos do dia a dia.', 'warn'));
+    kids.push(formula('Como calculamos', [`Necessário = (${U.brl(x.monthly)} − ${U.brl(x.other)}) × 12 ÷ ${U.numMax(x.draw, 2)}%. A retirada de ${U.numMax(x.draw, 2)}% ao ano é uma regra prática de estudos de aposentadoria, não uma garantia.`, 'Já investido = investimentos + criptomoedas + dinheiro em conta acima da reserva. Previdência complementar e bens não entram.', `Rentabilidade ${U.isNum(x.rate) ? U.numMax(x.rate, 2) + '%' : 'não definida'} e inflação ${U.isNum(x.infl) ? U.numMax(x.infl, 2) + '%' : 'não definida'} ao ano, sem descontar imposto. O necessário sobe com a inflação.`, 'A projeção usa suas rendas, contas e dívidas cadastradas e supõe que toda sobra é investida. É simulação, não garantia.']));
+    return card('Independência financeira', kids, { icon: 'target', anchor: 'independencia', actions: btn('Ajustar', setup, 'sm', 'edit') });
+  }
+  return { lifeCost, independence, setup, tile, indepCard, say, commitments, series, horizon, structuralSurplus, investFreed };
 })();
 
 (() => {
@@ -5470,6 +5531,7 @@ MF.freedom = (() => {
       kpi('Superávit estrutural', struct ? U.ymLabel(struct) : 'não atinge', { tone: struct ? 'blue' : 'red', sub: struct ? 'a partir daqui o saldo do mês não fica mais negativo' : 'no horizonte, com as premissas atuais' }),
       kpi('Renda comprometida no fim', U.pct(last.pct), { tone: 'blue', sub: U.ymLabel(last.ym) })));
     root.appendChild(h('div', { class: 'row-between' }, UI.tabs([['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']], sc, k => { ui.libScen = k; MF.app.render(); }), h('small', { class: 'muted' }, MF.w('Cenário da medicina usado no superávit estrutural'))));
+    root.appendChild(F.indepCard(s));
     // gráfico: compromisso e liberado
     const pts = ms.filter((m, i) => i % 3 === 0 || i === ms.length - 1);
     root.appendChild(card('Compromissos mensais × renda liberada', [UI.lineChart({ labels: pts.map(m => m.ym), series: [{ name: 'Compromissos contratados', color: '#dc2626', values: pts.map(m => m.total) }, { name: 'Liberado por mês (vs. hoje)', color: '#16a34a', values: pts.map(m => m.freed) }], area: true, markers: E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: pts.find(p => p.ym >= x.freeFrom) ? pts.find(p => p.ym >= x.freeFrom).ym : x.freeFrom, label: '' })) }),
@@ -9187,6 +9249,44 @@ MF.join = (() => {
     UI.toast(W.length === 1 ? `${W[0].name}: atualizado.` : `${W.length} itens atualizados.`, 'ok', 6000); return true;
   }
   return { fits, itemsOf, match, diff, open };
+})();
+
+/* =====================================================================
+ * PARA FAZER AGORA — uma lista só, com o que pede ação hoje: contas que
+ * vencem, perguntas e pontos da Conferência. Não guarda nada: é montada
+ * na hora a partir do que já existe em cada tela.
+ * ===================================================================== */
+MF.agora = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, { h, btn } = UI, S = () => MF.session.state, NEAR = 7, SHOW = 4;
+  const when = d => { const n = U.daysBetween(U.today(), d); return n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : n > 0 ? `vence em ${n} dias, ${U.fmtDate(d).slice(0, 5)}` : `venceu em ${U.fmtDate(d).slice(0, 5)}`; };
+  /** Itens em ordem de urgência: { k, t, sub, v?, act: [rótulo, função] }. */
+  function list(s = S()) {
+    const today = U.today(), ym = U.ymNow(), out = [], open = [ym, U.addM(ym, 1)].flatMap(y => MF.pay.items(s, y)).filter(i => i.due && !i.done && !(i.type === 'exp' && !(i.v > 0))), past = open.filter(i => i.due < today), next = open.filter(i => i.due >= today && U.daysBetween(today, i.due) <= NEAR).sort((a, b) => a.due < b.due ? -1 : 1);
+    const toPay = i => () => { MF.uiState.payYM = i.ym; return MF.pay.pay(i.key); };
+    const row = i => ({ k: 'pay', key: i.key, t: i.name, sub: when(i.due), v: i.v, act: ['Paguei', toPay(i)] });
+    for (const i of next.filter(i => i.due === today)) out.push(row(i));
+    if (past.length > 2) out.push({ k: 'past', t: `${past.length} contas venceram neste mês e não achei o pagamento`, sub: 'Se já pagou, ligue ao extrato', v: U.sum(past, i => i.v), act: ['Conferir', () => late(past)] }); else for (const i of past) out.push({ ...row(i), sub: `${when(i.due)}. Já pagou?` });
+    const F = MF.checks.run(s), hi = F.filter(f => f.level === 'alta'), lo = F.length - hi.length, chk = f => () => MF.app.goTo('conferencia', { anchor: 'saude' });
+    for (const f of hi.slice(0, 2)) out.push({ k: 'check', t: f.title, sub: 'mexe nos seus números', act: f.fix && !(f.items || []).length ? ['Resolver', f.fix[1]] : ['Ver', chk(f)] });
+    if (hi.length > 2) out.push({ k: 'check', t: `Mais ${hi.length - 2} ${hi.length === 3 ? 'ponto que mexe' : 'pontos que mexem'} nos seus números`, sub: 'na Conferência', act: ['Ver', chk()] });
+    const q = MF.smart.questions(s).length; if (q) out.push({ k: 'ask', t: q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`, sub: 'para o app classificar certo', act: ['Responder', () => MF.smart.ask()] });
+    for (const i of next.filter(i => i.due !== today)) out.push(row(i));
+    if (lo) out.push({ k: 'later', t: lo === 1 ? '1 conferência sem pressa' : `${lo} conferências sem pressa`, sub: 'quando puder', act: ['Ver', chk()] });
+    return out;
+  }
+  /** Contas vencidas, uma por linha, com o "Paguei" de cada uma. */
+  async function late(L) {
+    const box = h('ul', { class: 'ag-l' }); let nav = null; const close = f => { nav = f; box.closest('.modal').querySelector('footer button:last-child').click(); };
+    box.append(...L.map(i => line({ t: i.name, sub: when(i.due), v: i.v, act: ['Paguei', () => close(() => MF.pay.pay(i.key))] }))); await UI.modal('Contas vencidas neste mês', h('div', null, h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento no extrato.'), box), [{ label: 'Fechar', value: true, cls: 'primary' }]); if (nav) await nav();
+  }
+  const line = x => h('li', { 'data-ag': x.k || 'pay' }, h('span', { class: 'ag-t' }, h('b', null, x.t), h('small', null, x.sub)), U.isNum(x.v) ? h('span', { class: 'ag-v money' }, U.brl(x.v)) : null, UI.h('button', { type: 'button', class: 'btn sm', 'aria-label': `${x.act[0]}: ${x.t}`, ...(x.k === 'ask' ? { 'data-ask': '1' } : {}), on: { click: () => x.act[1]() } }, x.act[0]));
+  function tile(s) {
+    const L = list(s), all = !!MF.uiState.agAll, V = all ? L : L.slice(0, SHOW), nx = L.length ? null : [U.ymNow(), U.addM(U.ymNow(), 1)].flatMap(y => MF.pay.items(s, y)).filter(i => i.due && !i.done && i.due >= U.today() && i.v > 0).sort((a, b) => a.due < b.due ? -1 : 1)[0];
+    return h('section', { class: 'kpi agora', 'aria-label': 'Para fazer agora' }, h('div', { class: 'kpi-l' }, 'Para fazer agora'), L.length ? h('ul', { class: 'ag-l' }, V.map(line)) : h('p', { class: 'ag-0' }, h('b', null, 'Tudo em dia.'), nx ? ` Próxima conta: ${nx.name}, ${U.brl(nx.v)}, ${when(nx.due)}.` : ' Nenhuma conta com vencimento próximo.'),
+      L.length > SHOW ? h('button', { type: 'button', class: 'linkbtn', on: { click: () => { MF.uiState.agAll = !all; MF.app.render(); } } }, all ? 'Mostrar menos' : `Ver mais ${L.length - SHOW}`) : null);
+  }
+  return { list, tile };
 })();
 
 MF.app.boot();

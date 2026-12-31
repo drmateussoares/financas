@@ -127,14 +127,12 @@
     const opts = []; for (let k = 0; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
     const picker = h('div', { class: 'month-pick' }, UI.monthBtn(-1, () => setOff(ui.dashMonth - 1)), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), UI.monthBtn(1, () => setOff(ui.dashMonth + 1)),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
-    root.appendChild(h('div', { class: 'row-between' }, picker,
-      h('div', { class: 'btns' }, (() => { const q = MF.smart.questions(s).length, hi = MF.checks.run(s).filter(f => f.level === 'alta').length; // só o que muda a conta; o resto espera em Conferência
-        return [q ? h('button', { type: 'button', class: 'pill warn', 'data-ask': '1', on: { click: () => MF.smart.ask() } }, icon('help', 16), q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`) : null, hi ? h('button', { type: 'button', class: 'pill bad', on: { click: () => MF.app.goTo('conferencia', { anchor: 'saude' }) } }, icon('check', 16), hi === 1 ? '1 ponto importante' : `${hi} pontos importantes`) : null]; })())));
+    root.appendChild(h('div', { class: 'row-between' }, picker));
     const grossIn = m.sal.gross + m.med.gross - (m.med.partners || 0) + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
     const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));
     root.appendChild(h('div', { class: 'kpis stmt' },
-      ui.dashMonth ? null : MF.saldos.hero(s),
+      ui.dashMonth ? null : MF.saldos.hero(s), ui.dashMonth ? null : MF.agora.tile(s), ui.dashMonth ? null : MF.freedom.tile(s),
       kpi('Entradas do mês', money(m.inflow), { go: 'rendas', goLabel: 'as entradas, item por item', ui: { rendasTab: 'entradas', incYM: ym }, tone: 'half green', extra: flow('Entradas', m.inflow, 'in', [['Salário e extras do emprego', m.sal.net + E.jobIncome(s, ym)], [MF.w('Medicina'), m.med.net], ['Outras extras', m.extras - E.jobIncome(s, ym)], ['Outras receitas', m.bankIn]]), sub: MF.w`salário ${U.brlShort(m.sal.net + E.jobIncome(s, ym))} · medicina ${U.brlShort(m.med.net)}${m.med.net && m.med.source !== 'lançado' ? ' (estimativa)' : ''}${m.extras ? ' · extras ' + U.brlShort(m.extras) : ''}${m.bankIn ? ' · outras ' + U.brlShort(m.bankIn) : ''}` }),
       kpi('Saídas do mês', money(m.outflow), { go: 'mes', goLabel: 'Mês a mês', tone: 'half red', extra: flow('Saídas', m.outflow, 'out', [['Contas fixas', m.exp.net], ['Dívidas e consórcios', m.debts.total + m.cons.total], ['Cartões', m.cards.total], ['Dia a dia', m.variable]]), sub: `fixas ${U.brlShort(m.exp.net)} · dívidas ${U.brlShort(m.debts.total + m.cons.total)} · cartões ${U.brlShort(m.cards.total)}` }),
       MF.saldos.kpiCard(s, B, !ui.dashMonth),

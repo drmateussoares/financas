@@ -105,7 +105,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await p.evaluate(() => MF.app.mutate('banco mudou', st => { st.bank.lastItems.find(i => i.institution === 'Banco Pessoa').entries.find(e => e.id === 'v-cdb').value = 2500; }, { volatile: true }));
   ok('…mas volta se a situação mudar (valor diferente)', await p.locator('.chk-item', { hasText: 'está fora do app' }).count() === 1);
   await p.evaluate(() => MF.app.go('painel')); await p.waitForTimeout(200);
-  ok('Painel mostra quantos pontos há para conferir', /\d+ pontos? importantes?/.test(await p.locator('button.pill', { hasText: 'importante' }).textContent()));
+  ok('Painel mostra os pontos que mexem nos números', await p.locator('.agora li[data-ag=check]').count() >= 1 && /mexe nos seus números/.test(await p.locator('.agora').textContent()));
 
   // ---------- aparelho desatualizado: só leitura ----------
   await p.evaluate(() => MF.app.mutate('simula aparelho esquecido no GitHub', st => { st.meta.movedToServerAt = new Date().toISOString(); st.settings.server.token = ''; st.settings.sync = { ...st.settings.sync, enabled: true, provider: 'gist', token: 'x', gistId: 'g', auto: false }; }, { volatile: true }));

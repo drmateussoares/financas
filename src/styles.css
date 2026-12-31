@@ -652,3 +652,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
   .kpis:not(.stmt)>.kpi:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media (pointer:coarse){.btn.sm,.tab,.fold-all .linkbtn{min-height:44px}.top .icon-btn{min-height:44px}}
+/* Painel: para fazer agora e independência financeira */
+.stmt .agora,.stmt .indep{grid-column:span 2;order:9;min-width:0}.stmt .agora .kpi-l,.stmt .indep .kpi-l{font-size:15px}
+.ag-l{list-style:none;margin:6px 0 0;padding:0}.ag-l li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);min-height:56px}.ag-l li:first-child{border-top:0}.ag-t{flex:1;min-width:0;overflow-wrap:anywhere}.ag-t b{font-weight:600}.ag-t small{display:block;color:var(--muted);font-size:13.5px;margin-top:1px}.ag-v{white-space:nowrap;font-weight:600;font-feature-settings:"tnum"}.ag-0{margin:8px 0 0}
+.indep p{margin:6px 0 0}.indep .btns{margin-top:12px}.ind-b{margin:10px 0 4px}.indep .ind-n{color:var(--muted)}.indep .ind-n b{color:var(--text)}
+@media (max-width:860px){.stmt .agora,.stmt .indep{grid-column:1/-1;order:0}.ag-l li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.ag-l li .btn{grid-column:2;grid-row:1/3;align-self:center}.ag-v{grid-column:1}.ag-l li>.ag-t:nth-last-child(2){grid-row:1/3}}

@@ -27,7 +27,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const tap = async loc => { await loc.evaluate(e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100); const r = await loc.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
   const back = async () => { await p.click('.hit-bar button:has-text("Voltar à Conferência")'); await p.waitForSelector('.card.saude'); await p.waitForTimeout(250); };
   await p.waitForFunction(() => !document.querySelector('#toasts > *'), null, { timeout: 20000 });
-  await p.click('button.pill:has-text("importante")'); await p.waitForTimeout(300);
+  await p.locator('.agora li[data-ag=check] button:text-is("Ver")').first().click(); await p.waitForTimeout(300);
   ok('Painel → abre já no quadro Saúde dos dados', await p.evaluate(() => { const r = document.querySelector('[data-anchor="saude"]').getBoundingClientRect(); return r.top > -5 && r.top < 300; }));
   // fatura: tocar no quadrado (no texto, não no botão)
   await tap(point('fatura(s) antiga(s)').locator('p')); await p.waitForTimeout(350);

@@ -40,7 +40,65 @@ MF.freedom = (() => {
     for (const m of months) { v = v * (1 + r) + m.freed * share; vals.push(v); }
     return vals;
   }
-  return { commitments, series, horizon, structuralSurplus, investFreed };
+  /* ------------------- independência financeira -------------------
+   * Independente = o que está investido, depois de quitar as dívidas, sustenta o seu custo de vida.
+   * Necessário = (custo por mês − outra renda que continua) × 12 ÷ retirada anual (premissa, padrão 4%).
+   * Tudo em dinheiro de hoje: na projeção, o necessário sobe com a inflação. Sem rentabilidade definida, não há data. */
+  const DRAW = 4;
+  /** Custo de vida sem trabalhar e sem dívidas: contas pessoais (média de 12 meses), assinaturas no cartão e o orçamento do dia a dia. */
+  function lifeCost(s) {
+    const a = U.addM(U.ymNow(), 1); let sum = 0; for (let k = 0; k < 12; k++) sum += U.sum(E.expensesFor(s, U.addM(a, k), a).items.filter(i => i.e.scope !== 'profissional'), i => i.net);
+    const cards = U.sum(s.cardItems.filter(it => it.recurring && E.itemInMonth(it, a) && !E.isPJ(s.cards.find(c => c.id === it.cardId))), it => it.amount), A = s.assumptions, daily = U.isNum(A.variableBudget) ? A.variableBudget : null;
+    return { fixed: U.r2(sum / 12), cards: U.r2(cards), daily, total: U.r2(sum / 12 + cards + (daily || 0)) };
+  }
+  let memo = null;
+  function independence(s) {
+    const key = `${s.meta.updatedAt}|${U.today()}|${s.assumptions.fiMonthly}|${s.assumptions.investReturnPct}`; if (memo && memo.s === s && memo.key === key) return memo.v;
+    const A = s.assumptions, life = lifeCost(s), monthly = U.isNum(A.fiMonthly) ? A.fiMonthly : life.total, other = A.fiOther || 0, draw = A.fiDrawPct > 0 ? A.fiDrawPct : DRAW, B = E.balances(s), reserve = U.isNum(A.emergencyTarget) ? A.emergencyTarget : 0;
+    const target = U.r2(Math.max(0, monthly - other) * 1200 / draw), now = U.r2(B.invest + B.crypto + Math.max(0, B.cash - reserve)), out = { life, own: U.isNum(A.fiMonthly), monthly, other, draw, target, now, debts: B.debt, pct: target > 0 ? Math.max(0, now / target) : null, rate: A.investReturnPct, infl: A.inflationPct, retire: s.profile.retireYM || null };
+    out.missing = [monthly > 0 ? null : 'custo', U.isNum(A.investReturnPct) ? null : 'rentabilidade', U.isNum(A.inflationPct) ? null : 'inflacao'].filter(Boolean);
+    if (!out.missing.length) {
+      const P = E.projection(s, { endYM: s.profile.retireYM && s.profile.retireYM > U.addM(U.ymNow(), 12) ? s.profile.retireYM : U.addM(U.ymNow(), 480), startCash: E.liquidity(s, U.today(), 40).endOfMonth }), ri = E.monthlyRate(A.investReturnPct), rf = E.monthlyRate(A.inflationPct);
+      const free = m => m.invest + B.crypto + Math.max(0, m.cash - reserve) + Math.min(0, m.cash) - m.liab, hit = x => P.months.find((m, k) => free(m) + x[k] >= target * m.deflator);
+      /** Quanto rende, até cada mês, guardar mais 1 real por mês (corrigido pela inflação). */
+      let v = 0; const one = P.months.map((m, k) => (v = v * (1 + ri) + Math.pow(1 + rf, k))), zero = one.map(() => 0), at = hit(zero), end = P.months[P.months.length - 1];
+      Object.assign(out, { at: at ? at.ym : null, end: end.ym, endPct: target > 0 ? Math.max(0, free(end) / (target * end.deflator)) : null, short: P.firstShortfall, surplus: P.firstSurplus, more: 1000, moreAt: (h => h ? h.ym : null)(hit(one.map(x => x * 1000))) });
+      out.goals = [10, 20, 30].map(y => ({ y, k: y * 12 - 1 })).filter(g => P.months[g.k]).map(g => { const m = P.months[g.k]; return { y: g.y, ym: m.ym, extra: U.r2(Math.max(0, (target * m.deflator - free(m)) / one[g.k])) }; });
+    }
+    memo = { s, key, v: out }; return out;
+  }
+  const years = ym => { const n = U.diffM(U.ymNow(), ym); return n < 12 ? `${n} ${n === 1 ? 'mês' : 'meses'}` : `${Math.floor(n / 12)} ${n < 24 ? 'ano' : 'anos'}${n % 12 ? ` e ${n % 12} ${n % 12 === 1 ? 'mês' : 'meses'}` : ''}`; };
+  /** Uma frase honesta sobre o ritmo de hoje. */
+  function say(x) {
+    if (x.missing.length) return x.missing[0] === 'custo' ? 'Diga quanto você quer ter por mês para viver sem depender do trabalho.' : `Falta informar ${x.missing.includes('rentabilidade') ? 'a rentabilidade esperada dos investimentos' : 'a inflação esperada'} para calcular a data.`;
+    if (x.target <= 0) return 'Sua outra renda já cobre o custo de vida informado.';
+    if (x.at) return `No ritmo de hoje, você chega em ${U.ymLong(x.at)}, daqui a ${years(x.at)}.`;
+    return `No ritmo de hoje, até ${U.ymLong(x.end)} você teria ${U.pct(x.endPct)} do necessário.${x.short ? ` A projeção mostra falta de dinheiro em ${U.ymLong(x.short)}: resolver isso vem antes.` : ''}`;
+  }
+  async function setup() {
+    const s = MF.session.state, A = s.assumptions, x = independence(s), L = x.life, UI = MF.ui;
+    const v = await UI.form('Sua independência financeira', [{ key: 'm', label: 'Quanto você quer ter por mês, em valores de hoje', type: 'money', required: true, full: true, help: `Suas contas pessoais somam ${U.brl(L.fixed + L.cards)} por mês${L.daily ? `, mais ${U.brl(L.daily)} do dia a dia` : ', sem contar mercado, lazer e outros gastos do dia a dia. Some esses gastos aqui'}. Parcelas e custos do trabalho ficaram de fora.` }, { key: 'o', label: 'Renda que continua sem trabalhar', type: 'money', full: true, help: 'Aluguel ou pensão, por exemplo. Deixe vazio se não houver.' }, { key: 'r', label: 'Rentabilidade dos investimentos (% ao ano)', type: 'pct', required: true, help: 'Antes da inflação.' }, { key: 'i', label: 'Inflação (% ao ano)', type: 'pct', required: true }, { key: 'd', label: 'Retirada por ano (% do investido)', type: 'pct', help: 'Padrão: 4%. Quanto menor, mais seguro e maior o valor necessário.' }, { key: 'a', label: 'Aposentadoria planejada', type: 'ym' }], { m: x.monthly || null, o: x.other || null, r: A.investReturnPct, i: A.inflationPct, d: x.draw, a: s.profile.retireYM });
+    if (!v) return false;
+    MF.app.mutate('Independência financeira: premissas', st => { const B = st.assumptions; B.fiMonthly = v.m; B.fiOther = v.o || 0; B.fiDrawPct = v.d > 0 ? v.d : DRAW; if (v.r !== A.investReturnPct) { B.investReturnPct = v.r; B.investReturnAuto = false; } if (v.i !== A.inflationPct) { B.inflationPct = v.i; B.inflationAuto = false; } if (v.a) st.profile.retireYM = v.a; }); return true;
+  }
+  const bar = x => MF.ui.h('div', { class: 'ind-b', role: 'img', 'aria-label': `${U.pct(x.pct || 0)} do necessário` }, MF.ui.progress(x.pct || 0, 'green'));
+  /** Resumo do Painel. */
+  function tile(s) {
+    const x = independence(s), { h, btn } = MF.ui;
+    return h('div', { class: 'kpi indep' }, h('div', { class: 'kpi-l' }, 'Independência financeira'), x.at ? h('div', { class: 'kpi-v' }, x.at.slice(0, 4)) : null, x.target > 0 ? bar(x) : null, x.target > 0 ? h('p', { class: 'ind-n' }, h('b', { class: 'money' }, U.brlShort(x.now)), ' de ', h('b', { class: 'money' }, U.brlShort(x.target)), ` (${U.pct(x.pct)})`) : null, h('p', null, say(x)),
+      h('div', { class: 'btns' }, x.missing.length ? btn('Completar', setup, 'sm primary') : btn('Ver como chegar', () => MF.app.goTo('liberdade', { anchor: 'independencia' }), 'sm'), x.missing.length ? null : btn('Ajustar', setup, 'sm ghost')));
+  }
+  /** Quadro da tela Liberdade financeira. */
+  function indepCard(s) {
+    const x = independence(s), { h, btn, card, kpi, money, table, formula, note } = MF.ui, kids = [h('p', null, h('b', null, say(x)))];
+    if (x.target > 0) kids.push(bar(x), h('div', { class: 'kpis' }, kpi('Necessário', money(x.target), { sub: `para ter ${U.brl(x.monthly)} por mês${x.other ? `, com ${U.brl(x.other)} de outra renda` : ''}` }), kpi('Já investido', money(x.now), { tone: 'green', sub: `${U.pct(x.pct)} do necessário` }), kpi('Dívidas a quitar antes', money(x.debts), { tone: x.debts > 0 ? 'red' : 'green', sub: 'a data só vale com elas pagas' })));
+    if (x.goals && x.goals.length && x.target > 0) kids.push(h('h4', null, 'Quanto guardar a mais por mês para chegar em'), table({ rows: x.goals, search: false, compact: true, columns: [{ key: 'y', label: 'Prazo', fmt: r => `${r.y} anos (${U.ymLabel(r.ym)})` }, { key: 'extra', label: 'A mais por mês', align: 'right', fmt: r => r.extra > 0.5 ? U.brl(r.extra) : 'nada: já chega antes' }] }));
+    if (x.moreAt && x.moreAt !== x.at) kids.push(h('p', null, `Guardar mais ${U.brl(x.more)} por mês leva a data para ${U.ymLong(x.moreAt)}${x.at ? `, ${years(U.addM(U.ymNow(), U.diffM(x.moreAt, x.at)))} antes` : ''}.`));
+    if (!x.own && x.life.daily === null && !x.missing.includes('custo')) kids.push(note('O custo usado soma só as contas cadastradas. Toque em "Ajustar" e inclua mercado, lazer e outros gastos do dia a dia.', 'warn'));
+    kids.push(formula('Como calculamos', [`Necessário = (${U.brl(x.monthly)} − ${U.brl(x.other)}) × 12 ÷ ${U.numMax(x.draw, 2)}%. A retirada de ${U.numMax(x.draw, 2)}% ao ano é uma regra prática de estudos de aposentadoria, não uma garantia.`, 'Já investido = investimentos + criptomoedas + dinheiro em conta acima da reserva. Previdência complementar e bens não entram.', `Rentabilidade ${U.isNum(x.rate) ? U.numMax(x.rate, 2) + '%' : 'não definida'} e inflação ${U.isNum(x.infl) ? U.numMax(x.infl, 2) + '%' : 'não definida'} ao ano, sem descontar imposto. O necessário sobe com a inflação.`, 'A projeção usa suas rendas, contas e dívidas cadastradas e supõe que toda sobra é investida. É simulação, não garantia.']));
+    return card('Independência financeira', kids, { icon: 'target', anchor: 'independencia', actions: btn('Ajustar', setup, 'sm', 'edit') });
+  }
+  return { lifeCost, independence, setup, tile, indepCard, say, commitments, series, horizon, structuralSurplus, investFreed };
 })();
 
 (() => {
@@ -60,6 +118,7 @@ MF.freedom = (() => {
       kpi('Superávit estrutural', struct ? U.ymLabel(struct) : 'não atinge', { tone: struct ? 'blue' : 'red', sub: struct ? 'a partir daqui o saldo do mês não fica mais negativo' : 'no horizonte, com as premissas atuais' }),
       kpi('Renda comprometida no fim', U.pct(last.pct), { tone: 'blue', sub: U.ymLabel(last.ym) })));
     root.appendChild(h('div', { class: 'row-between' }, UI.tabs([['cons', 'Conservador'], ['real', 'Realista'], ['otim', 'Otimista']], sc, k => { ui.libScen = k; MF.app.render(); }), h('small', { class: 'muted' }, MF.w('Cenário da medicina usado no superávit estrutural'))));
+    root.appendChild(F.indepCard(s));
     // gráfico: compromisso e liberado
     const pts = ms.filter((m, i) => i % 3 === 0 || i === ms.length - 1);
     root.appendChild(card('Compromissos mensais × renda liberada', [UI.lineChart({ labels: pts.map(m => m.ym), series: [{ name: 'Compromissos contratados', color: '#dc2626', values: pts.map(m => m.total) }, { name: 'Liberado por mês (vs. hoje)', color: '#16a34a', values: pts.map(m => m.freed) }], area: true, markers: E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: pts.find(p => p.ym >= x.freeFrom) ? pts.find(p => p.ym >= x.freeFrom).ym : x.freeFrom, label: '' })) }),
