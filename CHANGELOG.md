@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.50.0 — a publicar
+## v1.50.0 — 31/12/2026
 - **Um print atualiza o lugar certo.** "Juntar documento ou print" agora lê investimentos (preço médio, quantidade, valor aplicado), criptomoedas, saldos de contas, empréstimos e consórcios. O app acha o item, mostra "era" e "vai ser" e grava só o que ficar marcado. Vários prints de uma vez abrem uma tela só. O que o banco conectado já atualiza vem desmarcado. Requer o servidor 0.11.0.
 - **Conferência: "Ver o que é".** Mostra a conta que está fora do app, com tipo, saldo e últimos movimentos, e resolve ali mesmo. Em "Contas e cartões", cada conta também mostra os movimentos.
 - Ação sem preço médio: botão para juntar o print direto do aviso.
