@@ -117,14 +117,14 @@ MF.statements = (() => {
   const gkey = (f, r) => [f.pj ? 'pj' : 'pf', r.dir, I.descKey(r.desc) || r.desc].join('|');
 
   /* ------------------------------ tela ------------------------------ */
-  const ACCEPT_NOTE = 'Serve arquivo ou print da tela do banco. OFX, planilha CSV/Excel e o PDF do Mercado Pago são lidos aqui no aparelho, sem custo. Outros PDFs e prints passam pela IA do seu servidor (centavos).';
+  const ACCEPT_NOTE = 'OFX, planilha CSV/Excel e o PDF do Mercado Pago são lidos aqui no aparelho, sem custo. Outros PDFs e prints passam pela IA do seu servidor (centavos).';
   const every = () => Number((S().settings || {}).stmtEvery) || 30;
   async function open() {
     const sel = UI.input('select', String(every()), v => MF.app.mutate('Lembrete de extratos', x => { x.settings.stmtEvery = Number(v); }, { noRender: true }), { options: [['7', 'toda semana'], ['15', 'a cada 15 dias'], ['30', 'todo mês']] });
     const auto = [...linked()].map(id => S().accounts.find(a => a.id === id)).filter(Boolean).map(a => a.name);
-    const ok = await UI.modal('Juntar extratos', h('div', { class: 'rev-body' },
-      h('p', null, 'Escolha de uma vez os extratos de todas as suas contas, de qualquer banco, pessoais e da empresa. O app descobre de que conta é cada um, separa entradas e saídas e só pergunta o que tiver dúvida.'),
-      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta corrente e conta de pagamento: '), 'o essencial.'), h('li', null, h('b', null, 'Poupança: '), 'só se você movimenta.'), h('li', null, h('b', null, 'Investimentos: '), 'aplicação e resgate já aparecem na conta corrente e não contam como gasto. O valor de cada investimento vem do banco conectado ou da tela Investimentos.')),
+    const ok = await UI.modal('Juntar documento ou print', h('div', { class: 'rev-body' },
+      h('p', null, 'Escolha tudo de uma vez, de qualquer banco. O app reconhece cada arquivo, encontra o lugar certo e mostra o que vai mudar antes de gravar.'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Contas: '), 'extrato ou tela do saldo.'), h('li', null, h('b', null, 'Investimentos e cripto: '), 'tela do ativo ou da carteira, com preço médio, quantidade e valor aplicado.'), h('li', null, h('b', null, 'Empréstimos, financiamentos e consórcios: '), 'parcela, quantas faltam e valor para quitar.'), h('li', null, h('b', null, 'Também: '), 'faturas, boletos, guias de imposto, contracheque e notas.')),
       auto.length ? UI.note(`Já chegam sozinhas pelo banco conectado: ${auto.join(', ')}. Não precisa juntar o extrato delas.`, 'ok') : null,
       UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
     if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
@@ -142,7 +142,7 @@ MF.statements = (() => {
       const rows = x.list.map(r => { const y = { ...r, id: U.uid(), date0: r.date, amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 || r.out ? 'saida' : 'entrada' }; y.extId = extOf(y); return y; }), rc = I.reconcile(x.list, x.meta), a = opt.accountId && S().accounts.some(y => y.id === opt.accountId) ? { id: opt.accountId, sure: true } : pickAccount(S(), src), ds = rows.map(r => r.date).sort();
       P.files.push({ ...x, file: f.name, sig: JSON.stringify(x.list), rows, rc, acc: a.id, sure: a.sure, from: ds[0], to: ds[ds.length - 1], inc: !(rc && rc.ok === false) }); const F = P.files[P.files.length - 1]; if (x.photo) { F.end0 = x.meta.periodEnd; F.meta = { ...x.meta }; F.read = Number(ds[ds.length - 1].slice(0, 4)); setYear(F, k); } };
   async function run(files, opt = {}) {
-    const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [], add = adder(P, errs, opt);
+    const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [], joins = [], add = adder(P, errs, opt);
     const t = UI.toast(`Lendo ${list.length} arquivo(s)…`, 'info', 240000);
     for (const f of list) { const r = await readFile(f); if (r.st) add(f, r.st); else if (r.doc) docs.push([f, r.doc]); else if (r.ia) ia.push(f); else errs.push([f.name, r.err]); }
     t.remove();
@@ -152,12 +152,13 @@ MF.statements = (() => {
       if (!MF.server.paired()) for (const f of ia) errs.push([f.name, 'PDF e foto precisam da leitura por IA do servidor, e este aparelho não está conectado a ele.']);
       else if ((await UI.confirmBox(`${ia.length} arquivo(s) em PDF ou foto vão para a leitura por IA do seu servidor (até 1 minuto cada, alguns centavos). Se o banco oferecer OFX ou planilha, é mais rápido e sem custo.`, { ok: 'Ler com IA', cancel: 'Deixar de fora' })) && await MF.ia.consent()) {
         for (const [i, f] of ia.entries()) { const w = UI.toast(`Lendo com IA: ${i + 1} de ${ia.length}…`, 'info', 240000);
-          try { const r = await MF.ia.readQuiet(f); if (r.result.kind === 'extrato_bancario' && (Array.isArray(f) || isPhoto(f))) add(f, photoOf(r.result)); else if (r.result.kind === 'extrato_bancario') { const s = MF.ia.statementOf(r.result), bank = bankOf(s.bank) || bankOf(f.name); add(f, { ...s, bank, key: s.last4 && bank ? `pdf:${flat(bank)}:${s.last4}` : null }); } else docs.push([f, () => MF.ia.route(f.name, r.result, r.check, r.model)]); }
+          try { const r = await MF.ia.readQuiet(f); if (MF.join.fits(r.result, Array.isArray(f) || isPhoto(f))) joins.push({ name: f.name, r: r.result, check: r.check }); else if (r.result.kind === 'extrato_bancario' && (Array.isArray(f) || isPhoto(f))) add(f, photoOf(r.result)); else if (r.result.kind === 'extrato_bancario') { const s = MF.ia.statementOf(r.result), bank = bankOf(s.bank) || bankOf(f.name); add(f, { ...s, bank, key: s.last4 && bank ? `pdf:${flat(bank)}:${s.last4}` : null }); } else docs.push([f, () => MF.ia.route(f.name, r.result, r.check, r.model)]); }
           catch (e) { errs.push([f.name, e.message]); } finally { w.remove(); } }
       } else for (const f of ia) errs.push([f.name, 'Ficou de fora: não foi lido.']);
     }
     P.files.sort((a, b) => a.from < b.from ? -1 : 1); let saved = false;
-    if (P.files.length) saved = await review(P, errs, docs); else await UI.alertBox(docs.length ? 'Nenhum extrato de conta entre os arquivos' : 'Não consegui ler os arquivos', h('div', null, errsBox(errs), docs.length ? h('p', null, 'Os outros documentos abrem a seguir, um por vez.') : null));
+    if (P.files.length) saved = await review(P, errs, docs); else if (errs.length || !(docs.length || joins.length)) await UI.alertBox(docs.length || joins.length ? 'Alguns arquivos ficaram de fora' : 'Não consegui ler os arquivos', h('div', null, errsBox(errs), docs.length || joins.length ? h('p', null, 'Os outros abrem a seguir.') : null));
+    if (joins.length) await MF.join.open(joins);
     if (docs.length && (saved || !P.files.length || await UI.confirmBox(`Conferir agora os outros ${docs.length} documento(s) que não são extrato?`, { ok: 'Conferir' }))) for (const [, go] of docs) await go();
   }
   const errsBox = errs => errs.length ? UI.note(h('div', null, h('b', null, 'Não entraram:'), h('ul', { class: 'plain' }, errs.map(([n, m]) => h('li', null, `${n}: ${m}`)))), 'warn') : null;
@@ -276,5 +277,7 @@ MF.statements = (() => {
   function linked(s = S()) { const b = s.bank || {}; return new Set(b.enabled === false ? [] : Object.values(b.links || {}).filter(v => v && v.startsWith('account:')).map(v => v.slice(8))); }
   /** Contas que você atualiza por extrato e estão sem extrato há mais tempo que o combinado (3 dias de folga). */
   const stale = (s = S()) => { const L = linked(s), d = (Number(s.settings.stmtEvery) || 30) + 3; return s.accounts.filter(a => a.stmtUntil && !L.has(a.id) && U.daysBetween(a.stmtUntil, U.today()) > d); };
-  return { open, run, pick, fromPhoto, yearShift, readFile, readOFX, bankOf, bankByCode, pickAccount, markDups, stale, linked };
+  /** Vai direto à escolha dos arquivos (atalho da Conferência). */
+  async function quick() { const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs); }
+  return { open, quick, run, pick, fromPhoto, yearShift, readFile, readOFX, bankOf, bankByCode, pickAccount, markDups, stale, linked };
 })();

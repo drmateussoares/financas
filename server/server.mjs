@@ -123,7 +123,7 @@ export function createApp(cfg = {}) {
       if (!out) return [502, { error: e.status === 429 ? 'Limite de uso da IA atingido. Tente mais tarde.' : e.status === 400 && /credit/i.test(e.message) ? 'Sem créditos na conta da IA.' : 'A IA não conseguiu ler o documento agora.' }];
     }
     const result = sanitize(out.data);
-    return [200, { result, check: checkResult(result), model: used, usage }];
+    return [200, { result, check: checkResult(result), model: used, usage, reads: 2 }]; // reads: 2 = também lê investimentos, saldos, empréstimos e consórcios
   }
 
   /* ---------------- cofre (já cifrado no aparelho) ---------------- */

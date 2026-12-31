@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7b4olungJARw/VbShgams5gdisZW2dYK/HXDZk6pRwk='; style-src 'sha256-RtZP+UyrU9gVqJq8D+8cOw38oSgIc1eb51oeasj2Ekg='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Im9uPax4BlgjCcawHHxGaACHlfR/CRoWyOimYoSArJg='; style-src 'sha256-7QVETOL6aHIkIlasfc1W7HIli9ZUnpTD1Twy5TowUns='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -165,7 +165,7 @@ main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-widt
 
 /* ============================ FORMULÁRIOS ============================ */
 .inp{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);min-height:42px;font-variant-numeric:tabular-nums}
-.inp:focus{border-color:var(--brand);background:var(--panel);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
+.inp:focus{border-color:var(--brand);background-color:var(--panel);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
 select.inp{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 textarea.inp{resize:vertical}
 .fld{display:flex;flex-direction:column;gap:5px;font-size:13.5px;min-width:0}
@@ -663,6 +663,17 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .dr-act{position:sticky;top:calc(-16px - var(--safe-t));z-index:1;background:var(--panel);padding:8px 2px 10px;margin-top:-8px}.dr-act .btn{width:100%;min-height:46px;justify-content:center}.side-act{padding:10px 12px}.side-act .btn{width:100%}
 .side .side-act .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}.side .side-act .btn .ic{color:var(--accent)}
 @media(hover:hover){.side .side-act .btn:hover{background:rgba(255,255,255,.1)}}
+/* juntar documentos: o que muda em cada item */
+.jn{display:grid;gap:12px}.jn-i{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;min-width:0}.jn-h{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:flex-end}.jn-h>div{min-width:0;overflow-wrap:anywhere}.jn-h small{display:block}.jn-h .fld{flex:1 1 220px;max-width:340px}
+.jn-f{list-style:none;margin:0;padding:0}.jn-f li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}.jn-f label{display:flex;gap:10px;align-items:center;min-width:0}.jn-f label small{display:block}.jn-v{text-align:right;white-space:nowrap}.jn-v small{display:block}
+.bk-tx{list-style:none;margin:4px 0 10px;padding:0}.bk-tx li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.bk-tx span{min-width:0;overflow-wrap:anywhere}.bk-tx b{white-space:nowrap}
+.nav-g{font-size:12.5px;font-weight:600;color:var(--muted);padding:14px 12px 4px}.side .nav-g{color:rgba(255,255,255,.62)}.nav-g:first-child,.dr-act+.nav-g{padding-top:4px}
+.bk-line>h4{margin:12px 0 6px}.bk-line>.btns{margin-bottom:12px}
+@media (max-width:860px){
+  .save-ind.s-ok{display:none}.top h1.long{font-size:17px;line-height:1.12;white-space:normal;overflow-wrap:normal}
+  .kpis:not(.stmt)>.kpi:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media (pointer:coarse){.btn.sm,.tab,.fold-all .linkbtn{min-height:44px}.top .icon-btn{min-height:44px}}
 </style>
 </head>
 <body>
@@ -680,8 +691,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '581bc33bb088';
-MF.APP_VERSION = '1.49.0';
+MF.BUILD = '88ca2bfcc67e';
+MF.APP_VERSION = '1.50.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -2639,12 +2650,15 @@ MF.app = (() => {
   const root = () => document.getElementById('app');
   let route = 'painel', undo = [], saveTimer = null, syncTimer = null, lastActive = Date.now(), hiddenAt = null, idleTimer = null, saveState = 'ok', syncState = 'off';
 
+  // [rota, nome, ícone, grupo]: agrupado pelo que a pessoa quer fazer
   const NAV = [
-    ['painel', 'Painel', 'home'], ['rendas', 'Rendas', 'income'], ['despesas', 'Despesas', 'expense'], ['compartilhadas', 'Casal', 'users'],
-    ['liquidez', 'Liquidez diária', 'calendar'], ['dividas', 'Dívidas', 'bank'], ['cartoes', 'Cartões', 'card'], ['investimentos', 'Investimentos', 'trend'],
-    ['cripto', 'Criptomoedas', 'bitcoin'], ['projecoes', 'Projeções', 'chart'], ['mes', 'Mês a mês', 'grid'], ['liberdade', 'Liberdade financeira', 'trend'], ['simulador', 'Simulador de decisões', 'target'], ['metas', 'Metas', 'target'], ['patrimonio', 'Patrimônio', 'building'],
-    ['relatorios', 'Relatórios', 'file'], ['conferencia', 'Conferência', 'check'], ['config', 'Configurações', 'settings'], ['ajuda', 'Ajuda e suporte', 'help'],
+    ['painel', 'Painel', 'home', 'Dia a dia'], ['despesas', 'Despesas', 'expense', 'Dia a dia'], ['rendas', 'Rendas', 'income', 'Dia a dia'], ['cartoes', 'Cartões', 'card', 'Dia a dia'], ['liquidez', 'Liquidez diária', 'calendar', 'Dia a dia'], ['compartilhadas', 'Casal', 'users', 'Dia a dia'],
+    ['investimentos', 'Investimentos', 'trend', 'O que tenho e devo'], ['cripto', 'Criptomoedas', 'bitcoin', 'O que tenho e devo'], ['dividas', 'Dívidas', 'bank', 'O que tenho e devo'], ['patrimonio', 'Patrimônio', 'building', 'O que tenho e devo'],
+    ['liberdade', 'Liberdade financeira', 'trend', 'Meu futuro'], ['metas', 'Metas', 'target', 'Meu futuro'], ['mes', 'Mês a mês', 'grid', 'Meu futuro'], ['projecoes', 'Projeções', 'chart', 'Meu futuro'], ['simulador', 'Simulador de decisões', 'target', 'Meu futuro'],
+    ['conferencia', 'Conferência', 'check', 'Organizar'], ['relatorios', 'Relatórios', 'file', 'Organizar'], ['config', 'Configurações', 'settings', 'Organizar'], ['ajuda', 'Ajuda e suporte', 'help', 'Organizar'],
   ];
+  /** Itens do menu com o nome de cada grupo antes do primeiro. */
+  const grouped = make => NAV.flatMap((n, i) => [i === 0 || NAV[i - 1][3] !== n[3] ? h('div', { class: 'nav-g' }, n[3]) : null, make(n, i)]).filter(Boolean);
   const MOBILE_TABS = ['painel', 'mes', '__add', 'liquidez', '__more'];
 
   /* ----------------------------- ESTADO ------------------------------ */
@@ -2939,7 +2953,7 @@ MF.app = (() => {
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
-    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'side-act' }, btn('Juntar extrato', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, NAV.map(navBtn)),
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'side-act' }, btn('Juntar documento', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, grouped(navBtn)),
       h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
     const top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
@@ -3036,7 +3050,7 @@ MF.app = (() => {
   function openDrawer() {
     if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
     const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
-    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'dr-act' }, btn('Juntar extrato ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), NAV.map(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'dr-act' }, btn('Juntar documento ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), grouped(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }
@@ -3075,7 +3089,7 @@ MF.app = (() => {
     const fields = [...main.querySelectorAll('input,select,textarea,button')]; const fi = fields.indexOf(document.activeElement);
     const y = window.scrollY;
     document.querySelectorAll('.nav-i,.tb-i').forEach(b => b.classList.toggle('on', b.dataset.r === route));
-    const n = NAV.find(x => x[0] === route); document.getElementById('page-title').textContent = n ? n[1] : '';
+    const n = NAV.find(x => x[0] === route); { const el = document.getElementById('page-title'); el.textContent = n ? n[1] : ''; el.classList.toggle('long', !!n && n[1].length > 13); }
     document.title = (n ? n[1] + ' · ' : '') + MF.APP_NAME;
     UI.clear(main); UI.hideTip();
     { const sv = st().settings.server || {}, sy = st().settings.sync || {};
@@ -3094,7 +3108,7 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', MF.w('Receita médica'), 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar extrato ou print do banco', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar documento ou print', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
     if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();
@@ -3378,7 +3392,7 @@ MF.app = (() => {
         h('h4', null, `Soma nas entradas: ${U.brl(D.total)}`), D.in.length ? list(D.in, 'yes') : h('p', { class: 'muted' }, 'Nada lançado ainda.'),
         ...(D.out.length ? [h('h4', null, 'Entrou no banco, mas não soma de novo'), list(D.out, 'no')] : []),
         h('p', { class: 'muted' }, MF.w('Consulta paga na conta da empresa: junte o extrato dela e o app lança em Medicina, sem digitar uma por uma.')),
-        h('div', { class: 'btns' }, btn('Conferir item por item', () => { Object.assign(ui, { rendasTab: 'entradas', incYM: ym }); MF.app.go('rendas'); }, 'sm primary', 'check'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
+        h('div', { class: 'btns' }, btn('Conferir item por item', () => { Object.assign(ui, { rendasTab: 'entradas', incYM: ym }); MF.app.go('rendas'); }, 'sm primary', 'check'), btn('Juntar documento', () => MF.statements.open(), 'sm', 'upload'))], { icon: 'income', anchor: 'entradas' })); }
     const ins = E.insights(s);
     grid.appendChild(card('Alertas e insights' + (ins.length ? ` · ${ins.length}` : ''), h('ul', { class: 'insights' }, ins.length ? ins.map(i => h('li', { class: 'ins-' + i.level, title: i.why }, icon(i.level === 'bad' ? 'alert' : i.level === 'good' ? 'check' : i.level === 'warn' ? 'alert' : 'info', 18), h('div', null, h('span', null, i.text), h('small', null, 'Cálculo: ' + i.why)))) : h('li', null, 'Sem alertas.')), { icon: 'alert' }));
     // próximos vencimentos
@@ -3654,7 +3668,7 @@ MF.app = (() => {
       { key: 'dir', label: 'Tipo', type: 'select', filter: v[0] === 'tudo', editable: true, options: [['saida', 'Saída'], ['entrada', 'Entrada']] }, { key: 'amount', label: 'Valor', type: 'money', editable: true, sum: true, sumOf: t => v[0] === 'gastos' || v[0] === 'entradas' ? t.amount : t.dir === 'saida' ? -t.amount : t.amount },
       { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, ...(all.some(t => t.planned) ? [{ key: 'planned', label: 'Planejado', type: 'bool', editable: true }] : [])],
       empty: 'Sem lançamentos aqui neste mês.',
-    })], { icon: 'expense', anchor: 'tx-lista', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Juntar extratos', () => MF.statements.open(), 'sm', 'bank'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ym}.csv`, U.csv([['Data', 'Descrição', 'Texto do banco', 'O que é', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Conta ou cartão', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), MF.smart.short(t), t.desc, G.GROUPS[G.groupOf(t)], catName(t.category), t.dir, U.num(t.amount), G.payOf(t), place(t), t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
+    })], { icon: 'expense', anchor: 'tx-lista', actions: [btn('Despesa', () => MF.forms.despesa(), 'sm primary', 'plus'), btn('Juntar documento', () => MF.statements.open(), 'sm', 'bank'), btn('Importar', () => MF.importer.open(), 'sm', 'upload'), btn('CSV', () => UI.download(`lancamentos-${ym}.csv`, U.csv([['Data', 'Descrição', 'Texto do banco', 'O que é', 'Categoria', 'Tipo', 'Valor', 'Pagamento', 'Conta ou cartão', 'Natureza'], ...rows.map(t => [U.fmtDate(t.date), MF.smart.short(t), t.desc, G.GROUPS[G.groupOf(t)], catName(t.category), t.dir, U.num(t.amount), G.payOf(t), place(t), t.scope])]), 'text/csv'), 'sm ghost', 'download')] }));
     if (v[0] === 'proprias' || v[0] === 'tudo') { const c = G.pathCard(s, ym); if (c) root.appendChild(c); }
     root.appendChild(note('Para compras no cartão use "Compra no cartão" (gera as parcelas futuras). O pagamento da fatura não é gasto: as compras já contam.'));
   }
@@ -3788,7 +3802,7 @@ MF.app = (() => {
     root.appendChild(card('Saldo diário projetado', UI.lineChart({ labels: L.days.map(d => d.date), xFmt: U.fmtDate, series: [{ name: 'Saldo total (banco + corretora)', color: '#2563eb', values: L.days.map(d => d.end) }, { name: 'Só banco', color: '#f59e0b', values: L.days.map(d => d.endBank), dash: '5 4' }], area: true }), { icon: 'chart' }));
     root.appendChild(card('Contas (atualize os saldos sempre que olhar o banco)', table({ rows: s.accounts, search: false, onEdit: (r, k, v) => { editRow('accounts', 'Conta')(r, k, v); if (/^(holder|myPct)$/.test(k) && MF.pj.potFor(s, r.id)) M('Cofrinhos: mesmo titular da conta', st => { const p = MF.pj.potFor(st, r.id); if (p) p[k] = v; }); }, onDelete: delRow('accounts', 'Conta'), actions: r => r.potOf ? [btn('Separar por destino', () => MF.pj.askPot(s.accounts.find(a => a.id === r.potOf) || r), 'sm ghost')] : [(MF.smart.accNick(s, r.id) || r.name) !== r.name ? btn('Mudar nome', async () => { const v = await UI.form('Nome da conta', [{ key: 'name', label: 'Nome', required: true, full: true }], { name: r.name }); if (v) M('Conta: nome', st => { const x = st.accounts.find(a => a.id === r.id); if (x) x.name = U.clean(v.name, 80).trim(); }); }, 'sm ghost') : null, r.holder === 'pj' ? btn('Importar extrato', () => MF.pj.importGuide(r), 'sm ghost', 'upload') : null, s.accounts.length > 1 ? btn('É repetida?', () => MF.dups.joinAccount(r), 'sm ghost') : null, btn('Cofrinhos', () => MF.pj.askPot(r), 'sm ghost')],
       columns: [{ key: 'name', label: 'Conta', get: r => MF.smart.accNick(s, r.id) || r.name, editable: r => (MF.smart.accNick(s, r.id) || r.name) === r.name }, { key: 'kind', label: 'Tipo', type: 'select', editable: true, options: [['conta', 'Conta corrente/digital'], ['corretora', 'Conta investimento (corretora)']] }, { key: 'holder', label: 'De quem é', type: 'select', editable: true, options: MF.importer.HOLD, get: r => r.holder || 'pf' }, { key: 'myPct', label: 'Minha parte (%)', type: 'pct', get: r => r.holder === 'conj' ? (U.isNum(r.myPct) ? r.myPct : 50) : null, editable: r => r.holder === 'conj', fmt: () => '' }, { key: 'balance', label: 'Saldo', type: 'money', editable: true, sum: true }, { key: 'asof', label: 'Dados de', get: r => { const b = s.bank || {}, src = Object.keys(b.links || {}).find(k => b.links[k] === 'account:' + r.id), it = src && (b.lastItems || []).find(i => (i.entries || []).some(e => e.id === src)); return it && it.lastUpdatedAt ? 'banco, ' + new Date(it.lastUpdatedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : r.balanceDate ? U.fmtDate(String(r.balanceDate).slice(0, 10)) : ''; } }, { key: 'note', label: 'Obs.', editable: true }] }),
-      { anchor: 'contas', icon: 'bank', actions: [btn('Juntar extratos', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
+      { anchor: 'contas', icon: 'bank', actions: [btn('Juntar documento', () => MF.statements.open(), 'sm primary', 'upload'), btn('Conta', () => M('Conta criada', st => st.accounts.push({ id: U.uid(), name: 'Nova conta', kind: 'conta', holder: 'pf', balance: 0 })), 'sm ghost', 'plus'), btn('Conta da empresa (PJ)', () => MF.pj.wizard(), 'sm ghost', 'building')] }));
     const days = L.days.filter(d => d.events.some(e => !e.spread) || d.date === U.today());
     const list = h('div', { class: 'liq-days' }, days.map(d => h('div', { class: 'liq-day' + (d.end < 0 ? ' neg' : '') },
       h('div', { class: 'ld-h' }, h('b', null, U.fmtDate(d.date) + ' · ' + ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][U.weekday(d.date)]), h('span', null, 'saldo ao fim do dia ', money(d.end)), h('small', { class: 'muted' }, ' banco ' + U.brl(d.endBank))),
@@ -3818,7 +3832,7 @@ MF.app = (() => {
     const futInt = U.sum(own, d => { const pv = E.debtPV(d), n = E.debtNominal(d); return pv !== null && n !== null ? n - pv : 0; });
     const payroll = U.sum(own.filter(d => d.payroll && E.debtActive(d, cur)), d => d.payment), out = U.sum(mineD.filter(d => !d.payroll && E.debtActive(d, U.addM(cur, 1))), d => d.payment);
     root.appendChild(h('div', { class: 'kpis' },
-      kpi('Saldo devedor (melhor estimativa)', money(B.debt), { tone: 'red', sub: 'VP à taxa contratual, saldo informado ou soma nominal' }),
+      kpi('Saldo devedor (melhor estimativa)', money(B.debt), { tone: 'red', sub: 'pelo saldo do banco ou, sem ele, pela taxa do contrato' }),
       kpi('Parcelas em folha', money(payroll), { tone: 'amber', sub: 'já descontadas do salário' }),
       kpi('Parcelas pagas do caixa (próx. mês)', money(out), { tone: 'red', sub: 'só a sua parte, quando a dívida é dividida' }),
       kpi('Juros futuros embutidos', money(futInt), { tone: 'red', sub: 'só dívidas com taxa conhecida' }),
@@ -3908,7 +3922,7 @@ MF.app = (() => {
   V.cartoes = root => {
     const s = S(); const cur = U.ymNow(), nx = U.addM(cur, 1);
     const lim = U.sum(s.cards, c => c.limit || 0), used = U.sum(s.cards, c => c.used || 0);
-    root.appendChild(h('div', { class: 'kpis' }, kpi('Limite total', money(lim), { sub: 'limite disponível NÃO é patrimônio' }), kpi('Utilizado', money(used), { tone: used / lim > 0.3 ? 'red' : 'amber', sub: U.pct(lim ? used / lim : 0) + ' do limite' }),
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Limite total', money(lim), { sub: 'limite não é dinheiro seu' }), kpi('Utilizado', money(used), { tone: used / lim > 0.3 ? 'red' : 'amber', sub: U.pct(lim ? used / lim : 0) + ' do limite' }),
       kpi('Compromisso ' + U.ymLabel(cur), money(E.cardsFor(s, cur).total), { tone: 'red' }), kpi('Compromisso ' + U.ymLabel(nx), money(E.cardsFor(s, nx).total), { tone: 'red' })));
     root.appendChild(h('div', { class: 'cards-grid' }, s.cards.map(c => {
       const f = c.limit ? (c.used || 0) / c.limit : 0; const r = E.cardReconcile(s, c);
@@ -3965,6 +3979,16 @@ MF.app = (() => {
     const T = tot + (ui.newMoney || 0);
     const rows = keys.map(k => { const v = byCls[k] || 0, tg = s.allocTargets[k]; return { k, name: CLS[k], v, pct: tot ? v / tot : 0, tg, ideal: U.isNum(tg) ? T * tg / 100 : null, move: U.isNum(tg) ? T * tg / 100 - v : null }; });
     const sumTg = U.sum(rows, r => r.tg || 0);
+    root.appendChild(card('Carteira', table({
+      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); if (['value', 'price', 'qty'].includes(k)) x.valueDate = U.today(); }),
+      onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
+      columns: [{ key: 'ticker', label: 'Ticker', editable: true, size: 7 }, { key: 'name', label: 'Nome', editable: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS, editable: true },
+      { key: 'qty', label: 'Qtd.', type: 'num', editable: true, size: 6 }, { key: 'avgPrice', label: 'Preço médio', type: 'money', editable: true, size: 8 }, { key: 'price', label: 'Cotação', type: 'money', editable: true, size: 8 },
+      { key: 'value', label: 'Valor atual', type: 'money', editable: r => !(U.isNum(r.qty) && U.isNum(r.price)), sum: true }, { key: 'invested', label: 'Aplicado', type: 'money', get: r => E.invCost(r), editable: r => !(U.isNum(r.qty) && U.isNum(r.avgPrice)) },
+      { key: 'res', label: 'Resultado', fmt: r => { const c = E.invCost(r); if (c === null || !c) return U.isNum(r.gainInformedPct) ? `${U.numMax(r.gainInformedPct, 2)}% (inf.)` : '—'; const g = E.invValue(r) - c; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, `${U.brl(g)} (${U.pct(g / c)})`); } },
+      { key: 'share', label: '% carteira', fmt: r => U.pct(tot ? E.invValue(r) / tot : 0) }, { key: 'maturity', label: 'Vencimento', type: 'date', editable: true }],
+    }), { icon: 'trend', actions: [btn('Ativo', async () => { const v = await UI.form('Novo investimento', [{ key: 'ticker', label: 'Ticker (se houver)' }, { key: 'name', label: 'Nome', required: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS }, { key: 'qty', label: 'Quantidade', type: 'num' }, { key: 'avgPrice', label: 'Preço médio', type: 'money' }, { key: 'price', label: 'Cotação atual', type: 'money' }, { key: 'value', label: 'Valor atual (se não houver qtd × cotação)', type: 'money' }, { key: 'invested', label: 'Valor aplicado (renda fixa/fundos)', type: 'money' }, { key: 'maturity', label: 'Vencimento', type: 'date' }], { cls: 'rv_br' }); if (!v) return; if (U.isNum(v.qty) && U.isNum(v.price)) v.value = U.r2(v.qty * v.price); M('Investimento adicionado: ' + v.name, st => st.investments.push({ id: U.uid(), ...v, prov: 'inf' })); }, 'sm primary', 'plus'),
+      btn('Importar CSV', importCSV, 'sm', 'upload'), btn('Modelo CSV', () => UI.download('modelo-investimentos.csv', U.csv([['ticker', 'nome', 'classe', 'quantidade', 'preco_medio', 'cotacao', 'valor', 'aplicado', 'vencimento'], ['ITUB4', 'Itaú PN', 'rv_br', '100', '30,00', '38,15', '', '', ''], ['', 'Tesouro Selic 2031', 'rf_pos', '', '', '', '11627,17', '11035,09', '01/03/2031']]), 'text/csv'), 'sm ghost', 'download')] }));
     root.appendChild(h('div', { class: 'grid2' }, card('Alocação atual', UI.donut(rows.map(r => ({ label: r.name, value: r.v, color: CLS_COL[r.k] })), [U.brlShort(tot), 'investido']), { icon: 'pie' }),
       card('Alocação x meta e rebalanceamento', [table({ rows, search: false, compact: true, onEdit: (r, k, v) => M('Meta de alocação ' + r.name, st => { st.allocTargets[r.k] = v; }), columns: [{ key: 'name', label: 'Classe' }, { key: 'v', label: 'Atual', type: 'money' }, { key: 'pct', label: '%', fmt: r => U.pct(r.pct) }, { key: 'tg', label: 'Meta %', type: 'pct', editable: true, size: 4 }, { key: 'move', label: 'Comprar(+)/vender(−)', type: 'money' }] }),
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo a aportar (opcional)'), UI.input('money', ui.newMoney, v => { ui.newMoney = v || 0; MF.app.render(); }))),
@@ -3982,17 +4006,7 @@ MF.app = (() => {
         h('div', { class: 'btns' }, btn('Atualizar agora', run, 'sm primary', 'refresh'), msg),
         note('Plano gratuito da brapi: cotações com atraso de cerca de 30 minutos e limite mensal de consultas (1 consulta por ativo). Só o código do ativo é enviado — nenhum dado seu. Bolsas dos EUA e da Europa ficam para uma próxima etapa.')], { icon: 'refresh' }));
     }
-    root.appendChild(card('Carteira', table({
-      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); if (['value', 'price', 'qty'].includes(k)) x.valueDate = U.today(); }),
-      onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
-      columns: [{ key: 'ticker', label: 'Ticker', editable: true, size: 7 }, { key: 'name', label: 'Nome', editable: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS, editable: true },
-      { key: 'qty', label: 'Qtd.', type: 'num', editable: true, size: 6 }, { key: 'avgPrice', label: 'Preço médio', type: 'money', editable: true, size: 8 }, { key: 'price', label: 'Cotação', type: 'money', editable: true, size: 8 },
-      { key: 'value', label: 'Valor atual', type: 'money', editable: r => !(U.isNum(r.qty) && U.isNum(r.price)), sum: true }, { key: 'invested', label: 'Aplicado', type: 'money', get: r => E.invCost(r), editable: r => !(U.isNum(r.qty) && U.isNum(r.avgPrice)) },
-      { key: 'res', label: 'Resultado', fmt: r => { const c = E.invCost(r); if (c === null || !c) return U.isNum(r.gainInformedPct) ? `${U.numMax(r.gainInformedPct, 2)}% (inf.)` : '—'; const g = E.invValue(r) - c; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, `${U.brl(g)} (${U.pct(g / c)})`); } },
-      { key: 'share', label: '% carteira', fmt: r => U.pct(tot ? E.invValue(r) / tot : 0) }, { key: 'maturity', label: 'Vencimento', type: 'date', editable: true }],
-    }), { icon: 'trend', actions: [btn('Ativo', async () => { const v = await UI.form('Novo investimento', [{ key: 'ticker', label: 'Ticker (se houver)' }, { key: 'name', label: 'Nome', required: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS }, { key: 'qty', label: 'Quantidade', type: 'num' }, { key: 'avgPrice', label: 'Preço médio', type: 'money' }, { key: 'price', label: 'Cotação atual', type: 'money' }, { key: 'value', label: 'Valor atual (se não houver qtd × cotação)', type: 'money' }, { key: 'invested', label: 'Valor aplicado (renda fixa/fundos)', type: 'money' }, { key: 'maturity', label: 'Vencimento', type: 'date' }], { cls: 'rv_br' }); if (!v) return; if (U.isNum(v.qty) && U.isNum(v.price)) v.value = U.r2(v.qty * v.price); M('Investimento adicionado: ' + v.name, st => st.investments.push({ id: U.uid(), ...v, prov: 'inf' })); }, 'sm primary', 'plus'),
-      btn('Importar CSV', importCSV, 'sm', 'upload'), btn('Modelo CSV', () => UI.download('modelo-investimentos.csv', U.csv([['ticker', 'nome', 'classe', 'quantidade', 'preco_medio', 'cotacao', 'valor', 'aplicado', 'vencimento'], ['ITUB4', 'Itaú PN', 'rv_br', '100', '30,00', '38,15', '', '', ''], ['', 'Tesouro Selic 2031', 'rf_pos', '', '', '', '11627,17', '11035,09', '01/03/2031']]), 'text/csv'), 'sm ghost', 'download')] }));
-    root.appendChild(note('Classes aceitas no CSV: ' + CLS_OPTS.map(([k, l]) => `${k} (${l})`).join(', ') + '. Ativos com o mesmo ticker/nome são atualizados; novos são adicionados. Vendas de investimentos não são renda: o dinheiro vai para o saldo da conta.'));
+    root.appendChild(UI.formula('Importar a carteira por planilha (CSV)', ['Classes aceitas no CSV: ' + CLS_OPTS.map(([k, l]) => `${k} (${l})`).join(', ') + '. Ativos com o mesmo ticker/nome são atualizados; novos são adicionados. Vendas de investimentos não são renda: o dinheiro vai para o saldo da conta.']));
   };
   async function importCSV() {
     const f = await UI.pickFile('.csv,text/csv,text/plain'); if (!f) return;
@@ -4097,7 +4111,7 @@ MF.app = (() => {
     const ms = E.milestones(s).filter(x => x.amount >= 2000).map(x => ({ at: x.freeFrom, label: '' }));
     root.appendChild(h('div', { class: 'kpis' }, ...Object.entries(runs).map(([k, r]) => kpi(`${SC[k][0]} · ${U.brlShort(s.assumptions.medScenarios[k] ?? (k === 'real' ? s.medBaseline.monthlyGross : null))}/mês`, money(r.final ? r.final.net : null), {
       tone: k === 'cons' ? 'red' : k === 'otim' ? 'green' : 'blue',
-      sub: `PL em ${U.ymLabel(r.endYM)} · 1º superávit ${r.firstSurplus ? U.ymLabel(r.firstSurplus) : 'não ocorre'} · resgates ${U.brlShort(r.totalWithdraw)}${r.firstShortfall ? ' · FALTA CAIXA em ' + U.ymLabel(r.firstShortfall) : ''}`,
+      sub: `patrimônio em ${U.ymLabel(r.endYM)}; começa a sobrar em ${r.firstSurplus ? U.ymLabel(r.firstSurplus) : 'não ocorre'} · resgates ${U.brlShort(r.totalWithdraw)}${r.firstShortfall ? ' · FALTA CAIXA em ' + U.ymLabel(r.firstShortfall) : ''}`,
     }))));
     root.appendChild(card(MF.w('Patrimônio líquido projetado — três cenários de renda médica'), UI.lineChart({ labels: yrs.map(m => m.ym), markers: [], series: [...Object.entries(runs).map(([k, r]) => ({ name: SC[k][0], color: SC[k][1], values: r.months.filter((m, i) => i % 12 === 0 || i === r.months.length - 1).map(m => m.net) })), { name: 'Realista (real, sem inflação)', color: '#93c5fd', dash: '6 4', values: runs.real.months.filter((m, i) => i % 12 === 0 || i === runs.real.months.length - 1).map(m => m.netReal) }] }), { icon: 'chart' }));
     const first = R.months.slice(0, 72);
@@ -4137,7 +4151,7 @@ MF.app = (() => {
       { key: 'deadline', label: 'Prazo', type: 'date', editable: true }, { key: 'prog', label: 'Progresso', fmt: r => { const c = r.linkAccounts ? B.cash : r.current || 0; return U.isNum(r.target) && r.target ? h('div', { class: 'mini-prog' }, UI.progress(c / r.target, c >= r.target ? 'green' : 'blue'), U.pct(Math.min(1, c / r.target))) : '—'; } },
       { key: 'pmt', label: 'Aporte mensal necessário', fmt: r => { if (!U.isNum(r.target) || !r.deadline) return '—'; const n = U.diffM(U.ymNow(), U.ymOf(r.deadline)); const v = pmt(r.target, r.linkAccounts ? B.cash : r.current || 0, n); return v === null ? 'prazo vencido' : v <= 0 ? 'já atingível' : U.brl(v); } }],
     }), { icon: 'target', actions: btn('Nova meta', async () => { const v = await UI.form('Nova meta', [{ key: 'name', label: 'Meta', required: true, full: true }, { key: 'target', label: 'Valor alvo', type: 'money' }, { key: 'current', label: 'Já tenho', type: 'money' }, { key: 'deadline', label: 'Prazo', type: 'date' }]); if (v) M('Meta criada: ' + v.name, st => st.goals.push({ id: U.uid(), kind: 'outra', ...v })); }, 'sm primary', 'plus') }));
-    root.appendChild(note(`Aporte necessário = (Alvo − Atual·(1+r)^n)·r ÷ ((1+r)^n − 1), com r mensal equivalente a ${U.isNum(A.investReturnPct) ? A.investReturnPct + '% a.a.' : '0% (defina a rentabilidade em Projeções)'}. Sem prazo ou alvo, não há cálculo.`));
+    root.appendChild(UI.formula('Como calculamos o aporte necessário', [`Aporte necessário = (Alvo − Atual·(1+r)^n)·r ÷ ((1+r)^n − 1), com r mensal equivalente a ${U.isNum(A.investReturnPct) ? A.investReturnPct + '% a.a.' : '0% (defina a rentabilidade em Projeções)'}. Sem prazo ou alvo, não há cálculo.`]));
     // juros compostos
     const cs = ui.comp = ui.comp || { pv: 0, pmt: 2000, rate: U.isNum(A.investReturnPct) ? A.investReturnPct : 10, years: 10 };
     const out = h('div');
@@ -4234,7 +4248,7 @@ MF.app = (() => {
     const s = S(); const miss = E.missing(s);
     if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
     else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
-    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Importe arquivos direto no app (fatura Itaú XLSX, notas fiscais XLSX, extrato OFX) ou aplique correções que o Claude te enviar.'), btn('Importar arquivo', () => MF.importer.open(), 'sm primary', 'upload'), btn('Aplicar correções do Claude', () => MF.patchUI.open(), 'sm', 'check')));
+    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Junte extratos, prints, faturas, boletos, notas ou contracheques. O app acha o lugar certo e mostra tudo antes de gravar.'), btn('Juntar documento ou print', () => MF.statements.open(), 'sm primary', 'upload'), btn('Importar arquivo', () => MF.importer.open(), 'sm')));
     root.appendChild(MF.checks.card(s));
     if ((s.imports || []).length) root.appendChild(card('Importações feitas', table({ rows: [...s.imports].reverse(), search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'kind', label: 'Tipo' }, { key: 'file', label: 'Arquivo' }, { key: 'summary', label: 'Resumo' }], actions: r => btn('Desfazer', () => MF.importer.undo(r.id), 'sm ghost', 'undo') }), { icon: 'upload' }));
     const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
@@ -4255,7 +4269,7 @@ MF.app = (() => {
     root.appendChild(card('Dados carregados (marcados com origem)', table({ rows: R, placeholder: 'Buscar…', compact: true, columns: [{ key: 'grp', label: 'Área' }, { key: 'item', label: 'Item' }, { key: 'val', label: 'Valor' }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || prov('unk') }, { key: 'obs', label: 'Detalhes ("?" = ausente)' }] }), { icon: 'check' }));
     root.appendChild(card(`Pendências e divergências (${miss.length})`, h('ul', { class: 'pend' }, miss.map(x => { const lab = h('span', null, x.text); if (!x.nav) return h('li', null, UI.badge(x.area), lab);
       return h('li', { class: 'open' }, UI.badge(x.area), lab, h('button', { type: 'button', class: 'btn sm ghost chk-open', 'aria-label': 'Abrir: ' + x.text, on: { click: () => MF.app.goTo(x.nav, { ...(x.to || {}), label: x.area, hint: x.text, back: 'pendencias' }) } }, 'Abrir')); })), { icon: 'alert', anchor: 'pendencias' }));
-    root.appendChild(note('Legenda: Documento = lido dos PDFs anexados (contracheque e extratos BB). Informado = base consolidada que você forneceu. Estimado = derivado ou previsão a confirmar. Nenhum valor ausente foi inventado: campos com "?" estão vazios e editáveis.'));
+    root.appendChild(UI.formula('O que significa a origem de cada valor', ['Documento: lido de um arquivo que você enviou. Informado: digitado por você. Estimado: previsão a confirmar.', 'O app não inventa valores. Campo com "?" está vazio e pode ser preenchido.']));
     if ((s.notes || []).length) root.appendChild(card('Lembretes da base', table({ rows: s.notes.map((n, i) => ({ ...n, i })), search: false, compact: true, onEdit: (r, k, v) => M('Lembrete', st => { st.notes[r.i][k] = v; }), columns: [{ key: 'area', label: 'Área' }, { key: 'text', label: 'Lembrete' }, { key: 'open', label: 'Em aberto', type: 'bool', editable: true }] }), { icon: 'info' }));
   };
 
@@ -4438,7 +4452,7 @@ MF.app = (() => {
         MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'), b.lastSyncAt ? btn('Contas e cartões', () => MF.bank.link(), 'ghost', 'bank') : null) : null,
       paired ? h('details', { class: 'bk-more' }, h('summary', null, 'Mais opções'), h('div', { class: 'btns' }, btn('Bancos conectados', () => MF.bank.manage(), 'ghost', 'bank'), b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), 'ghost', 'check'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null),
         h('label', { class: 'chk' }, UI.input('bool', b.autoImport !== false, v => M(v ? 'Bancos: organizar sozinho' : 'Bancos: conferir um por um', st => { st.bank.autoImport = !!v; })), h('span', null, 'Organizar os lançamentos sozinho e perguntar só as dúvidas'))) : null,
-      h('div', { class: 'btns' }, btn('Juntar extrato ou print', () => MF.statements.open(), paired ? '' : 'primary', 'upload'), h('small', { class: 'muted' }, 'Para bancos que não estão conectados. Aceita arquivo ou print, de um ou vários bancos.')),
+      h('div', { class: 'btns' }, btn('Juntar documento ou print', () => MF.statements.open(), paired ? '' : 'primary', 'upload'), h('small', { class: 'muted' }, 'Extrato, saldo, investimento, empréstimo ou consórcio. O app acha o lugar certo.')),
       MF.pj.list(s),
       h('div', { class: 'btns' }, btn(s.accounts.some(a => a.holder === 'pj') ? 'Adicionar outra conta da empresa (PJ)' : 'Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
@@ -6147,7 +6161,7 @@ MF.ia = (() => {
   const U = MF.util, UI = MF.ui, { h } = UI;
   const S = () => MF.session.state;
   const MAX_BYTES = 8 * 1024 * 1024, MAX_PAGES = 12;
-  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', outro: 'Outro documento' };
+  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', posicao_investimentos: 'Investimentos', saldo_contas: 'Saldos de contas', lista_emprestimos: 'Empréstimos', consorcio: 'Consórcio', outro: 'Outro documento' };
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
   const ymOk = v => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
@@ -6240,13 +6254,14 @@ MF.ia = (() => {
     finally { if (t) t.remove(); }
     const name = list.length > 1 ? `${list.length} páginas (${U.clean(list[0].name || 'foto', 30)}…)` : list[0].name;
     if (!pdfs.length && (res.result || {}).kind === 'extrato_bancario') return MF.statements.fromPhoto(name, res.result, MF.importer.takeAccount());
-    return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
+    if (MF.join.fits(res.result, !pdfs.length)) return MF.join.open([{ name, r: res.result, check: res.check }]);
+    return route(name, { ...(res.result || {}), old: !res.reads }, res.check || { ok: true, issues: [] }, res.model);
   }
 
   /** Lê um arquivo sem abrir telas (envio em lote). Devolve { result, check, model }. */
   async function readQuiet(file) {
     const L = Array.isArray(file) ? file : [file], payload = await prepare(L, L.length === 1 && isPdf(L[0]) && await MF.pdfImport.isEncrypted(L[0])); const res = await MF.server.extract({ ...payload, hint: tip() });
-    return { result: res.result || {}, check: res.check || { ok: true, issues: [] }, model: res.model };
+    return { result: { ...(res.result || {}), old: !res.reads }, check: res.check || { ok: true, issues: [] }, model: res.model };
   }
   /** O print do banco quase nunca mostra o ano: sem saber que dia é hoje, a IA chuta. */
   const tip = () => `Hoje é ${U.fmtDate(U.today())}. Ano não impresso: use o mais recente até hoje. Valor coberto ou cortado: amount null. Linha repetida em dois prints: conte uma vez.`;
@@ -6372,7 +6387,7 @@ MF.ia = (() => {
   };
 
   async function route(name, r, chk, model) {
-    const s = S();
+    const s = S(); if (MF.join.fits(r)) return MF.join.open([{ name, r, check: chk }]);
     if (r.kind === 'fatura_cartao') {
       const p = map.fatura_cartao(r);
       if (!p.items.length && p.total === null) return UI.alertBox('Fatura sem dados', 'A IA não encontrou lançamentos nem total nesta fatura. ' + (txt(r.notes) || ''));
@@ -6475,7 +6490,7 @@ MF.ia = (() => {
       MF.app.mutate('Informe de rendimentos guardado (IA)', st => { (st.notes = st.notes || []).push({ area: 'Imposto de renda', text: U.clean(text, 600), open: true }); });
       return UI.toast('Informe guardado em Conferência → Lembretes da base.', 'ok', 5000);
     }
-    return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
+    return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (r.old ? 'Para ler investimentos, saldos, empréstimos e consórcios, o seu servidor precisa da versão 0.11.0. Ele se atualiza sozinho às 4h30; depois disso, envie de novo. ' : '') + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
   return { open, offer, read, readQuiet, statementOf, consent, route, map, KIND, matchCategory, similarFixed };
 })();
@@ -6665,6 +6680,23 @@ MF.bank = (() => {
   function addInv(list) {
     const D = (last ? allInvest(last) : []); MF.app.mutate(`Investimentos do banco adicionados (${list.length})`, st => { st.bank.invLinks = st.bank.invLinks || {}; for (const e of list) { const x = D.find(v => v.id === e.id) || { id: e.id, name: e.name, balance: e.value }, id = U.uid(); st.investments.push(newInv(x, id)); st.bank.invLinks[e.id] = 'inv:' + id; } });
   }
+  /** Últimos movimentos de um item do banco, para a pessoa reconhecer o que é. */
+  const peek = (a, n = 5) => { const T = ((a && a.transactions) || []).filter(t => t.date && U.isNum(t.amount)).slice().sort((x, y) => x.date < y.date ? 1 : -1).slice(0, n); return T.length ? h('ul', { class: 'bk-tx' }, T.map(t => h('li', null, h('span', null, h('small', { class: 'muted' }, U.fmtDate(String(t.date).slice(0, 10))), ' ' + U.clean(t.description || t.desc || 'Sem descrição', 60)), h('b', { class: 'num' }, U.brl(t.amount))))) : h('p', { class: 'muted' }, 'Nenhum movimento no período que o banco enviou.'); };
+  /** Itens que o banco informa e estão fora do app: mostra o que é cada um e resolve ali mesmo. */
+  async function resolve(inst, entries) {
+    if (!last) { const t = UI.toast('Buscando os detalhes no banco…', 'info', 60000); try { await fetchData(); } catch (e) { /* sem conexão: mostra o que já se sabe */ } finally { t.remove(); } }
+    const s = S(), A = last ? allAccounts(last) : [], V = last ? allInvest(last) : [], left = new Set(entries.map(e => e.id)), box = h('div', { class: 'bk' });
+    const setL = (map, id, v, desc) => MF.app.mutate(desc, st => { st.bank[map] = { ...(st.bank[map] || {}), [id]: v }; }), sync = () => { if (last) { applySnapshot(last); MF.smart.importAll(last).catch(x => console.warn(x)); } };
+    const secs = entries.map(e => { const inv = e.kind === 'inv', card = e.kind === 'card', x = (inv ? V : A).find(y => y.id === e.id), name = e.plain || e.name, sec = h('section', { class: 'bk-line' });
+      const done = (t, f) => { f(); left.delete(e.id); sec.replaceChildren(h('b', null, name), h('span', { class: 'bk-st on' }, '✓ ' + t)); }, b = (label, t, f, c) => UI.btn(label, () => done(t, f), 'sm ' + (c || ''));
+      const same = inv ? s.investments.filter(i => i.cls !== 'proventos') : (card ? s.cards : s.accounts.filter(a => !a.potOf)).filter(y => bankIs(y, inst) && !clash(e.name, y.name)), pre = inv ? 'inv:' : card ? 'card:' : 'account:', map = inv ? 'invLinks' : 'links';
+      sec.append(...[h('b', null, name), h('p', null, card ? 'Cartão de crédito.' : inv ? `Investimento de ${U.brl(e.value)}${x && x.dueDate ? `, vence em ${U.fmtDate(x.dueDate)}` : ''}.` : `${e.sav ? 'Conta poupança' : 'Conta'} com saldo de ${U.brl(e.value)}${x && x.updatedAt ? ` em ${U.fmtDate(x.updatedAt.slice(0, 10))}` : ''}.`), inv ? null : h('h4', null, 'Últimos movimentos'), inv ? null : x ? peek(x) : h('p', { class: 'muted' }, 'Não consegui buscar os movimentos agora.'),
+        h('h4', null, 'O que fazer com isto?'), h('div', { class: 'btns' }, inv ? b('Adicionar aos investimentos', 'Adicionado aos investimentos', () => addInv([e]), 'primary') : card ? b('É meu, acompanhar', 'Agora entra no app', () => create(e, inst, ''), 'primary') : [b('É minha, acompanhar', 'Agora soma no seu dinheiro', () => create(e, inst, ''), 'primary'), b('É conjunta', 'Conta conjunta: soma só a sua parte', () => create(e, inst, 'conj')), b('É de outra pessoa', 'Acompanhada, sem somar', () => create(e, inst, 'outro'))], b('Deixar de fora', 'Fica de fora', () => setL(map, e.id, 'ignore', `Bancos: ${name} fica de fora`))),
+        same.length ? h('label', { class: 'fld' }, h('span', null, 'Já está no app com outro nome?'), UI.input('select', '', v => { if (v) done(`Ligado a “${same.find(y => y.id === v).name}”`, () => { setL(map, e.id, pre + v, `Bancos: ${name} ligado`); sync(); }); }, { options: [['', 'Escolha…'], ...same.map(y => [y.id, y.name])], label: `${name}: já está no app como` })) : null].filter(Boolean)); return sec; });
+    box.append(...secs); await UI.modal(inst, box, [{ label: 'Fechar', value: true, cls: 'primary' }], { wide: true });
+    // o que ficou de fora por escolha não volta a ser perguntado
+    const st = S(), f = MF.checks.run(st).find(y => y.id === 'bank-loose:' + inst); if (f && !left.size) MF.checks.markOk(f); else MF.app.render();
+  }
   const newCard = (a, id) => ({ id, holder: biz(a) ? 'pj' : 'pf', name: (a.institution + ' ' + (a.name || 'Cartão')).trim(), limit: a.credit && a.credit.limit, closingDay: a.credit && a.credit.closeDate ? Number(a.credit.closeDate.slice(8, 10)) : null, dueDay: a.credit && a.credit.dueDate ? Number(a.credit.dueDate.slice(8, 10)) : null, prov: 'banco', bankNew: true });
   const newAcc = (a, id, own, list) => { const role = MF.dups.roleOf((a.transactions || []).map(t => t.desc)); return { id, name: accName(a, role, list), kind: role === 'inv' ? 'corretora' : 'conta', holder: own || (biz(a) ? 'pj' : 'pf'), balance: a.balance, prov: 'banco', bankNew: true }; };
   const newInv = (x, id) => { const tk = MF.dups.ticker(x.code, x.name); return { id, name: x.name || x.subtype || 'Investimento', ...(tk ? { ticker: tk, qty: U.isNum(x.quantity) ? x.quantity : undefined } : {}), cls: x.type === 'EQUITY' || x.type === 'ETF' ? 'rv_br' : x.type === 'MUTUAL_FUND' ? 'fundos' : 'rf_pos', value: x.balance, invested: x.amount, maturity: x.dueDate, prov: 'banco', bankNew: true }; };
@@ -6677,7 +6709,7 @@ MF.bank = (() => {
     const row = (id, text, opts, val, why, warn, o = {}) => {
       sel[id] = val; if (val && val !== 'ignore') used.add(val); const st = h('span', { class: 'bk-st' });
       const paint = v => { const t = (opts.find(x => x[0] === v) || ['', ''])[1].replace(/^(Conta|Cartão|Dívida): /, '').replace(/ \((?:empresa|R\$[^)]*)\)/g, '').replace(/ — R\$.*$/, ''); st.className = 'bk-st ' + (v === 'ignore' ? 'off' : /^new/.test(v) ? 'new' : 'on'); st.textContent = v === 'ignore' ? (o.idle ? 'Sem uso: fica de fora' : 'Fica de fora') : v === 'new:outro' ? 'De outra pessoa: não soma' : /^new/.test(v) ? 'Vai entrar no app' : `✓ Entra em “${t}”`; }; paint(val);
-      return h('div', { class: 'bk-line' + (warn ? ' warn' : '') }, h('div', { class: 'bk-t' }, h('b', null, text), o.sub ? h('small', { class: 'muted' }, o.sub) : null, st), h('details', warn ? { open: true } : {}, h('summary', null, 'Mudar'), h('label', { class: 'fld' }, h('span', null, `Onde “${text}” entra no app?`), UI.input('select', val, v => { sel[id] = v; paint(v); }, { options: opts, label: text }), why ? h('small', { class: warn ? 'warn-t' : 'muted' }, why) : null)));
+      return h('div', { class: 'bk-line' + (warn ? ' warn' : '') }, h('div', { class: 'bk-t' }, h('b', null, text), o.sub ? h('small', { class: 'muted' }, o.sub) : null, st), h('details', warn ? { open: true } : {}, h('summary', null, o.tx ? 'Ver movimentos ou mudar' : 'Mudar'), o.tx || null, h('label', { class: 'fld' }, h('span', null, `Onde “${text}” entra no app?`), UI.input('select', val, v => { sel[id] = v; paint(v); }, { options: opts, label: text }), why ? h('small', { class: warn ? 'warn-t' : 'muted' }, why) : null)));
     };
     // Vínculos salvos antes (versões antigas adivinhavam pior): destino que não existe mais, ou o MESMO destino para
     // vários itens do banco, é refeito. Fica com o destino o item que a sugestão atual também escolheria; os outros ganham sugestão nova.
@@ -6694,7 +6726,7 @@ MF.bank = (() => {
     const accPlan = plan(accs, L, (a, u) => guess(a, s, u)), invPlan = plan(invs, IL, (v, u) => guessInv(v, s, u).sel);
     const fixedWhy = 'Estava no mesmo lugar de outro item, ou num lugar que não existe mais. Confira esta sugestão.';
     const empty = !s.investments.some(i => i.prov !== 'banco' && i.cls !== 'proventos'), first = !Object.keys(cfg().links || {}).length;
-    const aRow = a => { const p = accPlan[a.id], z = idle(a), v = p.v === 'ignore' && !L[a.id] && !z && !p.fixed && !(a.type === 'CREDIT' ? s.cards : s.accounts).some(x => bankIs(x, a.institution)) ? 'new' : p.v; const o = { idle: z, sub: a.type === 'CREDIT' ? (z ? 'Nenhuma compra no período' : `${(a.transactions || []).length} lançamento(s) no período`) : `Saldo ${U.brl(a.balance)}` };
+    const aRow = a => { const p = accPlan[a.id], z = idle(a), v = p.v === 'ignore' && !L[a.id] && !z && !p.fixed && !(a.type === 'CREDIT' ? s.cards : s.accounts).some(x => bankIs(x, a.institution)) ? 'new' : p.v; const o = { idle: z, tx: peek(a), sub: a.type === 'CREDIT' ? (z ? 'Nenhuma compra no período' : `${(a.transactions || []).length} lançamento(s) no período`) : `Saldo ${U.brl(a.balance)}` };
       return row(a.id, plain(a), a.type === 'CREDIT' ? [['ignore', 'Deixar de fora'], ['new', 'Acompanhar como cartão novo'], ...s.cards.map(c => ['card:' + c.id, 'Cartão: ' + c.name + (c.holder === 'pj' ? ' (empresa)' : '')])]
         : [['ignore', 'Deixar de fora'], ['new', 'É só minha: criar no app'], ['new:conj', 'É conjunta: contar só a minha parte'], ['new:outro', 'É de outra pessoa: não somar'], ...s.accounts.filter(c => !c.potOf).map(c => ['account:' + c.id, `Conta: ${c.name}${c.holder === 'pj' ? ' (empresa)' : ''} (${U.brl(c.balance)})`])], v, p.fixed ? fixedWhy : '', p.fixed, o); };
     const iRow = v => { const p = invPlan[v.id], g = p.fixed ? { sel: p.v, why: fixedWhy, warn: true } : IL[v.id] && p.v === IL[v.id] ? { sel: p.v, why: '' } : { ...guessInv(v, s, new Set()), sel: p.v }; const zero = !(v.balance > 0);
@@ -6702,7 +6734,7 @@ MF.bank = (() => {
     const lRow = l => { const g = LL[l.id] ? { sel: LL[l.id], why: '' } : guessLoan(l, s); return row('loan:' + l.id, `${l.product || 'Empréstimo'}${l.contractLast4 ? ', final ' + l.contractLast4 : ''}`, [['ignore', 'Deixar de fora'], ...s.debts.map(x => ['debt:' + x.id, 'Dívida: ' + x.name])], g.sel, g.why, false, { sub: `Saldo devedor ${U.brl(l.outstanding)}${l.total ? ` · ${l.paid || 0} de ${l.total} parcelas pagas` : ''}` }); };
     const fold = (t, L2, open) => L2.length ? h('details', { class: 'bk-fold', ...(open ? { open: true } : {}) }, h('summary', null, t), L2) : null;
     const body = h('div', { class: 'bk' },
-      h('p', null, 'O app já ligou cada item ao lugar certo. Só mexa se algo estiver errado: toque em “Mudar”.'),
+      h('p', null, 'O app já ligou cada item ao lugar certo. Toque em “Ver movimentos ou mudar” para reconhecer uma conta ou trocar o lugar dela.'),
       ...[...new Set([...accs, ...invs, ...loans].map(x => x.institution))].map(n => { const A2 = accs.filter(a => a.institution === n), use = A2.filter(a => !idle(a) || (L[a.id] && L[a.id] !== 'ignore') || accPlan[a.id].fixed), off = A2.filter(a => !use.includes(a)), I2 = invs.filter(v => v.institution === n), bad = I2.filter(v => invPlan[v.id].fixed), good = I2.filter(v => !bad.includes(v)), LN = loans.filter(l => l.institution === n);
         return h('section', { class: 'bk-bank' }, h('h4', null, n), use.map(aRow), bad.map(iRow), fold(`${good.length} investimento(s), ${U.brl(U.sum(good, v => v.balance || 0))}`, good.map(iRow), first && good.length <= 3), fold(`${LN.length} empréstimo(s)`, LN.map(lRow), first), fold(`Sem uso: ${off.map(plain).join('; ')}`, off.map(aRow))); }));
     const ok = await UI.modal('Seus bancos no app', body, [{ label: 'Cancelar', value: false }, { label: 'Está certo', value: true, cls: 'primary' }], { wide: true });
@@ -6912,7 +6944,7 @@ MF.bank = (() => {
     const ids = new Set(l.map(v => v.id));
     MF.app.mutate(`Faturas antigas do banco marcadas como pagas (${l.length})`, st => { for (const v of st.cardInvoices) if (ids.has(v.id)) v.status = 'paga'; });
   }
-  return { openItems, sameAuto, autoLinks, plain, askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
+  return { resolve, openItems, sameAuto, autoLinks, plain, askAuto, ownOn, connectWizard, disconnectOwn, manage, addWizard, pickId, staleInvoices, closeStale, syncNow, paintBtn, start, link: () => last ? link(last, false) : fetchData().then(d => link(d, false)), review: () => review(), lastData: () => last, pending, applySnapshot, fetchData };
 })();
 
 /* =====================================================================
@@ -7189,13 +7221,13 @@ MF.checks = (() => {
     const dups = MF.dups ? MF.dups.pending(s) : [];
     if (dups.length) add({ id: 'dups', key: fp(...dups.map(d => d.keep.id + '>' + d.drop.id)), level: dups.some(d => d.sure) ? 'alta' : 'media', title: `${dups.length} possível(is) item(ns) repetido(s)`, text: 'Itens repetidos contam o mesmo dinheiro duas vezes (patrimônio, gastos ou dívidas). Confira lado a lado e junte só o que for de fato repetido.', fix: ['Conferir repetidos', () => MF.dups.review()], items: dups.map(d => ({ ...place(d.kind, d.keep, { other: d.drop }), ...one('dups', MF.dups.pairKey(d), 'ok', { okLabel: 'Não é repetido', act: ['Conferir este', () => MF.dups.reviewOne(MF.dups.pairKey(d))] }) })) });
 
-    if (bankOn) for (const r of bankRecon(s)) if ((b0 => { r.loose = r.loose.filter(e => !e.idle && (b0.autoImport === false || ((e.kind === 'inv' ? b0.invLinks : e.kind === 'loan' ? b0.loanLinks : b0.links) || {})[e.id] || e.kind === 'loan')); return r.loose.length; })(s.bank || {})) add({ id: 'bank-loose:' + r.institution, near: true, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: `${r.institution} informa ${r.loose.length} item(ns) que não estão no app`, text: `${r.loose.slice(0, 4).map(e => `${e.name} (${U.brl(e.value)})`).join(', ')}${r.loose.length > 4 ? '…' : ''}. Se você ainda tem isso, ligue ao item certo do app (ou crie um novo); se já vendeu/encerrou, marque "Está certo assim".`, fix: ['Ver contas', () => MF.bank.link()] });
+    if (bankOn) for (const r of bankRecon(s)) if ((b0 => { r.loose = r.loose.filter(e => !e.idle && (b0.autoImport === false || ((e.kind === 'inv' ? b0.invLinks : e.kind === 'loan' ? b0.loanLinks : b0.links) || {})[e.id] || e.kind === 'loan')); return r.loose.length; })(s.bank || {})) add({ id: 'bank-loose:' + r.institution, near: true, key: fp(...r.loose.map(e => e.id + ':' + e.value)), level: 'alta', title: r.loose.length === 1 ? `${r.institution}: ${r.loose[0].plain || r.loose[0].name} está fora do app` : `${r.institution}: ${r.loose.length} itens estão fora do app`, text: `${r.loose.slice(0, 4).map(e => `${e.plain || e.name}: ${U.brl(e.value)}`).join('; ')}${r.loose.length > 4 ? '…' : ''}. O banco informa, mas não soma no seu dinheiro. Veja o que é e escolha o que fazer.`, fix: ['Ver o que é', () => MF.bank.resolve(r.institution, r.loose)] });
 
     if (bankOn) { const m = manualItems(s), old = open('manual', [...m.inv.map(i => ({ id: i.id, n: i.name, d: [i.priceDate, i.valueDate].filter(Boolean).map(String).sort().pop() || null, v: E.invValue(i), to: place('investments', i, { cell: U.isNum(i.qty) && U.isNum(i.price) ? 'price' : 'value', hint: 'Digite aqui o valor de hoje, como aparece no banco ou na corretora.' }) })), ...m.acc.map(a => ({ id: a.id, n: a.name, d: a.balanceDate || null, v: a.balance, to: place('accounts', a, { hint: 'Digite aqui o saldo de hoje, como aparece no banco.' }) }))].filter(x => x.d === null || ageDays(x.d) > 30), x => x.id, x => x.v);
       if (old.length) add({ id: 'manual', key: fp(...old.map(x => x.n + ':' + x.v)), level: 'media', title: `${old.length} valor(es) digitado(s) que nenhum banco atualiza`, text: 'Alguns itens (ex.: um segundo Tesouro do mesmo tipo) não vêm pelo Open Finance: toque em cada um e digite o valor atual.', fix: null, items: old.map(x => ({ ...x.to, ...one('manual', x.id, x.v), label: `${x.to.label} — ${x.d ? 'há ' + ageDays(x.d) + ' dias' : 'sem data'}` })) }); }
 
     const noAvg = open('avg', s.investments.filter(i => i.ticker && U.isNum(i.qty) && i.qty > 0 && !(U.isNum(i.avgPrice) && i.avgPrice > 0)), i => i.id, () => 'ok');
-    if (noAvg.length) add({ id: 'avg', key: fp(...noAvg.map(i => i.id)), level: 'media', title: `${noAvg.length} ação(ões)/fundo(s) sem preço médio`, text: `${noAvg.map(i => i.ticker).join(', ')}: sem o preço médio o app não calcula seu ganho ou perda. Ele aparece na sua corretora (tela do ativo → "Preço médio").`, fix: null, items: noAvg.map(i => ({ ...place('investments', i, { cell: 'avgPrice', hint: 'Digite aqui o preço médio que aparece na corretora.' }), ...one('avg', i.id, 'ok') })) });
+    if (noAvg.length) add({ id: 'avg', key: fp(...noAvg.map(i => i.id)), level: 'media', title: `${noAvg.length} ação(ões)/fundo(s) sem preço médio`, text: `${noAvg.map(i => i.ticker).join(', ')}: sem o preço médio o app não calcula seu ganho ou perda. Junte um print da tela do ativo na corretora e o app preenche sozinho, ou toque no ativo para digitar.`, fix: ['Juntar print', () => MF.statements.quick()], itemsFirst: true, items: noAvg.map(i => ({ ...place('investments', i, { cell: 'avgPrice', hint: 'Digite aqui o preço médio que aparece na corretora.' }), ...one('avg', i.id, 'ok') })) });
 
     const qtyOff = open('qty', s.investments.filter(i => i.ticker && U.isNum(i.qty) && U.isNum(i.price) && U.isNum(i.value) && i.value > 0 && Math.abs(i.qty * i.price - i.value) / i.value > 0.03), i => i.id, i => i.qty);
     if (qtyOff.length) add({ id: 'qty', key: fp(...qtyOff.map(i => i.id + ':' + i.qty)), level: 'media', title: `Quantidade × cotação não bate em ${qtyOff.length} ativo(s)`, text: `${qtyOff.map(i => `${i.ticker}: ${U.numMax(i.qty, 4)} × ${U.brl(i.price)} = ${U.brl(i.qty * i.price)}, mas o valor é ${U.brl(i.value)}`).join('; ')}. Confira a quantidade na corretora — na próxima cotação o app recalcula com ela.`, fix: null, items: qtyOff.map(i => ({ ...place('investments', i, { cell: 'qty', hint: 'Confira a quantidade com a da corretora.' }), ...one('qty', i.id, i.qty) })) });
@@ -7864,14 +7896,14 @@ MF.statements = (() => {
   const gkey = (f, r) => [f.pj ? 'pj' : 'pf', r.dir, I.descKey(r.desc) || r.desc].join('|');
 
   /* ------------------------------ tela ------------------------------ */
-  const ACCEPT_NOTE = 'Serve arquivo ou print da tela do banco. OFX, planilha CSV/Excel e o PDF do Mercado Pago são lidos aqui no aparelho, sem custo. Outros PDFs e prints passam pela IA do seu servidor (centavos).';
+  const ACCEPT_NOTE = 'OFX, planilha CSV/Excel e o PDF do Mercado Pago são lidos aqui no aparelho, sem custo. Outros PDFs e prints passam pela IA do seu servidor (centavos).';
   const every = () => Number((S().settings || {}).stmtEvery) || 30;
   async function open() {
     const sel = UI.input('select', String(every()), v => MF.app.mutate('Lembrete de extratos', x => { x.settings.stmtEvery = Number(v); }, { noRender: true }), { options: [['7', 'toda semana'], ['15', 'a cada 15 dias'], ['30', 'todo mês']] });
     const auto = [...linked()].map(id => S().accounts.find(a => a.id === id)).filter(Boolean).map(a => a.name);
-    const ok = await UI.modal('Juntar extratos', h('div', { class: 'rev-body' },
-      h('p', null, 'Escolha de uma vez os extratos de todas as suas contas, de qualquer banco, pessoais e da empresa. O app descobre de que conta é cada um, separa entradas e saídas e só pergunta o que tiver dúvida.'),
-      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta corrente e conta de pagamento: '), 'o essencial.'), h('li', null, h('b', null, 'Poupança: '), 'só se você movimenta.'), h('li', null, h('b', null, 'Investimentos: '), 'aplicação e resgate já aparecem na conta corrente e não contam como gasto. O valor de cada investimento vem do banco conectado ou da tela Investimentos.')),
+    const ok = await UI.modal('Juntar documento ou print', h('div', { class: 'rev-body' },
+      h('p', null, 'Escolha tudo de uma vez, de qualquer banco. O app reconhece cada arquivo, encontra o lugar certo e mostra o que vai mudar antes de gravar.'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Contas: '), 'extrato ou tela do saldo.'), h('li', null, h('b', null, 'Investimentos e cripto: '), 'tela do ativo ou da carteira, com preço médio, quantidade e valor aplicado.'), h('li', null, h('b', null, 'Empréstimos, financiamentos e consórcios: '), 'parcela, quantas faltam e valor para quitar.'), h('li', null, h('b', null, 'Também: '), 'faturas, boletos, guias de imposto, contracheque e notas.')),
       auto.length ? UI.note(`Já chegam sozinhas pelo banco conectado: ${auto.join(', ')}. Não precisa juntar o extrato delas.`, 'ok') : null,
       UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
     if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
@@ -7889,7 +7921,7 @@ MF.statements = (() => {
       const rows = x.list.map(r => { const y = { ...r, id: U.uid(), date0: r.date, amount: U.r2(Math.abs(r.amount)), dir: r.amount < 0 || r.out ? 'saida' : 'entrada' }; y.extId = extOf(y); return y; }), rc = I.reconcile(x.list, x.meta), a = opt.accountId && S().accounts.some(y => y.id === opt.accountId) ? { id: opt.accountId, sure: true } : pickAccount(S(), src), ds = rows.map(r => r.date).sort();
       P.files.push({ ...x, file: f.name, sig: JSON.stringify(x.list), rows, rc, acc: a.id, sure: a.sure, from: ds[0], to: ds[ds.length - 1], inc: !(rc && rc.ok === false) }); const F = P.files[P.files.length - 1]; if (x.photo) { F.end0 = x.meta.periodEnd; F.meta = { ...x.meta }; F.read = Number(ds[ds.length - 1].slice(0, 4)); setYear(F, k); } };
   async function run(files, opt = {}) {
-    const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [], add = adder(P, errs, opt);
+    const list = [...files].slice(0, 30), P = { files: [], answers: new Map() }, errs = [], docs = [], ia = [], joins = [], add = adder(P, errs, opt);
     const t = UI.toast(`Lendo ${list.length} arquivo(s)…`, 'info', 240000);
     for (const f of list) { const r = await readFile(f); if (r.st) add(f, r.st); else if (r.doc) docs.push([f, r.doc]); else if (r.ia) ia.push(f); else errs.push([f.name, r.err]); }
     t.remove();
@@ -7899,12 +7931,13 @@ MF.statements = (() => {
       if (!MF.server.paired()) for (const f of ia) errs.push([f.name, 'PDF e foto precisam da leitura por IA do servidor, e este aparelho não está conectado a ele.']);
       else if ((await UI.confirmBox(`${ia.length} arquivo(s) em PDF ou foto vão para a leitura por IA do seu servidor (até 1 minuto cada, alguns centavos). Se o banco oferecer OFX ou planilha, é mais rápido e sem custo.`, { ok: 'Ler com IA', cancel: 'Deixar de fora' })) && await MF.ia.consent()) {
         for (const [i, f] of ia.entries()) { const w = UI.toast(`Lendo com IA: ${i + 1} de ${ia.length}…`, 'info', 240000);
-          try { const r = await MF.ia.readQuiet(f); if (r.result.kind === 'extrato_bancario' && (Array.isArray(f) || isPhoto(f))) add(f, photoOf(r.result)); else if (r.result.kind === 'extrato_bancario') { const s = MF.ia.statementOf(r.result), bank = bankOf(s.bank) || bankOf(f.name); add(f, { ...s, bank, key: s.last4 && bank ? `pdf:${flat(bank)}:${s.last4}` : null }); } else docs.push([f, () => MF.ia.route(f.name, r.result, r.check, r.model)]); }
+          try { const r = await MF.ia.readQuiet(f); if (MF.join.fits(r.result, Array.isArray(f) || isPhoto(f))) joins.push({ name: f.name, r: r.result, check: r.check }); else if (r.result.kind === 'extrato_bancario' && (Array.isArray(f) || isPhoto(f))) add(f, photoOf(r.result)); else if (r.result.kind === 'extrato_bancario') { const s = MF.ia.statementOf(r.result), bank = bankOf(s.bank) || bankOf(f.name); add(f, { ...s, bank, key: s.last4 && bank ? `pdf:${flat(bank)}:${s.last4}` : null }); } else docs.push([f, () => MF.ia.route(f.name, r.result, r.check, r.model)]); }
           catch (e) { errs.push([f.name, e.message]); } finally { w.remove(); } }
       } else for (const f of ia) errs.push([f.name, 'Ficou de fora: não foi lido.']);
     }
     P.files.sort((a, b) => a.from < b.from ? -1 : 1); let saved = false;
-    if (P.files.length) saved = await review(P, errs, docs); else await UI.alertBox(docs.length ? 'Nenhum extrato de conta entre os arquivos' : 'Não consegui ler os arquivos', h('div', null, errsBox(errs), docs.length ? h('p', null, 'Os outros documentos abrem a seguir, um por vez.') : null));
+    if (P.files.length) saved = await review(P, errs, docs); else if (errs.length || !(docs.length || joins.length)) await UI.alertBox(docs.length || joins.length ? 'Alguns arquivos ficaram de fora' : 'Não consegui ler os arquivos', h('div', null, errsBox(errs), docs.length || joins.length ? h('p', null, 'Os outros abrem a seguir.') : null));
+    if (joins.length) await MF.join.open(joins);
     if (docs.length && (saved || !P.files.length || await UI.confirmBox(`Conferir agora os outros ${docs.length} documento(s) que não são extrato?`, { ok: 'Conferir' }))) for (const [, go] of docs) await go();
   }
   const errsBox = errs => errs.length ? UI.note(h('div', null, h('b', null, 'Não entraram:'), h('ul', { class: 'plain' }, errs.map(([n, m]) => h('li', null, `${n}: ${m}`)))), 'warn') : null;
@@ -8023,7 +8056,9 @@ MF.statements = (() => {
   function linked(s = S()) { const b = s.bank || {}; return new Set(b.enabled === false ? [] : Object.values(b.links || {}).filter(v => v && v.startsWith('account:')).map(v => v.slice(8))); }
   /** Contas que você atualiza por extrato e estão sem extrato há mais tempo que o combinado (3 dias de folga). */
   const stale = (s = S()) => { const L = linked(s), d = (Number(s.settings.stmtEvery) || 30) + 3; return s.accounts.filter(a => a.stmtUntil && !L.has(a.id) && U.daysBetween(a.stmtUntil, U.today()) > d); };
-  return { open, run, pick, fromPhoto, yearShift, readFile, readOFX, bankOf, bankByCode, pickAccount, markDups, stale, linked };
+  /** Vai direto à escolha dos arquivos (atalho da Conferência). */
+  async function quick() { const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs); }
+  return { open, quick, run, pick, fromPhoto, yearShift, readFile, readOFX, bankOf, bankByCode, pickAccount, markDups, stale, linked };
 })();
 
 /* =====================================================================
@@ -8768,7 +8803,8 @@ MF.saldos = (() => {
       return { a, id: a.id, name: MF.smart.accNick(s, a.id) || a.name, balance: a.balance, mine: U.r2(a.balance * (E.isPJ(a) ? 1 : sh(a.id))), share: E.isPJ(a) ? 1 : sh(a.id), group: E.isPJ(a) ? 'pj' : a.kind === 'corretora' ? 'inv' : 'pf', auto, at, old, r, twin: twinOf(s, a, link), neg: a.balance < -0.004, stale: auto && old !== null && old > 2, last: a.reconOk || null }; });
   }
   /** Diferença que durou: o banco às vezes manda o saldo antes do lançamento, então uma leitura só não é problema. */
-  const lasting = x => !!(x.r && !x.r.ok && x.r.since && x.a.reconAt && x.r.since !== x.a.reconAt && U.daysBetween(x.r.since.slice(0, 10), x.a.reconAt.slice(0, 10)) >= 1);
+  const lasting = x => !!(x.r && !x.r.ok && Math.abs(x.r.diff) >= 1 && // centavos (rendimento, IOF, arredondamento) não pedem conferência
+     x.r.since && x.a.reconAt && x.r.since !== x.a.reconAt && U.daysBetween(x.r.since.slice(0, 10), x.a.reconAt.slice(0, 10)) >= 1);
 
   /* ------------------------ rendas e dívidas do mês ------------------------ */
   function month(s = S(), today = U.today()) {
@@ -8802,7 +8838,7 @@ MF.saldos = (() => {
       h('span', { class: 'kpi-s' }, [t.nOff ? 'bancos conectados e últimos extratos enviados' : `${t.n} ${t.n === 1 ? 'conta' : 'contas'}`, Math.abs(t.pj) > 0.004 ? `inclui ${U.brl(t.pj)} da empresa` : ''].filter(Boolean).join('; '))),
       h('div', { class: 'bal-l' }, t.nOn && t.nOff ? line('conectados', 'Só nos bancos conectados', t.on, t.atOn ? `atualizado em ${stamp(t.atOn)}` : 'atualizado pelo banco', () => box()) : null,
         line('livre', 'Livre agora', f.free, (short ? `faltam para cobrir tudo o que vence ${f.salary ? 'até o salário de' : 'até'} ${d}` : `sobra depois do que vence ${f.salary ? 'até o salário de' : 'até'} ${d}`) + (f.wait > 0.5 ? `, sem contar ${U.brl(f.wait)} que ainda deve entrar` : ''), () => MF.money.freeBox())),
-      btn('Juntar extrato ou print', () => MF.statements.open(), 'sm', 'upload'));
+      btn('Juntar documento ou print', () => MF.statements.open(), 'sm', 'upload'));
   }
   function kpiCard(s, B, noTotal) {
     const z = status(s), warn = z.off.length + z.miss.length + z.twins.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
@@ -8818,7 +8854,7 @@ MF.saldos = (() => {
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
     if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
-      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
+      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
       else if (r || x.last) notes.push(mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
     else notes.push(mark('info', x.a.potOf ? 'Valor informado por você ou pelo extrato' : 'Sem ligação com o banco: saldo digitado ou do último extrato'));
     return h('li', null, h('div', { class: 'sd-t' }, h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, [x.at ? `${x.auto ? 'banco' : 'saldo'} de ${stamp(String(x.at))}` : 'sem data', x.share < 1 ? `sua parte: ${U.brl(x.mine)}` : ''].filter(Boolean).join(' · '))), h('span', { class: 'sd-v' + (x.neg ? ' neg' : '') }, U.brl(x.balance))), ...notes, acts.length ? h('div', { class: 'btns' }, acts) : null);
@@ -9049,6 +9085,108 @@ MF.bills = (() => {
     UI.toast(`${e.name}: ${U.brl(v.v)}, vence em ${U.fmtDate(v.due)}.${n ? ' Pagamento achado no banco e ligado.' : ''}${b.inss ? ' A guia inclui um valor de INSS; ele ficou junto.' : ''}`, 'ok', 8000); return true;
   }
   return { TAX, split, hint, adjust, fill, read, receive, setTax, twin };
+})();
+
+/* =====================================================================
+ * JUNTAR — um print ou documento atualiza o lugar certo.
+ * Investimentos (preço médio, quantidade, aplicado), cripto, saldos de
+ * contas, empréstimos e consórcios. Para cada item lido, o app acha o
+ * correspondente, mostra "no app" × "no documento" e só grava o que a
+ * pessoa deixar marcado. Nada é apagado; o que o banco conectado já
+ * atualiza sozinho fica desmarcado.
+ * ===================================================================== */
+MF.join = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, D = MF.dups, { h } = UI, S = () => MF.session.state;
+  const N = x => U.isNum(x) ? x : null, I = x => Number.isInteger(x) && x >= 0 ? x : null, T = (x, n = 80) => typeof x === 'string' && x.trim() ? U.clean(x.trim(), n) : null, day = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null, near = (a, b, tol) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * tol);
+  const FMT = { money: v => U.brl(v), num: v => U.numMax(v, 8), int: v => String(v), date: v => U.fmtDate(v), ym: v => U.ymLabel(v), pct: v => U.numMax(v, 4) + '%' };
+  const TYPE = { inv: ['investments', 'Investimento'], cripto: ['crypto', 'Criptomoeda'], acc: ['accounts', 'Conta'], debt: ['debts', 'Empréstimo ou financiamento'], cons: ['consortia', 'Consórcio'] };
+  const CLS = { acao: 'rv_br', etf: 'rv_br', bdr: 'rv_br', fii: 'fii', fundo: 'fundos', previdencia: 'previdencia', exterior: 'rv_global', renda_fixa: 'rf_pos', tesouro: 'rf_pos' };
+  const loansOf = r => [...(Array.isArray(r.loans) ? r.loans : []), ...(r.kind === 'extrato_emprestimo' && r.loan ? [r.loan] : [])];
+  /** Este resultado é daqui? Extrato de empréstimo em PDF tem tela própria; print dele vem para cá. */
+  function fits(r, photo) { if (!r) return false; const has = k => Array.isArray(r[k]) && r[k].length > 0; if (['extrato_bancario', 'fatura_cartao', 'contracheque', 'guia_imposto', 'boleto', 'nota_fiscal', 'cupom_compra', 'informe_rendimentos'].includes(r.kind)) return false; return has('positions') || has('balances') || has('loans') || (r.kind === 'consorcio' && !!r.consortium) || (!!photo && r.kind === 'extrato_emprestimo' && !!r.loan); }
+
+  /* --------------------------- o que foi lido --------------------------- */
+  /** Aplicado ÷ quantidade dá o preço médio com mais casas do que a tela mostra; só vale se bater com o que está escrito. */
+  const avgOf = p => { const q = N(p.quantity), a = N(p.avg_price), v = N(p.invested); if (q > 0 && v > 0 && a > 0 && Math.abs(v / q - a) <= 0.0051) return Math.round(v / q * 1e6) / 1e6; return a > 0 ? a : null; };
+  function itemsOf(r, name) {
+    const out = [], bank = T(r.issuer, 40), today = U.today(), when = d => day(d) && d <= U.addDays(today, 1) && U.daysBetween(d, today) < 400 ? d : null;
+    for (const p of r.positions || []) { const tk = D.ticker(p.ticker, p.name), nm = T(p.name) || T(p.ticker), cr = p.asset_class === 'cripto'; if (!nm && !tk) continue; const q = N(p.quantity), v = N(p.value), pr = N(p.current_price), inv = N(p.invested), a = avgOf(p), warn = (q > 0 && a > 0 && inv > 0 && !near(q * a, inv, 0.01)) || (q > 0 && pr > 0 && v > 0 && !near(q * pr, v, 0.01));
+      out.push(cr ? { type: 'cripto', name: nm, sym: String(p.ticker || p.name || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), f: { qty: q, avgPriceBRL: a }, warn, file: name, bank }
+        : { type: 'inv', name: tk && (!nm || U.norm(nm) === U.norm(tk)) ? tk : nm, tk, cls: CLS[p.asset_class] || (tk ? 'rv_br' : 'rf_pos'), f: { avgPrice: tk ? a : null, qty: tk ? q : null, invested: inv, price: tk ? pr : null, value: v, maturity: day(p.maturity) }, at: when(p.as_of) || today, warn, file: name, bank }); }
+    for (const b of r.balances || []) if (N(b.balance) !== null) out.push({ type: 'acc', name: [T(b.bank, 40) || bank || 'Conta', b.account_kind === 'poupanca' ? 'poupança' : '', /^\d{4}$/.test(b.account_last4 || '') ? 'final ' + b.account_last4 : ''].filter(Boolean).join(', '), b, f: { balance: b.balance }, at: when(b.as_of) || today, file: name, bank: T(b.bank, 40) || bank });
+    for (const l of loansOf(r)) { const m = MF.ia.map.extrato_emprestimo({ loan: l }).fields, f = { payment: m.payment, remaining: m.remaining, nextDue: m.nextDue, endYM: m.endYM, balance: N(l.outstanding), payoffQuote: m.payoffQuote, rateMonthlyPct: m.rateMonthlyPct, totalInstallments: m.totalInstallments, contractRef: m.contractRef }; if (Object.entries(f).every(([k, v]) => k === 'contractRef' || v === null)) continue; const lender = T(l.lender, 40) || bank; out.push({ type: 'debt', name: [lender, m.modality].filter(Boolean).join(', ') || 'Empréstimo', lender, f, at: today, file: name, bank: lender }); }
+    if (r.kind === 'consorcio' && r.consortium) { const c = r.consortium; out.push({ type: 'cons', name: ['Consórcio', T(c.admin, 40) || bank].filter(Boolean).join(' '), f: { payment: N(c.payment), remaining: I(c.remaining), paid: I(c.paid), total: I(c.total_installments), credit: N(c.credit), nextDue: day(c.next_due) }, at: today, file: name, bank: T(c.admin, 40) || bank }); }
+    return out;
+  }
+
+  /* ----------------------------- onde entra ----------------------------- */
+  const bankOf = t => MF.statements.bankOf(t || ''), only = L => L.length === 1 ? L[0] : null;
+  function match(s, x) {
+    if (x.type === 'inv') { const L = s.investments.filter(i => i.cls !== 'proventos'); if (x.tk) return only(L.filter(i => D.ticker(i.ticker, i.name) === x.tk)); const k = D.treasury(x.name), y = (x.f.maturity || '').slice(0, 4) || D.year(x.name);
+      if (k) { const c = L.filter(i => D.treasury(i.name) === k && (!y || !D.year(i.name, i.maturity) || D.year(i.name, i.maturity) === y)); return only(c) || only(c.filter(i => N(x.f.value) !== null && near(E.invValue(i), x.f.value, 0.03))); }
+      return only(L.filter(i => U.norm(i.name) === U.norm(x.name))) || only(L.filter(i => !i.ticker && x.f.value > 0 && near(E.invValue(i), x.f.value, 0.002))); }
+    if (x.type === 'cripto') return only(s.crypto.filter(c => c.symbol === x.sym)) || only(s.crypto.filter(c => U.norm(c.name || '') === U.norm(x.name)));
+    if (x.type === 'acc') { const g = MF.statements.pickAccount(s, { bank: bankOf(x.bank), savings: x.b.account_kind === 'poupanca', holder: x.b.holder_type === 'PJ' ? 'pj' : x.b.holder_type === 'PF' ? 'pf' : null, list: [], key: null }), l4 = /^\d{4}$/.test(x.b.account_last4 || '') ? only(s.accounts.filter(a => a.name.includes(x.b.account_last4) && (!bankOf(x.bank) || bankOf(a.name) === bankOf(x.bank)))) : null; return l4 || s.accounts.find(a => a.id === g.id) || null; }
+    if (x.type === 'debt') { const f = x.f; return (f.contractRef && only(s.debts.filter(d => String(d.contractRef || '').endsWith(f.contractRef)))) || (f.payment > 0 && (only(s.debts.filter(d => near(d.payment || 0, f.payment, 0.0005))) || only(s.debts.filter(d => near(d.payment || 0, f.payment, 0.02) && bankOf(x.lender) && bankOf((d.lender || '') + ' ' + d.name) === bankOf(x.lender))))) || null; }
+    return (x.f.payment > 0 && only(s.consortia.filter(c => near(c.payment || 0, x.f.payment, 0.02)))) || (x.f.credit > 0 && only(s.consortia.filter(c => near(c.credit || 0, x.f.credit, 0.02)))) || null;
+  }
+  const LABEL = { avgPrice: ['Preço médio', 'money'], qty: ['Quantidade', 'num'], invested: ['Valor aplicado', 'money'], price: ['Cotação', 'money'], value: ['Valor atual', 'money'], maturity: ['Vencimento', 'date'], avgPriceBRL: ['Preço médio', 'money'], balance: ['Saldo', 'money'], payment: ['Parcela', 'money'], remaining: ['Parcelas que faltam', 'int'], nextDue: ['Próximo vencimento', 'date'], endYM: ['Última parcela', 'ym'], payoffQuote: ['Valor para quitar', 'money'], rateMonthlyPct: ['Juros ao mês', 'pct'], totalInstallments: ['Total de parcelas', 'int'], contractRef: ['Final do contrato', null], paid: ['Parcelas pagas', 'int'], total: ['Total de parcelas', 'int'], credit: ['Carta de crédito', 'money'] };
+  const linkedTo = (s, map, pre, id) => Object.values((s.bank || {})[map] || {}).includes(pre + id);
+  /** O que muda no item escolhido. on = marcado para gravar; by = por que está desmarcado. */
+  function diff(s, x, cur) {
+    const fed = x.type === 'inv' ? linkedTo(s, 'invLinks', 'inv:', cur.id) : x.type === 'acc' ? linkedTo(s, 'links', 'account:', cur.id) : x.type === 'debt' ? linkedTo(s, 'loanLinks', 'debt:', cur.id) : false, quoted = x.type === 'inv' && cur.ticker && /brapi|B3|banco/.test(cur.priceSource || ''), out = [];
+    for (const [k, v] of Object.entries(x.f)) { if (v === null || v === undefined || !LABEL[k]) continue; const old = cur[k], none = old === undefined || old === null || old === '';
+      if (x.type === 'inv' && k === 'invested' && U.isNum(x.f.avgPrice) && none) continue; // com preço médio e quantidade, o aplicado já sai da conta
+      if (x.type === 'inv' && x.tk && k === 'value' && (U.isNum(x.f.price) || U.isNum(cur.price))) continue; // quantidade × cotação
+      if (!none && (old === v || (U.isNum(old) && U.isNum(v) && Math.abs(old - v) < (k === 'avgPrice' ? 0.00005 : 0.005)))) continue; if (k === 'avgPrice' && !none && Math.abs(old - v) < 0.005) continue;
+      let by = ''; if (!none && fed && ['value', 'price', 'qty', 'balance', 'remaining'].includes(k)) by = 'o banco conectado já atualiza'; else if (!none && quoted && k === 'price') by = 'a cotação já é automática'; else if (x.type === 'cripto' && k === 'qty' && !none && (cur.watch || []).length) by = 'a carteira conectada já atualiza';
+      if (by && (k === 'price' || k === 'value')) continue; // muda todo dia: não vale mostrar
+      out.push({ k, old: none ? null : old, v, by, on: !by }); }
+    return out;
+  }
+  const show = (k, v) => v === null || v === undefined ? 'vazio' : LABEL[k][1] ? FMT[LABEL[k][1]](v) : String(v);
+  function makeNew(st, x) {
+    const id = U.uid(), f = Object.fromEntries(Object.entries(x.f).filter(([, v]) => v !== null && v !== undefined));
+    if (x.type === 'inv') { const value = U.isNum(f.value) ? f.value : f.qty > 0 && f.price > 0 ? U.r2(f.qty * f.price) : f.invested; const y = { id, name: x.name, ...(x.tk ? { ticker: x.tk } : {}), cls: x.cls, ...f, ...(U.isNum(value) ? { value } : {}), valueDate: x.at, prov: 'doc' }; if (x.tk && U.isNum(f.avgPrice) && U.isNum(f.qty)) delete y.invested; st.investments.push(y); }
+    else if (x.type === 'cripto') st.crypto.push({ id, symbol: x.sym, name: x.name, cgId: '', qty: f.qty || 0, avgPriceBRL: U.isNum(f.avgPriceBRL) ? f.avgPriceBRL : null, ...(U.isNum(f.avgPriceBRL) ? { avgSrc: 'informado' } : {}), priceBRL: null, priceUSD: null, wallet: '', source: 'print' });
+    else if (x.type === 'acc') st.accounts.push({ id, name: x.name, kind: x.b.account_kind === 'investimento' ? 'corretora' : x.b.account_kind === 'poupanca' ? 'poupanca' : 'conta', holder: x.b.holder_type === 'PJ' ? 'pj' : 'pf', balance: f.balance, balanceDate: x.at, prov: 'doc' });
+    else if (x.type === 'debt') st.debts.push({ id, name: x.name, lender: x.lender || '', kind: /financ|imobili|veiculo/.test(U.norm(x.name)) ? 'financiamento' : 'emprestimo', payroll: false, system: 'price', active: true, endYM: null, ...f, ...(f.nextDue ? { dueDay: Number(f.nextDue.slice(8, 10)) } : {}), ...(U.isNum(f.balance) ? { balanceDate: x.at } : {}), prov: 'doc' });
+    else st.consortia.push({ id, name: x.name, ...f, ...(f.nextDue ? { dueDay: Number(f.nextDue.slice(8, 10)) } : {}), prov: 'doc' });
+    return id;
+  }
+  function put(st, x, id, ch) {
+    const y = st[TYPE[x.type][0]].find(z => z.id === id); if (!y) return;
+    for (const c of ch) y[c.k] = c.v;
+    if (x.type === 'inv') { if (U.isNum(y.qty) && U.isNum(y.price) && ch.some(c => c.k === 'qty' || c.k === 'price')) y.value = U.r2(y.qty * y.price); if (ch.some(c => ['value', 'price', 'qty'].includes(c.k))) y.valueDate = x.at; }
+    if (x.type === 'cripto' && ch.some(c => c.k === 'avgPriceBRL')) y.avgSrc = 'informado';
+    if (x.type === 'acc' && ch.some(c => c.k === 'balance')) y.balanceDate = x.at;
+    if (x.type === 'debt') { if (ch.some(c => c.k === 'balance')) y.balanceDate = x.at; if (ch.some(c => c.k === 'payoffQuote')) y.payoffQuoteDate = x.at; if (y.endEstimated && ch.some(c => c.k === 'endYM')) y.endEstimated = false; }
+  }
+  /** O que falta para um item novo poder entrar sem inventar nada. */
+  const lacks = x => x.type === 'debt' && !(x.f.payment > 0 && (x.f.remaining > 0 || x.f.endYM)) ? 'Faltam a parcela e quantas ainda vencem.' : x.type === 'cons' && !(x.f.payment > 0 && x.f.remaining > 0) ? 'Faltam a parcela e quantas ainda vencem.' : x.type === 'inv' && !(x.f.value > 0 || x.f.invested > 0 || (x.f.qty > 0 && x.f.price > 0)) ? 'Falta o valor.' : x.type === 'cripto' && !(x.f.qty > 0) ? 'Falta a quantidade.' : '';
+
+  /* -------------------------------- tela -------------------------------- */
+  async function open(reads) {
+    const s = S(), L = []; for (const { name, r } of reads) for (const x of itemsOf(r, name)) { const twin = L.find(y => y.type === x.type && ((x.tk && y.tk === x.tk) || (x.sym && y.sym === x.sym))); if (twin && Object.entries(x.f).every(([k, v]) => v === null || twin.f[k] === null || twin.f[k] === undefined || twin.f[k] === v)) { for (const [k, v] of Object.entries(x.f)) if (v !== null) twin.f[k] = v; continue; } L.push(x); } // dois prints do mesmo ativo se completam
+    const notes = reads.map(x => T(x.r.notes, 400)).filter(Boolean); if (!L.length) return UI.alertBox('Nada para atualizar', 'Não encontrei investimento, saldo, empréstimo ou consórcio neste documento. ' + notes.join(' '));
+    const taken = new Set(); for (const x of L) { const m = match(s, x), k = m && x.type + m.id; x.to = m && !taken.has(k) ? m.id : (x.type === 'inv' && x.tk && !m && !lacks(x) && !s.investments.some(i => D.ticker(i.ticker, i.name) === x.tk)) ? 'new' : ''; if (x.to && x.to !== 'new') taken.add(k); }
+    const box = h('div', { class: 'jn' }), foot = h('p', { class: 'bl-f', 'aria-live': 'polite' });
+    const count = () => { const ch = U.sum(L, x => x.to && x.to !== 'new' ? x.ch.filter(c => c.on).length : 0), nw = L.filter(x => x.to === 'new').length, ask = L.filter(x => x.to === '').length; foot.textContent = [ch ? `${ch} ${ch === 1 ? 'informação será atualizada' : 'informações serão atualizadas'}` : '', nw ? `${nw} ${nw === 1 ? 'item novo' : 'itens novos'}` : '', ask ? `${ask} sem lugar escolhido, não ${ask === 1 ? 'entra' : 'entram'}` : ''].filter(Boolean).join('; ') || 'Tudo já está igual no app.'; };
+    const draw = () => { box.replaceChildren(...L.map(x => { const col = s[TYPE[x.type][0]], cur = col.find(y => y.id === x.to), low = lacks(x); if (cur) { if (x.chFor !== x.to) { x.ch = diff(s, x, cur); x.chFor = x.to; } } else { x.ch = []; x.chFor = null; }
+      const opts = [['', 'Escolha…'], ...(low ? [] : [['new', 'Adicionar como novo']]), ['skip', 'Não atualizar nada'], ...col.filter(y => y.cls !== 'proventos' && !y.potOf).map(y => [y.id, y.name + (y.ticker && y.ticker !== y.name ? ` (${y.ticker})` : '')])];
+      return h('section', { class: 'jn-i', 'data-join': x.type }, h('div', { class: 'jn-h' }, h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, TYPE[x.type][1])), h('label', { class: 'fld' }, h('span', null, 'Onde entra no app'), UI.input('select', x.to, v => { x.to = v || ''; draw(); }, { options: opts, label: `Onde entra ${x.name}` }))),
+        x.warn ? UI.note('Os números lidos não fecham entre si. Compare com o print antes de gravar.', 'warn') : null,
+        cur ? (x.ch.length ? h('ul', { class: 'jn-f' }, x.ch.map(c => h('li', null, h('label', null, UI.input('bool', c.on, v => { c.on = !!v; count(); }, { label: `${x.name}: ${LABEL[c.k][0]}` }), h('span', null, h('b', null, LABEL[c.k][0]), c.by ? h('small', { class: 'muted' }, c.by) : null)), h('span', { class: 'jn-v' }, h('small', { class: 'muted' }, c.old === null ? 'estava vazio' : `era ${show(c.k, c.old)}`), h('b', { class: 'num' }, show(c.k, c.v)))))) : h('p', { class: 'muted' }, 'Já está igual no app.'))
+          : x.to === 'skip' ? null : h('ul', { class: 'jn-f' }, Object.entries(x.f).filter(([k, v]) => v !== null && v !== undefined && LABEL[k]).map(([k, v]) => h('li', null, h('span', null, LABEL[k][0]), h('b', { class: 'num' }, show(k, v))))),
+        !cur && low && x.to !== 'skip' ? h('small', { class: 'muted' }, `Para adicionar como novo: ${low} Escolha um item que já existe ou envie um print mais completo.`) : null); })); count(); };
+    draw(); const ok = await UI.modal('O que vai ser atualizado', h('div', { class: 'rev-body' }, box, notes.length ? h('details', null, h('summary', null, 'O que a leitura achou duvidoso'), notes.map(t => h('p', { class: 'muted' }, t))) : null, foot), [{ label: 'Cancelar', value: false }, { label: 'Atualizar', value: true, cls: 'primary' }], { wide: true });
+    if (!ok) return false; const W = L.filter(x => x.to === 'new' || (x.to && x.to !== 'skip' && x.ch.some(c => c.on))); if (!W.length) { UI.toast('Nada a atualizar.', 'info'); return true; }
+    await MF.session.snapshot('Antes de atualizar por documento');
+    MF.app.mutate(`Atualizado por documento: ${W.map(x => x.name).slice(0, 4).join(', ')}${W.length > 4 ? '…' : ''}`, st => { for (const x of W) if (x.to === 'new') makeNew(st, x); else put(st, x, x.to, x.ch.filter(c => c.on)); });
+    UI.toast(W.length === 1 ? `${W[0].name}: atualizado.` : `${W.length} itens atualizados.`, 'ok', 6000); return true;
+  }
+  return { fits, itemsOf, match, diff, open };
 })();
 
 MF.app.boot();

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.50.0 — a publicar
+- **Um print atualiza o lugar certo.** "Juntar documento ou print" agora lê investimentos (preço médio, quantidade, valor aplicado), criptomoedas, saldos de contas, empréstimos e consórcios. O app acha o item, mostra "era" e "vai ser" e grava só o que ficar marcado. Vários prints de uma vez abrem uma tela só. O que o banco conectado já atualiza vem desmarcado. Requer o servidor 0.11.0.
+- **Conferência: "Ver o que é".** Mostra a conta que está fora do app, com tipo, saldo e últimos movimentos, e resolve ali mesmo. Em "Contas e cartões", cada conta também mostra os movimentos.
+- Ação sem preço médio: botão para juntar o print direto do aviso.
+- Diferença de centavos entre saldo e extrato não pede mais conferência (até R$ 0,99).
+- **Menu em quatro grupos:** Dia a dia, O que tenho e devo, Meu futuro e Organizar.
+- No celular: botões com pelo menos 44 px de altura, títulos sem corte e quadros sem espaço vazio. Em Investimentos, a carteira vem primeiro. Fórmulas e termos técnicos saíram da frente.
+
 ## v1.49.0 — 30/12/2026
 - **Painel com três saldos.** Em destaque, o total em todas as contas (bancos conectados e últimos extratos enviados, com a parte da empresa indicada). Abaixo, só os bancos conectados e o Livre agora, que continua com a mesma conta.
 - O Livre agora negativo é explicado em palavras: quanto falta, até quando e quanto ainda deve entrar. Tocar em cada saldo mostra os detalhes.

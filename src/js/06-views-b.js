@@ -15,7 +15,7 @@
     const futInt = U.sum(own, d => { const pv = E.debtPV(d), n = E.debtNominal(d); return pv !== null && n !== null ? n - pv : 0; });
     const payroll = U.sum(own.filter(d => d.payroll && E.debtActive(d, cur)), d => d.payment), out = U.sum(mineD.filter(d => !d.payroll && E.debtActive(d, U.addM(cur, 1))), d => d.payment);
     root.appendChild(h('div', { class: 'kpis' },
-      kpi('Saldo devedor (melhor estimativa)', money(B.debt), { tone: 'red', sub: 'VP à taxa contratual, saldo informado ou soma nominal' }),
+      kpi('Saldo devedor (melhor estimativa)', money(B.debt), { tone: 'red', sub: 'pelo saldo do banco ou, sem ele, pela taxa do contrato' }),
       kpi('Parcelas em folha', money(payroll), { tone: 'amber', sub: 'já descontadas do salário' }),
       kpi('Parcelas pagas do caixa (próx. mês)', money(out), { tone: 'red', sub: 'só a sua parte, quando a dívida é dividida' }),
       kpi('Juros futuros embutidos', money(futInt), { tone: 'red', sub: 'só dívidas com taxa conhecida' }),
@@ -105,7 +105,7 @@
   V.cartoes = root => {
     const s = S(); const cur = U.ymNow(), nx = U.addM(cur, 1);
     const lim = U.sum(s.cards, c => c.limit || 0), used = U.sum(s.cards, c => c.used || 0);
-    root.appendChild(h('div', { class: 'kpis' }, kpi('Limite total', money(lim), { sub: 'limite disponível NÃO é patrimônio' }), kpi('Utilizado', money(used), { tone: used / lim > 0.3 ? 'red' : 'amber', sub: U.pct(lim ? used / lim : 0) + ' do limite' }),
+    root.appendChild(h('div', { class: 'kpis' }, kpi('Limite total', money(lim), { sub: 'limite não é dinheiro seu' }), kpi('Utilizado', money(used), { tone: used / lim > 0.3 ? 'red' : 'amber', sub: U.pct(lim ? used / lim : 0) + ' do limite' }),
       kpi('Compromisso ' + U.ymLabel(cur), money(E.cardsFor(s, cur).total), { tone: 'red' }), kpi('Compromisso ' + U.ymLabel(nx), money(E.cardsFor(s, nx).total), { tone: 'red' })));
     root.appendChild(h('div', { class: 'cards-grid' }, s.cards.map(c => {
       const f = c.limit ? (c.used || 0) / c.limit : 0; const r = E.cardReconcile(s, c);
@@ -162,6 +162,16 @@
     const T = tot + (ui.newMoney || 0);
     const rows = keys.map(k => { const v = byCls[k] || 0, tg = s.allocTargets[k]; return { k, name: CLS[k], v, pct: tot ? v / tot : 0, tg, ideal: U.isNum(tg) ? T * tg / 100 : null, move: U.isNum(tg) ? T * tg / 100 - v : null }; });
     const sumTg = U.sum(rows, r => r.tg || 0);
+    root.appendChild(card('Carteira', table({
+      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); if (['value', 'price', 'qty'].includes(k)) x.valueDate = U.today(); }),
+      onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
+      columns: [{ key: 'ticker', label: 'Ticker', editable: true, size: 7 }, { key: 'name', label: 'Nome', editable: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS, editable: true },
+      { key: 'qty', label: 'Qtd.', type: 'num', editable: true, size: 6 }, { key: 'avgPrice', label: 'Preço médio', type: 'money', editable: true, size: 8 }, { key: 'price', label: 'Cotação', type: 'money', editable: true, size: 8 },
+      { key: 'value', label: 'Valor atual', type: 'money', editable: r => !(U.isNum(r.qty) && U.isNum(r.price)), sum: true }, { key: 'invested', label: 'Aplicado', type: 'money', get: r => E.invCost(r), editable: r => !(U.isNum(r.qty) && U.isNum(r.avgPrice)) },
+      { key: 'res', label: 'Resultado', fmt: r => { const c = E.invCost(r); if (c === null || !c) return U.isNum(r.gainInformedPct) ? `${U.numMax(r.gainInformedPct, 2)}% (inf.)` : '—'; const g = E.invValue(r) - c; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, `${U.brl(g)} (${U.pct(g / c)})`); } },
+      { key: 'share', label: '% carteira', fmt: r => U.pct(tot ? E.invValue(r) / tot : 0) }, { key: 'maturity', label: 'Vencimento', type: 'date', editable: true }],
+    }), { icon: 'trend', actions: [btn('Ativo', async () => { const v = await UI.form('Novo investimento', [{ key: 'ticker', label: 'Ticker (se houver)' }, { key: 'name', label: 'Nome', required: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS }, { key: 'qty', label: 'Quantidade', type: 'num' }, { key: 'avgPrice', label: 'Preço médio', type: 'money' }, { key: 'price', label: 'Cotação atual', type: 'money' }, { key: 'value', label: 'Valor atual (se não houver qtd × cotação)', type: 'money' }, { key: 'invested', label: 'Valor aplicado (renda fixa/fundos)', type: 'money' }, { key: 'maturity', label: 'Vencimento', type: 'date' }], { cls: 'rv_br' }); if (!v) return; if (U.isNum(v.qty) && U.isNum(v.price)) v.value = U.r2(v.qty * v.price); M('Investimento adicionado: ' + v.name, st => st.investments.push({ id: U.uid(), ...v, prov: 'inf' })); }, 'sm primary', 'plus'),
+      btn('Importar CSV', importCSV, 'sm', 'upload'), btn('Modelo CSV', () => UI.download('modelo-investimentos.csv', U.csv([['ticker', 'nome', 'classe', 'quantidade', 'preco_medio', 'cotacao', 'valor', 'aplicado', 'vencimento'], ['ITUB4', 'Itaú PN', 'rv_br', '100', '30,00', '38,15', '', '', ''], ['', 'Tesouro Selic 2031', 'rf_pos', '', '', '', '11627,17', '11035,09', '01/03/2031']]), 'text/csv'), 'sm ghost', 'download')] }));
     root.appendChild(h('div', { class: 'grid2' }, card('Alocação atual', UI.donut(rows.map(r => ({ label: r.name, value: r.v, color: CLS_COL[r.k] })), [U.brlShort(tot), 'investido']), { icon: 'pie' }),
       card('Alocação x meta e rebalanceamento', [table({ rows, search: false, compact: true, onEdit: (r, k, v) => M('Meta de alocação ' + r.name, st => { st.allocTargets[r.k] = v; }), columns: [{ key: 'name', label: 'Classe' }, { key: 'v', label: 'Atual', type: 'money' }, { key: 'pct', label: '%', fmt: r => U.pct(r.pct) }, { key: 'tg', label: 'Meta %', type: 'pct', editable: true, size: 4 }, { key: 'move', label: 'Comprar(+)/vender(−)', type: 'money' }] }),
         h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dinheiro novo a aportar (opcional)'), UI.input('money', ui.newMoney, v => { ui.newMoney = v || 0; MF.app.render(); }))),
@@ -179,17 +189,7 @@
         h('div', { class: 'btns' }, btn('Atualizar agora', run, 'sm primary', 'refresh'), msg),
         note('Plano gratuito da brapi: cotações com atraso de cerca de 30 minutos e limite mensal de consultas (1 consulta por ativo). Só o código do ativo é enviado — nenhum dado seu. Bolsas dos EUA e da Europa ficam para uma próxima etapa.')], { icon: 'refresh' }));
     }
-    root.appendChild(card('Carteira', table({
-      rows: s.investments, onEdit: (r, k, v) => M(`Investimento ${r.ticker || r.name}: ${k}`, st => { const x = st.investments.find(q => q.id === r.id); if (!x) return; x[k] = v; if ((k === 'qty' || k === 'price') && U.isNum(x.qty) && U.isNum(x.price)) x.value = U.r2(x.qty * x.price); if (['value', 'price', 'qty'].includes(k)) x.valueDate = U.today(); }),
-      onDelete: delRow('investments', 'Investimento'), placeholder: 'Buscar ativo…',
-      columns: [{ key: 'ticker', label: 'Ticker', editable: true, size: 7 }, { key: 'name', label: 'Nome', editable: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS, editable: true },
-      { key: 'qty', label: 'Qtd.', type: 'num', editable: true, size: 6 }, { key: 'avgPrice', label: 'Preço médio', type: 'money', editable: true, size: 8 }, { key: 'price', label: 'Cotação', type: 'money', editable: true, size: 8 },
-      { key: 'value', label: 'Valor atual', type: 'money', editable: r => !(U.isNum(r.qty) && U.isNum(r.price)), sum: true }, { key: 'invested', label: 'Aplicado', type: 'money', get: r => E.invCost(r), editable: r => !(U.isNum(r.qty) && U.isNum(r.avgPrice)) },
-      { key: 'res', label: 'Resultado', fmt: r => { const c = E.invCost(r); if (c === null || !c) return U.isNum(r.gainInformedPct) ? `${U.numMax(r.gainInformedPct, 2)}% (inf.)` : '—'; const g = E.invValue(r) - c; return h('span', { class: g >= 0 ? 'pos' : 'neg' }, `${U.brl(g)} (${U.pct(g / c)})`); } },
-      { key: 'share', label: '% carteira', fmt: r => U.pct(tot ? E.invValue(r) / tot : 0) }, { key: 'maturity', label: 'Vencimento', type: 'date', editable: true }],
-    }), { icon: 'trend', actions: [btn('Ativo', async () => { const v = await UI.form('Novo investimento', [{ key: 'ticker', label: 'Ticker (se houver)' }, { key: 'name', label: 'Nome', required: true }, { key: 'cls', label: 'Classe', type: 'select', options: CLS_OPTS }, { key: 'qty', label: 'Quantidade', type: 'num' }, { key: 'avgPrice', label: 'Preço médio', type: 'money' }, { key: 'price', label: 'Cotação atual', type: 'money' }, { key: 'value', label: 'Valor atual (se não houver qtd × cotação)', type: 'money' }, { key: 'invested', label: 'Valor aplicado (renda fixa/fundos)', type: 'money' }, { key: 'maturity', label: 'Vencimento', type: 'date' }], { cls: 'rv_br' }); if (!v) return; if (U.isNum(v.qty) && U.isNum(v.price)) v.value = U.r2(v.qty * v.price); M('Investimento adicionado: ' + v.name, st => st.investments.push({ id: U.uid(), ...v, prov: 'inf' })); }, 'sm primary', 'plus'),
-      btn('Importar CSV', importCSV, 'sm', 'upload'), btn('Modelo CSV', () => UI.download('modelo-investimentos.csv', U.csv([['ticker', 'nome', 'classe', 'quantidade', 'preco_medio', 'cotacao', 'valor', 'aplicado', 'vencimento'], ['ITUB4', 'Itaú PN', 'rv_br', '100', '30,00', '38,15', '', '', ''], ['', 'Tesouro Selic 2031', 'rf_pos', '', '', '', '11627,17', '11035,09', '01/03/2031']]), 'text/csv'), 'sm ghost', 'download')] }));
-    root.appendChild(note('Classes aceitas no CSV: ' + CLS_OPTS.map(([k, l]) => `${k} (${l})`).join(', ') + '. Ativos com o mesmo ticker/nome são atualizados; novos são adicionados. Vendas de investimentos não são renda: o dinheiro vai para o saldo da conta.'));
+    root.appendChild(UI.formula('Importar a carteira por planilha (CSV)', ['Classes aceitas no CSV: ' + CLS_OPTS.map(([k, l]) => `${k} (${l})`).join(', ') + '. Ativos com o mesmo ticker/nome são atualizados; novos são adicionados. Vendas de investimentos não são renda: o dinheiro vai para o saldo da conta.']));
   };
   async function importCSV() {
     const f = await UI.pickFile('.csv,text/csv,text/plain'); if (!f) return;

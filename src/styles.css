@@ -143,7 +143,7 @@ main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:18px;max-widt
 
 /* ============================ FORMULÁRIOS ============================ */
 .inp{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);min-height:42px;font-variant-numeric:tabular-nums}
-.inp:focus{border-color:var(--brand);background:var(--panel);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
+.inp:focus{border-color:var(--brand);background-color:var(--panel);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
 select.inp{appearance:none;-webkit-appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 textarea.inp{resize:vertical}
 .fld{display:flex;flex-direction:column;gap:5px;font-size:13.5px;min-width:0}
@@ -641,3 +641,14 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .dr-act{position:sticky;top:calc(-16px - var(--safe-t));z-index:1;background:var(--panel);padding:8px 2px 10px;margin-top:-8px}.dr-act .btn{width:100%;min-height:46px;justify-content:center}.side-act{padding:10px 12px}.side-act .btn{width:100%}
 .side .side-act .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}.side .side-act .btn .ic{color:var(--accent)}
 @media(hover:hover){.side .side-act .btn:hover{background:rgba(255,255,255,.1)}}
+/* juntar documentos: o que muda em cada item */
+.jn{display:grid;gap:12px}.jn-i{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;min-width:0}.jn-h{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:flex-end}.jn-h>div{min-width:0;overflow-wrap:anywhere}.jn-h small{display:block}.jn-h .fld{flex:1 1 220px;max-width:340px}
+.jn-f{list-style:none;margin:0;padding:0}.jn-f li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:6px 0;border-top:1px solid var(--line)}.jn-f label{display:flex;gap:10px;align-items:center;min-width:0}.jn-f label small{display:block}.jn-v{text-align:right;white-space:nowrap}.jn-v small{display:block}
+.bk-tx{list-style:none;margin:4px 0 10px;padding:0}.bk-tx li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.bk-tx span{min-width:0;overflow-wrap:anywhere}.bk-tx b{white-space:nowrap}
+.nav-g{font-size:12.5px;font-weight:600;color:var(--muted);padding:14px 12px 4px}.side .nav-g{color:rgba(255,255,255,.62)}.nav-g:first-child,.dr-act+.nav-g{padding-top:4px}
+.bk-line>h4{margin:12px 0 6px}.bk-line>.btns{margin-bottom:12px}
+@media (max-width:860px){
+  .save-ind.s-ok{display:none}.top h1.long{font-size:17px;line-height:1.12;white-space:normal;overflow-wrap:normal}
+  .kpis:not(.stmt)>.kpi:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media (pointer:coarse){.btn.sm,.tab,.fold-all .linkbtn{min-height:44px}.top .icon-btn{min-height:44px}}

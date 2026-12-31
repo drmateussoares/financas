@@ -86,3 +86,4 @@ jobs:
           node tests/e2e-guias.test.js
           node tests/e2e-print.test.js
           node tests/e2e-tres-saldos.test.js
+          node tests/e2e-juntar.test.js

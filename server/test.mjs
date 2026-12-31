@@ -74,6 +74,7 @@ ok('checkResult: guia de imposto soma principal+multa+juros', checkResult({ kind
   ok('checkResult: extrato sem as saídas não fecha (vai para o modelo mais forte)', !checkResult({ kind: 'extrato_bancario', confidence: 0.9, bank_statement: { opening_balance: 1000, closing_balance: 2200, transactions: [T[0]] } }).ok);
   ok('checkResult: soma das saídas confere com o resumo', !checkResult({ kind: 'extrato_bancario', confidence: 0.9, bank_statement: { total_out: 500, transactions: T } }).ok); }
 ok('checkResult: empréstimo confere parcelas × datas', checkResult({ kind: 'extrato_emprestimo', confidence: 0.9, loan: { next_due: '2026-12-23', last_due: '2031-03-23', remaining: 52 } }).ok);
+ok('checkResult: investimento confere quantidade × preço médio', checkResult({ kind: 'posicao_investimentos', confidence: 0.9, positions: [{ ticker: 'TEST4', quantity: 100, avg_price: 10.35, invested: 1034.8, current_price: 11, value: 1100 }] }).ok && !checkResult({ kind: 'posicao_investimentos', confidence: 0.9, positions: [{ ticker: 'TEST4', quantity: 100, avg_price: 10.35, invested: 1304.8 }] }).ok);
 { const ck = (await import('./extract-schema.mjs')).checkResult;
   ok('checkResult: cupom de compra confere itens − desconto = total', ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 95, discount: 5, items: [{ desc: 'A', total: 60 }, { desc: 'B', total: 40 }] } }).ok);
   ok('checkResult: cupom com soma errada é apontado', !ck({ kind: 'cupom_compra', confidence: 0.9, purchase: { total: 120, items: [{ desc: 'A', total: 60 }] } }).ok);

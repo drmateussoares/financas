@@ -27,7 +27,7 @@ async function setup(ctx) {
   ok('Enter no formulário salva', await p.evaluate(() => MF.session.state.extraIncomes.some(x => x.desc === 'Teste Enter')));
   // Correções
   await p.click('.side .nav-i[data-r="conferencia"]');
-  const apply = async (pkg) => { await p.click('button:has-text("Aplicar correções do Claude")'); await p.fill('.modal textarea', JSON.stringify(pkg)); await p.click('.modal footer button:has-text("Ver mudanças")'); await p.waitForSelector('.patch-row'); };
+  const apply = async (pkg) => { await p.evaluate(() => { MF.patchUI.open(); }); await p.waitForSelector('.modal textarea'); await p.fill('.modal textarea', JSON.stringify(pkg)); await p.click('.modal footer button:has-text("Ver mudanças")'); await p.waitForSelector('.patch-row'); };
   await apply({ format: 'mfin-patch', v: 1, ops: [{ op: 'set', path: 'debts[id=fin1].rateMonthlyPct', value: 2 }, { op: 'set', path: 'debts[id=naoexiste].payment', value: 1 }] });
   ok('pacote com erro: nada é aplicado', await p.locator('.modal footer button:has-text("Aplicar")').count() === 0); await p.click('.modal footer button:has-text("Fechar")');
   await apply({ format: 'mfin-patch', v: 1, ops: [{ op: 'set', path: 'settings.sync.token', value: 'x' }] });

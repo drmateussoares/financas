@@ -95,15 +95,15 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   }));
   await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('.card.saude');
   const titles = await p.locator('.chk-item b').allTextContents();
-  ok('aponta o que o banco informa e não está no app (CDB ignorado)', titles.some(t => /Banco Pessoa informa 1 item/.test(t)), titles.join(' | '));
+  ok('aponta o que o banco informa e não está no app (CDB ignorado)', titles.some(t => /Banco Pessoa: CDB EXEMPLO está fora do app/.test(t)), titles.join(' | '));
   ok('aponta ação sem preço médio', titles.some(t => /sem preço médio/.test(t)));
   ok('aponta quantidade × cotação que não bate', titles.some(t => /Quantidade × cotação/.test(t)));
   ok('aponta autorização do banco perto de vencer', titles.some(t => /autorização vence em/.test(t)));
   ok('conferência banco × app por instituição', /Banco Pessoa.*informa R\$\s1\.500,00/.test(await p.locator('.card.saude details').textContent()));
-  await p.locator('.chk-item', { hasText: 'Banco Pessoa informa' }).locator('button:has-text("Está certo assim")').click(); await p.waitForTimeout(300);
-  ok('"Está certo assim" some com o ponto', await p.locator('.chk-item', { hasText: 'Banco Pessoa informa' }).count() === 0);
+  await p.locator('.chk-item', { hasText: 'está fora do app' }).locator('button:has-text("Está certo assim")').click(); await p.waitForTimeout(300);
+  ok('"Está certo assim" some com o ponto', await p.locator('.chk-item', { hasText: 'está fora do app' }).count() === 0);
   await p.evaluate(() => MF.app.mutate('banco mudou', st => { st.bank.lastItems.find(i => i.institution === 'Banco Pessoa').entries.find(e => e.id === 'v-cdb').value = 2500; }, { volatile: true }));
-  ok('…mas volta se a situação mudar (valor diferente)', await p.locator('.chk-item', { hasText: 'Banco Pessoa informa' }).count() === 1);
+  ok('…mas volta se a situação mudar (valor diferente)', await p.locator('.chk-item', { hasText: 'está fora do app' }).count() === 1);
   await p.evaluate(() => MF.app.go('painel')); await p.waitForTimeout(200);
   ok('Painel mostra quantos pontos há para conferir', /\d+ pontos? importantes?/.test(await p.locator('button.pill', { hasText: 'importante' }).textContent()));
 

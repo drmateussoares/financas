@@ -9,7 +9,7 @@ MF.ia = (() => {
   const U = MF.util, UI = MF.ui, { h } = UI;
   const S = () => MF.session.state;
   const MAX_BYTES = 8 * 1024 * 1024, MAX_PAGES = 12;
-  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', outro: 'Outro documento' };
+  const KIND = { fatura_cartao: 'Fatura de cartão', extrato_emprestimo: 'Extrato de empréstimo/financiamento', contracheque: 'Contracheque', guia_imposto: 'Guia de imposto (DARF, DAS, ISS…)', informe_rendimentos: 'Informe de rendimentos', extrato_bancario: 'Extrato bancário', nota_fiscal: 'Nota fiscal de serviço', cupom_compra: 'Nota / cupom de compra', boleto: 'Boleto / conta', posicao_investimentos: 'Investimentos', saldo_contas: 'Saldos de contas', lista_emprestimos: 'Empréstimos', consorcio: 'Consórcio', outro: 'Outro documento' };
   const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
   const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
   const ymOk = v => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
@@ -102,13 +102,14 @@ MF.ia = (() => {
     finally { if (t) t.remove(); }
     const name = list.length > 1 ? `${list.length} páginas (${U.clean(list[0].name || 'foto', 30)}…)` : list[0].name;
     if (!pdfs.length && (res.result || {}).kind === 'extrato_bancario') return MF.statements.fromPhoto(name, res.result, MF.importer.takeAccount());
-    return route(name, res.result || {}, res.check || { ok: true, issues: [] }, res.model);
+    if (MF.join.fits(res.result, !pdfs.length)) return MF.join.open([{ name, r: res.result, check: res.check }]);
+    return route(name, { ...(res.result || {}), old: !res.reads }, res.check || { ok: true, issues: [] }, res.model);
   }
 
   /** Lê um arquivo sem abrir telas (envio em lote). Devolve { result, check, model }. */
   async function readQuiet(file) {
     const L = Array.isArray(file) ? file : [file], payload = await prepare(L, L.length === 1 && isPdf(L[0]) && await MF.pdfImport.isEncrypted(L[0])); const res = await MF.server.extract({ ...payload, hint: tip() });
-    return { result: res.result || {}, check: res.check || { ok: true, issues: [] }, model: res.model };
+    return { result: { ...(res.result || {}), old: !res.reads }, check: res.check || { ok: true, issues: [] }, model: res.model };
   }
   /** O print do banco quase nunca mostra o ano: sem saber que dia é hoje, a IA chuta. */
   const tip = () => `Hoje é ${U.fmtDate(U.today())}. Ano não impresso: use o mais recente até hoje. Valor coberto ou cortado: amount null. Linha repetida em dois prints: conte uma vez.`;
@@ -234,7 +235,7 @@ MF.ia = (() => {
   };
 
   async function route(name, r, chk, model) {
-    const s = S();
+    const s = S(); if (MF.join.fits(r)) return MF.join.open([{ name, r, check: chk }]);
     if (r.kind === 'fatura_cartao') {
       const p = map.fatura_cartao(r);
       if (!p.items.length && p.total === null) return UI.alertBox('Fatura sem dados', 'A IA não encontrou lançamentos nem total nesta fatura. ' + (txt(r.notes) || ''));
@@ -337,7 +338,7 @@ MF.ia = (() => {
       MF.app.mutate('Informe de rendimentos guardado (IA)', st => { (st.notes = st.notes || []).push({ area: 'Imposto de renda', text: U.clean(text, 600), open: true }); });
       return UI.toast('Informe guardado em Conferência → Lembretes da base.', 'ok', 5000);
     }
-    return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
+    return UI.alertBox('Documento não identificado', 'A IA não reconheceu um documento financeiro que o app saiba registrar. ' + (r.old ? 'Para ler investimentos, saldos, empréstimos e consórcios, o seu servidor precisa da versão 0.11.0. Ele se atualiza sozinho às 4h30; depois disso, envie de novo. ' : '') + (txt(r.notes) ? 'Observação: ' + r.notes : ''));
   }
   return { open, offer, read, readQuiet, statementOf, consent, route, map, KIND, matchCategory, similarFixed };
 })();

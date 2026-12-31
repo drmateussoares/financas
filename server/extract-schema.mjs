@@ -10,7 +10,7 @@ export const EXTRACT_TOOL = {
     type: 'object', additionalProperties: false,
     required: ['kind', 'confidence', 'notes'],
     properties: {
-      kind: { type: 'string', enum: ['fatura_cartao', 'extrato_emprestimo', 'contracheque', 'guia_imposto', 'informe_rendimentos', 'extrato_bancario', 'nota_fiscal', 'cupom_compra', 'boleto', 'outro'] },
+      kind: { type: 'string', enum: ['fatura_cartao', 'extrato_emprestimo', 'contracheque', 'guia_imposto', 'informe_rendimentos', 'extrato_bancario', 'nota_fiscal', 'cupom_compra', 'boleto', 'posicao_investimentos', 'saldo_contas', 'lista_emprestimos', 'consorcio', 'outro'] },
       issuer: { ...str, description: 'Instituição/órgão emissor (ex.: Itaú, Banco do Brasil, Receita Federal). Nunca nome de pessoa.' },
       confidence: { type: 'number', description: '0 a 1: quão seguro você está da leitura' },
       notes: { type: 'string', description: 'Observações curtas em português (o que não foi possível ler, ambiguidades).' },
@@ -21,7 +21,13 @@ export const EXTRACT_TOOL = {
         future_installments: { type: 'array', description: 'Quadro de parcelas das próximas faturas, se houver', items: { type: 'object', properties: { ym, desc: str, amount: num } } } } },
       loan: { type: ['object', 'null'], properties: {
         modality: str, contract_last4: str, payment: num, remaining: { type: ['integer', 'null'] }, total_installments: { type: ['integer', 'null'] }, next_due: date, last_due: date, due_day: { type: ['integer', 'null'] },
-        rate_monthly_pct: num, rate_annual_pct: num, cet_monthly_pct: num, cet_annual_pct: num, principal: num, released: num, payoff_value: num, payoff_date: date, late_installments: { type: ['integer', 'null'] }, system: str } },
+        rate_monthly_pct: num, rate_annual_pct: num, cet_monthly_pct: num, cet_annual_pct: num, principal: num, released: num, payoff_value: num, payoff_date: date, late_installments: { type: ['integer', 'null'] }, system: str, lender: str, outstanding: { ...num, description: 'Saldo devedor, se escrito.' } } },
+      loans: { type: ['array', 'null'], description: 'Tela que lista VÁRIOS empréstimos ou financiamentos: um item por contrato.', items: { type: 'object', properties: { lender: str, modality: str, contract_last4: str, payment: num, remaining: { type: ['integer', 'null'] }, total_installments: { type: ['integer', 'null'] }, next_due: date, last_due: date, rate_monthly_pct: num, payoff_value: num, outstanding: num } } },
+      positions: { type: ['array', 'null'], description: 'Investimentos ou criptomoedas que a pessoa tem (tela da corretora, do banco ou da exchange): um item por ativo.', items: { type: 'object', properties: {
+        ticker: { ...str, description: 'Código do ativo, ex.: ITUB4, HGLG11, BTC.' }, name: str, asset_class: { type: ['string', 'null'], enum: ['acao', 'fii', 'etf', 'bdr', 'tesouro', 'renda_fixa', 'fundo', 'previdencia', 'cripto', 'exterior', 'outro', null] },
+        quantity: num, avg_price: { ...num, description: 'Preço médio de compra, por unidade.' }, current_price: { ...num, description: 'Preço ou cotação atual, por unidade.' }, value: { ...num, description: 'Valor atual da posição (saldo).' }, invested: { ...num, description: 'Valor aplicado, o custo total.' }, maturity: date, as_of: { ...date, description: 'Data em que o saldo foi atualizado, se escrita.' } } } },
+      balances: { type: ['array', 'null'], description: 'Saldos de contas mostrados sem lançamentos: um item por conta.', items: { type: 'object', properties: { bank: str, account_kind: { type: ['string', 'null'], enum: ['corrente', 'poupanca', 'pagamento', 'investimento', null] }, account_last4: str, holder_type: { type: ['string', 'null'], enum: ['PF', 'PJ', null] }, balance: num, as_of: date } } },
+      consortium: { type: ['object', 'null'], description: 'Cota de consórcio', properties: { admin: str, credit: num, payment: num, total_installments: { type: ['integer', 'null'] }, paid: { type: ['integer', 'null'] }, remaining: { type: ['integer', 'null'] }, next_due: date } },
       payslip: { type: ['object', 'null'], properties: {
         comp: ym, kind: { type: ['string', 'null'], enum: ['mensal', 'natalina', 'ferias', 'outro', null] }, gross: num, deductions: num, net: num, pay_date: date,
         items: { type: 'array', items: { type: 'object', properties: { code: str, desc: str, type: { type: ['string', 'null'], enum: ['R', 'D', null] }, value: num, prazo: str } } } } },
@@ -64,7 +70,10 @@ Regras:
 8. category_hint: uma categoria curta em português que o PRÓPRIO documento deixe clara pelo tipo de estabelecimento, serviço ou itens (ex.: Supermercado, Farmácia, Eletrônicos, Restaurante, Presentes, Combustível, Contabilidade, Educação, Vestuário). Se não estiver claro, null — não chute.
 9. Em guias de imposto (DARF, DAE do eSocial, DAR/ISS, DAS): preencha items com cada código e valor da composição, nature conforme o tipo e period_kind ("13º salário" nas observações → 13_salario). competence = período de apuração (AAAA-MM).
 10. Em extratos de conta (extrato_bancario): liste TODAS as movimentações do período — entradas E saídas (Pix enviados e recebidos, transferências, pagamentos, boletos, tarifas, impostos, saques, rendimentos, liberações de dinheiro, estornos) —, uma por linha, com o sentido certo em dir. Se o extrato mostra o saldo depois de cada lançamento, use-o para conferir o sentido. Preencha opening_balance e closing_balance (saldo inicial e final do período) e, se houver resumo, total_in e total_out. Linhas de saldo ou de resumo não são transações.
-11. Em notes, diga em português o que ficou ilegível ou duvidoso.
+11. Tela ou documento de investimento (uma ação, um fundo, Tesouro, renda fixa, cripto ou a carteira toda) → posicao_investimentos: preencha positions, um item por ativo. avg_price = "preço médio"; invested = "valor aplicado"; value = "saldo" ou "posição". Não calcule o que não está escrito. Rentabilidade não é valor aplicado.
+12. Tela que mostra só o saldo de uma ou mais contas, sem lançamentos → saldo_contas, em balances. Limite de cheque especial não é saldo. Se a mesma tela mostrar também investimentos, preencha positions junto.
+13. Um empréstimo ou financiamento → extrato_emprestimo (loan). Vários na mesma tela → lista_emprestimos (loans). Consórcio → consorcio (consortium).
+14. Em notes, diga em português o que ficou ilegível ou duvidoso.
 Use a ferramenta dados_do_documento para responder.`;
 
 /* ---- remove qualquer dado pessoal que tenha escapado ---- */
@@ -100,6 +109,9 @@ export function checkResult(r) {
     if (typeof b.total_in === 'number' && !close(tin, b.total_in)) issues.push('soma das entradas ≠ total de entradas');
     if (typeof b.total_out === 'number' && !close(tout, Math.abs(b.total_out))) issues.push('soma das saídas ≠ total de saídas');
   }
+  for (const p of r.positions || []) { const N = x => typeof x === 'number', off = (a, b) => !close(a, b, Math.max(0.05, Math.abs(b) * 0.01)); // preço arredondado: até 1%
+    if (N(p.quantity) && N(p.avg_price) && N(p.invested) && off(p.quantity * p.avg_price, p.invested)) issues.push(`${p.ticker || p.name || 'ativo'}: quantidade × preço médio ≠ valor aplicado`);
+    if (N(p.quantity) && N(p.current_price) && N(p.value) && off(p.quantity * p.current_price, p.value)) issues.push(`${p.ticker || p.name || 'ativo'}: quantidade × preço atual ≠ saldo`); }
   if (typeof r.confidence === 'number' && r.confidence < 0.6) issues.push('baixa confiança');
   return { ok: issues.length === 0, issues };
 }

@@ -49,7 +49,8 @@ MF.saldos = (() => {
       return { a, id: a.id, name: MF.smart.accNick(s, a.id) || a.name, balance: a.balance, mine: U.r2(a.balance * (E.isPJ(a) ? 1 : sh(a.id))), share: E.isPJ(a) ? 1 : sh(a.id), group: E.isPJ(a) ? 'pj' : a.kind === 'corretora' ? 'inv' : 'pf', auto, at, old, r, twin: twinOf(s, a, link), neg: a.balance < -0.004, stale: auto && old !== null && old > 2, last: a.reconOk || null }; });
   }
   /** Diferença que durou: o banco às vezes manda o saldo antes do lançamento, então uma leitura só não é problema. */
-  const lasting = x => !!(x.r && !x.r.ok && x.r.since && x.a.reconAt && x.r.since !== x.a.reconAt && U.daysBetween(x.r.since.slice(0, 10), x.a.reconAt.slice(0, 10)) >= 1);
+  const lasting = x => !!(x.r && !x.r.ok && Math.abs(x.r.diff) >= 1 && // centavos (rendimento, IOF, arredondamento) não pedem conferência
+     x.r.since && x.a.reconAt && x.r.since !== x.a.reconAt && U.daysBetween(x.r.since.slice(0, 10), x.a.reconAt.slice(0, 10)) >= 1);
 
   /* ------------------------ rendas e dívidas do mês ------------------------ */
   function month(s = S(), today = U.today()) {
@@ -83,7 +84,7 @@ MF.saldos = (() => {
       h('span', { class: 'kpi-s' }, [t.nOff ? 'bancos conectados e últimos extratos enviados' : `${t.n} ${t.n === 1 ? 'conta' : 'contas'}`, Math.abs(t.pj) > 0.004 ? `inclui ${U.brl(t.pj)} da empresa` : ''].filter(Boolean).join('; '))),
       h('div', { class: 'bal-l' }, t.nOn && t.nOff ? line('conectados', 'Só nos bancos conectados', t.on, t.atOn ? `atualizado em ${stamp(t.atOn)}` : 'atualizado pelo banco', () => box()) : null,
         line('livre', 'Livre agora', f.free, (short ? `faltam para cobrir tudo o que vence ${f.salary ? 'até o salário de' : 'até'} ${d}` : `sobra depois do que vence ${f.salary ? 'até o salário de' : 'até'} ${d}`) + (f.wait > 0.5 ? `, sem contar ${U.brl(f.wait)} que ainda deve entrar` : ''), () => MF.money.freeBox())),
-      btn('Juntar extrato ou print', () => MF.statements.open(), 'sm', 'upload'));
+      btn('Juntar documento ou print', () => MF.statements.open(), 'sm', 'upload'));
   }
   function kpiCard(s, B, noTotal) {
     const z = status(s), warn = z.off.length + z.miss.length + z.twins.length, ats = z.A.filter(x => x.auto && x.at).map(x => String(x.at)).sort(), sub = [z.neg.length ? `${z.neg.length} negativa(s): ${z.neg.map(x => x.name).slice(0, 2).join(', ')}` : '', warn ? `${warn} ponto(s) para conferir` : '', ats.length ? `${z.A.length} conta(s), dados de ${stamp(ats[0])}` : `${z.A.length} conta(s)`, B.pjCash && !B.pjIncluded ? `empresa ${U.brlShort(B.pjCash)} (à parte)` : ''].filter(Boolean).join(' · ');
@@ -99,7 +100,7 @@ MF.saldos = (() => {
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
     if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
-      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
+      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
       else if (r || x.last) notes.push(mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
     else notes.push(mark('info', x.a.potOf ? 'Valor informado por você ou pelo extrato' : 'Sem ligação com o banco: saldo digitado ou do último extrato'));
     return h('li', null, h('div', { class: 'sd-t' }, h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, [x.at ? `${x.auto ? 'banco' : 'saldo'} de ${stamp(String(x.at))}` : 'sem data', x.share < 1 ? `sua parte: ${U.brl(x.mine)}` : ''].filter(Boolean).join(' · '))), h('span', { class: 'sd-v' + (x.neg ? ' neg' : '') }, U.brl(x.balance))), ...notes, acts.length ? h('div', { class: 'btns' }, acts) : null);
