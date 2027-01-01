@@ -47,6 +47,7 @@ ok('conta: saldo e só os 4 últimos dígitos', bank.balance === 1500.5 && bank.
 ok('lançamentos: segue o cursor (2 páginas)', bank.transactions.length === 2 && bank.transactions[1].amount === -80.25);
 ok('Pix: nome de quem enviou, sem o documento', bank.transactions[0].party === 'Fulana Exemplo' && !bank.transactions[0].self && !JSON.stringify(bank).includes('99999999999'));
 ok('Pix entre contas da mesma pessoa é marcado, sem devolver o CPF', counterpart({ type: 'DEBIT', paymentData: { payer: { documentNumber: { value: FAKE_CPF } }, receiver: { name: 'X', documentNumber: { value: FAKE_CPF } } } }).self === true);
+{ const c = counterpart({ type: 'CREDIT', paymentData: { reason: 'Parte do aluguel', payer: { documentNumber: { value: FAKE_CPF }, routingNumber: '001' }, receiver: {} } }); ok('mensagem do Pix e banco de origem seguem, sem documento', c.note === 'Parte do aluguel' && c.bankCode === '001' && !JSON.stringify(c).includes(FAKE_CPF)); }
 ok('cartão: limite, vencimento e fatura', card.credit.limit === 10000 && card.credit.dueDate === '2027-01-05' && card.bills[0].total === 800 && card.bills[0].dueDate === '2027-01-05');
 ok('cartão: parcela 2/3, data da compra e fatura do lançamento', card.transactions[0].card.k === 2 && card.transactions[0].card.N === 3 && card.transactions[0].card.purchaseDate === '2026-11-10' && card.transactions[0].card.billId === 'b1');
 ok('investimento: tipo, nome, saldo', it.investments[0].subtype === 'CDB' && it.investments[0].balance === 5000.1);

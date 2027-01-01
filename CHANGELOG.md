@@ -1,7 +1,8 @@
 # Changelog
 
-## v1.53.1 — a publicar
+## v1.53.1 — 01/01/2027
 - **Os meses anteriores não somem mais na virada.** O Painel vai do primeiro mês de uso (ou do extrato mais antigo) até o futuro. Mês fechado mostra o que aconteceu: o que entrou e saiu das contas, para onde foi, a renda e as contas pagas. Sem extrato, avisa em vez de estimar. "Mês a mês" também mostra os meses que passaram e o atual.
+- **Perguntas mais claras.** Código do banco ("PIX-RECEB") não aparece mais como nome de pessoa; a conta diz se é poupança; cada linha traz o texto do banco. O app conta o que procurou e, se achar a saída do mesmo valor em outra conta sua, oferece essa resposta primeiro. Pix sem nome não são mais juntados numa pergunta só. Com o servidor 0.13.0, chegam também a mensagem do Pix, o banco de origem e o texto original, quando a conexão traz, inclusive para lançamentos já importados.
 
 ## v1.53.0 — 01/01/2027
 - **Cofrinho no "Caminho do dinheiro".** Dinheiro guardado ou retirado aparece como "Cofrinhos (nome do banco)", e não mais como "Origem não identificada". Quando o texto do banco não diz, "Dizer de onde veio" mostra cada lançamento; uma resposta vale para os próximos iguais. Print da tela de cofrinhos atualiza o total deles sem mexer no saldo da conta (servidor 0.12.0).

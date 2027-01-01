@@ -15,13 +15,23 @@ MF.smart = (() => {
   /* ---------------------- quem está do outro lado? ---------------------- */
   const STOP = new Set('pix ted doc tef transf transferencia transferido transferida enviado enviada recebido recebida env rec receb pagamento pagto pgto pag pago compra cartao debito credito deb cred automatico aut conta corrente poupanca boleto titulo cobranca para por de da do dos das em no na via com qr code qrcode efetuado efetuada efetivado realizado realizada internet mobile int lancamento valor r banco outros outra mesma titularidade chave dinheiro liberacao visa elo mastercard master nacional'.split(' '));
   const clean = d => String(d || '').replace(/\[removido\]/gi, ' ').replace(/\b\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?\b/g, ' ').replace(/\b\d{1,2}[:h]\d{2}(?::\d{2})?\b/g, ' ').replace(/[*•#|·:;_]+/g, ' ').replace(/\b\d{4,}\b/g, ' ').replace(/\s+-\s+|\s-|-\s/g, ' ').replace(/\s+/g, ' ').trim();
+  /** "PIX-RECEB", "TED/CRED": só termos do banco, sem nome de ninguém. */
+  const codeOnly = x => { const w = U.norm(x).split(/[^a-z]+/).filter(Boolean); return w.length > 1 && w.every(k => STOP.has(k)); };
   /** Nome da pessoa ou loja, sem "Pix enviado", datas e números. '' se o banco não disse. */
   function partyOf(d) {
-    const w = clean(d).split(' ').filter(Boolean); while (w.length && (STOP.has(U.norm(w[0]).replace(/[^a-z]/g, '')) || !/[a-z]/i.test(w[0]))) w.shift();
+    const w = clean(d).split(' ').filter(Boolean); while (w.length && (STOP.has(U.norm(w[0]).replace(/[^a-z]/g, '')) || !/[a-z]/i.test(w[0]) || codeOnly(w[0]))) w.shift();
     while (w.length && !/[a-z0-9]/i.test(w[w.length - 1])) w.pop(); const t = w.join(' '); if (!/[a-z]{2}/i.test(U.norm(t))) return '';
     return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s/.&-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, x => x.toLowerCase()) : t;
   }
-  const who = t => t.who ? partyOf(t.who) || t.who : partyOf(t.desc);
+  const who = t => (t.who ? partyOf(t.who) || (/\b(pix|ted|doc|transf\w*)\b/.test(U.norm(t.who)) ? '' : t.who) : '') || partyOf(t.desc);
+  /** O que mais o banco contou: nome no texto original, mensagem do Pix e banco de quem enviou. Só informação; não muda classificação. */
+  function clues(t) { const o = {}; if (t.raw && U.norm(t.raw) !== U.norm(t.desc || '')) { o.raw = U.clean(t.raw, 140); if (!t.party && !t.merchant && !partyOf(t.desc) && partyOf(t.raw)) o.who = partyOf(t.raw); } if (t.note) o.note = U.clean(t.note, 100); const b = t.bankCode && MF.statements.bankByCode(t.bankCode); if (b) o.fromBank = b; return o; }
+  /** Lançamentos já importados ganham as pistas novas que a conexão passou a trazer. Nunca troca o que já existe. */
+  function fill(d) {
+    const N = new Map(); for (const i of (d && d.items) || []) for (const a of i.accounts || []) if (a.type !== 'CREDIT') for (const t of a.transactions || []) { const c = { ...((t.party || t.merchant) ? { who: t.party || t.merchant } : {}), ...clues(t) }; if (Object.keys(c).length) N.set('ofx:pluggy:' + t.id, c); }
+    const need = t => { const c = N.get(t.extId); return c && Object.keys(c).some(k => !t[k]); }; if (!N.size || !S().transactions.some(need)) return; MF.app.mutate('Detalhes dos bancos completados', st => { for (const t of st.transactions) if (need(t)) for (const [k, v] of Object.entries(N.get(t.extId))) if (!t[k]) t[k] = v; }, { auto: true, noUndo: true, noAudit: true, noRender: true });
+  }
+  const savAcc = a => a.kind === 'poupanca' || /poupan/.test(U.norm(a.name || '')) || !!(S() && ((id, L) => id && L.some(i => (i.entries || []).some(e => e.id === id && e.sav)))((Object.entries((S().bank || {}).links || {}).find(x => x[1] === 'account:' + a.id) || [])[0], (S().bank || {}).lastItems || []));
   /** Chave do nome: os bancos cortam o fim, então valem as primeiras palavras. */
   const partyKey = t => { const w = U.norm(typeof t === 'string' ? partyOf(t) : who(t)).replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 1 && !/^(de|da|do|dos|das|ltda|me|sa|epp|eireli)$/.test(x)); return w.slice(0, 2).join(' '); };
   /** Pessoas ou empresas diferentes? Só responde sim quando os dois textos trazem um nome. Aceita nome cortado ou abreviado pelo banco. */
@@ -40,7 +50,7 @@ MF.smart = (() => {
     const x = m === 'Transferência' || !m ? (out ? 'Pagamento' : 'Dinheiro') : m, f = m === 'Transferência' ? 'a' : 'o';
     return m === 'Transferência' ? (out ? `Transferência que você fez para ${p}` : `Transferência que você recebeu de ${p}`) : m ? `${x} que você ${out ? 'enviou para' : 'recebeu de'} ${p}` : out ? `${x} para ${p}` : `${x} que veio de ${p}`;
   }
-  const nick0 = a => { if (a.potOf) return `Cofrinhos, ${MF.statements.bankOf(a.name) || String(a.name).replace(/^Cofrinhos · /, '')}`; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, conta final ${l}` : '') : a.name; };
+  const nick0 = a => { if (a.potOf) return `Cofrinhos, ${MF.statements.bankOf(a.name) || String(a.name).replace(/^Cofrinhos · /, '')}`; const l = (/••(\d{4})/.exec(a.name) || [])[1], b = MF.statements.bankOf(a.name); const role = / · (conta (?:de investimento|digital))$/.exec(a.name); return b ? b + (role ? `, ${role[1]}` : l ? `, ${savAcc(a) ? 'poupança' : 'conta'} final ${l}` : savAcc(a) ? ', poupança' : '') : a.name; };
   /** Nome curto da conta. Se duas ficarem iguais (ex.: Mercado Pago pessoal e da empresa), diz o que diferencia cada uma. */
   const accNick = (s, id) => { const a = s.accounts.find(x => x.id === id); if (!a) return null; const n = nick0(a), H = x => x.holder || 'pf', same = s.accounts.filter(x => x.id !== id && !x.potOf === !a.potOf && x.holder !== 'outro' && nick0(x) === n); if (!same.length) return n;
     const parts = []; if (same.some(x => H(x) !== H(a))) parts.push({ pj: 'da empresa', conj: 'conjunta' }[H(a)] || 'pessoal'); const eq = same.filter(x => H(x) === H(a)); if (eq.length) { const L = new Set(Object.values((s.bank || {}).links || {})), on = x => L.has('account:' + x.id); parts.push(eq.every(x => on(x) !== on(a)) ? (on(a) ? 'ligada ao banco' : 'sem ligação com o banco') : `saldo ${U.brl(a.balance || 0)}`); } return `${n} (${parts.join(', ')})`; };
@@ -87,7 +97,7 @@ MF.smart = (() => {
   const toRow = t => ({ ...t, extId: 'ofx:' + t.fitid, amount: U.r2(Math.abs(t.amount)), dir: t.amount < 0 ? 'saida' : 'entrada' });
   /** Traz tudo o que é novo nos bancos, já classificado. Devolve o resumo. */
   async function importAll(d) {
-    const G = MF.bank.pending(d), R = { n: 0, by: {}, sum: {} }; if (!G.length) return R; await MF.session.snapshot('Antes de organizar os lançamentos dos bancos'); if (!S()) return R; const lim = minAsk();
+    fill(d); const G = MF.bank.pending(d), R = { n: 0, by: {}, sum: {} }; if (!G.length) return R; await MF.session.snapshot('Antes de organizar os lançamentos dos bancos'); if (!S()) return R; const lim = minAsk();
     MF.app.mutate('Bancos: lançamentos organizados', st => {
       for (const g of G) {
         const id = 'imp-' + U.uid(); let n = 0;
@@ -96,7 +106,7 @@ MF.smart = (() => {
         for (const r of rows) { if (r.dup) continue; let medId = r.kind === 'ja_medicina' ? r.medId : null;
           if (!pj && r.doubt && r.dir === 'entrada' && r.kind === 'receita' && r.amount >= lim) { r.kind = 'neutro'; r.kindNote = 'A confirmar'; } // na dúvida, não soma
           if (r.kind === 'medicina' && r.dir === 'entrada') { medId = U.uid(); st.medEntries.push({ id: medId, date: r.date, gross: r.amount, status: 'recebido', type: MF.engine.baseType(st), ...(r.method ? { method: r.method } : {}), ...(pj ? {} : { feePct: 0 }), ...(U.isNum(r.taxPct) ? { taxPct: r.taxPct } : {}), ...(r.payer ? { payer: true } : {}), source: r.payer ? who(r) || U.clean(r.desc, 60) : U.clean(r.desc, 60), importId: id, prov: 'banco' }); }
-          st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'banco', ...(r.who ? { who: r.who } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) });
+          st.transactions.push({ id: U.uid(), date: r.date, desc: r.desc, amount: r.amount, dir: r.dir, kind: r.kind, method: 'transferencia', accountId: A.id, category: r.category, scope, extId: r.extId, importId: id, prov: 'banco', ...(r.who ? { who: r.who } : {}), ...(r.raw ? { raw: r.raw } : {}), ...(r.note ? { note: r.note } : {}), ...(r.fromBank ? { fromBank: r.fromBank } : {}), ...(r.kindNote ? { kindNote: r.kindNote } : {}), ...(medId ? { medEntryId: medId } : {}), ...(r.doubt ? { ask: true } : {}) });
           MF.importer.applyPair(st, r, id); fresh.push(r); n++; const k = r.kind; R.by[k] = (R.by[k] || 0) + 1; R.sum[k] = U.r2((R.sum[k] || 0) + r.amount); }
         if (n) { if (MF.pj) MF.pj.movePots(st, A.id, fresh); (st.imports = st.imports || []).push({ id, at: new Date().toISOString(), kind: 'Banco (automático)', file: g.name, summary: num(n) }); R.n += n; }
       }
@@ -108,7 +118,7 @@ MF.smart = (() => {
   function txQuestions(s) {
     const lim = minAsk(s), from = U.addDays(U.today(), -120), PJ = new Set(s.accounts.filter(a => a.holder === 'pj').map(a => a.id)), off = new Set(s.accounts.filter(a => a.holder === 'outro').map(a => a.id)), G = new Map();
     for (const t of s.transactions) { if (t.catOk || t.flagOk || t.planned || t.date < from || off.has(t.accountId) || !(t.ask || (t.kind === 'neutro' && t.kindNote === 'A confirmar'))) continue;
-      const pk = partyKey(t), k = [t.dir, PJ.has(t.accountId) ? 'pj' : 'pf', pk.length >= 3 ? pk : MF.importer.descKey(t.desc) || t.id].join('|'); if (!G.has(k)) G.set(k, []); G.get(k).push(t); }
+      const pk = partyKey(t), k = [t.dir, PJ.has(t.accountId) ? 'pj' : 'pf', pk.length >= 3 ? pk : t.dir === 'entrada' && /^(Pix|TED|DOC|Transferência)$/.test(method(t.desc)) ? 'id ' + t.id : MF.importer.descKey(t.desc) || t.id].join('|'); if (!G.has(k)) G.set(k, []); G.get(k).push(t); }
     return [...G].map(([k, list]) => ({ type: 'tx', k, pj: k.split('|')[1] === 'pj', dir: list[0].dir, list: list.sort((a, b) => a.date < b.date ? 1 : -1), total: U.r2(U.sum(list, t => t.amount)) })).filter(g => g.total >= lim).sort((a, b) => b.total - a.total);
   }
   const questions = (s = S()) => [...MF.bank.openItems(s), ...txQuestions(s), ...MF.money.originQuestions(s)];
@@ -122,9 +132,16 @@ MF.smart = (() => {
       if (a.length) out.push(`Antes disso, ${g.dir === 'saida' ? 'você já pagou' : 'você já recebeu'} ${a.length} ${a.length === 1 ? 'vez' : 'vezes'}, em média ${U.brl(U.sum(a, x => x.amount) / a.length)}.`);
       if (b.length) out.push(g.dir === 'saida' ? `${p} também já te enviou ${U.brl(U.sum(b, x => x.amount))}.` : `Você também já enviou para ${p}: ${b.slice().sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 6).map(x => `${U.brl(x.amount)} em ${U.fmtDate(x.date).slice(0, 5)}`).join(', ')}${b.length > 6 ? ` e mais ${b.length - 6}` : ''}.`);
       if (!a.length && !b.length) out.push('É a primeira vez que este nome aparece.');
-    } else out.push(`O texto do banco foi só este: “${U.clean(t.desc, 80)}”.`);
+    } else out.push(`O banco não informou o nome. O texto dele é “${U.clean(t.raw || t.desc, 90)}”.`);
+    if (g.list.length === 1) { if (t.note) out.push(`Mensagem do Pix: “${t.note}”.`); if (t.fromBank) out.push(`${g.dir === 'saida' ? 'Foi para' : 'Veio de'} uma conta no ${t.fromBank}.`); const m = mirror(s, t), p = passed(s, t);
+      if (m) out.push(`No mesmo valor, ${g.dir === 'saida' ? 'entrou em' : 'saiu de'} ${accNick(s, m.accountId)} em ${U.fmtDate(m.date)}: parece dinheiro seu mudando de conta.`); else if (p) out.push(`O mesmo valor ${p.dir === 'saida' ? 'saiu' : 'entrou'} nesta conta em ${U.fmtDate(p.date)}: ${short(p)}.`); else if (k.length < 5 && g.dir === 'entrada') out.push('Não achei saída desse valor nas suas outras contas.'); }
     return out;
   }
+  const near1 = L => L.length === 1 ? L[0] : null;
+  /** O outro lado do mesmo dinheiro em outra conta sua, até 3 dias antes ou depois. Só se houver um único. */
+  function mirror(s, t) { if (!t.accountId) return null; const off = new Set(s.accounts.filter(a => a.holder === 'outro').map(a => a.id)), M1 = L => L.filter(x => x.id !== t.id && !x.planned && x.method !== 'cartao' && x.accountId && x.accountId !== t.accountId && !off.has(x.accountId) && x.dir !== t.dir && !E.isAuto(x.desc) && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 3); return near1(M1(s.transactions).filter(x => x.kind === 'transferencia' || !who(x) || MF.importer.ownName(s, who(x)) === 'eu')); }
+  /** O mesmo valor que passou por esta conta em sentido contrário, até 5 dias. */
+  function passed(s, t) { return near1(s.transactions.filter(x => x.id !== t.id && !x.planned && x.accountId === t.accountId && x.dir !== t.dir && !E.isAuto(x.desc) && Math.abs(x.amount - t.amount) < 0.005 && Math.abs(U.daysBetween(x.date, t.date)) <= 5)); }
   /** Mesmo valor que foi e voltou com a mesma pessoa em poucos dias: provavelmente não é renda nem gasto. */
   function backOf(s, t) { const k = partyKey(t); return k.length < 5 ? null : s.transactions.filter(x => x.id !== t.id && !x.planned && x.dir !== t.dir && Math.abs(x.amount - t.amount) < 0.01 && Math.abs(U.daysBetween(x.date, t.date)) <= 7 && partyKey(x) === k)[0] || null; }
   function answer(g, a, solo) {
@@ -159,14 +176,14 @@ MF.smart = (() => {
       const sum = h('b'), hintN = h('span', { class: 'muted' }), upd = () => { const L = chosen(); sum.textContent = U.brl(U.sum(L, x => x.amount)); hintN.textContent = many ? ` ${L.length} de ${q.list.length} marcados` : ''; };
       const pickList = !many ? null : h('div', { class: 'ask-list' }, h('p', null, h('b', null, 'Marque os que são da mesma natureza'), ' e escolha a resposta. Os que ficarem de fora eu pergunto em seguida.'), out ? null : h('p', { class: 'muted' }, 'Responder não muda o saldo das suas contas: ele vem do banco. Cada valor conta só no mês em que caiu.'),
         h('div', { class: 'ask-all' }, ...[['Marcar todos', () => q.list.forEach(x => sel.add(x.id))], ['Desmarcar todos', () => sel.clear()]].map(([l, f]) => h('button', { type: 'button', class: 'linkbtn', on: { click: () => { f(); box.querySelectorAll('.ask-list input').forEach(c => { c.checked = sel.has(c.value); }); upd(); } } }, l))),
-        h('ul', null, q.list.map(x => { const c = h('input', { type: 'checkbox', value: x.id }); c.checked = sel.has(x.id); c.addEventListener('change', () => { if (c.checked) sel.add(x.id); else sel.delete(x.id); upd(); }); const b = back.get(x.id), a2 = accNick(s, x.accountId); return h('li', null, h('label', null, c, h('span', { class: 'ask-l' }, h('b', null, U.brl(x.amount)), h('small', null, [U.fmtDate(x.date), q.list.some(y => y.accountId !== x.accountId) ? a2 : ''].filter(Boolean).join(', ')), b ? h('small', { class: 'ask-back' }, `Mesmo valor que você ${out ? 'recebeu' : 'enviou'} em ${U.fmtDate(b.date).slice(0, 5)}: parece ida e volta`) : null))); })));
+        h('ul', null, q.list.map(x => { const c = h('input', { type: 'checkbox', value: x.id }); c.checked = sel.has(x.id); c.addEventListener('change', () => { if (c.checked) sel.add(x.id); else sel.delete(x.id); upd(); }); const b = back.get(x.id), a2 = accNick(s, x.accountId); return h('li', null, h('label', null, c, h('span', { class: 'ask-l' }, h('b', null, U.brl(x.amount)), h('small', null, [U.fmtDate(x.date), q.list.some(y => y.accountId !== x.accountId) ? a2 : '', x.note ? `mensagem: “${x.note}”` : ''].filter(Boolean).join(', ')), h('small', { class: 'muted ask-raw' }, `Texto do banco: ${U.clean(x.raw || x.desc, 70)}`), b ? h('small', { class: 'ask-back' }, `Mesmo valor que você ${out ? 'recebeu' : 'enviou'} em ${U.fmtDate(b.date).slice(0, 5)}: parece ida e volta`) : null))); })));
       const custom = async () => { const a = await MF.importer.askKind(t, 'escrever'); if (!a) return false; return go(a)(); };
       const cat = s.categories.filter(c => c.id !== 'outros').map(c => opt(c.name, go({ kind: 'despesa', category: c.id }), 'chip')), sec = (t2, ...k) => [h('b', { class: 'ask-sec' }, t2), h('div', { class: 'ask-opts' + (k.flat().length > 6 ? ' chips' : '') }, k)];
       const body = q.pj ? sec('O que é?', MF.importer.natFor(true, q.dir).filter(o => !/^(ja_medicina|escrever)$/.test(o[0])).map(o => opt(o[1], go({ kind: o[0] }))))
         : out ? [...sec('Foi um gasto com…', cat), ...sec('Ou não foi gasto', opt('Mandei para outra conta minha', go({ kind: 'transferencia' })), opt('Emprestei, dividi ou acertei uma conta', go({ kind: 'transferencia', kindNote: 'Acerto com alguém' })), opt('Investi', go({ kind: 'investimento' })))]
-          : [...(back.size && chosen().every(x => back.has(x.id)) ? sec('Mais provável', opt('Dinheiro que eu tinha enviado e voltou (não é renda)', pay('terceiro'))) : []), ...sec('É renda sua', opt('Do meu trabalho, já livre de imposto e taxas', pay('liquido')), opt('Do meu trabalho, falta descontar o imposto', pay('bruto')), opt('Lucro da minha empresa', pay('lucro')), opt('13º, reembolso ou extra do emprego', pay('extra')), opt('Outra renda', pay('receita')), opt('Só uma parte é renda: dividir o valor', partly)), ...sec('Não é renda', opt('Devolução, rateio ou acerto de uma conta', pay('terceiro')), opt('Veio de outra conta minha', pay('transferencia')), opt('Estorno ou devolução', go({ kind: 'estorno' })), opt('Venda de investimento ou cripto', go({ kind: 'investimento' })))];
+          : [...(back.size && chosen().every(x => back.has(x.id)) ? sec('Mais provável', opt('Dinheiro que eu tinha enviado e voltou (não é renda)', pay('terceiro'))) : []), ...(!many && mirror(s, t) ? sec('Mais provável', opt(`Veio da minha conta ${accNick(s, mirror(s, t).accountId)} (não é renda)`, pay('transferencia'))) : []), ...sec('É renda sua', opt('Do meu trabalho, já livre de imposto e taxas', pay('liquido')), opt('Do meu trabalho, falta descontar o imposto', pay('bruto')), opt('Lucro da minha empresa', pay('lucro')), opt('13º, reembolso ou extra do emprego', pay('extra')), opt('Outra renda', pay('receita')), opt('Só uma parte é renda: dividir o valor', partly)), ...sec('Não é renda', opt('Devolução, rateio ou acerto de uma conta', pay('terceiro')), opt('Veio de outra conta minha', pay('transferencia')), opt('Estorno ou devolução', go({ kind: 'estorno' })), opt('Venda de investimento ou cripto', go({ kind: 'investimento' })))];
       upd(); box.replaceChildren(...[step, h('h3', null, phrase(t)), h('div', { class: 'ask-v ' + (out ? 'neg' : 'pos') }, sum, hintN), h('ul', { class: 'plain ask-ctx' }, context(s, q).map(x => h('li', null, x))), pickList, ...body, h('div', { class: 'ask-foot' }, h('button', { type: 'button', class: 'linkbtn', on: { click: act(custom) } }, 'Outra coisa: escrever'), done.tx ? h('button', { type: 'button', class: 'linkbtn', on: { click: () => { MF.app.doUndo(); picks.clear(); next(); } } }, 'Desfazer a última resposta') : null, wait)].filter(Boolean));
-      const m = box.closest('.modal-body') || box.parentElement; if (m) m.scrollTop = 0;
+      for (let m = box; m && m !== document.body; m = m.parentElement) if (m.scrollTop) m.scrollTop = 0; // cada pergunta começa do alto
     };
     next(); await UI.modal('Perguntas rápidas', box, [{ label: 'Fechar', value: true }]); MF.app.render(); return done;
   }
@@ -179,5 +196,5 @@ MF.smart = (() => {
       q ? h('p', null, h('b', null, q === 1 ? 'Só preciso de você em 1 pergunta.' : `Só preciso de você em ${q} perguntas.`)) : h('p', { class: 'muted' }, 'Não preciso de nada de você.')), q ? [{ label: 'Depois', value: false }, { label: 'Responder', value: true, cls: 'primary' }] : [{ label: 'Fechar', value: false, cls: 'primary' }]);
     if (go) return ask();
   }
-  return { otherPerson, distinct, partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
+  return { clues, fill, mirror, passed, otherPerson, distinct, partyOf, partyKey, phrase, short, method, who, accNick, bankCat, catFor, enrich, fixedOf, minAsk, importAll, questions, txQuestions, context, backOf, answer, ask, report, summary };
 })();

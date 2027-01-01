@@ -92,3 +92,4 @@ jobs:
           node tests/fisco.test.js
           node tests/e2e-servicos.test.js
           node tests/e2e-passado.test.js
+          node tests/e2e-pistas.test.js
