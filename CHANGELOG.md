@@ -1,8 +1,10 @@
 # Changelog
 
-## v1.54.0 — a publicar
+## v1.54.0 — 01/01/2027
 - **Reajuste com histórico.** Ao mudar o valor de uma despesa fixa, o app pergunta a partir de quando vale: deste mês, de outro mês (agendado ou retroativo), só neste mês, ou correção de erro. Os meses que passaram guardam o valor da época. Dá para escolher o mês do reajuste anual, com aviso, e o app pergunta quando o banco mostra dois meses seguidos com valor diferente.
 - **Valor fixo mais bônus ou comissão.** Uma despesa pode ter partes que variam: quantidade × valor, porcentagem ou valor livre, do próprio mês ou do anterior. O app descobre a quantidade pelo pagamento no banco, só quando a conta fecha; o que a pessoa informou não é trocado. Mês sem informação repete o último.
+- **Empregada doméstica, diarista ou babá em partes.** Salário, extra igual todo mês e passagem por dia útil (pelo calendário, sem feriados nacionais), com a guia do eSocial em conta própria. Um aviso em Despesas abre a separação; os meses anteriores não mudam. Vários Pix para a mesma pessoa são ligados juntos quando a soma fecha.
+- **Correção:** a guia do eSocial não é mais confundida com a despesa chamada "doméstica", que recebia o valor da guia no lugar do total.
 - Tela única em Despesas → despesa → "Reajuste, bônus e comissão".
 
 ## v1.53.1 — 01/01/2027

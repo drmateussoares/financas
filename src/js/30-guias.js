@@ -14,7 +14,7 @@ MF.bills = (() => {
   const TAX = [['', 'Não'], ['1', 'Sim, todo mês'], ['3', 'Sim, por trimestre']], QUARTER = [1, 4, 7, 10];
   const KINDS = [['fat1', 'Imposto do faturamento, mensal'], ['fat3', 'Imposto do faturamento, trimestral'], ['pro', 'Custo da empresa (ex.: contador)'], ['pf', 'Conta pessoal ou da casa']], ONCE = ['once', 'Só esta vez'];
   const COVERS = 'Imposto sobre o faturamento aparece nos pagamentos do mês, mas não soma nas despesas, porque a receita já é contada sem ele.';
-  const WORK = /contador|contabil/, HOME = /esocial|empregad|domestic/, SKIP = /^(conta|contas|boleto|guia|imposto|impostos|empresa|mensal|servico|servicos|custo|custos|despesa|despesas|darf|ltda|salario)$/;
+  const WORK = /contador|contabil/, HOME = /esocial|\bfgts\b|(encargo|guia|inss|boleto|imposto|recolhimento).*(empregad|domestic)|(empregad|domestic).*(encargo|guia|inss|boleto|imposto)/, SKIP = /^(conta|contas|boleto|guia|imposto|impostos|empresa|mensal|servico|servicos|custo|custos|despesa|despesas|darf|ltda|salario)$/;
   const nat = n => { const t = U.norm(n || ''); return MF.engine.taxNature(t) || (HOME.test(t) ? 'esocial' : WORK.test(t) ? 'contador' : null); };
   const words = t => U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !SKIP.test(w)), live = (e, ym) => e.active !== false && (!e.endYM || e.endYM >= ym);
   /** Conta já cadastrada que é a mesma coisa (mesmo imposto, mesmo serviço ou mesmo nome). */

@@ -19,6 +19,8 @@ MF.fisco = (() => {
   /* ------------------------------- datas ------------------------------- */
   function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25), i = (19 * a + b - d - g + 15) % 30, k = c >> 2, l = (32 + 2 * e + 2 * k - i - c % 4) % 7, m = Math.floor((a + 11 * i + 22 * l) / 451), n = i + l - 7 * m + 114; return `${y}-${String(Math.floor(n / 31)).padStart(2, '0')}-${String(n % 31 + 1).padStart(2, '0')}`; }
   const FIX = new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']), holiday = d => { if (FIX.has(d.slice(5))) return true; const p = easter(Number(d.slice(0, 4))); return [-48, -47, -2, 60].some(n => U.addDays(p, n) === d); };
+  /** Só feriados nacionais por lei: carnaval e Corpus Christi são ponto facultativo. */
+  const national = d => FIX.has(d.slice(5)) || d === U.addDays(easter(Number(d.slice(0, 4))), -2);
   const biz = d => { const w = U.weekday(d); return w !== 0 && w !== 6 && !holiday(d); }, shift = (d, n) => { while (!biz(d)) d = U.addDays(d, n); return d; };
   /** Vencimento legal no mês do pagamento. ISS muda de cidade para cidade: vale o dia da conta. */
   function due(n, pay) { return n === 'fed' ? shift(U.dateOf(pay, 25), -1) : n === 'ir' || n === 'cbs' ? shift(U.dateOf(pay, 31), -1) : n === 'esocial' ? shift(U.dateOf(pay, 20), -1) : n === 'das' ? shift(U.dateOf(pay, 20), 1) : null; }
@@ -102,5 +104,5 @@ MF.fisco = (() => {
     if (today >= '2027-02-10' && needSwap(s)) out.push({ k: 'fisco', t: 'PIS e COFINS dão lugar à CBS', sub: 'vale para as vendas de março de 2027', act: ['Preparar', () => swap()] });
     return out;
   }
-  return { CHECKED, RULES, holiday, biz, due, cfg, revenue, issPct, irpj, calc, rate, rows, needSwap, swap, setup, card: cardFor, nudges };
+  return { CHECKED, RULES, holiday, national, biz, due, cfg, revenue, issPct, irpj, calc, rate, rows, needSwap, swap, setup, card: cardFor, nudges };
 })();

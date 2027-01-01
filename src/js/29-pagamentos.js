@@ -14,7 +14,7 @@ MF.pay = (() => {
   const STOP = /^(pagamento|pagamentos|despesa|despesas|conta|contas|custo|custos|mensal|mensais|parcela|parcelas|emprestimo|financiamento|credito|banco|fixa|fixo|gastos?|valor|inclui|outros?|servicos?|compra|transferencia|enviado|cartao)$/;
   const words = t => [...new Set(U.norm(t || '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.test(w) && !/^\d+$/.test(w)))];
   /** Guia ou boleto aparece no extrato com o nome de quem recebe, não com o nome da conta. */
-  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/\bcbs\b/, /\bcbs\b|\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|empregad|domestic/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
+  const HINT = [[/\biss(qn)?\b/, /\biss(qn)?\b|prefeitura|municip|\bdar\b|\bgdf\b|sefaz|fazenda|dist(rito)? federal/], [/darf|\bpis\b|cofins|irpj|csll|\binss\b/, /\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/\bcbs\b/, /\bcbs\b|\bdarf\b|receita federal|\brfb\b|tributos? federa/], [/^das\b|\bdas$|simples nacional/, /\bdas\b|simples nacional|receita federal/], [/esocial|\bfgts\b|(encargo|guia|inss|boleto|imposto|recolhimento).*(empregad|domestic)|(empregad|domestic).*(encargo|guia|inss|boleto|imposto)/, /esocial|\bdae\b/], [/contador|contab/, /contab|contador/]];
   /** Tudo o que há para pagar no mês, com a situação de cada um. */
   function items(s, ym) {
     const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
@@ -46,11 +46,16 @@ MF.pay = (() => {
   /** O pagamento certo, quando não há dúvida. auto = sem ninguém pedir: exige nome (ou quem já recebeu antes) e valor. */
   function sure(s, it, auto) {
     const L = candidates(s, it).filter(c => !c.no); if (!L.length) return null;
-    if (it.parts && it.fixed > 0) { const F = L.filter(c => (c.name || c.learned) && c.loose && MF.valor.infer(it.x, it.fixed, c.t.amount)); if (F.length === 1) return F[0]; if (F.length > 1) return null; } // fixo + bônus: o que passa do fixo precisa fechar com o bônus combinado
+    if (it.parts && it.fixed > 0) { const F = L.filter(c => (c.name || c.learned) && c.loose && MF.valor.infer(it.x, it.fixed, c.t.amount, it.ym)); if (F.length === 1) return F[0]; if (F.length > 1) return null; } // fixo + bônus: o que passa do fixo precisa fechar com o bônus combinado
     const strong = L.filter(c => it.type === 'card' ? c.exact : (c.learned && (it.variable ? c.loose : c.close)) || (c.name && c.close)); if (strong.length === 1) return strong[0]; if (strong.length > 1) { const ex = strong.filter(c => c.exact); return ex.length === 1 ? ex[0] : null; }
     // guia que muda de valor: vale o que saiu do banco, se só um pagamento serve para esta conta e ele não serve para outra guia aberta
     if (it.type === 'exp' && it.variable) { const G = L.filter(c => c.tax && c.gap <= 12 && (c.loose || !(it.v > 0))); if (G.length !== 1) return null; const n = U.norm(`${G[0].t.desc || ''} ${G[0].t.nick || ''}`), rival = items(s, it.ym).some(o => o.key !== it.key && o.type === 'exp' && !(o.l && o.l.tx.length) && (near(G[0].t.amount, o.v, 0) || (o.variable && HINT.some(([a, re]) => a.test(U.norm(o.name)) && re.test(n))))); return rival ? null : G[0]; }
     if (auto || it.variable) return null; const ex = L.filter(c => c.full); return ex.length === 1 && it.due && ex[0].gap <= 7 ? ex[0] : null;
+  }
+  /** Despesa em partes paga em vários Pix para a mesma pessoa: serve só se a soma de todos eles fecha com o total do mês. */
+  function several(s, it) {
+    if (!it.parts || !(it.v > 0)) return null; const L = candidates(s, it, true).filter(c => !c.no && (c.name || c.learned) && c.t.amount < it.v && (U.ymOf(c.t.date) === it.ym || c.gap <= 8)).map(c => c.t);
+    return L.length > 1 && L.length <= 6 && near(U.sum(L, t => t.amount), it.v, 0) ? L : null;
   }
   /** Grava o pagamento. Na dívida e no consórcio, a parcela é baixada: o próximo vencimento anda e a data final não muda. */
   function apply(st, it, T, o = {}) {
@@ -79,7 +84,7 @@ MF.pay = (() => {
   /** Depois de cada extrato: liga o que não deixa dúvida, neste mês e no anterior. Também completa o que a pessoa marcou antes de o extrato chegar. */
   function auto(st) {
     let n = 0; const cur = U.ymNow(); for (const ym of [U.addM(cur, -1), cur]) for (const it of items(st, ym)) {
-      if (it.type === 'card' || (it.l && it.l.tx.length) || (it.done && !it.at && ym !== cur)) continue; const c = sure(st, it, true); if (!c || (it.at && Math.abs(U.daysBetween(it.at, c.t.date)) > 25)) continue;
+      if (it.type === 'card' || (it.l && it.l.tx.length) || (it.done && !it.at && ym !== cur)) continue; const c = sure(st, it, true); if (!c && !it.at) { const G = several(st, it); if (G) { apply(st, it, G, { by: 'app' }); n++; } } if (!c || (it.at && Math.abs(U.daysBetween(it.at, c.t.date)) > 25)) continue;
       const keep = it.l && it.l.adv, act = it.l && it.l.act; if (it.at && it.l) { it.l.tx = [c.t.id]; it.l.v = c.t.amount; if (it.parts) MF.valor.fromBank(st.expenses.find(e => e.id === it.id), it, c.t.amount, it.l); st.paidMarks[it.key] = c.t.date; void keep; void act; } else apply(st, it, [c.t], { by: it.at ? 'voce' : 'app' }); n++;
     }
     return n;
@@ -91,6 +96,7 @@ MF.pay = (() => {
   async function pay(key) {
     const it = find(S(), key); if (!it) return false; const c = sure(S(), it, false);
     if (c) { M(`Pagamento ligado: ${it.name}`, st => { apply(st, find(st, key), [st.transactions.find(t => t.id === c.t.id)]); }); UI.toast(say(it, [c.t]) + ' Se não for este, toque em "Paga".', 'ok', 8000); return true; }
+    const G = several(S(), it); if (G) { M(`Pagamentos ligados: ${it.name}`, st => { const ids = new Set(G.map(t => t.id)); apply(st, find(st, key), st.transactions.filter(t => ids.has(t.id))); }); UI.toast(`${it.name}: ${G.length} pagamentos somam ${U.brl(it.v)}. Se não forem estes, toque em "Paga".`, 'ok', 8000); return true; }
     return choose(key);
   }
   const lastDay = s => s.transactions.filter(t => !t.planned && t.method !== 'cartao' && t.accountId).reduce((d, t) => t.date > d ? t.date : d, '');

@@ -293,10 +293,15 @@ MF.engine = (() => {
   /** Quando chega o mês de um reajuste agendado, o valor atual acompanha. */
   function syncRates(s) { let n = 0; for (const e of s.expenses) if ((e.rates || []).length) { const v = rateOf(e, U.ymNow()).v; if (e.amount !== v) { e.amount = v; n++; } } return n; }
   /** Valor de uma parte que varia: quantidade × valor, % de um total ou valor direto. */
-  const partVal = (p, q) => !U.isNum(q) ? 0 : U.r2(p.mode === 'un' ? q * (Number(p.unit) || 0) : p.mode === 'pct' ? q * (Number(p.unit) || 0) / 100 : q);
+  /** Dias de trabalho de um mês: segunda a sexta (week 5) ou a sábado (6), sem os feriados nacionais. Pontos facultativos contam como dia útil. */
+  function workDays(ym, week = 5) { let n = 0; for (let d = 1; d <= U.daysInMonth(ym); d++) { const x = U.dateOf(ym, d), w = U.weekday(x); if (w !== 0 && (w !== 6 || week === 6) && !(MF.fisco && MF.fisco.national(x))) n++; } return n; }
+  const steady = p => p.mode === 'fixo' || p.mode === 'dias', partYM = (p, ym) => p.lag ? U.addM(ym, -1) : ym;
+  /** O que uma parte vale sem ninguém informar: o fixo de sempre ou os dias do calendário. */
+  const steadyAt = (p, ym) => { const q = p.mode === 'dias' ? workDays(partYM(p, ym), p.week) : 1; return { q, v: U.r2(q * (Number(p.unit) || 0)) }; };
+  const partVal = (p, q) => !U.isNum(q) ? 0 : U.r2(p.mode === 'un' || p.mode === 'dias' ? q * (Number(p.unit) || 0) : p.mode === 'pct' ? q * (Number(p.unit) || 0) / 100 : q);
   /** Bônus e comissões de um mês. Mês sem informação repete a última quantidade informada, pelo valor de hoje. */
   function partsAt(e, ym) {
-    let v = 0, real = true; const L = e.variable ? [] : (e.vars || []).filter(p => p.active !== false).map(p => { const m = p.m || {}, x = m[ym]; if (x) { v += x.v; return { p, q: x.q, v: x.v, real: true, auto: !!x.auto }; } const k = Object.keys(m).filter(y => y < ym).sort().pop(), w = k ? partVal(p, m[k].q) : 0; v += w; real = false; return { p, q: k ? m[k].q : null, v: w, real: false, from: k || null }; });
+    let v = 0, real = true; const L = e.variable ? [] : (e.vars || []).filter(p => p.active !== false && !(steady(p) && p.from && ym < p.from)).map(p => { const m = p.m || {}, x = m[ym]; if (x) { v += x.v; return { p, q: x.q, v: x.v, real: true, auto: !!x.auto }; } if (steady(p)) { const y = steadyAt(p, ym); v += y.v; return { p, ...y, real: true, calc: true }; } const k = Object.keys(m).filter(y => y < ym).sort().pop(), w = k ? partVal(p, m[k].q) : 0; v += w; real = false; return { p, q: k ? m[k].q : null, v: w, real: false, from: k || null }; });
     return { v: U.r2(v), real: !!L.length && real, list: L };
   }
   /** Dia de vencimento no mês: o da guia, se ela trouxe outro; senão, o dia de sempre. */
@@ -809,7 +814,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, workDays, steady, steadyAt, partYM, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
