@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.55.1 — a publicar
+## v1.55.1 — 01/01/2027
 - O menu do celular mostra o símbolo e o nome Lobeira no topo. Quem adicionar o app à tela de início agora recebe o nome "Lobeira" (antes, "Finanças").
 - Perto de feriado e fim de semana, "Paguei" explica que o banco costuma lançar o pagamento só no próximo dia útil, com a data.
 
