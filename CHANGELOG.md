@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.55.0 — a publicar
+## v1.55.0 — 01/01/2027
 - **Minhas contas em lista.** A tabela de despesas virou uma lista em grupos: mesmo valor todo mês, muda todo mês, impostos e guias, só em alguns meses e encerradas. Nome inteiro, vencimento, de onde veio a previsão e o valor do mês. Tocar abre a conta: meses anteriores, mudar dados, reajuste, separar, encerrar ou apagar. A tabela completa continua em "Editar em tabela".
 - **Gastos do dia a dia com origem.** Cada mês abre a lista do que formou o número. Valores muito acima do habitual ficam à parte, fora da média, e podem ser marcados como parcela, transferência, investimento, fatura ou despesa da empresa. Parcela dividida com sócios e dinheiro que só mudou de conta não contam mais como gasto.
 - **Histórico de faturas em PDF** (luz, água, gás): guarda o valor e a data de pagamento de cada mês na conta certa, só a partir do primeiro mês de uso.
