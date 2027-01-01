@@ -233,7 +233,7 @@ MF.money = (() => {
     return n;
   }
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [E.syncRates(st), settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), MF.servicos.auto(st), MF.pay.auto(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [E.syncRates(st), MF.saldos.settleAuto(st), settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), MF.servicos.auto(st), MF.pay.auto(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     const go = () => { if (S()) M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true }); };
     return n[n.length - 1] ? MF.session.snapshot('Antes de pôr a conta em extratos antigos').then(go) : go(); // junta lançamentos repetidos: guarda uma cópia antes
   }

@@ -387,6 +387,7 @@
     { const b = MF.valor.hint(s); if (b) root.appendChild(b); }
     { const c = MF.pay.card(s); if (c) root.appendChild(c); }
     { const c = MF.fisco.card(s); if (c) root.appendChild(c); }
+    if (!MF.contas.asTable()) root.appendChild(MF.contas.card(s)); else
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })
@@ -399,14 +400,9 @@
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
       { key: 'growth', label: 'Previsão de reajuste por ano', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
       { key: 'endYM', label: 'Até', type: 'ym', editable: true }, { key: 'active', label: 'Ativa', type: 'bool', editable: true, get: r => r.active !== false }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
-    }), { icon: 'expense', actions: btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus') }));
+    }), { icon: 'expense', actions: h('div', { class: 'btns' }, btn('Ver como lista', () => MF.contas.setTable(false), 'sm ghost'), btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus')) }));
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
-    root.appendChild(card('Gastos variáveis (cartão/Pix novos)', h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Orçamento mensal'), UI.input('money', s.assumptions.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }))),
-      h('label', { class: 'fld chk' }, UI.input('bool', s.assumptions.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), h('span', null, 'Incluir nas projeções e na liquidez')),
-      (() => { const va = E.variableActuals(s, 3); return va.avg === null ? note('Quando você importar faturas/extratos, o app mostra aqui quanto você gastou de fato por mês (média dos últimos 3 meses).') :
-        h('div', { class: 'banner info' }, h('span', null, `Gasto real (média de ${va.n} ${va.n > 1 ? 'meses' : 'mês'}: ${va.months.filter(m => m.count).map(m => U.ymLabel(m.ym) + ' ' + U.brl(m.total)).join(' · ')}): `, h('b', null, U.brl(va.avg))),
-          btn('Usar como orçamento', () => M('Orçamento variável = média real', st => { st.assumptions.variableBudget = va.avg; }), 'sm primary', 'check')); })(),
-      note('Gastos variáveis = o que você gasta no dia a dia e não é conta fixa nem parcela: mercado, restaurantes, aplicativos, combustível, farmácia, lazer, compras à vista no cartão ou Pix. Compras parceladas já feitas entram pelos cartões, então não duplicamos.')), { icon: 'card' }));
+    root.appendChild(MF.contas.spendCard(s));
     void m;
   }
   function lanc(root) {

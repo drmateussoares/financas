@@ -257,7 +257,7 @@ MF.ui = (() => {
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
       const editable = typeof c.editable === 'function' ? c.editable(row) : c.editable;
-      if (editable && o.onEdit) { if ((!c.type || c.type === 'text') && phone()) return longText(v, nv => o.onEdit(row, c.key, nv), c.label); const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
+      if (editable && o.onEdit) { if ((!c.type || c.type === 'text') && (phone() || (c.key === 'name' && String(v || '').length > 10))) return longText(v, nv => o.onEdit(row, c.key, nv), c.label); const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
       if (c.fmt) { const r = c.fmt(row, v); return r instanceof Node ? r : document.createTextNode(r ?? ''); }
       if (c.type === 'money') return money(v);
       if (c.type === 'pct') return document.createTextNode(U.isNum(v) ? U.numMax(v, 2) + '%' : '—');

@@ -74,6 +74,18 @@ MF.bills = (() => {
   function fill(st, comp, type, items, total, due) { const n = MF.engine.taxNature([type, ...(items || []).map(i => i.desc)].join(' ')), e = n && st.expenses.find(x => x.revTax && live(x, comp) && MF.engine.taxNature(x.name) === n), ym = due ? U.ymOf(due) : U.addM(comp, 1); if (e && !U.isNum((e.actuals || {})[ym])) { setMonth(e, ym, total, due); MF.pay.auto(st); } }
 
   /* ------------------------- ler guia ou boleto ------------------------- */
+  /* ------------------------ histórico de faturas ------------------------ */
+  const KIND = { luz: [/energia|eletric|\bluz\b|neoenergia|enel|cemig|copel|equatorial|\bceb\b/, 'Energia elétrica'], agua: [/\bagua\b|caesb|sabesp|copasa|saneament|esgoto/, 'Água'], gas: [/\bgas\b|comgas/, 'Gás'] };
+  /** Guarda o valor real de cada mês, só do início do uso do app para cá. */
+  async function history(b) {
+    const s = S(), k = KIND[b.kind], cur = U.ymNow(), L = s.expenses.filter(e => live(e, cur) && !e.revTax), hit = k && L.find(e => k[0].test(U.norm(e.name))), first = MF.passado.first(s), last = b.rows[b.rows.length - 1];
+    const v = await UI.form('Histórico de faturas', [{ key: 'to', label: 'De qual conta é', type: 'select', full: true, options: [['new', `Criar "${k ? k[1] : 'Nova conta'}"`], ...L.map(e => [e.id, e.name])] }, { key: 'from', label: 'Seu primeiro mês no Lobeira', type: 'ym', required: true, full: true, help: `Faturas de antes desse mês não entram. A lista tem ${b.rows.length}, de ${U.ymLabel(b.rows[0].ym)} a ${U.ymLabel(last.ym)}.` }], { to: hit ? hit.id : 'new', from: first });
+    if (!v) return false; const R = b.rows.filter(r => r.ym >= v.from); if (!R.length) { UI.toast(`Nenhuma fatura a partir de ${U.ymLabel(v.from)}.`, 'info'); return false; }
+    const used = new Set(), K = R.map(r => { const p = r.paid ? U.ymOf(r.paid) : r.ym, y = !used.has(p) && p >= v.from ? p : r.ym; used.add(y); return { ...r, at: y }; });
+    M(`Histórico de faturas: ${K.length} meses`, st => { st.meta.startYM = v.from; let e = st.expenses.find(x => x.id === v.to); if (!e) { e = make(st, { name: k ? k[1] : 'Conta', kind: 'pf', v: last.v, day: null, ym: cur }); e.startYM = v.from; e.actuals = {}; } e.variable = true; e.growth = 'nenhum'; e.actuals = e.actuals || {};
+      for (const r of K) { e.actuals[r.at] = r.v; const key = `exp:${e.id}:${r.at}`; if (r.paid && !st.paidMarks[key] && r.at < cur) st.paidMarks[key] = r.paid; } });
+    UI.toast(`Guardei ${K.length} ${K.length === 1 ? 'mês' : 'meses'}. O próximo repete ${U.brl(last.v)} até a fatura chegar.`, 'ok', 7000); return true;
+  }
   async function read() {
     let code = null; const inp = UI.input('text', '', () => { }, { placeholder: 'números do código de barras', label: 'Código do boleto' }); inp.inputMode = 'numeric'; inp.autocomplete = 'off';
     const r = await UI.modal('Ler guia ou boleto', h('div', { class: 'bl' }, h('p', null, 'Escolha o PDF, ou cole a linha de números do boleto. O app tira o valor e o vencimento ali mesmo, no aparelho.'), h('label', { class: 'fld' }, h('span', null, 'Números do boleto'), inp)), [{ label: 'Cancelar', value: null }, { label: 'Escolher PDF', value: 'pdf' }, { label: 'Ler números', cls: 'primary', value: 'code', validate: () => { code = P.payCode(inp.value); if (code) return true; UI.toast('Esses números não formam um código de boleto válido. Confira se copiou todos.', 'err'); return false; } }]);
@@ -91,5 +103,5 @@ MF.bills = (() => {
     const e = S().expenses.find(x => x.id === id);
     UI.toast(`${e.name}: ${U.brl(v.v)}, vence em ${U.fmtDate(v.due)}.${n ? ' Pagamento achado no banco e ligado.' : ''}${b.inss ? ' A guia inclui um valor de INSS; ele ficou junto.' : ''}`, 'ok', 8000); return true;
   }
-  return { nat, TAX, split, hint, adjust, fill, read, receive, setTax, twin };
+  return { history, nat, TAX, split, hint, adjust, fill, read, receive, setTax, twin };
 })();

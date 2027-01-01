@@ -601,15 +601,19 @@ MF.engine = (() => {
     return (lo + hi) / 2;
   }
   /** Gastos variáveis reais: despesas lançadas (cartão à vista/Pix/débito), por mês, dos últimos meses completos. Parcelas e despesas fixas não entram. */
+  /** Primeiro mês de uso, quando a pessoa o escolheu. null = ainda não escolheu. */
+  const startYM = s => /^\d{4}-\d{2}$/.test((s.meta || {}).startYM || '') ? s.meta.startYM : null;
+  /** Gasto do dia a dia × valores altos. Um valor é alto quando foge muito do habitual; a pessoa pode mudar (t.spend = 'dia' | 'unico'). */
+  function splitSpend(tx) { const A = tx.map(t => t.amount).sort((a, b) => a - b), mid = A.length ? A[Math.floor(A.length / 2)] : 0, cut = Math.max(1500, mid * 20), big = t => t.spend === 'unico' || (t.spend !== 'dia' && t.amount >= cut); return { day: tx.filter(t => !big(t)), big: tx.filter(big), cut }; }
   function variableActuals(s, months = 3) {
     const cur = U.ymNow(); const out = [], off = offAccountIds(s), sh = accShare(s), bills = paidTx(s);
     // parcelas e contas fixas pagas pelo banco já estão nas previsões: aqui fica só o dia a dia
-    const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.map(d => d.payment), ...s.consortia.map(c => c.payment)];
+    const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.flatMap(d => U.isNum(d.myPct) && d.myPct > 0 && d.myPct < 100 ? [d.payment, d.payment * d.myPct / 100, d.payment / (d.myPct / 100)] : [d.payment]), ...s.consortia.map(c => c.payment)], start = startYM(s), own = t => t.method !== 'cartao' && !!MF.smart && !!MF.smart.mirror && (MF.importer.ownName(s, MF.smart.who(t)) === 'eu' || !!MF.smart.mirror(s, t)); // dinheiro que só mudou de conta não é gasto
     const dayToDay = (tx, ym) => { const fixed = s.expenses.filter(e => expenseActive(e, ym)).map(e => ({ c: e.category, w: U.norm(e.name || '').split(/[^a-z]+/).filter(w => w.length >= 5), v: e.variable ? variableAmount(e, ym).value : rateOf(e, ym).v + partsAt(e, ym).v }));
       return tx.filter(t => { if (t.category === 'dividas' || (t.method !== 'cartao' && ['outros', 'compras'].includes(t.category || 'outros') && inst.some(p => near(t.amount, p, 0.01)))) return false; if (t.method === 'cartao') return true; const n = U.norm(t.desc || ''), i = fixed.findIndex(x => near(t.amount, x.v, 0.1) && (x.w.some(w => n.includes(w)) || (x.c === t.category && near(t.amount, x.v, 0.02)))); if (i < 0) return true; fixed.splice(i, 1); return false; }); };
-    for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k);
-      const tx = dayToDay(s.transactions.filter(t => !t.planned && !bills.has(t.id) && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId)), ym);
-      out.push({ ym, total: U.r2(U.sum(tx, t => t.amount * sh(t.accountId))), count: tx.length }); }
+    for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k); if (start && ym < start) continue;
+      const tx = dayToDay(s.transactions.filter(t => !t.planned && !bills.has(t.id) && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId) && !own(t)), ym), z = splitSpend(tx), sum = L => U.r2(U.sum(L, t => t.amount * sh(t.accountId)));
+      out.push({ ym, total: sum(z.day), big: sum(z.big), count: tx.length, day: z.day, high: z.big }); }
     const withData = out.filter(m => m.count > 0);
     return { months: out, avg: withData.length ? U.r2(U.sum(withData, m => m.total) / withData.length) : null, n: withData.length };
   }
@@ -814,7 +818,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, workDays, steady, steadyAt, partYM, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { startYM, splitSpend, ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, workDays, steady, steadyAt, partYM, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

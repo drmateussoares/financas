@@ -28,6 +28,19 @@ MF.saldos = (() => {
     if (!got.size) return;
     M('Extratos: saldos conferidos', st => { for (const [id, at] of got) { const a = st.accounts.find(x => x.id === id); if (!a || a.reconAt === at) continue; a.reconAt = at; if (!a.recon || a.recon.mode !== (a.autoMode || '')) { a.recon = anchor(st, a, at); delete a.reconOff; continue; } const r = recon(st, a); if (!r) continue; if (r.ok) { a.recon = anchor(st, a, at); delete a.reconOff; a.reconOk = at; } else if (!a.reconOff) a.reconOff = at; } }, { auto: true, noUndo: true });
   }
+  /** Procura o motivo de uma diferença: um lançamento que já estava no extrato antes de mexer no saldo, ou que está no extrato e ainda não mexeu. */
+  function why(s, a, r) {
+    const eq = (t, v) => Math.abs(sign(t) - v) < 0.005, from = U.addDays(r.from.slice(0, 10), -BACK), L = moves(s, a, from), seen = new Set(a.recon.seen), old = L.filter(t => seen.has(keyOf(t)) && eq(t, r.diff) && t.date >= U.addDays(r.from.slice(0, 10), -3)), extra = L.filter(t => !seen.has(keyOf(t)) && eq(t, -r.diff));
+    return old.length ? { k: 'antes', t: old[old.length - 1] } : extra.length ? { k: 'depois', t: extra[extra.length - 1] } : null;
+  }
+  /** Até R$ 100 a diferença se resolve sozinha. O saldo do banco é sempre o que vale. */
+  const small = r => Math.abs(r.diff) <= 100;
+  /** Diferença que durou: com motivo achado ou valor pequeno, o app segue pelo saldo do banco e guarda a explicação. Nenhum lançamento é criado. */
+  function settleAuto(st) {
+    let n = 0; for (const x of accounts(st)) { if (!lasting(x)) continue; const a = x.a, w = why(st, a, x.r); if (!w && !small(x.r)) continue; const name = w ? MF.smart.short(w.t) : ''; a.reconNote = { at: a.reconAt, diff: x.r.diff, text: w ? `Causa provável: ${name}, de ${U.fmtDate(w.t.date).slice(0, 5)}, entrou no extrato e no saldo em momentos diferentes.` : `O banco não mandou ${x.r.diff < 0 ? 'uma saída' : 'uma entrada'} de ${U.brl(Math.abs(x.r.diff))}.` }; a.recon = anchor(st, a, a.reconAt); a.reconOk = a.reconAt; delete a.reconOff; n++; }
+    return n;
+  }
+  const settleNow = () => { const s = S(); if (s && settleAuto(U.clone(s))) M('Saldos: diferença explicada', st => { settleAuto(st); }, { auto: true, noUndo: true }); };
   const accept = id => M('Saldo conferido por você', st => { const a = st.accounts.find(x => x.id === id); if (!a) return; a.recon = anchor(st, a, a.reconAt); a.reconOk = a.reconAt; delete a.reconOff; });
   const item = (s, id) => { const src = Object.keys((s.bank || {}).links || {}).find(k => s.bank.links[k] === 'account:' + id); return src ? ((s.bank || {}).lastItems || []).find(i => (i.entries || []).some(e => e.id === src)) || null : null; };
   const stamp = t => /T/.test(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : U.fmtDate(t).slice(0, 5);
@@ -100,8 +113,8 @@ MF.saldos = (() => {
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
     if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
-      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
-      else if (r || x.last) notes.push(mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
+      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `O banco não mandou todos os lançamentos desde ${stamp(r.from)}: ${r.diff > 0 ? 'faltam entradas' : 'faltam saídas'} de ${U.brl(f)}. O saldo acima está certo, porque vem do banco. Se quiser completar, junte o extrato ou um print desse período.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (lasting(x)) acts.push(btn('Juntar extrato', () => close(() => MF.statements.open()), 'sm')); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm ghost')); acts.push(btn('Seguir pelo saldo do banco', () => { accept(x.id); redraw(); }, 'sm ghost')); }
+      else if (r || x.last) notes.push(x.a.reconNote && x.a.reconNote.at === x.a.reconOk ? mark('ok', `Conferido em ${stamp(x.last)}. ${x.a.reconNote.text} O app seguiu pelo saldo do banco. Você não precisa fazer nada.`) : mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
     else notes.push(mark('info', x.a.potOf ? 'Valor informado por você ou pelo extrato' : 'Sem ligação com o banco: saldo digitado ou do último extrato'));
     return h('li', null, h('div', { class: 'sd-t' }, h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, [x.at ? `${x.auto ? 'banco' : 'saldo'} de ${stamp(String(x.at))}` : 'sem data', x.share < 1 ? `sua parte: ${U.brl(x.mine)}` : ''].filter(Boolean).join(' · '))), h('span', { class: 'sd-v' + (x.neg ? ' neg' : '') }, U.brl(x.balance))), ...notes, acts.length ? h('div', { class: 'btns' }, acts) : null);
   }
@@ -116,5 +129,5 @@ MF.saldos = (() => {
         h('div', { class: 'btns' }, MF.server.paired() ? btn('Buscar nos bancos agora', () => close(() => MF.bank.syncNow(true)), 'sm primary', 'refresh') : null, btn('Editar contas', () => close(() => MF.app.goTo('liquidez', { anchor: 'contas' })), 'sm ghost', 'edit'))); };
     draw(); const wait = UI.modal('Saldos em contas', el, [{ label: 'Fechar', value: true, cls: 'primary' }]); done = () => { const m = el.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await wait; if (nav) nav(); else MF.app.render();
   }
-  return { three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
+  return { why, settleAuto, settleNow, three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
 })();

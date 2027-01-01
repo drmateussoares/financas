@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-P/iLVknCUGV1EVA78TZuvNtj9HtW5NMUJDRXVss4UDk='; style-src 'sha256-wn2tcj8eYAOJR/FVZXnzI1TeQ+tgSbplWdT+13WKyvA='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OCqmCj1fUwkMy2UGkh30EZwn+bKh4M9vOBH1f43gXGs='; style-src 'sha256-4eLrhX/cHe3kqP7E7LBlsfrjVtDA2lqaqA81CUbpMUA='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -692,6 +692,9 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .fisco li>div:first-child,.svc li>div:first-child{flex:1}.fisco .fw-v,.svc .fw-v{flex:none}.fisco .fw-v{white-space:normal;max-width:34%}.fisco .fw-v .num{white-space:nowrap}
 /* v1.54 */
 .vl h3{margin:18px 0 6px}.vl h3:first-child{margin-top:0}.vl-n{font-size:22px}.vl-o,.vl-p{list-style:none;padding:0;margin:10px 0}.vl-o li{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:12px}.vl-o label{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.vl-o input[type=radio]{width:20px;height:20px;flex:none;margin:2px 0 0}.vl-o small,.vl-p small,.vl-sum small,.vl-c small{display:block}.vl-from{margin:10px 0 0 32px}.vl-p li{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}.vl-t,.vl-nav{display:flex;justify-content:space-between;align-items:center;gap:8px}.vl-t>div:last-child{display:flex}.vl-h li>div:first-child{flex:1}.vl-h .fw-v{flex:none}.vl-sum{margin-top:18px;padding:14px;border-radius:12px;background:var(--bg);text-align:center}.vl .fld{margin-top:10px}
+/* v1.55 */
+.ct-g{margin-top:22px}.ct-g h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 4px}.ct-g h3 small{font-weight:400;color:var(--muted)}.ct-l{list-style:none;margin:0;padding:0}.ct-l>li{border-top:1px solid var(--line)}.ct-b{display:flex;width:100%;align-items:center;gap:14px;padding:13px 0;background:none;border:0;color:inherit;font:inherit;text-align:left;min-height:56px}button.ct-b{cursor:pointer}button.ct-b:hover{background:var(--panel2)}.ct-n{flex:1;min-width:0;overflow-wrap:anywhere}.ct-n b,.ct-n small{display:block}.ct-n small{color:var(--muted);margin-top:2px}.ct-v{flex:none;font-weight:600;white-space:nowrap}.ct-b>svg{flex:none;color:var(--muted)}.ct-fim summary{cursor:pointer;font-weight:600;padding:10px 0}.ct-a{margin-top:18px}
+.ct-ini{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 </style>
 </head>
 <body>
@@ -709,8 +712,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = '2fb2b549f554';
-MF.APP_VERSION = '1.54.0';
+MF.BUILD = 'cdef5f2b1a98';
+MF.APP_VERSION = '1.55.0';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -1847,15 +1850,19 @@ MF.engine = (() => {
     return (lo + hi) / 2;
   }
   /** Gastos variáveis reais: despesas lançadas (cartão à vista/Pix/débito), por mês, dos últimos meses completos. Parcelas e despesas fixas não entram. */
+  /** Primeiro mês de uso, quando a pessoa o escolheu. null = ainda não escolheu. */
+  const startYM = s => /^\d{4}-\d{2}$/.test((s.meta || {}).startYM || '') ? s.meta.startYM : null;
+  /** Gasto do dia a dia × valores altos. Um valor é alto quando foge muito do habitual; a pessoa pode mudar (t.spend = 'dia' | 'unico'). */
+  function splitSpend(tx) { const A = tx.map(t => t.amount).sort((a, b) => a - b), mid = A.length ? A[Math.floor(A.length / 2)] : 0, cut = Math.max(1500, mid * 20), big = t => t.spend === 'unico' || (t.spend !== 'dia' && t.amount >= cut); return { day: tx.filter(t => !big(t)), big: tx.filter(big), cut }; }
   function variableActuals(s, months = 3) {
     const cur = U.ymNow(); const out = [], off = offAccountIds(s), sh = accShare(s), bills = paidTx(s);
     // parcelas e contas fixas pagas pelo banco já estão nas previsões: aqui fica só o dia a dia
-    const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.map(d => d.payment), ...s.consortia.map(c => c.payment)];
+    const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.flatMap(d => U.isNum(d.myPct) && d.myPct > 0 && d.myPct < 100 ? [d.payment, d.payment * d.myPct / 100, d.payment / (d.myPct / 100)] : [d.payment]), ...s.consortia.map(c => c.payment)], start = startYM(s), own = t => t.method !== 'cartao' && !!MF.smart && !!MF.smart.mirror && (MF.importer.ownName(s, MF.smart.who(t)) === 'eu' || !!MF.smart.mirror(s, t)); // dinheiro que só mudou de conta não é gasto
     const dayToDay = (tx, ym) => { const fixed = s.expenses.filter(e => expenseActive(e, ym)).map(e => ({ c: e.category, w: U.norm(e.name || '').split(/[^a-z]+/).filter(w => w.length >= 5), v: e.variable ? variableAmount(e, ym).value : rateOf(e, ym).v + partsAt(e, ym).v }));
       return tx.filter(t => { if (t.category === 'dividas' || (t.method !== 'cartao' && ['outros', 'compras'].includes(t.category || 'outros') && inst.some(p => near(t.amount, p, 0.01)))) return false; if (t.method === 'cartao') return true; const n = U.norm(t.desc || ''), i = fixed.findIndex(x => near(t.amount, x.v, 0.1) && (x.w.some(w => n.includes(w)) || (x.c === t.category && near(t.amount, x.v, 0.02)))); if (i < 0) return true; fixed.splice(i, 1); return false; }); };
-    for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k);
-      const tx = dayToDay(s.transactions.filter(t => !t.planned && !bills.has(t.id) && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId)), ym);
-      out.push({ ym, total: U.r2(U.sum(tx, t => t.amount * sh(t.accountId))), count: tx.length }); }
+    for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k); if (start && ym < start) continue;
+      const tx = dayToDay(s.transactions.filter(t => !t.planned && !bills.has(t.id) && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId) && !own(t)), ym), z = splitSpend(tx), sum = L => U.r2(U.sum(L, t => t.amount * sh(t.accountId)));
+      out.push({ ym, total: sum(z.day), big: sum(z.big), count: tx.length, day: z.day, high: z.big }); }
     const withData = out.filter(m => m.count > 0);
     return { months: out, avg: withData.length ? U.r2(U.sum(withData, m => m.total) / withData.length) : null, n: withData.length };
   }
@@ -2060,7 +2067,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, workDays, steady, steadyAt, partYM, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { startYM, splitSpend, ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, workDays, steady, steadyAt, partYM, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------
@@ -2347,7 +2354,7 @@ MF.ui = (() => {
     function cell(row, c) {
       const v = c.get ? c.get(row) : row[c.key];
       const editable = typeof c.editable === 'function' ? c.editable(row) : c.editable;
-      if (editable && o.onEdit) { if ((!c.type || c.type === 'text') && phone()) return longText(v, nv => o.onEdit(row, c.key, nv), c.label); const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
+      if (editable && o.onEdit) { if ((!c.type || c.type === 'text') && (phone() || (c.key === 'name' && String(v || '').length > 10))) return longText(v, nv => o.onEdit(row, c.key, nv), c.label); const e = input(c.type || 'text', v, nv => o.onEdit(row, c.key, nv), { options: typeof c.options === 'function' ? c.options(row) : c.options, allowEmpty: c.allowEmpty, label: c.label }); if (e.tagName === 'INPUT' && e.type !== 'checkbox') { e.style.setProperty('--ch', Math.max(4, Math.min(28, colLen(c)))); e.classList.add('fitw'); } return e; }
       if (c.fmt) { const r = c.fmt(row, v); return r instanceof Node ? r : document.createTextNode(r ?? ''); }
       if (c.type === 'money') return money(v);
       if (c.type === 'pct') return document.createTextNode(U.isNum(v) ? U.numMax(v, 2) + '%' : '—');
@@ -3689,6 +3696,7 @@ MF.app = (() => {
     { const b = MF.valor.hint(s); if (b) root.appendChild(b); }
     { const c = MF.pay.card(s); if (c) root.appendChild(c); }
     { const c = MF.fisco.card(s); if (c) root.appendChild(c); }
+    if (!MF.contas.asTable()) root.appendChild(MF.contas.card(s)); else
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })
@@ -3701,14 +3709,9 @@ MF.app = (() => {
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
       { key: 'growth', label: 'Previsão de reajuste por ano', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
       { key: 'endYM', label: 'Até', type: 'ym', editable: true }, { key: 'active', label: 'Ativa', type: 'bool', editable: true, get: r => r.active !== false }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
-    }), { icon: 'expense', actions: btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus') }));
+    }), { icon: 'expense', actions: h('div', { class: 'btns' }, btn('Ver como lista', () => MF.contas.setTable(false), 'sm ghost'), btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus')) }));
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
-    root.appendChild(card('Gastos variáveis (cartão/Pix novos)', h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Orçamento mensal'), UI.input('money', s.assumptions.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }))),
-      h('label', { class: 'fld chk' }, UI.input('bool', s.assumptions.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), h('span', null, 'Incluir nas projeções e na liquidez')),
-      (() => { const va = E.variableActuals(s, 3); return va.avg === null ? note('Quando você importar faturas/extratos, o app mostra aqui quanto você gastou de fato por mês (média dos últimos 3 meses).') :
-        h('div', { class: 'banner info' }, h('span', null, `Gasto real (média de ${va.n} ${va.n > 1 ? 'meses' : 'mês'}: ${va.months.filter(m => m.count).map(m => U.ymLabel(m.ym) + ' ' + U.brl(m.total)).join(' · ')}): `, h('b', null, U.brl(va.avg))),
-          btn('Usar como orçamento', () => M('Orçamento variável = média real', st => { st.assumptions.variableBudget = va.avg; }), 'sm primary', 'check')); })(),
-      note('Gastos variáveis = o que você gasta no dia a dia e não é conta fixa nem parcela: mercado, restaurantes, aplicativos, combustível, farmácia, lazer, compras à vista no cartão ou Pix. Compras parceladas já feitas entram pelos cartões, então não duplicamos.')), { icon: 'card' }));
+    root.appendChild(MF.contas.spendCard(s));
     void m;
   }
   function lanc(root) {
@@ -4392,6 +4395,7 @@ MF.app = (() => {
       h('label', { class: 'chk' }, UI.input('bool', MF.folds.always(), v => { MF.folds.setAlways(v); MF.app.render(); }), ' Deixar todos os quadros sempre abertos (só neste aparelho)'),
       h('small', { class: 'muted' }, 'Diurno: marinho e champanhe. Noturno: grafite e azul petróleo. "Segue o aparelho" acompanha o modo claro/escuro do iPhone, iPad ou computador; "Pelo horário" troca sozinho nos horários escolhidos. O botão de lua/sol no topo fixa um dos modos na hora.')], { icon: 'settings' }));
     root.appendChild(card('Perfil', h('div', { class: 'form-inline' },
+      h('label', { class: 'fld' }, h('span', null, 'Seu primeiro mês no Lobeira'), UI.input('ym', MF.passado.first(s), v => { if (/^\d{4}-\d{2}$/.test(v || '') && v <= U.ymNow()) M('Primeiro mês no Lobeira', x => { x.meta.startYM = v; }); else { UI.toast('Escolha um mês até o atual.', 'info'); MF.app.render(); } }, { label: 'Seu primeiro mês no Lobeira' }), h('small', null, 'O Painel e as médias começam nele. O que veio antes não é apagado e continua servindo para empréstimos e compras parceladas.')),
       h('label', { class: 'fld' }, h('span', null, 'Nome'), UI.input('text', s.profile.name, v => M('Perfil: nome', x => { x.profile.name = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Nascimento'), UI.input('date', s.profile.birthDate, v => M('Perfil: nascimento', x => { x.profile.birthDate = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Aposentadoria (mês)'), UI.input('ym', s.profile.retireYM, v => M('Perfil: aposentadoria', x => { x.profile.retireYM = v; }))),
@@ -5657,6 +5661,12 @@ MF.pdfParse = (() => {
     for (const r of rows) r.items.sort((a, b) => a.x - b.x);
     return rows.sort((a, b) => b.y - a.y);
   }
+  /** Histórico de faturas de uma concessionária (luz, água, gás): uma linha por mês. { kind, rows: [{ ym, v, paid }] } ou null. */
+  function history(pages) {
+    const L = pages.flatMap(p => p.rows || p).map(rowText), T = U.norm(L.join('\n')); if (!/historico/.test(T) || !/fatura|consumo|conta/.test(T)) return null; const iso = d => `${d.slice(6)}-${d.slice(3, 5)}-${d.slice(0, 2)}`, rows = [];
+    for (const t of L) { const m = /^(0[1-9]|1[0-2])\/(20\d{2})\s.*?R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})(?:\s+(\d{2}\/\d{2}\/\d{4}))?\s*$/.exec(t); if (m) rows.push({ ym: `${m[2]}-${m[1]}`, v: Number(m[3].replace(/\./g, '').replace(',', '.')), paid: m[4] ? iso(m[4]) : null }); }
+    return rows.length >= 2 ? { kind: /\bkwh\b|energia/.test(T) ? 'luz' : /\bm3\b|m³|agua|esgoto/.test(T) ? 'agua' : /\bgas\b/.test(T) ? 'gas' : null, rows: rows.sort((a, b) => a.ym < b.ym ? -1 : 1) } : null;
+  }
   const rowText = r => r.items.map(i => String(i.str).trim()).join(' ').replace(/\s+/g, ' ').trim();
   const allText = pages => pages.map(p => p.rows.map(rowText).join('\n')).join('\n');
 
@@ -5834,7 +5844,7 @@ MF.pdfParse = (() => {
       : gov && is(/\bCBS\b/) ? ['cbs', 'CBS e IBS', 'fat1'] : gov && is(/COFINS|\bPIS\b/) ? ['fed', 'PIS e COFINS (DARF)', 'fat1'] : gov && is(/IRPJ|CSLL/) ? ['ir', 'IRPJ e CSLL (DARF)', 'fat3'] : gov && is(/RECEITAS FEDERAIS|\bDARF\b/) ? ['darf', 'DARF', 'pro'] : is(/CONTAB/) ? ['contador', 'Contador', 'pro'] : [null, issuer || 'Boleto', pj ? 'pro' : 'pf'];
     return { ...c, due, comp, nature, name, kind, issuer: c.type === 'boleto' ? issuer : null, items, t13, inss: nature === 'fed' && is(/\bCP (SEGURADOS|PATRONAL|DESCONTADA)|PREVIDENCIARIA/) };
   }
-  return { payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
+  return { history, payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();
 
 /* =====================================================================
@@ -5913,6 +5923,7 @@ MF.pdfImport = (() => {
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
+    const hist = P.history(pg); if (hist) return MF.bills.history(hist);
     const bill = P.bill(pg); if (bill) return MF.bills.receive(bill);
     return MF.ia.offer(file, 'Os leitores do aparelho conhecem: guias de imposto e boletos com código de barras, contracheque da Justiça Federal, fatura do cartão Itaú, extrato do Mercado Pago e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }
@@ -6990,7 +7001,7 @@ MF.bank = (() => {
       if (!Object.keys(cfg().links || {}).length || (manual && !auto)) { const ok = await link(d, true); if (ok === false && manual) return; }
       if (auto) notes = await autoLinks(d);
       const sum = applySnapshot(d);
-      if (auto) { const R = await MF.smart.importAll(d); MF.saldos.record(d); MF.app.render(); if (bad.length) notes.push(`${bad.map(i => i.institution || i.label || 'Um banco').join(', ')}: não respondeu agora. Tento de novo na próxima busca.`); return await MF.smart.report(R, notes, manual); }
+      if (auto) { const R = await MF.smart.importAll(d); MF.saldos.record(d); MF.saldos.settleNow(); MF.app.render(); if (bad.length) notes.push(`${bad.map(i => i.institution || i.label || 'Um banco').join(', ')}: não respondeu agora. Tento de novo na próxima busca.`); return await MF.smart.report(R, notes, manual); }
       const n = pending(d).reduce((a, g) => a + (g.list ? g.list.length : g.p.items.length), 0);
       MF.app.render();
       const msg = `Bancos atualizados: ${sum.accounts} saldo(s), ${sum.invest} investimento(s), ${sum.cards} fatura(s), ${sum.loans} empréstimo(s).` + (bad.length ? ` Com problema: ${bad.map(i => i.institution || i.label || 'banco').join(', ')}.` : '');
@@ -8831,7 +8842,7 @@ MF.money = (() => {
     return n;
   }
   function tidy() {
-    const s = S(); if (!s) return; const run = st => [E.syncRates(st), settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), MF.servicos.auto(st), MF.pay.auto(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
+    const s = S(); if (!s) return; const run = st => [E.syncRates(st), MF.saldos.settleAuto(st), settle(st), nameTwins(st), (st.meta || {}).thirdFix ? 0 : fixThird(st), linkSales(st), fixCoins(st), dropNotes(st), fixSalary(st), fixAnswers(st), MF.servicos.auto(st), MF.pay.auto(st), fixFiles(st)], c = U.clone(s), was = (s.meta || {}).jobFix, n = run(c); if (!n.some(Boolean) && (s.meta || {}).thirdFix && was === c.meta.jobFix) return;
     const go = () => { if (S()) M('Extratos: movimentos ligados', st => { run(st); st.meta.thirdFix = true; }, { auto: true, noUndo: true }); };
     return n[n.length - 1] ? MF.session.snapshot('Antes de pôr a conta em extratos antigos').then(go) : go(); // junta lançamentos repetidos: guarda uma cópia antes
   }
@@ -8947,6 +8958,19 @@ MF.saldos = (() => {
     if (!got.size) return;
     M('Extratos: saldos conferidos', st => { for (const [id, at] of got) { const a = st.accounts.find(x => x.id === id); if (!a || a.reconAt === at) continue; a.reconAt = at; if (!a.recon || a.recon.mode !== (a.autoMode || '')) { a.recon = anchor(st, a, at); delete a.reconOff; continue; } const r = recon(st, a); if (!r) continue; if (r.ok) { a.recon = anchor(st, a, at); delete a.reconOff; a.reconOk = at; } else if (!a.reconOff) a.reconOff = at; } }, { auto: true, noUndo: true });
   }
+  /** Procura o motivo de uma diferença: um lançamento que já estava no extrato antes de mexer no saldo, ou que está no extrato e ainda não mexeu. */
+  function why(s, a, r) {
+    const eq = (t, v) => Math.abs(sign(t) - v) < 0.005, from = U.addDays(r.from.slice(0, 10), -BACK), L = moves(s, a, from), seen = new Set(a.recon.seen), old = L.filter(t => seen.has(keyOf(t)) && eq(t, r.diff) && t.date >= U.addDays(r.from.slice(0, 10), -3)), extra = L.filter(t => !seen.has(keyOf(t)) && eq(t, -r.diff));
+    return old.length ? { k: 'antes', t: old[old.length - 1] } : extra.length ? { k: 'depois', t: extra[extra.length - 1] } : null;
+  }
+  /** Até R$ 100 a diferença se resolve sozinha. O saldo do banco é sempre o que vale. */
+  const small = r => Math.abs(r.diff) <= 100;
+  /** Diferença que durou: com motivo achado ou valor pequeno, o app segue pelo saldo do banco e guarda a explicação. Nenhum lançamento é criado. */
+  function settleAuto(st) {
+    let n = 0; for (const x of accounts(st)) { if (!lasting(x)) continue; const a = x.a, w = why(st, a, x.r); if (!w && !small(x.r)) continue; const name = w ? MF.smart.short(w.t) : ''; a.reconNote = { at: a.reconAt, diff: x.r.diff, text: w ? `Causa provável: ${name}, de ${U.fmtDate(w.t.date).slice(0, 5)}, entrou no extrato e no saldo em momentos diferentes.` : `O banco não mandou ${x.r.diff < 0 ? 'uma saída' : 'uma entrada'} de ${U.brl(Math.abs(x.r.diff))}.` }; a.recon = anchor(st, a, a.reconAt); a.reconOk = a.reconAt; delete a.reconOff; n++; }
+    return n;
+  }
+  const settleNow = () => { const s = S(); if (s && settleAuto(U.clone(s))) M('Saldos: diferença explicada', st => { settleAuto(st); }, { auto: true, noUndo: true }); };
   const accept = id => M('Saldo conferido por você', st => { const a = st.accounts.find(x => x.id === id); if (!a) return; a.recon = anchor(st, a, a.reconAt); a.reconOk = a.reconAt; delete a.reconOff; });
   const item = (s, id) => { const src = Object.keys((s.bank || {}).links || {}).find(k => s.bank.links[k] === 'account:' + id); return src ? ((s.bank || {}).lastItems || []).find(i => (i.entries || []).some(e => e.id === src)) || null : null; };
   const stamp = t => /T/.test(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : U.fmtDate(t).slice(0, 5);
@@ -9019,8 +9043,8 @@ MF.saldos = (() => {
     if (x.neg) notes.push(mark('bad', 'Conta negativa'));
     if (x.twin) { notes.push(mark('bad', `Não está ligada ao banco, e ${MF.smart.accNick(s, x.twin.id)} está. Pode ser a mesma conta somada duas vezes.`)); acts.push(btn('Conferir se é repetida', () => close(() => MF.dups.joinAccount(x.a)), 'sm')); }
     if (x.auto) { if (x.stale) notes.push(mark('info', `O banco não manda dados novos há ${x.old} dias`));
-      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `Não fecha: o saldo ${r.change >= 0 ? 'subiu' : 'caiu'} ${U.brl(Math.abs(r.change))} desde ${stamp(r.from)}, mas os lançamentos somam ${U.brl(r.sum)}. ${r.diff > 0 ? 'Falta uma entrada' : 'Falta uma saída'} de ${U.brl(f)}, ou há um lançamento a mais.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm')); acts.push(btn('Está certo assim', () => { accept(x.id); redraw(); }, 'sm ghost')); }
-      else if (r || x.last) notes.push(mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
+      if (r && !r.ok) { const f = Math.abs(r.diff); notes.push(lasting(x) ? mark('bad', `O banco não mandou todos os lançamentos desde ${stamp(r.from)}: ${r.diff > 0 ? 'faltam entradas' : 'faltam saídas'} de ${U.brl(f)}. O saldo acima está certo, porque vem do banco. Se quiser completar, junte o extrato ou um print desse período.`) : mark('info', f < 1 ? `Diferença de ${U.brl(f)}, provavelmente rendimento ou arredondamento do banco` : `Diferença de ${U.brl(f)}. O banco pode ainda não ter enviado o lançamento; confiro de novo na próxima busca.`)); if (lasting(x)) acts.push(btn('Juntar extrato', () => close(() => MF.statements.open()), 'sm')); if (r.n) acts.push(btn('Ver lançamentos', see, 'sm ghost')); acts.push(btn('Seguir pelo saldo do banco', () => { accept(x.id); redraw(); }, 'sm ghost')); }
+      else if (r || x.last) notes.push(x.a.reconNote && x.a.reconNote.at === x.a.reconOk ? mark('ok', `Conferido em ${stamp(x.last)}. ${x.a.reconNote.text} O app seguiu pelo saldo do banco. Você não precisa fazer nada.`) : mark('ok', `Saldo e extrato fecham${x.last ? `, conferido em ${stamp(x.last)}` : ''}`)); else notes.push(mark('info', x.a.recon ? 'Primeira leitura feita. A conferência começa na próxima busca' : 'A conferência começa na próxima busca nos bancos')); }
     else notes.push(mark('info', x.a.potOf ? 'Valor informado por você ou pelo extrato' : 'Sem ligação com o banco: saldo digitado ou do último extrato'));
     return h('li', null, h('div', { class: 'sd-t' }, h('div', null, h('b', null, x.name), h('small', { class: 'muted' }, [x.at ? `${x.auto ? 'banco' : 'saldo'} de ${stamp(String(x.at))}` : 'sem data', x.share < 1 ? `sua parte: ${U.brl(x.mine)}` : ''].filter(Boolean).join(' · '))), h('span', { class: 'sd-v' + (x.neg ? ' neg' : '') }, U.brl(x.balance))), ...notes, acts.length ? h('div', { class: 'btns' }, acts) : null);
   }
@@ -9035,7 +9059,7 @@ MF.saldos = (() => {
         h('div', { class: 'btns' }, MF.server.paired() ? btn('Buscar nos bancos agora', () => close(() => MF.bank.syncNow(true)), 'sm primary', 'refresh') : null, btn('Editar contas', () => close(() => MF.app.goTo('liquidez', { anchor: 'contas' })), 'sm ghost', 'edit'))); };
     draw(); const wait = UI.modal('Saldos em contas', el, [{ label: 'Fechar', value: true, cls: 'primary' }]); done = () => { const m = el.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await wait; if (nav) nav(); else MF.app.render();
   }
-  return { three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
+  return { why, settleAuto, settleNow, three, hero, limits, recon, record, accept, accounts, month, status, lasting, kpiCard, box };
 })();
 
 /* =====================================================================
@@ -9248,6 +9272,18 @@ MF.bills = (() => {
   function fill(st, comp, type, items, total, due) { const n = MF.engine.taxNature([type, ...(items || []).map(i => i.desc)].join(' ')), e = n && st.expenses.find(x => x.revTax && live(x, comp) && MF.engine.taxNature(x.name) === n), ym = due ? U.ymOf(due) : U.addM(comp, 1); if (e && !U.isNum((e.actuals || {})[ym])) { setMonth(e, ym, total, due); MF.pay.auto(st); } }
 
   /* ------------------------- ler guia ou boleto ------------------------- */
+  /* ------------------------ histórico de faturas ------------------------ */
+  const KIND = { luz: [/energia|eletric|\bluz\b|neoenergia|enel|cemig|copel|equatorial|\bceb\b/, 'Energia elétrica'], agua: [/\bagua\b|caesb|sabesp|copasa|saneament|esgoto/, 'Água'], gas: [/\bgas\b|comgas/, 'Gás'] };
+  /** Guarda o valor real de cada mês, só do início do uso do app para cá. */
+  async function history(b) {
+    const s = S(), k = KIND[b.kind], cur = U.ymNow(), L = s.expenses.filter(e => live(e, cur) && !e.revTax), hit = k && L.find(e => k[0].test(U.norm(e.name))), first = MF.passado.first(s), last = b.rows[b.rows.length - 1];
+    const v = await UI.form('Histórico de faturas', [{ key: 'to', label: 'De qual conta é', type: 'select', full: true, options: [['new', `Criar "${k ? k[1] : 'Nova conta'}"`], ...L.map(e => [e.id, e.name])] }, { key: 'from', label: 'Seu primeiro mês no Lobeira', type: 'ym', required: true, full: true, help: `Faturas de antes desse mês não entram. A lista tem ${b.rows.length}, de ${U.ymLabel(b.rows[0].ym)} a ${U.ymLabel(last.ym)}.` }], { to: hit ? hit.id : 'new', from: first });
+    if (!v) return false; const R = b.rows.filter(r => r.ym >= v.from); if (!R.length) { UI.toast(`Nenhuma fatura a partir de ${U.ymLabel(v.from)}.`, 'info'); return false; }
+    const used = new Set(), K = R.map(r => { const p = r.paid ? U.ymOf(r.paid) : r.ym, y = !used.has(p) && p >= v.from ? p : r.ym; used.add(y); return { ...r, at: y }; });
+    M(`Histórico de faturas: ${K.length} meses`, st => { st.meta.startYM = v.from; let e = st.expenses.find(x => x.id === v.to); if (!e) { e = make(st, { name: k ? k[1] : 'Conta', kind: 'pf', v: last.v, day: null, ym: cur }); e.startYM = v.from; e.actuals = {}; } e.variable = true; e.growth = 'nenhum'; e.actuals = e.actuals || {};
+      for (const r of K) { e.actuals[r.at] = r.v; const key = `exp:${e.id}:${r.at}`; if (r.paid && !st.paidMarks[key] && r.at < cur) st.paidMarks[key] = r.paid; } });
+    UI.toast(`Guardei ${K.length} ${K.length === 1 ? 'mês' : 'meses'}. O próximo repete ${U.brl(last.v)} até a fatura chegar.`, 'ok', 7000); return true;
+  }
   async function read() {
     let code = null; const inp = UI.input('text', '', () => { }, { placeholder: 'números do código de barras', label: 'Código do boleto' }); inp.inputMode = 'numeric'; inp.autocomplete = 'off';
     const r = await UI.modal('Ler guia ou boleto', h('div', { class: 'bl' }, h('p', null, 'Escolha o PDF, ou cole a linha de números do boleto. O app tira o valor e o vencimento ali mesmo, no aparelho.'), h('label', { class: 'fld' }, h('span', null, 'Números do boleto'), inp)), [{ label: 'Cancelar', value: null }, { label: 'Escolher PDF', value: 'pdf' }, { label: 'Ler números', cls: 'primary', value: 'code', validate: () => { code = P.payCode(inp.value); if (code) return true; UI.toast('Esses números não formam um código de boleto válido. Confira se copiou todos.', 'err'); return false; } }]);
@@ -9265,7 +9301,7 @@ MF.bills = (() => {
     const e = S().expenses.find(x => x.id === id);
     UI.toast(`${e.name}: ${U.brl(v.v)}, vence em ${U.fmtDate(v.due)}.${n ? ' Pagamento achado no banco e ligado.' : ''}${b.inss ? ' A guia inclui um valor de INSS; ele ficou junto.' : ''}`, 'ok', 8000); return true;
   }
-  return { nat, TAX, split, hint, adjust, fill, read, receive, setTax, twin };
+  return { history, nat, TAX, split, hint, adjust, fill, read, receive, setTax, twin };
 })();
 
 /* =====================================================================
@@ -9664,8 +9700,9 @@ MF.servicos = (() => {
 MF.passado = (() => {
   'use strict';
   const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn, card, kpi, money } = UI, S = () => MF.session.state, name = ym => U.ymLong(ym).split(' ')[0].toLowerCase();
-  /** Primeiro mês com história: quando o app começou a ser usado ou o primeiro mês com três ou mais lançamentos do banco (até 10 anos). */
+  /** Primeiro mês com história: o que a pessoa escolheu. Sem escolha, o mês em que o cofre foi criado ou o primeiro com três ou mais lançamentos do banco. */
   function first(s) {
+    const st = E.startYM(s); if (st) return st < U.ymNow() ? (st < U.addM(U.ymNow(), -120) ? U.addM(U.ymNow(), -120) : st) : U.ymNow();
     const cur = U.ymNow(), lim = U.addM(cur, -120), n = {}; for (const t of s.transactions) if (!t.planned && t.date) { const y = U.ymOf(t.date); if (y >= lim && y < cur) n[y] = (n[y] || 0) + 1; }
     const c = s.meta && s.meta.createdAt ? U.ymOf(U.isoDate(new Date(s.meta.createdAt))) : cur, L = Object.keys(n).filter(y => n[y] >= 3); if (c >= lim && c < cur) L.push(c); return L.sort()[0] || cur;
   }
@@ -9805,6 +9842,80 @@ MF.valor = (() => {
     return out;
   }
   return { isHome, guide, compose, hint, infer, fromBank, back, explain, change, addPart, setQty, open, cell, raised, nudges };
+})();
+
+/* =====================================================================
+ * MINHAS CONTAS — a lista de despesas que se repetem, em grupos simples:
+ * mesmo valor, muda todo mês, impostos e guias, só em alguns meses e
+ * encerradas. Tocar numa conta abre tudo sobre ela. A tabela completa
+ * continua disponível em "Editar em tabela".
+ * E os gastos do dia a dia, com a lista do que formou cada número.
+ * ===================================================================== */
+MF.contas = (() => {
+  'use strict';
+  const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn } = UI, S = () => MF.session.state, M = (...a) => MF.app.mutate(...a), KEY = 'mf:despesas-tabela', get = id => S().expenses.find(e => e.id === id);
+  const asTable = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }, setTable = v => { try { if (v) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) { } MF.app.render(); };
+  const isTax = e => !!e.revTax || /^(iss|fed|ir|das|cbs|esocial)$/.test(MF.bills.nat(e.name) || ''), ended = (e, cur) => e.active === false || !!(e.endYM && e.endYM < cur);
+  const G = [['fixo', 'Mesmo valor todo mês'], ['varia', 'Muda todo mês'], ['guia', 'Impostos e guias'], ['meses', 'Só em alguns meses'], ['futura', 'Ainda vão começar']];
+  const groupOf = (e, cur) => ended(e, cur) ? 'fim' : e.startYM && e.startYM > cur ? 'futura' : isTax(e) ? 'guia' : (e.months || []).length ? 'meses' : e.variable ? 'varia' : 'fixo';
+  /** Próximo mês em que a conta existe, a partir do atual. */
+  const nextYM = (e, cur) => { for (let k = 0; k < 24; k++) if (E.expenseActive(e, U.addM(cur, k))) return U.addM(cur, k); return null; };
+  const itemOf = (s, e, ym) => { const x = E.expensesFor(s, ym); return [...x.items, ...x.taxes].find(i => i.e.id === e.id) || null; };
+  function about(s, e, ym) {
+    const it = itemOf(s, e, ym), cur = U.ymNow(), p = MF.pay.items(s, ym).find(i => i.type === 'exp' && i.id === e.id), out = []; if (!it) return { v: null, sub: '', done: false }; const va = e.variable ? E.variableAmount(e, ym) : null;
+    if (ym !== cur) out.push(`em ${U.ymLabel(ym)}`); if (p && p.done) out.push(p.at ? `paga em ${U.fmtDate(p.at).slice(0, 5)}` : 'paga'); else if (p && p.due) out.push(`vence dia ${Number(p.due.slice(8, 10))}`);
+    if (va && !(p && p.done && p.l && p.l.v > 0)) out.push(va.real ? 'valor da fatura' : it.gross > 0 ? `previsão, ${va.basis}` : 'falta o valor'); if (it.partner > 0) out.push(`${MF.viewHelpers.partner()} paga ${U.brl(it.partner)}`); if (it.parts) out.push(MF.valor.explain(it));
+    return { v: it.gross, sub: out.map(x => x.replace(/^./, c => c.toUpperCase())).join('. '), done: !!(p && p.done), p };
+  }
+  function row(s, e, ym) { const a = about(s, e, ym); return h('li', { 'data-conta': e.id }, h('button', { type: 'button', class: 'ct-b', 'aria-label': `${e.name}, ${a.v === null ? 'sem valor' : U.brl(a.v)}. Abrir`, on: { click: () => open(e.id) } }, h('span', { class: 'ct-n' }, h('b', null, e.name), a.sub ? h('small', null, a.sub) : null), h('span', { class: 'ct-v num' }, a.v > 0 ? U.brl(a.v) : 'Informar'), UI.icon('chev', 16))); }
+  function card(s) {
+    const cur = U.ymNow(), by = {}; for (const e of s.expenses) (by[groupOf(e, cur)] = by[groupOf(e, cur)] || []).push(e);
+    const val = (e, ym) => { const i = ym && itemOf(s, e, ym); return i ? i.gross : 0; }, body = G.filter(g => by[g[0]]).map(([k, n]) => { const L = by[k].map(e => ({ e, ym: nextYM(e, cur) || cur })).sort((a, b) => val(b.e, b.ym) - val(a.e, a.ym)), sum = U.sum(L.filter(x => x.ym === cur), x => val(x.e, cur)); return h('section', { class: 'ct-g', 'data-grupo': k }, h('h3', null, h('span', null, n), sum > 0 ? h('small', { class: 'num' }, `${U.brl(sum)} em ${U.ymLabel(cur)}`) : null), k === 'guia' && L.some(x => x.e.revTax) ? h('p', { class: 'muted' }, 'O imposto sobre o faturamento já é descontado do que você recebe, por isso não soma nas despesas.') : null, h('ul', { class: 'ct-l' }, L.map(x => row(s, x.e, x.ym)))); });
+    const F = by.fim || []; if (F.length) body.push(h('details', { class: 'ct-g ct-fim', 'data-grupo': 'fim' }, h('summary', null, `Encerradas: ${F.length}`), h('p', { class: 'muted' }, 'Não contam mais. Ficam só para os meses que passaram; pode apagar se não precisar delas.'), h('ul', { class: 'ct-l' }, F.map(e => h('li', { 'data-conta': e.id }, h('div', { class: 'ct-b' }, h('span', { class: 'ct-n' }, h('b', null, e.name), h('small', null, `${e.endYM ? `Até ${U.ymLabel(e.endYM)}` : 'Desativada'}, ${U.brl(E.rateOf(e, e.endYM || cur).v)}`))), h('div', { class: 'btns' }, btn('Voltar a usar', () => M(`${e.name}: voltou a contar`, st => { const x = st.expenses.find(y => y.id === e.id); delete x.endYM; x.active = true; }), 'sm ghost'), btn('Apagar', () => drop(e.id), 'sm ghost', 'trash')))))));
+    if (!s.expenses.length) body.push(h('p', null, 'Cadastre aluguel, luz, internet, escola: tudo o que se repete.'));
+    return UI.card('Minhas contas', [h('p', { class: 'muted' }, 'Toque numa conta para mudar o valor, o vencimento ou a divisão. O valor de cada mês chega pelo banco ou pelo boleto.'), ...body, h('div', { class: 'btns' }, btn('Editar em tabela', () => setTable(true), 'sm ghost'))], { icon: 'expense', anchor: 'contas-mes', actions: btn('Nova conta', () => MF.forms.despesaFixa(), 'sm primary', 'plus') });
+  }
+  async function drop(id) { const e = get(id); if (!e) return false; if (!await UI.confirmBox(`Apagar "${e.name}"? Ela também sai da lista de contas dos meses que passaram. Os lançamentos do banco não mudam.`, { danger: true, ok: 'Apagar' })) return false; M(`Conta apagada: ${e.name}`, st => { st.expenses = st.expenses.filter(x => x.id !== id); }); return true; }
+  async function edit(id) {
+    const e = get(id), s = S(); if (!e) return false; const cur = U.ymNow(), ym = nextYM(e, cur) || cur, now = e.variable ? E.variableAmount(e, ym).value : E.rateOf(e, cur).v, V = MF.viewHelpers, tax = !!e.revTax;
+    const v = await UI.form(e.name, [{ key: 'name', label: 'Nome', required: true, full: true }, ...(tax ? [] : [{ key: 'tipo', label: 'O valor', type: 'select', full: true, options: [['fixo', 'É o mesmo todo mês'], ['varia', 'Muda todo mês (luz, água, guia)']] }]), { key: 'v', label: e.variable ? `Valor de ${U.ymLabel(ym)}` : (e.vars || []).length ? 'Parte fixa por mês' : 'Valor por mês', type: 'money', help: e.variable && !E.variableAmount(e, ym).real ? 'É uma previsão. Mude se já souber o valor.' : '' }, { key: 'dueDay', label: 'Dia do vencimento', type: 'day' }, ...(tax ? [] : [{ key: 'partnerShare', label: `Parte paga por ${V.partner()}`, type: 'money' }]), { key: 'category', label: 'Categoria', type: 'select', options: V.catOpts }, { key: 'scope', label: 'É despesa', type: 'select', options: V.SCOPE }, { key: 'endYM', label: 'Último mês (vazio = sem fim)', type: 'ym' }], { ...e, tipo: e.variable ? 'varia' : 'fixo', v: now || null });
+    if (!v) return false; const varia = tax || v.tipo === 'varia', moved = U.isNum(v.v) && Math.abs(v.v - now) > 0.004; if (varia && (e.vars || []).length) { UI.toast('Esta conta tem partes. Para o valor inteiro mudar, tire as partes em "Reajuste e partes".', 'info', 7000); return false; } void s;
+    M(`Conta alterada: ${v.name}`, st => { const x = st.expenses.find(y => y.id === id); x.name = U.clean(v.name, 80); x.dueDay = v.dueDay || null; x.category = v.category; x.scope = v.scope; if (!tax) x.partnerShare = U.isNum(v.partnerShare) ? U.r2(v.partnerShare) : 0; if (v.endYM) x.endYM = v.endYM; else delete x.endYM;
+      if (varia && !x.variable) { x.variable = true; x.growth = 'nenhum'; x.actuals = x.actuals || {}; } if (!varia && x.variable) { x.variable = false; if (!moved) E.fixRate(x, now); } if (varia && moved) (x.actuals = x.actuals || {})[ym] = U.r2(v.v); });
+    if (!varia && moved) { if (e.variable) M(`Valor por mês: ${v.name}`, st => E.fixRate(st.expenses.find(y => y.id === id), v.v)); else await MF.valor.change(id, v.v); } else UI.toast('Salvo.', 'ok'); return true;
+  }
+  /** Tudo sobre uma conta: valor do mês, últimos meses e o que dá para fazer. */
+  async function open(id) {
+    const box = h('div', { class: 'vl ct' }); let nav = null, done = () => { };
+    const close = f => { nav = f; done(); }, draw = () => {
+      const e = get(id), s = S(); if (!e) return done(); const cur = U.ymNow(), ym = nextYM(e, cur) || cur, a = about(s, e, ym), from = MF.passado.first(s), H = [1, 2, 3, 4, 5, 6].map(k => U.addM(cur, -k)).filter(y => y >= from && E.expenseActive(e, y)).map(y => ({ y, a: about(s, e, y) })), again = f => async () => { await f(); draw(); };
+      box.replaceChildren(...[h('div', { class: 'vl-sum' }, h('b', { class: 'vl-n num' }, a.v > 0 ? U.brl(a.v) : 'Sem valor'), h('small', null, a.sub ? a.sub + '.' : '')), H.length ? h('h3', null, 'Meses anteriores') : null, H.length ? h('ul', { class: 'fw-l' }, H.map(x => h('li', null, h('div', null, h('b', null, U.ymLong(x.y).replace(/^./, c => c.toUpperCase())), h('small', null, x.a.done ? x.a.p.at ? `Paga em ${U.fmtDate(x.a.p.at).slice(0, 5)}` : 'Paga' : 'Sem pagamento ligado')), h('div', { class: 'fw-v' }, h('b', { class: 'num' }, U.brl(x.a.v || 0)))))) : null, e.note ? h('p', { class: 'muted' }, e.note) : null,
+        h('div', { class: 'btns ct-a' }, btn('Mudar dados', again(() => edit(id)), 'primary', 'edit'), e.revTax || e.variable ? null : btn('Reajuste e partes', again(() => MF.valor.open(id))), btn(MF.valor.isHome(e) ? 'Separar em partes' : 'Separar em contas', () => close(() => MF.valor.isHome(e) ? MF.valor.compose(id) : MF.bills.split(id)), 'ghost'), btn('Encerrar', again(async () => { if (await UI.confirmBox(`Encerrar "${e.name}"? Ela deixa de contar a partir de ${U.ymLong(cur)}. Os meses que passaram ficam.`, { ok: 'Encerrar' })) M(`Conta encerrada: ${e.name}`, st => { st.expenses.find(y => y.id === id).endYM = U.addM(cur, -1); }); }), 'ghost'), btn('Apagar', () => close(() => drop(id)), 'ghost', 'trash'))].filter(Boolean)); };
+    draw(); const e = get(id); if (!e) return false; const w = UI.modal(e.name, box, [{ label: 'Fechar', value: true }]); done = () => { const m = box.closest('.modal'), b = m && m.querySelector('footer button:last-child'); if (b) b.click(); }; await w; if (nav) await nav(); else MF.app.render(); return true;
+  }
+
+  /* ------------------------- gastos do dia a dia ------------------------- */
+  const WHAT = [['', 'O que é?'], ['dia', 'Gasto do dia a dia'], ['unico', 'Compra única, fora do comum'], ['divida', 'Parcela ou dívida'], ['conta', 'Foi para outra conta minha'], ['invest', 'Investimento'], ['fatura', 'Pagamento de fatura'], ['empresa', 'Despesa da empresa']];
+  function setWhat(id, k) { M('Gasto reclassificado', st => { const t = st.transactions.find(x => x.id === id); if (!t) return; delete t.spend; t.catOk = true; if (k === 'dia' || k === 'unico') t.spend = k; else if (k === 'divida') t.category = 'dividas'; else if (k === 'conta') t.kind = 'transferencia'; else if (k === 'invest') t.kind = 'investimento'; else if (k === 'fatura') t.kind = 'pagamento_fatura'; else if (k === 'empresa') t.scope = 'profissional'; }); }
+  /** De onde saiu o número de um mês: valores altos um a um e o dia a dia por categoria. */
+  async function whence(ym) {
+    const box = h('div', { class: 'vl' }), draw = () => {
+      const s = S(), m = E.variableActuals(s, 3).months.find(x => x.ym === ym); if (!m) return box.replaceChildren(h('p', null, 'Nenhum gasto neste mês.')); const where = t => t.method === 'cartao' ? (s.cards.find(c => c.id === t.cardId) || {}).name || 'Cartão' : MF.smart.accNick(s, t.accountId) || '', C = {}; for (const t of m.day) C[t.category || 'outros'] = (C[t.category || 'outros'] || 0) + t.amount;
+      box.replaceChildren(h('div', { class: 'vl-sum' }, h('b', { class: 'vl-n num' }, U.brl(m.total)), h('small', null, `gasto do dia a dia${m.high.length ? `, sem contar ${U.brl(m.big)} em ${m.high.length} ${m.high.length === 1 ? 'valor alto' : 'valores altos'}` : ''}`)),
+        m.high.length ? h('div', null, h('h3', null, 'Valores altos'), h('p', { class: 'muted' }, 'Ficam fora da média. Diga o que é cada um, se quiser: parcela, transferência e investimento deixam de ser gasto.'), h('ul', { class: 'vl-p' }, m.high.slice().sort((a, b) => b.amount - a.amount).map(t => h('li', { 'data-alto': t.id }, h('div', { class: 'vl-t' }, h('div', null, h('b', null, MF.smart.short(t)), h('small', null, `${U.fmtDate(t.date)}, ${where(t)}`)), h('b', { class: 'num' }, U.brl(t.amount))), UI.input('select', t.spend || '', v => { if (v) { setWhat(t.id, v); draw(); } }, { options: WHAT, label: `O que é ${MF.smart.short(t)}` }))))) : '',
+        h('h3', null, 'Dia a dia, por categoria'), h('ul', { class: 'fw-l' }, Object.entries(C).sort((a, b) => b[1] - a[1]).map(([k, v]) => h('li', null, h('div', null, h('b', null, MF.viewHelpers.catName(k))), h('div', { class: 'fw-v' }, h('b', { class: 'num' }, U.brl(v)))))));
+    };
+    draw(); await UI.modal(`Gastos de ${U.ymLong(ym)}`, box, [{ label: 'Fechar', value: true, cls: 'primary' }]); MF.app.render();
+  }
+  function spendCard(s) {
+    const va = E.variableActuals(s, 3), A = s.assumptions, L = va.months.filter(m => m.count);
+    return UI.card('Gastos do dia a dia', [h('p', { class: 'muted' }, 'Mercado, restaurante, combustível, farmácia, lazer. Contas que se repetem, parcelas, faturas e transferências suas não entram aqui.'),
+      !E.startYM(s) && L.length > 1 ? h('p', { class: 'ct-ini' }, h('span', null, `Começou a usar o Lobeira depois de ${U.ymLong(L[0].ym)}? Deixe de fora os meses de antes.`), btn('Escolher primeiro mês', async () => { const v = await UI.form('Seu primeiro mês no Lobeira', [{ key: 'v', label: 'Mês', type: 'ym', required: true, full: true, help: 'O Painel e as médias começam nele. Nada é apagado, e empréstimos e compras parceladas continuam iguais.' }], { v: L[1].ym }); if (v && v.v <= U.ymNow()) M('Primeiro mês no Lobeira', st => { st.meta.startYM = v.v; }); }, 'sm')) : null,
+      L.length ? h('ul', { class: 'ct-l' }, L.map(m => h('li', null, h('button', { type: 'button', class: 'ct-b', 'data-gasto': m.ym, 'aria-label': `Ver de onde saiu o gasto de ${U.ymLong(m.ym)}`, on: { click: () => whence(m.ym) } }, h('span', { class: 'ct-n' }, h('b', null, U.ymLong(m.ym).replace(/^./, c => c.toUpperCase())), h('small', null, m.big > 0 ? `Mais ${U.brl(m.big)} em valores altos, fora da média. Ver quais` : 'Ver de onde saiu')), h('span', { class: 'ct-v num' }, U.brl(m.total)), UI.icon('chev', 16))))) : h('p', null, 'Junte a fatura ou o extrato para ver quanto você gasta por mês.'),
+      h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Quanto quero gastar por mês'), UI.input('money', A.variableBudget, v => M('Orçamento variável', st => { st.assumptions.variableBudget = v; }), { label: 'Orçamento mensal' })), va.avg !== null && Math.abs((A.variableBudget || 0) - va.avg) > 1 ? btn(`Usar a média: ${U.brl(va.avg)}`, () => M('Orçamento variável = média real', st => { st.assumptions.variableBudget = va.avg; }), 'sm') : null),
+      h('label', { class: 'chk' }, UI.input('bool', A.includeVariableBudget, v => M('Incluir variáveis', st => { st.assumptions.includeVariableBudget = v; })), ' Contar este valor nas previsões')], { icon: 'card', anchor: 'dia-a-dia' });
+  }
+  return { asTable, setTable, groupOf, card, open, edit, drop, whence, setWhat, spendCard };
 })();
 
 MF.app.boot();

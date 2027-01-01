@@ -95,3 +95,4 @@ jobs:
           node tests/e2e-pistas.test.js
           node tests/valor.test.js
           node tests/e2e-valor.test.js
+          node tests/e2e-contas-lista.test.js

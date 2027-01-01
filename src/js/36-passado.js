@@ -6,8 +6,9 @@
 MF.passado = (() => {
   'use strict';
   const U = MF.util, UI = MF.ui, E = MF.engine, { h, btn, card, kpi, money } = UI, S = () => MF.session.state, name = ym => U.ymLong(ym).split(' ')[0].toLowerCase();
-  /** Primeiro mês com história: quando o app começou a ser usado ou o primeiro mês com três ou mais lançamentos do banco (até 10 anos). */
+  /** Primeiro mês com história: o que a pessoa escolheu. Sem escolha, o mês em que o cofre foi criado ou o primeiro com três ou mais lançamentos do banco. */
   function first(s) {
+    const st = E.startYM(s); if (st) return st < U.ymNow() ? (st < U.addM(U.ymNow(), -120) ? U.addM(U.ymNow(), -120) : st) : U.ymNow();
     const cur = U.ymNow(), lim = U.addM(cur, -120), n = {}; for (const t of s.transactions) if (!t.planned && t.date) { const y = U.ymOf(t.date); if (y >= lim && y < cur) n[y] = (n[y] || 0) + 1; }
     const c = s.meta && s.meta.createdAt ? U.ymOf(U.isoDate(new Date(s.meta.createdAt))) : cur, L = Object.keys(n).filter(y => n[y] >= 3); if (c >= lim && c < cur) L.push(c); return L.sort()[0] || cur;
   }

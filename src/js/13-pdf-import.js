@@ -74,6 +74,7 @@ MF.pdfImport = (() => {
     if (kind === 'itau') { const p = P.itau(pg); if (!p.items.length) return UI.alertBox('Nenhum lançamento encontrado', NOT); return MF.importer.reviewItau(file.name, p); }
     if (kind === 'bb-cdc') return reviewDebt(file.name, P.bbCdc(pg));
     if (kind === 'bb-ddc') return reviewDebt(file.name, P.bbDdc(pg));
+    const hist = P.history(pg); if (hist) return MF.bills.history(hist);
     const bill = P.bill(pg); if (bill) return MF.bills.receive(bill);
     return MF.ia.offer(file, 'Os leitores do aparelho conhecem: guias de imposto e boletos com código de barras, contracheque da Justiça Federal, fatura do cartão Itaú, extrato do Mercado Pago e extratos de empréstimos do Banco do Brasil (extrato de operação e DDC). Este documento é de outro modelo.');
   }

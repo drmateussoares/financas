@@ -42,7 +42,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   await modalBtn('Parar de dividir'); await p.waitForTimeout(400);
   e = await exp('e-aluguel'); ok('lixeira → "Parar de dividir": a despesa continua, sem parte do parceiro', e && e.share === 0 && e.amount === 6000, JSON.stringify(e));
   await p.evaluate(() => MF.app.mutate('t', st => { st.expenses.find(x => x.id === 'e-energia').partnerShare = 100; }));
-  ok('a ficha mostra a despesa certa', await p.locator('.card', { hasText: 'Partes fixas' }).locator('tbody tr').count() === 1 && await p.locator('.card', { hasText: 'Partes fixas' }).locator('tbody tr input').first().inputValue() === 'Energia elétrica');
+  ok('a ficha mostra a despesa certa', await p.locator('.card', { hasText: 'Partes fixas' }).locator('tbody tr').count() === 1 && await p.locator('.card', { hasText: 'Partes fixas' }).locator('tbody tr textarea, tbody tr input').first().inputValue() === 'Energia elétrica');
   await p.locator('.card', { hasText: 'Partes fixas' }).locator('tbody tr').first().locator('button[title="Excluir"]').click();
   await p.waitForSelector('.modal >> text=Excluir a despesa'); await modalBtn('Excluir a despesa'); await p.waitForTimeout(400);
   ok('lixeira → "Excluir a despesa": some do app', (await exp('e-energia')) === null);

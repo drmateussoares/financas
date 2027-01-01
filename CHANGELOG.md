@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.55.0 — a publicar
+- **Minhas contas em lista.** A tabela de despesas virou uma lista em grupos: mesmo valor todo mês, muda todo mês, impostos e guias, só em alguns meses e encerradas. Nome inteiro, vencimento, de onde veio a previsão e o valor do mês. Tocar abre a conta: meses anteriores, mudar dados, reajuste, separar, encerrar ou apagar. A tabela completa continua em "Editar em tabela".
+- **Gastos do dia a dia com origem.** Cada mês abre a lista do que formou o número. Valores muito acima do habitual ficam à parte, fora da média, e podem ser marcados como parcela, transferência, investimento, fatura ou despesa da empresa. Parcela dividida com sócios e dinheiro que só mudou de conta não contam mais como gasto.
+- **Histórico de faturas em PDF** (luz, água, gás): guarda o valor e a data de pagamento de cada mês na conta certa, só a partir do primeiro mês de uso.
+- **Primeiro mês no Lobeira** (Configurações → Perfil, ou Despesas): o Painel e as médias começam nele. Nada é apagado; dívidas e compras parceladas continuam usando o que for anterior.
+- **Saldo que não bate se resolve sozinho.** O app procura o lançamento que explica a diferença. Achou, ou a diferença é de até R$ 100: segue pelo saldo do banco, explica e não pede nada. Nenhum lançamento é criado. Diferença maior sem explicação continua avisando, com o botão para juntar o extrato.
+- Nomes longos aparecem inteiros nas tabelas também no computador.
+
 ## v1.54.0 — 01/01/2027
 - **Reajuste com histórico.** Ao mudar o valor de uma despesa fixa, o app pergunta a partir de quando vale: deste mês, de outro mês (agendado ou retroativo), só neste mês, ou correção de erro. Os meses que passaram guardam o valor da época. Dá para escolher o mês do reajuste anual, com aviso, e o app pergunta quando o banco mostra dois meses seguidos com valor diferente.
 - **Valor fixo mais bônus ou comissão.** Uma despesa pode ter partes que variam: quantidade × valor, porcentagem ou valor livre, do próprio mês ou do anterior. O app descobre a quantidade pelo pagamento no banco, só quando a conta fecha; o que a pessoa informou não é trocado. Mês sem informação repete o último.

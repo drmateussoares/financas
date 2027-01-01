@@ -44,7 +44,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   ok('saldo em contas no painel (R$ 15.000,00)', kp.some(x => x.includes('15.000,00')));
   // editar energia elétrica 575 -> 612,34
   await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Fixas e recorrentes")');
-  const rowIdx = async pg => pg.$$eval('main table tbody tr', trs => trs.findIndex(tr => { const i = tr.querySelector('td input'); return i && i.value === 'Energia elétrica'; }));
+  const rowIdx = async pg => pg.$$eval('main table tbody tr', trs => trs.findIndex(tr => { const i = tr.querySelector('td textarea, td input'); return i && i.value === 'Energia elétrica'; }));
   const ri = await rowIdx(page); ok('linha Energia elétrica encontrada', ri >= 0);
   const amt = page.locator('main table tbody tr').nth(ri).locator('td[data-k=amount] input');
   await amt.fill('612,34'); await amt.press('Tab'); await page.waitForTimeout(600);

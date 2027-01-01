@@ -18,6 +18,12 @@ MF.pdfParse = (() => {
     for (const r of rows) r.items.sort((a, b) => a.x - b.x);
     return rows.sort((a, b) => b.y - a.y);
   }
+  /** Histórico de faturas de uma concessionária (luz, água, gás): uma linha por mês. { kind, rows: [{ ym, v, paid }] } ou null. */
+  function history(pages) {
+    const L = pages.flatMap(p => p.rows || p).map(rowText), T = U.norm(L.join('\n')); if (!/historico/.test(T) || !/fatura|consumo|conta/.test(T)) return null; const iso = d => `${d.slice(6)}-${d.slice(3, 5)}-${d.slice(0, 2)}`, rows = [];
+    for (const t of L) { const m = /^(0[1-9]|1[0-2])\/(20\d{2})\s.*?R\$\s*((?:\d{1,3}(?:\.\d{3})*|\d+),\d{2})(?:\s+(\d{2}\/\d{2}\/\d{4}))?\s*$/.exec(t); if (m) rows.push({ ym: `${m[2]}-${m[1]}`, v: Number(m[3].replace(/\./g, '').replace(',', '.')), paid: m[4] ? iso(m[4]) : null }); }
+    return rows.length >= 2 ? { kind: /\bkwh\b|energia/.test(T) ? 'luz' : /\bm3\b|m³|agua|esgoto/.test(T) ? 'agua' : /\bgas\b/.test(T) ? 'gas' : null, rows: rows.sort((a, b) => a.ym < b.ym ? -1 : 1) } : null;
+  }
   const rowText = r => r.items.map(i => String(i.str).trim()).join(' ').replace(/\s+/g, ' ').trim();
   const allText = pages => pages.map(p => p.rows.map(rowText).join('\n')).join('\n');
 
@@ -195,5 +201,5 @@ MF.pdfParse = (() => {
       : gov && is(/\bCBS\b/) ? ['cbs', 'CBS e IBS', 'fat1'] : gov && is(/COFINS|\bPIS\b/) ? ['fed', 'PIS e COFINS (DARF)', 'fat1'] : gov && is(/IRPJ|CSLL/) ? ['ir', 'IRPJ e CSLL (DARF)', 'fat3'] : gov && is(/RECEITAS FEDERAIS|\bDARF\b/) ? ['darf', 'DARF', 'pro'] : is(/CONTAB/) ? ['contador', 'Contador', 'pro'] : [null, issuer || 'Boleto', pj ? 'pro' : 'pf'];
     return { ...c, due, comp, nature, name, kind, issuer: c.type === 'boleto' ? issuer : null, items, t13, inss: nature === 'fed' && is(/\bCP (SEGURADOS|PATRONAL|DESCONTADA)|PREVIDENCIARIA/) };
   }
-  return { payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
+  return { history, payCode, bill, mpExtrato, toRows, rowText, allText, detect, payslip, itau, bbCdc, bbDdc, num };
 })();
