@@ -10,6 +10,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const p = await ctx.newPage(); p.setDefaultTimeout(15000); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push(m.text()); });
   for (const host of ['https://brapi.dev/**', 'https://api.bcb.gov.br/**', 'https://api.coingecko.com/**', 'https://financas-api.drmateussoares.com/**']) await p.route(host, r => r.abort());
+  await p.clock.install({ time: new Date('2026-12-31T12:00:00-03:00') }); // a base fictícia é de dezembro de 2026
   await p.goto(APP); await p.waitForSelector('text=Vamos criar seu cofre');
   const i = p.locator('.auth-form input'); await i.nth(0).fill('teste'); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await p.click('button:has-text("Continuar")');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
