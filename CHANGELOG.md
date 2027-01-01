@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.53.1 — a publicar
+- **Os meses anteriores não somem mais na virada.** O Painel vai do primeiro mês de uso (ou do extrato mais antigo) até o futuro. Mês fechado mostra o que aconteceu: o que entrou e saiu das contas, para onde foi, a renda e as contas pagas. Sem extrato, avisa em vez de estimar. "Mês a mês" também mostra os meses que passaram e o atual.
+
 ## v1.53.0 — 01/01/2027
 - **Cofrinho no "Caminho do dinheiro".** Dinheiro guardado ou retirado aparece como "Cofrinhos (nome do banco)", e não mais como "Origem não identificada". Quando o texto do banco não diz, "Dizer de onde veio" mostra cada lançamento; uma resposta vale para os próximos iguais. Print da tela de cofrinhos atualiza o total deles sem mexer no saldo da conta (servidor 0.12.0).
 - **O app reconhece qual serviço foi pago** pelos preços e palavras de cada tipo de recebimento, mesmo com a taxa da maquininha já descontada, e aplica a divisão certa. O que já estava lançado só muda com confirmação. Se dois serviços servem, não escolhe.

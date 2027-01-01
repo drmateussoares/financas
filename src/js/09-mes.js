@@ -39,7 +39,7 @@
 
     // ---- linha do tempo: um botão por mês, agrupado por ano
     const years = {}; months.forEach(m => (years[m.ym.slice(0, 4)] = years[m.ym.slice(0, 4)] || []).push(m));
-    const strip = h('div', { class: 'mstrip' }, Object.entries(years).map(([y, ms]) => h('div', { class: 'my' },
+    const strip = h('div', { class: 'mstrip' }, MF.passado.strip(s), Object.entries(years).map(([y, ms]) => h('div', { class: 'my' },
       h('div', { class: 'my-h' }, y, h('small', null, ' · sobra no ano ', U.brlShort(U.sum(ms, m => m.result)))),
       h('div', { class: 'my-row' }, ms.map(m => h('button', { type: 'button', class: 'mchip' + (m.ym === ui.mesSel ? ' on' : '') + (m.result >= 0 ? ' pos' : ' neg'), title: `${U.ymLabel(m.ym)}: saldo ${U.brl(m.result)}`, on: { click: () => { ui.mesSel = m.ym; MF.app.render(); } } },
         h('b', null, U.MESES[+m.ym.slice(5) - 1]), h('span', null, U.brlShort(m.result).replace('R$ ', '')), E.milestones(s).some(x => x.freeFrom === m.ym && x.amount >= 1000) ? h('i', { class: 'mk', title: 'Dívida terminou no mês anterior — parcela liberada' }) : null))))));

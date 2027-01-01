@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Meses passados no Painel e no Mês a mês (v1.53.1)
 - 🚀 Cofrinho no caminho do dinheiro, serviço reconhecido pelo preço, divisão com custos e impostos pela lei (v1.53.0)
 - 🚀 Previsão pela média real, parcelas que acabam e mudanças previstas (v1.52.0)
 - 🚀 Painel com "Para fazer agora" e independência financeira (v1.51.0)

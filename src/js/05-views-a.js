@@ -113,21 +113,22 @@
 
   /* ============================== PAINEL ============================= */
   V.painel = root => {
-    const s = S(); const ym = U.addM(U.ymNow(), ui.dashMonth); const m = E.monthCalc(s, ym); const B = E.balances(s); const H = E.health(s, m, B);
+    const s = S(), minOff = -U.diffM(MF.passado.first(s), U.ymNow()); ui.dashMonth = Math.max(ui.dashMonth, minOff); const ym = U.addM(U.ymNow(), ui.dashMonth); const m = E.monthCalc(s, ym); const B = E.balances(s); const H = E.health(s, m, B);
     const days = s.meta.lastBackupAt ? (Date.now() - new Date(s.meta.lastBackupAt)) / 864e5 : Infinity;
     // sincronizando pelo servidor (que guarda as 30 versões anteriores) há menos de 3 dias: o backup em arquivo é opcional, sem lembrete
     const sy = s.settings.sync || {}, onServer = sy.enabled && sy.provider === 'server' && sy.lastSyncAt && (Date.now() - new Date(sy.lastSyncAt)) < 3 * 864e5;
     if (!onServer && days > (s.settings.backupReminderDays || 7)) root.appendChild(h('div', { class: 'banner warn' }, icon('alert', 18), h('span', null, s.meta.lastBackupAt ? `Último backup há ${Math.floor(days)} dias.` : 'Você ainda não fez nenhum backup.'), btn('Fazer backup agora', MF.app.exportBackup, 'sm primary', 'download')));
     const miss = E.missing(s);
-    // seletor de mês: do mês atual até o mês seguinte ao último parcelamento
+    // seletor de mês: do primeiro mês de uso até o mês seguinte ao último parcelamento
     let lastYM = U.ymNow(); for (const d of s.debts) { const e = E.debtEndYM(d); if (d.active !== false && e && e > lastYM) lastYM = e; }
     for (const it of s.cardItems) if (!it.recurring) { const e = E.itemLastYM(it); if (e > lastYM) lastYM = e; }
     const maxOff = U.diffM(U.ymNow(), U.addM(lastYM, 1)); ui.dashMonth = Math.min(ui.dashMonth, maxOff);
-    const setOff = k => { ui.dashMonth = U.clamp(k, 0, maxOff); MF.app.render(); };
-    const opts = []; for (let k = 0; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
+    const setOff = k => { ui.dashMonth = U.clamp(k, minOff, maxOff); MF.app.render(); };
+    const opts = []; for (let k = minOff; k <= maxOff; k++) { const y = U.addM(U.ymNow(), k); opts.push([String(k), (k === 0 ? 'Este mês · ' : k === 1 ? 'Próximo · ' : '') + U.ymLong(y)]); }
     const picker = h('div', { class: 'month-pick' }, UI.monthBtn(-1, () => setOff(ui.dashMonth - 1)), UI.input('select', String(ui.dashMonth), v => setOff(Number(v)), { options: opts, label: 'Mês' }), UI.monthBtn(1, () => setOff(ui.dashMonth + 1)),
       ui.dashMonth ? btn('Hoje', () => setOff(0), 'sm ghost') : null);
     root.appendChild(h('div', { class: 'row-between' }, picker));
+    if (ui.dashMonth < 0) return MF.passado.render(root, s, ym);
     const grossIn = m.sal.gross + m.med.gross - (m.med.partners || 0) + m.extras; const debtSvc = m.sal.loans + m.debts.own + m.cons.total;
     // o extrato do mês: um número principal, entradas × saídas na mesma escala, o resto em linhas finas
     const flowMax = Math.max(m.inflow, m.outflow, 1), flow = (label, v, color, parts) => h('div', { class: 'flow-b', role: 'img', 'aria-label': `${label}: ${U.brl(v)}` }, parts.filter(x => x[1] > 0.5).map((x, k) => h('i', { title: `${x[0]}: ${U.brl(x[1])}`, style: { width: (x[1] / flowMax * 100).toFixed(2) + '%', background: `var(--flow-${color})`, opacity: String(Math.max(0.35, 1 - k * 0.2)) } })));

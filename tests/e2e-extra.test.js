@@ -18,7 +18,7 @@ async function setup(ctx) {
   const { p, errs } = await setup(await b.newContext({ viewport: { width: 1300, height: 900 } }));
   // Mês a mês
   await p.click('.side .nav-i[data-r="mes"]'); await p.waitForTimeout(300);
-  const chips = await p.locator('.mchip').count(); ok('Mês a mês: jan/2027 até jan/2029 (mês seguinte ao último parcelamento) = 25', chips === 25, String(chips));
+  const chips = await p.locator('.mchip:not(.done)').count(); ok('Mês a mês: jan/2027 até jan/2029 (mês seguinte ao último parcelamento) = 25', chips === 25, String(chips));
   await p.click('.mchip[title^="jan/2029"]'); ok('banner de liberação (financiamento terminou)', (await p.locator('.banner:has-text("Financiamento Exemplo")').count()) > 0);
   // Painel: seletor de meses
   await p.click('.side .nav-i[data-r="painel"]'); const n = await p.locator('.month-pick option').count(); ok('Painel: seletor com todos os meses', n === 26, String(n));
