@@ -19,7 +19,7 @@ MF.pay = (() => {
   function items(s, ym) {
     const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
       out.push({ key, type, id: x.id, ym, name: x.name, v: U.r2(v), due, x, l, at: typeof at === 'string' ? at : null, done, state: done ? 'paga' : due && due < today ? 'vencida' : 'aberta', ...o }); };
-    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable });
+    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable, ...(i.parts ? { parts: i.parts, fixed: i.fixed } : {}) });
     const mine = new Map(E.myDebts(s).map(d => [d.id, d]));
     for (const d of s.debts) { if (d.payroll || d.thirdParty || d.active === false || !(d.payment > 0)) continue; const k = `debt:${d.id}:${ym}`, on = E.debtActive(d, ym), next = d.nextDue && U.ymOf(d.nextDue) === nx; if (!on && !s.paidMarks[k] && !next) continue; const m = mine.get(d.id) || d;
       add('debt', d, m.payment, d.dueDay || (d.nextDue && Number(d.nextDue.slice(8, 10))), { alt: m.payment !== d.payment ? d.payment : null, done: !on && next }); }
@@ -37,7 +37,7 @@ MF.pay = (() => {
       if (t.dir !== 'saida' || t.planned || used.has(t.id) || t.date < from || t.date > to || E.isAuto(t.desc)) continue;
       if (it.type === 'card' ? t.kind !== 'pagamento_fatura' : /^(pagamento_fatura|investimento|lucro|estorno|neutro)$/.test(t.kind || '')) continue;
       const own = t.kind === 'transferencia', n = U.norm(`${t.desc || ''} ${t.nick || ''}`), pk = MF.smart.partyKey(t), learned = !!it.x.payee && it.x.payee === pk, name = learned || issued(it.x, n) || W.some(w => n.includes(w)) || hint.some(re => re.test(n)) || (!!it.x.revTax && t.kind === 'imposto'), vals = [it.v, it.alt].filter(v => v > 0);
-      const exact = vals.some(v => near(t.amount, v, 0)), close = exact || vals.some(v => near(t.amount, v, 0.05)), loose = close || vals.some(v => near(t.amount, v, it.variable ? 0.5 : 0.2)), gap = it.due ? Math.abs(U.daysBetween(t.date, it.due)) : 15, cat = !!t.category && t.category === it.x.category && t.category !== 'outros';
+      const exact = vals.some(v => near(t.amount, v, 0)), close = exact || vals.some(v => near(t.amount, v, 0.05)), loose = close || vals.some(v => near(t.amount, v, it.variable ? 0.5 : 0.2)) || (!!it.parts && t.amount >= it.fixed - 0.01 && t.amount <= it.fixed * 2), gap = it.due ? Math.abs(U.daysBetween(t.date, it.due)) : 15, cat = !!t.category && t.category === it.x.category && t.category !== 'outros';
       if (own && !learned && !(name && close)) continue; if (!all && !(name && loose) && !close && !learned) continue;
       L.push({ t, full: near(t.amount, it.v, 0), exact, close, loose, name, learned, tax: hint.some(re => re.test(n)), gap, cat, no: no.has(t.id), score: (learned ? 60 : name ? 45 : 0) + (exact ? 40 : close ? 28 : loose ? 12 : 0) + (gap <= 3 ? 12 : gap <= 8 ? 8 : gap <= 15 ? 3 : 0) + (cat ? 8 : 0) - (no.has(t.id) ? 200 : 0) });
     }
@@ -46,6 +46,7 @@ MF.pay = (() => {
   /** O pagamento certo, quando não há dúvida. auto = sem ninguém pedir: exige nome (ou quem já recebeu antes) e valor. */
   function sure(s, it, auto) {
     const L = candidates(s, it).filter(c => !c.no); if (!L.length) return null;
+    if (it.parts && it.fixed > 0) { const F = L.filter(c => (c.name || c.learned) && c.loose && MF.valor.infer(it.x, it.fixed, c.t.amount)); if (F.length === 1) return F[0]; if (F.length > 1) return null; } // fixo + bônus: o que passa do fixo precisa fechar com o bônus combinado
     const strong = L.filter(c => it.type === 'card' ? c.exact : (c.learned && (it.variable ? c.loose : c.close)) || (c.name && c.close)); if (strong.length === 1) return strong[0]; if (strong.length > 1) { const ex = strong.filter(c => c.exact); return ex.length === 1 ? ex[0] : null; }
     // guia que muda de valor: vale o que saiu do banco, se só um pagamento serve para esta conta e ele não serve para outra guia aberta
     if (it.type === 'exp' && it.variable) { const G = L.filter(c => c.tax && c.gap <= 12 && (c.loose || !(it.v > 0))); if (G.length !== 1) return null; const n = U.norm(`${G[0].t.desc || ''} ${G[0].t.nick || ''}`), rival = items(s, it.ym).some(o => o.key !== it.key && o.type === 'exp' && !(o.l && o.l.tx.length) && (near(G[0].t.amount, o.v, 0) || (o.variable && HINT.some(([a, re]) => a.test(U.norm(o.name)) && re.test(n))))); return rival ? null : G[0]; }
@@ -55,6 +56,7 @@ MF.pay = (() => {
   function apply(st, it, T, o = {}) {
     undo(st, it.key); const v = T.length ? U.r2(U.sum(T, t => t.amount)) : U.isNum(o.v) ? U.r2(o.v) : null, date = T.length ? T.map(t => t.date).sort().pop() : o.date || U.today(), l = { tx: T.map(t => t.id), v, by: o.by || 'voce' }, x = st[ARR[it.type]].find(y => y.id === it.id); if (!x) return false;
     if (it.type === 'exp' && x.variable && v > 0) { x.actuals = x.actuals || {}; l.act = { was: U.isNum(x.actuals[it.ym]) ? x.actuals[it.ym] : null, now: v }; x.actuals[it.ym] = v; }
+    if (it.type === 'exp' && it.parts && v > 0) MF.valor.fromBank(x, it, v, l);
     if ((it.type === 'debt' || it.type === 'cons') && x.nextDue && U.ymOf(x.nextDue) <= it.ym) {
       const was = { nextDue: x.nextDue, remaining: x.remaining, ...(it.type === 'cons' ? { paid: x.paid } : {}) }, n = U.diffM(U.ymOf(x.nextDue), it.ym) + 1, bank = Object.values((st.bank || {}).loanLinks || {}).includes('debt:' + x.id); // ligada ao banco: a quantidade restante vem dele
       x.nextDue = U.dateOf(U.addM(it.ym, 1), x.dueDay || Number(x.nextDue.slice(8, 10)) || 10); if (U.isNum(x.remaining) && !bank) x.remaining = Math.max(0, x.remaining - n); if (it.type === 'cons' && U.isNum(x.paid)) x.paid += n;
@@ -70,6 +72,7 @@ MF.pay = (() => {
     const k = split(key), l = link(st, key); delete st.paidMarks[key]; if (!k || !l) return; delete st.payLinks[key]; const x = (st[ARR[k.type]] || []).find(y => y.id === k.id); if (!x) return;
     for (const [id, was] of Object.entries(l.kinds || {})) { const t = st.transactions.find(y => y.id === id); if (t && t.kind === 'imposto') t.kind = was; }
     if (l.act && x.actuals && x.actuals[k.ym] === l.act.now) { if (l.act.was === null) delete x.actuals[k.ym]; else x.actuals[k.ym] = l.act.was; }
+    if (l.bon) MF.valor.back(x, k.ym, l.bon);
     if (l.adv && x.nextDue === l.adv.now.nextDue) for (const [f, v] of Object.entries(l.adv.was)) if (x[f] === l.adv.now[f]) x[f] = v;
     if (l.inv) { const inv = st.cardInvoices.find(y => y.cardId === k.id && y.ym === k.ym); if (inv && inv.status === 'paga') { inv.status = l.inv; delete inv.paidTx; } }
   }
@@ -77,7 +80,7 @@ MF.pay = (() => {
   function auto(st) {
     let n = 0; const cur = U.ymNow(); for (const ym of [U.addM(cur, -1), cur]) for (const it of items(st, ym)) {
       if (it.type === 'card' || (it.l && it.l.tx.length) || (it.done && !it.at && ym !== cur)) continue; const c = sure(st, it, true); if (!c || (it.at && Math.abs(U.daysBetween(it.at, c.t.date)) > 25)) continue;
-      const keep = it.l && it.l.adv, act = it.l && it.l.act; if (it.at && it.l) { it.l.tx = [c.t.id]; it.l.v = c.t.amount; st.paidMarks[it.key] = c.t.date; void keep; void act; } else apply(st, it, [c.t], { by: it.at ? 'voce' : 'app' }); n++;
+      const keep = it.l && it.l.adv, act = it.l && it.l.act; if (it.at && it.l) { it.l.tx = [c.t.id]; it.l.v = c.t.amount; if (it.parts) MF.valor.fromBank(st.expenses.find(e => e.id === it.id), it, c.t.amount, it.l); st.paidMarks[it.key] = c.t.date; void keep; void act; } else apply(st, it, [c.t], { by: it.at ? 'voce' : 'app' }); n++;
     }
     return n;
   }
@@ -106,7 +109,7 @@ MF.pay = (() => {
     if (r === 'undo') { M(`Pagamento desmarcado: ${it.name}`, st => { refuse(st); undo(st, key); }); UI.toast(`${it.name} voltou para "a pagar".`, 'ok'); return true; }
     const T = r === 'ok' ? [...sel] : []; M(`${T.length ? 'Pagamento ligado' : 'Marcada como paga'}: ${it.name}`, st => { refuse(st); undo(st, key); const x = find(st, key); if (x) apply(st, x, st.transactions.filter(t => T.includes(t.id)), man); }); UI.toast(T.length ? say(it, s.transactions.filter(t => T.includes(t.id))) : `${it.name}: paga em ${U.fmtDate(man.date)}, sem extrato.`, 'ok'); return true;
   }
-  const how = (s, it) => { const tx = it.x.revTax ? 'imposto da empresa, ' : ''; if (!it.done) return tx + (it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento') + (it.variable && !U.isNum((it.x.actuals || {})[it.ym]) && it.v > 0 ? ' (valor previsto)' : ''); const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
+  const how = (s, it) => { const tx = it.x.revTax ? 'imposto da empresa, ' : ''; if (!it.done) return tx + (it.state === 'vencida' ? `venceu em ${U.fmtDate(it.due)}, sem pagamento encontrado` : it.due ? `vence em ${U.fmtDate(it.due)}` : 'sem dia de vencimento') + (it.variable && !U.isNum((it.x.actuals || {})[it.ym]) && it.v > 0 ? ' (valor previsto)' : '') + (it.parts ? `. ${MF.valor.explain(it)}` : ''); const T = ((it.l || {}).tx || []).map(id => s.transactions.find(t => t.id === id)).filter(Boolean); if (T.length) return `${T.map(t => `${nameOf(t)}, ${U.fmtDate(t.date)}, ${accOf(s, t)}`).join('; ')}${it.l.by === 'app' ? ' (achado pelo app)' : ''}`; return it.at ? `marcada por você em ${U.fmtDate(it.at)}, sem extrato ligado` : it.type === 'card' ? 'fatura paga' : 'a próxima parcela já é a do mês que vem'; };
   /** Botão de uma linha: "Paguei" ou "Paga". */
   function button(s, it) { if (!it) return h('span', { class: 'muted' }, '—'); return it.done ? btn(it.at ? `Paga ${it.at.slice(8, 10)}/${it.at.slice(5, 7)}` : 'Paga', () => it.at || it.type !== 'card' ? choose(it.key) : MF.app.go('cartoes'), 'sm ghost pay-ok', 'check') : btn('Paguei', () => pay(it.key), 'sm' + (it.state === 'vencida' ? ' pay-late' : '')); }
   /** Coluna "Paga em dez" para as tabelas de despesas, dívidas e consórcios. */

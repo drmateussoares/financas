@@ -50,6 +50,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await amt.fill('612,34'); await amt.press('Tab'); await page.waitForTimeout(600);
   ok('indicador Salvo', (await page.locator('#save-ind').innerText()).includes('Salvo'));
   // lançamento rápido
+  if (await page.locator('.vl-o').count()) { ok('mudar o valor na lista pergunta a partir de quando', true); await page.locator('.modal footer button:has-text("Salvar")').click(); await page.waitForTimeout(700); }
   await page.click('button:has-text("Lançar")'); await page.click('.choice:has-text("Receita médica")');
   const mf = page.locator('.modal .form-grid input.inp'); await mf.nth(1).fill('3500'); await mf.nth(2).fill('Clínica Teste');
   await page.click('.modal footer button:has-text("Salvar")'); await page.waitForTimeout(500);

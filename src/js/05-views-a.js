@@ -46,13 +46,14 @@
     },
     /** Despesa fixa/recorrente (conta mensal: contador, escola, internet…). */
     async despesaFixa(initial = {}, title = 'Nova despesa fixa/recorrente') {
-      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, a média das últimas 3 guias.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'revTax', label: 'É imposto sobre o faturamento da empresa?', type: 'select', options: MF.bills.TAX, help: 'Aparece em Pagamentos, mas não soma nas despesas: a receita já é contada sem ele.' }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
+      const v = await UI.form(title, [{ key: 'name', label: 'Nome', required: true, full: true }, { key: 'amount', label: 'Valor mensal (se variar: o deste mês)', type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (impostos de folha, energia, água…)', type: 'bool', full: true, help: 'O app usa o valor real de cada mês e, para os próximos, repete o último.' }, { key: 'hasVars', label: 'Tem bônus ou comissão além do valor fixo', type: 'bool', full: true, help: 'Ex.: funcionário com salário e um valor por cliente. O app pergunta os detalhes em seguida.' }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts }, NEW_CAT, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE }, { key: 'revTax', label: 'É imposto sobre o faturamento da empresa?', type: 'select', options: MF.bills.TAX, help: 'Aparece em Pagamentos, mas não soma nas despesas: a receita já é contada sem ele.' }, { key: 'partnerShare', label: `Parte paga por ${partner()}`, type: 'money' }, { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH }, { key: 'monthsTxt', label: 'Só em certos meses (ex.: 12 ou 1,7)', placeholder: 'vazio = todo mês' }, { key: 'startYM', label: 'Início', type: 'ym' }, { key: 'endYM', label: 'Fim', type: 'ym' }], { category: 'outros', scope: 'pessoal', growth: 'inflacao', ...initial });
       if (!v) return; v.revTax = Number(v.revTax) || 0; if (!v.revTax) delete v.revTax; else { v.variable = true; v.scope = 'profissional'; v.partnerShare = null; if (v.revTax === 3 && !v.monthsTxt) v.monthsTxt = '1,4,7,10'; }
       const months = (v.monthsTxt || '').split(/[,; ]+/).map(Number).filter(x => x >= 1 && x <= 12); delete v.monthsTxt;
       const aym = v.actualYM || U.ymNow(); delete v.actualYM;
       if (v.variable) { v.actuals = { [aym]: v.amount }; v.growth = 'nenhum'; }
-      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: U.uid(), ...applyCat(st, v), months, active: true, prov: v.prov || 'inf' }));
-      UI.toast(v.variable ? `"${v.name}" criada como conta mensal de valor variável: ${U.brl(v.amount)} em ${U.ymLabel(aym)}; nos próximos meses, a média das guias.` : `Despesa fixa "${v.name}" criada: entra todo mês nas projeções e na liquidez.`, 'ok', 6000); return true;
+      const extra = v.hasVars && !v.variable && !v.revTax, nid = U.uid(); delete v.hasVars;
+      M('Despesa fixa criada: ' + v.name, st => st.expenses.push({ id: nid, ...applyCat(st, v), months, active: true, prov: v.prov || 'inf' }));
+      UI.toast(v.variable ? `"${v.name}" criada como conta mensal de valor variável: ${U.brl(v.amount)} em ${U.ymLabel(aym)}; nos próximos meses, o último valor se repete.` : `Despesa fixa "${v.name}" criada: entra todo mês nas projeções e na liquidez.`, 'ok', 6000); if (extra) await MF.valor.addPart(nid); return true;
     },
     async medicina(initial = {}) {
       const v = await UI.form(MF.w('Receita médica'), [
@@ -378,7 +379,7 @@
     ({ fixas, lanc, orc, cal, cats })[ui.despTab](root);
   };
   function fixas(root) {
-    const s = S(); const m = E.expensesFor(s, U.ymNow()); const fixVal = e => e.variable ? E.variableAmount(e, U.ymNow()).value : e.amount;
+    const s = S(); const m = E.expensesFor(s, U.ymNow()); const fixVal = e => e.variable ? E.variableAmount(e, U.ymNow()).value : E.rateOf(e, U.ymNow()).v + E.partsAt(e, U.ymNow()).v;
     root.appendChild(h('div', { class: 'kpis' }, kpi('Despesas fixas brutas', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), fixVal)), { tone: 'red', sub: 'sem sazonais; parcelas de dívidas ficam em Dívidas' }),
       kpi(`Parte de ${partner()}`, money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => e.partnerShare || 0)), { tone: 'green', sub: 'sem sazonais; reduz o custo (não é renda)' }),
       kpi('Custo individual líquido', money(U.sum(s.expenses.filter(e => !e.revTax && E.expenseActive(e, U.ymNow()) && !(e.months && e.months.length)), e => fixVal(e) - (e.partnerShare || 0))), { tone: 'blue' })));
@@ -388,14 +389,14 @@
     root.appendChild(card('Despesas fixas e recorrentes', table({
       rows: s.expenses.map(e => ({ ...e, _real: e.variable ? (e.actuals || {})[U.ymNow()] ?? null : null })),
       onEdit: (r, k, v) => k === '_real' ? M(`Valor real de ${U.ymLabel(U.ymNow())}: ${r.name}`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.actuals = e.actuals || {}; if (U.isNum(v)) e.actuals[U.ymNow()] = v; else delete e.actuals[U.ymNow()]; e.variable = true; })
-        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : k === 'revTax' ? M(v ? `Imposto do faturamento: ${r.name}` : `Volta a ser despesa: ${r.name}`, st => MF.bills.setTax(st, r.id, v)) : editRow('expenses', 'Despesa fixa')(r, k, v),
+        : k === 'variable' ? M(`Despesa fixa: ${v ? 'valor variável' : 'valor fixo'}`, st => { const e = st.expenses.find(x => x.id === r.id); if (e) { e.variable = !!v; if (v && !e.actuals) e.actuals = {}; } }) : k === 'revTax' ? M(v ? `Imposto do faturamento: ${r.name}` : `Volta a ser despesa: ${r.name}`, st => MF.bills.setTax(st, r.id, v)) : k === 'amount' && !r.variable ? MF.valor.change(r.id, v) : editRow('expenses', 'Despesa fixa')(r, k, v),
       onDelete: delRow('expenses', 'Despesa fixa'),
-      columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'amount', label: 'Valor/mês (variável: estimativa inicial)', type: 'money', editable: true }, MF.pay.column(s, 'exp'),
-      { key: '_split', label: 'Separar', sort: false, fmt: r => btn('Separar', () => MF.bills.split(r.id), 'sm ghost') }, { key: 'revTax', label: 'Imposto do faturamento', type: 'select', options: MF.bills.TAX, editable: true, get: r => String(r.revTax || '') },
+      columns: [{ key: 'name', label: 'Despesa', editable: true }, { key: 'category', label: 'Categoria', type: 'select', options: catOpts, editable: true }, { key: 'amount', label: 'Valor fixo por mês', type: 'money', editable: true }, MF.pay.column(s, 'exp'),
+      { key: '_valor', label: 'Reajuste, bônus e comissão', sort: false, fmt: r => MF.valor.cell(r) }, { key: '_split', label: 'Separar', sort: false, fmt: r => btn('Separar', () => MF.bills.split(r.id), 'sm ghost') }, { key: 'revTax', label: 'Imposto do faturamento', type: 'select', options: MF.bills.TAX, editable: true, get: r => String(r.revTax || '') },
       { key: 'variable', label: 'Varia', type: 'bool', editable: true }, { key: '_real', label: `Real ${U.ymLabel(U.ymNow())}`, type: 'money', editable: true },
       { key: '_next', label: 'Próximos meses', fmt: r => { if (!r.variable) return ''; const va = E.variableAmount(r, U.addM(U.ymNow(), 1)); return `${U.brl(va.value)} (${va.basis})`; } },
       { key: 'dueDay', label: 'Venc.', type: 'day', editable: true, size: 3 }, { key: 'scope', label: 'Natureza', type: 'select', options: SCOPE, editable: true }, { key: 'partnerShare', label: `Parte ${partner()}`, type: 'money', editable: true },
-      { key: 'growth', label: 'Reajuste', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
+      { key: 'growth', label: 'Previsão de reajuste por ano', type: 'select', options: GROWTH, editable: true }, { key: 'months', label: 'Só nos meses', fmt: r => r.months && r.months.length ? r.months.map(x => U.MESES[x - 1]).join(', ') : 'todos' },
       { key: 'endYM', label: 'Até', type: 'ym', editable: true }, { key: 'active', label: 'Ativa', type: 'bool', editable: true, get: r => r.active !== false }, { key: 'prov', label: 'Origem', fmt: r => prov(r.prov) || '' }],
     }), { icon: 'expense', actions: btn('Nova despesa fixa', () => MF.forms.despesaFixa(), 'sm primary', 'plus') }));
     for (const e of s.expenses.filter(x => x.note)) root.appendChild(note(`${e.name}: ${e.note}`));
@@ -475,22 +476,22 @@
     if (k === 'name' && !String(v || '').trim()) return MF.app.render();
     M(`Casal: ${r.name} (${k === 'name' ? 'nome' : k === '_total' ? 'total' : k === '_me' ? 'minha parte' : 'parte de ' + partner()})`, st => {
       const e = st.expenses.find(x => x.id === r.id); if (!e) return;
-      const total = e.variable ? E.variableAmount(e, ym).value : e.amount;
+      const total = e.variable ? E.variableAmount(e, ym).value : E.rateOf(e, ym).v + E.partsAt(e, ym).v;
       if (k === 'name') e.name = String(v).trim();
-      else if (k === '_total') { if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v); } else e.amount = U.r2(v); if ((e.partnerShare || 0) > v) e.partnerShare = U.r2(v); }
+      else if (k === '_total') { if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v); } else E.fixRate(e, Math.max(0, v - E.partsAt(e, ym).v), ym); if ((e.partnerShare || 0) > v) e.partnerShare = U.r2(v); }
       else if (k === '_me') e.partnerShare = U.r2(Math.max(0, total - Math.min(v, total)));
       else if (k === 'partnerShare') e.partnerShare = U.r2(Math.min(v, total));
     });
   }
   async function sharedFixedForm(r, ym) {
-    const P = partner(); const total = r.variable ? E.variableAmount(r, ym).value : r.amount;
+    const P = partner(); const total = r.variable ? E.variableAmount(r, ym).value : U.r2(E.rateOf(r, ym).v + E.partsAt(r, ym).v);
     const v = await UI.form(`Corrigir: ${r.name}`, [{ key: 'name', label: 'Despesa', required: true, full: true }, { key: 'total', label: r.variable ? `Total de ${U.ymLabel(ym)} (R$)` : 'Total por mês (R$)', type: 'money', required: true },
       { key: 'partnerShare', label: `Parte de ${P} (R$)`, type: 'money', required: true, help: 'A sua parte é o total menos esta.' }, { key: 'dueDay', label: 'Dia do vencimento', type: 'num' },
       { key: 'endYM', label: 'Dividir até (mês)', type: 'ym', help: 'Vazio = todos os meses. Uma despesa só de um mês: ponha o próprio mês.' }],
       { name: r.name, total, partnerShare: r.partnerShare || 0, dueDay: r.dueDay, endYM: r.endYM || null });
     if (!v) return;
     if (v.partnerShare > v.total) return UI.alertBox('Valor maior que o total', `A parte de ${P} (${U.brl(v.partnerShare)}) não pode passar do total (${U.brl(v.total)}).`);
-    M(`Casal: ${v.name} corrigida`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.name = v.name.trim(); if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v.total); } else e.amount = U.r2(v.total);
+    M(`Casal: ${v.name} corrigida`, st => { const e = st.expenses.find(x => x.id === r.id); if (!e) return; e.name = v.name.trim(); if (e.variable) { e.actuals = e.actuals || {}; e.actuals[ym] = U.r2(v.total); } else E.fixRate(e, Math.max(0, v.total - E.partsAt(e, ym).v), ym);
       e.partnerShare = U.r2(v.partnerShare); e.dueDay = v.dueDay || e.dueDay; if (v.endYM) e.endYM = v.endYM; else delete e.endYM; });
     UI.toast('Corrigido.', 'ok');
   }

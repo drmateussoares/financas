@@ -668,3 +668,5 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .fisco small+small{margin-top:5px}
 .path li>.btn{flex-basis:auto}
 .fisco li>div:first-child,.svc li>div:first-child{flex:1}.fisco .fw-v,.svc .fw-v{flex:none}.fisco .fw-v{white-space:normal;max-width:34%}.fisco .fw-v .num{white-space:nowrap}
+/* v1.54 */
+.vl h3{margin:18px 0 6px}.vl h3:first-child{margin-top:0}.vl-n{font-size:22px}.vl-o,.vl-p{list-style:none;padding:0;margin:10px 0}.vl-o li{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:12px}.vl-o label{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.vl-o input[type=radio]{width:20px;height:20px;flex:none;margin:2px 0 0}.vl-o small,.vl-p small,.vl-sum small,.vl-c small{display:block}.vl-from{margin:10px 0 0 32px}.vl-p li{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}.vl-t,.vl-nav{display:flex;justify-content:space-between;align-items:center;gap:8px}.vl-t>div:last-child{display:flex}.vl-h li>div:first-child{flex:1}.vl-h .fw-v{flex:none}.vl-sum{margin-top:18px;padding:14px;border-radius:12px;background:var(--bg);text-align:center}.vl .fld{margin-top:10px}

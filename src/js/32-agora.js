@@ -11,7 +11,7 @@ MF.agora = (() => {
   function list(s = S()) {
     const today = U.today(), ym = U.ymNow(), out = [], open = [ym, U.addM(ym, 1)].flatMap(y => MF.pay.items(s, y)).filter(i => i.due && !i.done && !(i.type === 'exp' && !(i.v > 0))), past = open.filter(i => i.due < today), next = open.filter(i => i.due >= today && U.daysBetween(today, i.due) <= NEAR).sort((a, b) => a.due < b.due ? -1 : 1);
     const toPay = i => () => { MF.uiState.payYM = i.ym; return MF.pay.pay(i.key); };
-    const row = i => ({ k: 'pay', key: i.key, t: i.name, sub: when(i.due), v: i.v, act: ['Paguei', toPay(i)] });
+    const row = i => ({ k: 'pay', key: i.key, t: i.name, sub: when(i.due), v: i.v, act: i.parts && !i.parts.real && i.due >= today ? ['Informar', () => MF.valor.open(i.id, i.ym)] : ['Paguei', toPay(i)], ...(i.parts && !i.parts.real && i.due >= today ? { sub: `${when(i.due)}. Falta informar: ${i.parts.list.filter(x => !x.real).map(x => x.p.name).join(', ')}` } : {}) });
     for (const i of next.filter(i => i.due === today)) out.push(row(i));
     if (past.length > 2) out.push({ k: 'past', t: `${past.length} contas venceram neste mês e não achei o pagamento`, sub: 'Se já pagou, ligue ao extrato', v: U.sum(past, i => i.v), act: ['Conferir', () => late(past)] }); else for (const i of past) out.push({ ...row(i), sub: `${when(i.due)}. Já pagou?` });
     const F = MF.checks.run(s), hi = F.filter(f => f.level === 'alta'), lo = F.length - hi.length, chk = f => () => MF.app.goTo('conferencia', { anchor: 'saude' });
@@ -19,6 +19,7 @@ MF.agora = (() => {
     if (hi.length > 2) out.push({ k: 'check', t: `Mais ${hi.length - 2} ${hi.length === 3 ? 'ponto que mexe' : 'pontos que mexem'} nos seus números`, sub: 'na Conferência', act: ['Ver', chk()] });
     const q = MF.smart.questions(s).length; if (q) out.push({ k: 'ask', t: q === 1 ? '1 pergunta rápida' : `${q} perguntas rápidas`, sub: 'para o app classificar certo', act: ['Responder', () => MF.smart.ask()] });
     for (const i of next.filter(i => i.due !== today)) out.push(row(i));
+    for (const x of MF.valor.nudges(s)) out.push(x);
     for (const x of MF.fisco.nudges(s)) out.push(x);
     const fc = MF.forecast.nudge(s); if (fc) out.push(fc);
     if (lo) out.push({ k: 'later', t: lo === 1 ? '1 conferência sem pressa' : `${lo} conferências sem pressa`, sub: 'quando puder', act: ['Ver', chk()] });

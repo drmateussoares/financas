@@ -93,3 +93,5 @@ jobs:
           node tests/e2e-servicos.test.js
           node tests/e2e-passado.test.js
           node tests/e2e-pistas.test.js
+          node tests/valor.test.js
+          node tests/e2e-valor.test.js

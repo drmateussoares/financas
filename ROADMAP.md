@@ -3,6 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Reajuste com histórico, bônus e comissão nas despesas (v1.54.0)
 - 🚀 Meses passados no Painel e no Mês a mês; perguntas com conta, texto e pistas do banco (v1.53.1)
 - 🚀 Cofrinho no caminho do dinheiro, serviço reconhecido pelo preço, divisão com custos e impostos pela lei (v1.53.0)
 - 🚀 Previsão pela média real, parcelas que acabam e mudanças previstas (v1.52.0)

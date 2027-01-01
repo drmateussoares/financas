@@ -64,10 +64,10 @@ MF.bills = (() => {
 
   /* ---------------------- valor e vencimento do mês ---------------------- */
   async function adjust(key) {
-    const it = MF.pay.find(S(), key); if (!it) return false; if (it.done && it.at) return MF.pay.choose(key); const e = it.x, fixed = !e.variable;
-    const v = await UI.form(`${e.name}, ${U.ymLabel(it.ym)}`, [{ key: 'v', label: 'Valor', type: 'money', required: true }, { key: 'due', label: 'Vencimento', type: 'date', help: `Um dia de ${U.ymLong(it.ym)}.` }, ...(fixed ? [{ key: 'all', label: 'Vale para todos os meses', type: 'bool', full: true, help: 'Desmarque se o valor muda todo mês.' }] : [])], { v: it.v > 0 ? it.v : null, due: it.due, all: true });
+    const it = MF.pay.find(S(), key); if (!it) return false; if (it.done && it.at) return MF.pay.choose(key); if (it.parts) return MF.valor.open(it.id, it.ym); const e = it.x, fixed = !e.variable;
+    const v = await UI.form(`${e.name}, ${U.ymLabel(it.ym)}`, [{ key: 'v', label: 'Valor', type: 'money', required: true }, { key: 'due', label: 'Vencimento', type: 'date', help: `Um dia de ${U.ymLong(it.ym)}.` }, ...(fixed ? [{ key: 'all', label: 'Vale deste mês em diante', type: 'bool', full: true, help: 'Desmarque se o valor muda todo mês.' }] : [])], { v: it.v > 0 ? it.v : null, due: it.due, all: true });
     if (!v) return false; const off = v.due && U.ymOf(v.due) !== it.ym;
-    M(`${e.name}: ${U.brl(v.v)} em ${U.ymLabel(it.ym)}`, st => { const x = st.expenses.find(y => y.id === e.id); if (fixed && v.all) { x.amount = v.v; setMonth(x, it.ym, null, off ? null : v.due); } else setMonth(x, it.ym, v.v, off ? null : v.due); MF.pay.auto(st); });
+    M(`${e.name}: ${U.brl(v.v)} em ${U.ymLabel(it.ym)}`, st => { const x = st.expenses.find(y => y.id === e.id); if (fixed && v.all) { MF.engine.setRate(x, v.v, it.ym); setMonth(x, it.ym, null, off ? null : v.due); } else setMonth(x, it.ym, v.v, off ? null : v.due); MF.pay.auto(st); });
     UI.toast(off ? `Valor salvo. O vencimento não mudou: escolha um dia de ${U.ymLong(it.ym)}.` : 'Salvo.', off ? 'info' : 'ok'); return true;
   }
   /** Guia lida por IA que é de uma conta já separada: leva o valor para o mês em que ela vence. */

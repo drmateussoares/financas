@@ -280,19 +280,41 @@ MF.engine = (() => {
     if (last) return { value: act[last], real: false, basis: `igual a ${U.ymLabel(last)}` };
     return { value: Number(e.amount) || 0, real: false, basis: 'estimativa inicial' };
   }
+  /* ---- valor fixo com histórico (rates), valor de um mês só (only) e parte que varia (vars: bônus, comissão) ---- */
+  const ratesOf = e => (e.rates || []).length ? e.rates.slice().sort((a, b) => a.from < b.from ? -1 : 1) : [{ from: '2000-01', v: Number(e.amount) || 0 }];
+  const rateOf = (e, ym) => { const L = ratesOf(e); return L.filter(r => r.from <= ym).pop() || L[0]; };
+  /** Novo valor a partir de um mês. Os meses anteriores guardam o que valia neles; reajustes já agendados para depois continuam. */
+  function setRate(e, v, from) {
+    const L = ratesOf(e).filter(r => r.from !== from); L.push({ from, v: U.r2(v) }); L.sort((a, b) => a.from < b.from ? -1 : 1); if (L[0].from > '2000-01') L[0].from = '2000-01';
+    e.rates = L.filter((r, i) => !i || r.v !== L[i - 1].v); if (e.rates.length < 2) delete e.rates, e.amount = L[0].v; else e.amount = rateOf(e, U.ymNow()).v;
+  }
+  /** Conserta um valor digitado errado: troca o que vale naquele mês, desde quando ele começou. */
+  function fixRate(e, v, ym = U.ymNow()) { if (!(e.rates || []).length) { e.amount = U.r2(v); return; } const r = rateOf(e, ym).from; e.rates = e.rates.map(x => x.from === r ? { ...x, v: U.r2(v) } : x); e.amount = rateOf(e, U.ymNow()).v; }
+  /** Quando chega o mês de um reajuste agendado, o valor atual acompanha. */
+  function syncRates(s) { let n = 0; for (const e of s.expenses) if ((e.rates || []).length) { const v = rateOf(e, U.ymNow()).v; if (e.amount !== v) { e.amount = v; n++; } } return n; }
+  /** Valor de uma parte que varia: quantidade × valor, % de um total ou valor direto. */
+  const partVal = (p, q) => !U.isNum(q) ? 0 : U.r2(p.mode === 'un' ? q * (Number(p.unit) || 0) : p.mode === 'pct' ? q * (Number(p.unit) || 0) / 100 : q);
+  /** Bônus e comissões de um mês. Mês sem informação repete a última quantidade informada, pelo valor de hoje. */
+  function partsAt(e, ym) {
+    let v = 0, real = true; const L = e.variable ? [] : (e.vars || []).filter(p => p.active !== false).map(p => { const m = p.m || {}, x = m[ym]; if (x) { v += x.v; return { p, q: x.q, v: x.v, real: true, auto: !!x.auto }; } const k = Object.keys(m).filter(y => y < ym).sort().pop(), w = k ? partVal(p, m[k].q) : 0; v += w; real = false; return { p, q: k ? m[k].q : null, v: w, real: false, from: k || null }; });
+    return { v: U.r2(v), real: !!L.length && real, list: L };
+  }
   /** Dia de vencimento no mês: o da guia, se ela trouxe outro; senão, o dia de sempre. */
   const dueOf = (e, ym) => (e.dues || {})[ym] || (e.dueDay ? U.dateOf(ym, e.dueDay) : null);
   /** taxes = impostos sobre o faturamento: há o que pagar, mas não entram na soma (a receita já é contada sem eles). */
+  /** Quantas vezes o mês do reajuste (1 a 12) passou entre dois meses. */
+  const anniv = (from, ym, m) => { if (ym <= from) return 0; const c = y => Number(y.slice(0, 4)) - (Number(y.slice(5)) < m ? 1 : 0); return Math.max(0, c(ym) - c(from)); };
   function expensesFor(s, ym, startYM) {
     let gross = 0, partner = 0; const items = [], taxes = [];
     for (const e of s.expenses) {
       if (!expenseActive(e, ym)) continue;
-      const f = Math.pow(1 + pctv(growthPct(s, e.growth)), yearSteps(startYM || U.ymNow(), ym, null));
+      const rt = rateOf(e, ym), st0 = startYM || U.ymNow(), fr = rt.from > st0 ? rt.from : st0, once = e.only || {}, parts = partsAt(e, ym); // a previsão de reajuste conta a partir do último valor conhecido
+      const f = Math.pow(1 + pctv(growthPct(s, e.growth)), e.adjM ? anniv(fr, ym, e.adjM) : yearSteps(fr, ym, null));
       const va = e.variable ? variableAmount(e, ym) : null;
-      const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`], base = (Number(e.amount) || 0) * f, own = base - (Number(e.partnerShare) || 0) * f; // pago com valor um pouco diferente: vale o que saiu do banco
-      const g = va ? va.value : pl && pl.v > 0 && Math.abs(pl.v - base) <= base * 0.3 && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
+      const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`], base = (U.isNum(once[ym]) ? once[ym] : rt.v * f) + parts.v, own = base - (Number(e.partnerShare) || 0) * f; // pago com valor um pouco diferente: vale o que saiu do banco
+      const g = va ? va.value : pl && pl.v > 0 && (Math.abs(pl.v - base) <= base * 0.3 || parts.list.length) && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
       if (e.revTax) { taxes.push({ e, gross: g, partner: 0, net: g, ...(va ? { real: va.real, basis: va.basis } : {}) }); continue; }
-      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(va ? { real: va.real, basis: va.basis } : {}) });
+      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(parts.list.length ? { fixed: U.r2(base - parts.v), parts } : {}), ...(va ? { real: va.real, basis: va.basis } : {}) });
     }
     return { gross, partner, net: gross - partner, items, taxes };
   }
@@ -578,7 +600,7 @@ MF.engine = (() => {
     const cur = U.ymNow(); const out = [], off = offAccountIds(s), sh = accShare(s), bills = paidTx(s);
     // parcelas e contas fixas pagas pelo banco já estão nas previsões: aqui fica só o dia a dia
     const near = (a, b, p) => U.isNum(b) && b > 0 && Math.abs(a - b) <= Math.max(0.01, b * p), inst = [...s.debts.map(d => d.payment), ...s.consortia.map(c => c.payment)];
-    const dayToDay = (tx, ym) => { const fixed = s.expenses.filter(e => expenseActive(e, ym)).map(e => ({ c: e.category, w: U.norm(e.name || '').split(/[^a-z]+/).filter(w => w.length >= 5), v: e.variable ? variableAmount(e, ym).value : e.amount }));
+    const dayToDay = (tx, ym) => { const fixed = s.expenses.filter(e => expenseActive(e, ym)).map(e => ({ c: e.category, w: U.norm(e.name || '').split(/[^a-z]+/).filter(w => w.length >= 5), v: e.variable ? variableAmount(e, ym).value : rateOf(e, ym).v + partsAt(e, ym).v }));
       return tx.filter(t => { if (t.category === 'dividas' || (t.method !== 'cartao' && ['outros', 'compras'].includes(t.category || 'outros') && inst.some(p => near(t.amount, p, 0.01)))) return false; if (t.method === 'cartao') return true; const n = U.norm(t.desc || ''), i = fixed.findIndex(x => near(t.amount, x.v, 0.1) && (x.w.some(w => n.includes(w)) || (x.c === t.category && near(t.amount, x.v, 0.02)))); if (i < 0) return true; fixed.splice(i, 1); return false; }); };
     for (let k = months; k >= 1; k--) { const ym = U.addM(cur, -k);
       const tx = dayToDay(s.transactions.filter(t => !t.planned && !bills.has(t.id) && U.ymOf(t.date) === ym && t.dir === 'saida' && t.kind === 'despesa' && !/parcela \d+\/\d+/.test(t.note || '') && t.scope !== 'profissional' && !off.has(t.accountId)), ym);
@@ -787,7 +809,7 @@ MF.engine = (() => {
     return L;
   }
 
-  return { plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
+  return { ratesOf, rateOf, setRate, fixRate, syncRates, partVal, partsAt, plansFor, taxNature, taxMonthsOf, taxGuides, dueOf, paidSalary, freeNow, jobTx, jobIncome, isJob, payKey, employers, PUBLIC, isPJ, pjAccountIds, offAccountIds, accShare, bankIns, inKind, isAuto, invKind, sweepKey, sweepKeys, incomeFlags, netTwins, WORK, workOf, workTypes, baseType, splitsOf, setSplit, setType, ledger, myDebts, myCons, techPct, BACK, bankIncome, incomeBreakdown, profitGap, profitsReceived, NEUTRAL, feeTablePct, medFeeAvgPct, entryFeePct, entryNet, badDates, variableActuals, recurringOn, rateFromPayment, yearSteps, monthlyRate, debtStartYM, debtEndYM, debtRemainingFrom, debtActive, debtRate, debtCET, debtPV, debtNominal, annuityFactor, price, sac, prepay, payoffPlan, latestPayslip, salaryFor, medFor, medEntriesOf, variableAmount, pjTaxMonth, pjEffectiveTax, extrasFor, expensesFor, expenseActive, debtsOutFor, consortiaFor, consStartYM, consEndYM, itemLastYM, itemInMonth, itemNumberAt, cardMonth, cardsFor, cardReconcile, monthCalc, balances, invValue, invCost, cryptoValueBRL, CLASSES, liquidity, bizDays, projection, milestones, health, irMonthly, cryptoTax, insights, spentByCategory, medMonthly, movingAvg, missing };
 })();
 
 /* ------------------------------------------------------------------

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.54.0 — a publicar
+- **Reajuste com histórico.** Ao mudar o valor de uma despesa fixa, o app pergunta a partir de quando vale: deste mês, de outro mês (agendado ou retroativo), só neste mês, ou correção de erro. Os meses que passaram guardam o valor da época. Dá para escolher o mês do reajuste anual, com aviso, e o app pergunta quando o banco mostra dois meses seguidos com valor diferente.
+- **Valor fixo mais bônus ou comissão.** Uma despesa pode ter partes que variam: quantidade × valor, porcentagem ou valor livre, do próprio mês ou do anterior. O app descobre a quantidade pelo pagamento no banco, só quando a conta fecha; o que a pessoa informou não é trocado. Mês sem informação repete o último.
+- Tela única em Despesas → despesa → "Reajuste, bônus e comissão".
+
 ## v1.53.1 — 01/01/2027
 - **Os meses anteriores não somem mais na virada.** O Painel vai do primeiro mês de uso (ou do extrato mais antigo) até o futuro. Mês fechado mostra o que aconteceu: o que entrou e saiu das contas, para onde foi, a renda e as contas pagas. Sem extrato, avisa em vez de estimar. "Mês a mês" também mostra os meses que passaram e o atual.
 - **Perguntas mais claras.** Código do banco ("PIX-RECEB") não aparece mais como nome de pessoa; a conta diz se é poupança; cada linha traz o texto do banco. O app conta o que procurou e, se achar a saída do mesmo valor em outra conta sua, oferece essa resposta primeiro. Pix sem nome não são mais juntados numa pergunta só. Com o servidor 0.13.0, chegam também a mensagem do Pix, o banco de origem e o texto original, quando a conexão traz, inclusive para lançamentos já importados.
