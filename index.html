@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OCqmCj1fUwkMy2UGkh30EZwn+bKh4M9vOBH1f43gXGs='; style-src 'sha256-4eLrhX/cHe3kqP7E7LBlsfrjVtDA2lqaqA81CUbpMUA='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-m9WvPpCvumnoQFgvDoWHz2dP5t457oM6V6sJyJoOuE8='; style-src 'sha256-ckp5fKkr1QuMPSXkee+BxGjoXphICDSrLcN78p1GwpM='; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://api.coingecko.com https://api.github.com https://gist.githubusercontent.com https://brapi.dev https://api.bcb.gov.br https://financas-api.drmateussoares.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f4f6">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-title" content="Lobeira">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -695,6 +695,7 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 /* v1.55 */
 .ct-g{margin-top:22px}.ct-g h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 4px}.ct-g h3 small{font-weight:400;color:var(--muted)}.ct-l{list-style:none;margin:0;padding:0}.ct-l>li{border-top:1px solid var(--line)}.ct-b{display:flex;width:100%;align-items:center;gap:14px;padding:13px 0;background:none;border:0;color:inherit;font:inherit;text-align:left;min-height:56px}button.ct-b{cursor:pointer}button.ct-b:hover{background:var(--panel2)}.ct-n{flex:1;min-width:0;overflow-wrap:anywhere}.ct-n b,.ct-n small{display:block}.ct-n small{color:var(--muted);margin-top:2px}.ct-v{flex:none;font-weight:600;white-space:nowrap}.ct-b>svg{flex:none;color:var(--muted)}.ct-fim summary{cursor:pointer;font-weight:600;padding:10px 0}.ct-a{margin-top:18px}
 .ct-ini{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.drawer .brand{flex:none;padding:2px 8px 18px}
 </style>
 </head>
 <body>
@@ -712,8 +713,8 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.BUILD = 'cdef5f2b1a98';
-MF.APP_VERSION = '1.55.0';
+MF.BUILD = '177231555e77';
+MF.APP_VERSION = '1.55.1';
 /** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -3118,7 +3119,7 @@ MF.app = (() => {
   function openDrawer() {
     if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
     const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
-    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'dr-act' }, btn('Juntar documento ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), grouped(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'dr-act' }, btn('Juntar documento ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), grouped(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }
@@ -9163,6 +9164,8 @@ MF.pay = (() => {
     const G = several(S(), it); if (G) { M(`Pagamentos ligados: ${it.name}`, st => { const ids = new Set(G.map(t => t.id)); apply(st, find(st, key), st.transactions.filter(t => ids.has(t.id))); }); UI.toast(`${it.name}: ${G.length} pagamentos somam ${U.brl(it.v)}. Se não forem estes, toque em "Paga".`, 'ok', 8000); return true; }
     return choose(key);
   }
+  /** Em feriado e fim de semana o banco costuma lançar boleto e transferência só no próximo dia útil. */
+  const late = () => { const t = U.today(), biz = MF.fisco.biz; if (biz(t) && biz(U.addDays(t, -1))) return ''; let d = t; while (!biz(d)) d = U.addDays(d, 1); return ` Pagamento feito em feriado ou fim de semana costuma entrar no extrato no próximo dia útil (${U.fmtDate(d).slice(0, 5)}).`; };
   const lastDay = s => s.transactions.filter(t => !t.planned && t.method !== 'cartao' && t.accountId).reduce((d, t) => t.date > d ? t.date : d, '');
   async function choose(key) {
     const s = S(), it = find(s, key); if (!it) return false; const best = candidates(s, it).slice(0, 6), sel = new Set(((it.l || {}).tx || []).filter(id => s.transactions.some(t => t.id === id))), man = { date: it.at || (it.due && it.due <= U.today() ? it.due : U.today()), v: it.l && !it.l.tx.length && U.isNum(it.l.v) ? it.l.v : it.v }; let q = '', all = false;
@@ -9172,7 +9175,7 @@ MF.pay = (() => {
     const draw = () => { const L = rows(); list.replaceChildren(...L.map(c => { const t = c.t, id = 'pg-' + t.id, i = h('input', { type: 'checkbox', id, ...(sel.has(t.id) ? { checked: true } : {}) }); i.addEventListener('change', () => { if (i.checked) sel.add(t.id); else sel.delete(t.id); sum(); }); return h('li', null, i, h('label', { for: id }, h('span', null, h('b', null, nameOf(t)), h('small', null, `${U.fmtDate(t.date)}, ${accOf(s, t)}`)), h('b', { class: 'num' }, U.brl(t.amount)))); })); if (!L.length) list.replaceChildren(h('li', { class: 'muted' }, 'Nenhum lançamento encontrado.')); sum(); };
     const sr = h('input', { type: 'search', class: 'inp', placeholder: 'Buscar por nome ou valor', 'aria-label': 'Buscar pagamento' }); sr.addEventListener('input', () => { q = U.norm(sr.value); draw(); }); const last = lastDay(s);
     const more = btn('Ver todas as saídas do período', () => { all = true; more.remove(); draw(); }, 'sm ghost');
-    box.append(h('p', null, h('b', null, U.brl(it.v)), it.due ? `, vence em ${U.fmtDate(it.due)}` : ', sem dia de vencimento'), h('p', { class: 'muted' }, best.length ? 'Marque o pagamento. Se foi em partes, marque mais de um.' : `Não achei um pagamento parecido no extrato${last ? ` (os bancos estão no app até ${U.fmtDate(last)})` : ''}. Procure abaixo ou marque sem extrato: quando ele chegar, o app tenta ligar sozinho.`), sr, list, more, foot,
+    box.append(h('p', null, h('b', null, U.brl(it.v)), it.due ? `, vence em ${U.fmtDate(it.due)}` : ', sem dia de vencimento'), h('p', { class: 'muted' }, best.length ? 'Marque o pagamento. Se foi em partes, marque mais de um.' : `Não achei um pagamento parecido no extrato${last ? ` (os bancos estão no app até ${U.fmtDate(last)})` : ''}.${late()} Procure abaixo ou marque sem extrato: quando ele chegar, o app tenta ligar sozinho.`), sr, list, more, foot,
       h('details', { class: 'pay-m' }, h('summary', null, 'Paguei em dinheiro ou por uma conta fora do app'), h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Dia'), UI.input('date', man.date, v => { man.date = v || U.today(); })), h('label', { class: 'fld' }, h('span', null, 'Valor pago'), UI.input('money', man.v, v => { man.v = v; }))))); draw();
     const r = await UI.modal(it.done ? `Pagamento de ${it.name}` : `Qual foi o pagamento de ${it.name}?`, box, [{ label: 'Cancelar', value: null }, ...(it.at ? [{ label: 'Não foi paga', value: 'undo' }] : []), { label: 'Marcar sem extrato', value: 'man' }, { label: 'Ligar pagamento', value: 'ok', cls: 'primary', validate: () => { if (sel.size) return true; UI.toast('Marque um pagamento da lista, ou use "Marcar sem extrato".', 'info'); return false; } }], { wide: true });
     if (!r) return false; const old = (it.l || {}).tx || [], refuse = st => { const no = old.filter(id => r === 'undo' || r === 'man' || !sel.has(id)); if (no.length) { st.payNo = st.payNo || {}; st.payNo[key] = [...new Set([...(st.payNo[key] || []), ...no])]; } if (r === 'ok' && st.payNo && st.payNo[key]) st.payNo[key] = st.payNo[key].filter(id => !sel.has(id)); };
