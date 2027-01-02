@@ -3,7 +3,7 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
-- 🧪 Privacidade, acessos recentes, exclusão da conta e plano de incidentes (v1.57.0)
+- 🚀 Privacidade, acessos recentes, exclusão da conta e plano de incidentes (v1.57.0)
 - 💡 Antes de vender: coluna "Antes de vender" de CONFORMIDADE.md (jurídico, cobrança, contratos, dados separados por cliente, backup externo, teste de invasão)
 - 🚀 Lobeira Finanças, grupos de contas e linguagem objetiva (v1.56.0)
 - 💡 Tradução: tirar os textos do código para arquivos por idioma, seguindo GLOSSARIO.md

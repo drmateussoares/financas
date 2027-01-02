@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.57.0 (servidor 0.14.0) — a publicar
+## v1.57.0 (servidor 0.14.0) — 02/01/2027
 - **Privacidade e seus dados** (Configurações): onde fica cada dado, quem recebe, por quanto tempo, e como levar, retirar autorização ou excluir.
 - **Acessos recentes:** entradas, erros, aparelhos novos e mudanças na conta, por 180 dias, sem endereço de internet. O Painel avisa quando há 5 ou mais erros ou um aparelho novo.
 - **Excluir conta e dados:** apaga servidor, cópia no GitHub e aparelho, com senha e código do Authenticator.
