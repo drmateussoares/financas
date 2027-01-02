@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.56.0 — a publicar
+## v1.56.0 — 02/01/2027
 - **Nome: Lobeira Finanças.** No menu, na entrada, na aba do navegador e na instalação. O ícone continua com "Lobeira" para não ser cortado.
 - **Minhas contas em grupos que abrem e fecham:** contas fixas, contas variáveis, impostos e encargos, contas sazonais, futuras e encerradas, cada um com a quantidade e o total. O aparelho lembra o que ficou aberto.
 - **Conta paga só em parte:** quando a conta tem salário, extra e passagem e o pagamento não cobre tudo, o total do mês continua inteiro, a linha mostra "Pago" e "Faltam", e o que falta entra no fluxo de caixa. "Foi só isso" encerra o mês com o valor do banco.
