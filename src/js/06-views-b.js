@@ -84,10 +84,10 @@
         UI.put(plan, h('h4', { class: 'form-sec' }, 'Plano mês a mês: quanto do extra vai para cada dívida'),
           UI.tabs([['avalanche', 'Avalanche'], ['snowball', 'Bola de neve'], ['fluxo', 'Liberação de caixa']], ui.planM, k => { ui.planM = k; runPlan(); }),
           table({ rows, search: false, compact: true, columns: [{ key: 'ym', label: 'Mês', type: 'ym' }, ...cols.map(d => ({ key: d.id, label: d.name, type: 'money' })), { key: 'total', label: 'Extra no mês', type: 'money' }, { key: 'done', label: 'Quitada neste mês' }] }),
-          note('Como usar: além das parcelas normais, peça ao banco a amortização (ou quitação) da dívida indicada, no valor da linha do mês. Quando uma dívida acaba, a parcela dela passa a engordar o extra — por isso o valor cresce. O extra precisa caber no seu mês: confira em Liquidez e no Simulador de decisões.'));
+          note('Como usar: além das parcelas normais, peça ao banco a amortização (ou quitação) da dívida indicada, no valor da linha do mês. Quando uma dívida acaba, a parcela dela passa a engordar o extra — por isso o valor cresce. O extra precisa caber no seu mês: confira em Fluxo de caixa e no Simulador de decisões.'));
       }
     };
-    root.appendChild(card('Qual dívida pagar primeiro?', [h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Valor extra por mês para dívidas'), UI.input('money', ui.snowExtra, v => { ui.snowExtra = v || 0; runPlan(); }))), plan,
+    root.appendChild(card('Prioridade de quitação', [h('div', { class: 'form-inline' }, h('label', { class: 'fld' }, h('span', null, 'Valor extra por mês para dívidas'), UI.input('money', ui.snowExtra, v => { ui.snowExtra = v || 0; runPlan(); }))), plan,
       formula(null, ['Avalanche: todo valor extra vai para a dívida com maior taxa; minimiza juros. Bola de neve: vai para a de menor saldo; quita contas mais rápido (motivação).', 'Quando uma dívida termina, a parcela dela passa a reforçar o valor extra.', 'Saldo inicial = VP estimado. Simulação — a quitação real depende das condições do banco.'])], { icon: 'target' }));
     runPlan();
     // consórcios

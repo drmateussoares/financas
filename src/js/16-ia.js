@@ -167,7 +167,7 @@ MF.ia = (() => {
     const dueDay = iso(dueDate) ? Number(dueDate.slice(8, 10)) : null; const sim = similarFixed(name, amount, dueDay);
     const body = h('div', null,
       h('p', null, recurring ? 'O documento indica uma cobrança recorrente.' : 'Como esta conta entra nas suas finanças?'),
-      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta fixa mensal: '), 'entra todo mês nas projeções e na liquidez (ex.: contador, escola, internet). Se o valor muda todo mês (impostos de folha, energia), marque "O valor muda todo mês": o app guarda o valor real de cada mês e usa a média das últimas guias para os próximos.'),
+      h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Conta fixa mensal: '), 'entra em todos os meses nas projeções e no fluxo de caixa (ex.: contador, escola, internet). Se o valor muda todo mês (impostos de folha, energia), marque "Conta variável": o app guarda o valor real de cada mês e usa a média das últimas guias para os próximos.'),
         h('li', null, h('b', null, 'Só este boleto: '), 'uma despesa avulsa, nesta data.')),
       sim ? UI.note(`Já existe a despesa fixa "${sim.name}" (${U.brl(sim.amount)}${sim.dueDay ? ', dia ' + sim.dueDay : ''}). Se for a mesma conta, atualize em vez de criar outra — assim ela não conta duas vezes.`, 'warn') : null);
     const btns = [{ label: 'Cancelar', value: false }, { label: 'Só este boleto', value: 'once', cls: recurring || sim ? '' : 'primary' }];
@@ -177,12 +177,12 @@ MF.ia = (() => {
     if (!ch) return null;
     if (ch === 'upd') {
       const ym = iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow();
-      const v = await UI.form(`Atualizar a despesa fixa "${sim.name}"`, [{ key: 'amount', label: `Valor ${U.ymLabel(ym)}`, type: 'money', required: true }, { key: 'variable', label: 'O valor muda todo mês (guarda o real de cada mês; próximos repetem o último)', type: 'bool', full: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }], { amount: amount ?? sim.amount, dueDay: dueDay || sim.dueDay, variable: sim.variable || !!variableHint });
+      const v = await UI.form(`Atualizar a despesa fixa "${sim.name}"`, [{ key: 'amount', label: `Valor ${U.ymLabel(ym)}`, type: 'money', required: true }, { key: 'variable', label: 'Conta variável (guarda o valor real de cada mês; próximos repetem o último)', type: 'bool', full: true }, { key: 'dueDay', label: 'Dia de vencimento', type: 'day' }], { amount: amount ?? sim.amount, dueDay: dueDay || sim.dueDay, variable: sim.variable || !!variableHint });
       if (!v) return null;
       MF.app.mutate(`Despesa fixa atualizada pelo documento: ${sim.name}`, st => { const e = st.expenses.find(x => x.id === sim.id); if (!e) return; if (v.variable) { e.variable = true; e.actuals = { ...(e.actuals || {}), [ym]: v.amount }; e.growth = 'nenhum'; } else { e.variable = false; MF.engine.setRate(e, v.amount, ym); } if (v.dueDay) e.dueDay = v.dueDay; e.prov = 'doc'; });
       UI.toast(v.variable ? `"${sim.name}": ${U.brl(v.amount)} registrado como valor real de ${U.ymLabel(ym)}. Os próximos meses repetem este valor.` : `"${sim.name}" atualizada: ${U.brl(v.amount)}${v.dueDay ? ', dia ' + v.dueDay : ''}.`, 'ok', 6000); return 'upd';
     }
-    if (ch === 'fixed') return (await MF.forms.despesaFixa({ name, amount, dueDay, category, ...(newCategory ? { newCategory } : {}), scope, variable: !!variableHint, actualYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), startYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), growth: 'nenhum', prov: 'doc', note }, 'Nova despesa fixa (lida por IA)')) ? 'fixed' : null;
+    if (ch === 'fixed') return (await MF.forms.despesaFixa({ name, amount, dueDay, category, ...(newCategory ? { newCategory } : {}), scope, variable: !!variableHint, actualYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), startYM: iso(dueDate) ? dueDate.slice(0, 7) : U.ymNow(), growth: 'nenhum', prov: 'doc', note }, 'Nova conta (lida por IA)')) ? 'fixed' : null;
     return 'once';
   }
 

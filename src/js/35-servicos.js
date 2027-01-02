@@ -51,7 +51,7 @@ MF.servicos = (() => {
   }
   function monthCard(s, ym) {
     const R = byService(s, ym), shared = E.workOf(s).types.filter(t => t.split), none = shared.filter(t => !R.some(r => r.id === t.id)); if (!R.length || (R.length < 2 && !R[0].others && !shared.length)) return null; const go = () => MF.app.goTo('config', { anchor: 'trabalho' });
-    return card('O que é seu em cada serviço', [h('ul', { class: 'fw-l svc' }, R.map(r => h('li', { 'data-svc-type': r.id }, h('div', null, h('b', null, `${r.name}: ${r.n}`), h('small', null, `Entrou ${U.brl(r.gross)}. Imposto ${U.brl(r.tax)}, taxas ${U.brl(r.fee)}${r.others > 0.004 ? `, de outras pessoas ${U.brl(r.others)}` : ''}.`)), h('div', { class: 'fw-v' }, h('b', { class: 'num' }, U.brl(r.net)), h('small', null, 'seu'))))),
+    return card('Sua parte em cada serviço', [h('ul', { class: 'fw-l svc' }, R.map(r => h('li', { 'data-svc-type': r.id }, h('div', null, h('b', null, `${r.name}: ${r.n}`), h('small', null, `Entrou ${U.brl(r.gross)}. Imposto ${U.brl(r.tax)}, taxas ${U.brl(r.fee)}${r.others > 0.004 ? `, de outras pessoas ${U.brl(r.others)}` : ''}.`)), h('div', { class: 'fw-v' }, h('b', { class: 'num' }, U.brl(r.net)), h('small', null, 'seu'))))),
       none.length ? h('p', { class: 'muted' }, `Nenhum recebimento deste mês está como ${none.map(t => t.name).join(' ou ')}, que é dividido. Se houve algum, ele está contando inteiro como seu.`) : null,
       h('div', { class: 'btns' }, btn(ruled(s).length ? 'Mudar preços e palavras' : 'Ensinar os preços de cada serviço', go, 'sm', 'edit'))].filter(Boolean), { icon: 'income', anchor: 'servicos' });
   }

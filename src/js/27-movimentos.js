@@ -1,8 +1,8 @@
 /* =====================================================================
  * MOVIMENTOS — quem paga, de onde o dinheiro saiu e onde ele está.
- * • Quem me paga: uma regra por pessoa ou empresa (já líquido, com imposto,
+ * • Fontes pagadoras: uma regra por pessoa ou empresa (já líquido, com imposto,
  *   extra do trabalho, só acerto…). Vale para o passado e para o futuro.
- * • Caminho do dinheiro: liga a saída de um lugar à entrada em outro
+ * • Movimentações entre contas: liga a saída de um lugar à entrada em outro
  *   (venda de ações → corretora → conta → fatura do cartão).
  * • Carteira de Bitcoin e de Ethereum: saldo público, só leitura, pelo servidor da pessoa.
  * ===================================================================== */
@@ -39,9 +39,9 @@ MF.money = (() => {
   }
   function payersCard(s) {
     const L = s.payers || [], used = p => { const T = s.transactions.filter(t => t.dir === 'entrada' && payerOf(s, t) === p); return T.length ? `${T.length} vez(es), ${U.brl(U.sum(T, t => t.amount))}` : 'nenhum lançamento ainda'; };
-    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Empresa Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Quem me paga: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
-    return UI.card('Quem me paga', [h('p', { class: 'muted' }, 'Uma regra por pessoa ou empresa. Quando o nome aparecer no extrato, o app já sabe o que é e se desconta imposto. Mudar aqui corrige também o que já entrou.'),
-      L.length ? UI.table({ rows: L, search: false, stack: true, onEdit: (r, k, v) => M(`Quem me paga: ${r.name}`, st => { const p = st.payers.find(x => x.id === r.id); if (!p) return; if (k === 'as') setPayer(st, p.name, v); else p[k] = v; }), onDelete: async r => { if (await UI.confirmBox(`Tirar a regra de "${r.name}"? O que já foi classificado fica como está.`, { ok: 'Tirar' })) M('Regra de pagador retirada', st => { st.payers = st.payers.filter(x => x.id !== r.id); }); }, columns: [{ key: 'name', label: 'Nome', editable: true }, { key: 'as', label: 'O que é', type: 'select', options: AS, editable: true }, { key: 'u', label: 'Já recebido', fmt: used }] }) : UI.note('Nenhuma regra ainda. Elas também nascem das suas respostas nas perguntas rápidas.'),
+    const add = async () => { const r = await UI.form('Quem te paga?', [{ key: 'name', label: 'Nome como aparece no extrato', required: true, full: true, placeholder: 'ex.: Empresa Modelo Ltda' }, { key: 'as', label: 'O que esse dinheiro é', type: 'select', full: true, options: AS }], { as: 'liquido' }); if (!r) return; let n = 0; M(`Fontes pagadoras: ${r.name}`, st => { n = setPayer(st, r.name.trim(), r.as); }); UI.toast(n ? `Regra criada e aplicada a ${n} lançamento(s).` : 'Regra criada. Vale para os próximos.', 'ok'); };
+    return UI.card('Fontes pagadoras', [h('p', { class: 'muted' }, 'Uma regra por pessoa ou empresa. Quando o nome aparecer no extrato, o app já sabe o que é e se desconta imposto. Mudar aqui corrige também o que já entrou.'),
+      L.length ? UI.table({ rows: L, search: false, stack: true, onEdit: (r, k, v) => M(`Fontes pagadoras: ${r.name}`, st => { const p = st.payers.find(x => x.id === r.id); if (!p) return; if (k === 'as') setPayer(st, p.name, v); else p[k] = v; }), onDelete: async r => { if (await UI.confirmBox(`Tirar a regra de "${r.name}"? O que já foi classificado fica como está.`, { ok: 'Tirar' })) M('Regra de pagador retirada', st => { st.payers = st.payers.filter(x => x.id !== r.id); }); }, columns: [{ key: 'name', label: 'Nome', editable: true }, { key: 'as', label: 'O que é', type: 'select', options: AS, editable: true }, { key: 'u', label: 'Já recebido', fmt: used }] }) : UI.note('Nenhuma regra ainda. Elas também nascem das suas respostas nas perguntas rápidas.'),
       h('div', { class: 'btns' }, btn('Adicionar', add, 'sm', 'plus'))], { icon: 'income', anchor: 'pagadores' });
   }
 
@@ -72,7 +72,7 @@ MF.money = (() => {
   function paths(s, ym) { const m = new Map(); for (const x of moves(s, ym)) { const k = x.from + '→' + x.to; if (!m.has(k)) m.set(k, { id: k, from: x.from, to: x.to, v: 0, n: 0, known: x.known, last: '', notes: [], list: [] }); const p = m.get(k); p.v += x.v; p.n++; p.list.push(x.t); if (x.t.originNote && !p.notes.includes(x.t.originNote)) p.notes.push(x.t.originNote); if (x.t.date > p.last) p.last = x.t.date; } return [...m.values()].sort((a, b) => a.known - b.known || b.v - a.v); }
   function pathCard(s, ym) {
     const P = paths(s, ym); if (!P.length) return null;
-    return UI.card('Caminho do dinheiro', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to), p.notes.length ? h('small', { class: 'muted d-block' }, p.notes.slice(0, 3).join('; ')) : null), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)), p.known ? null : btn('Dizer de onde veio', () => whence(p), 'sm'))))], { icon: 'refresh', anchor: 'caminho' });
+    return UI.card('Movimentações entre contas', [h('p', { class: 'muted' }, 'Dinheiro seu que só mudou de lugar neste mês. Não é renda nem gasto.'), h('ul', { class: 'path' }, P.map(p => h('li', { class: p.known ? '' : 'miss' }, h('div', null, h('b', null, p.from), h('span', { class: 'path-a', 'aria-label': 'foi para' }, '→'), h('b', null, p.to), p.notes.length ? h('small', { class: 'muted d-block' }, p.notes.slice(0, 3).join('; ')) : null), h('div', { class: 'path-v' }, U.brl(p.v), p.n > 1 ? h('small', { class: 'muted' }, ` em ${p.n} vezes`) : h('small', { class: 'muted' }, ` em ${U.fmtDate(p.last)}`)), p.known ? null : btn('Dizer de onde veio', () => whence(p), 'sm'))))], { icon: 'refresh', anchor: 'caminho' });
   }
   /** Os lançamentos sem origem de uma conta, com o texto do banco. Uma resposta pode valer para todos e, no cofrinho, para os próximos iguais. */
   async function whence(p) {
@@ -83,7 +83,7 @@ MF.money = (() => {
     const ok = await UI.modal('De onde veio este dinheiro', body, [{ label: 'Cancelar', value: false }, { label: 'Salvar', cls: 'primary', value: true, validate: () => { if (pick && on.size) return true; UI.toast(on.size ? 'Escolha de onde veio.' : 'Marque pelo menos um lançamento.', 'info'); return false; } }]);
     if (!ok) return false; const k = pick.startsWith('acc:') || pick === 'fora' ? 'conta' : pick, name = pick.startsWith('acc:') ? pick.slice(4) : pick === 'fora' ? 'Outra conta minha' : null; if (k === 'cripto') { for (const id of on) setOrigin(id, k); return true; }
     M(`Origem do dinheiro: ${name || orgName(k)}`, st => { for (const t of st.transactions) if (on.has(t.id)) { t.origin = k; if (name) t.originName = name; else delete t.originName; t.catOk = true; delete t.ask; t.kind = k === 'invest' ? 'investimento' : k === 'empresa' ? 'lucro' : 'transferencia'; } });
-    UI.toast('Pronto. O caminho do dinheiro foi atualizado.', 'ok'); return true;
+    UI.toast('Pronto. As movimentações foram atualizadas.', 'ok'); return true;
   }
   /** Entrada grande do próprio dinheiro sem origem conhecida: uma pergunta. */
   /* Extrato antigo importado sem dizer a conta: o app descobre comparando com as contas que já conhece. */
@@ -258,7 +258,7 @@ MF.money = (() => {
     const accs = L => h('ul', { class: 'inc-list yes' }, L.sort((a, b) => b.mine - a.mine).map(x => li(x.name, x.mine, [x.share < 1 ? 'a sua parte' : '', x.at ? 'saldo de ' + U.fmtDate(String(x.at).slice(0, 10)) : ''].filter(Boolean).join(' · '), x.twin ? h('small', { class: 'sd-m bad' }, h('span', null, 'Não está ligada ao banco. Pode ser repetida. '), btn('Conferir', () => { const m = body.closest('.modal').querySelector('footer button:last-child'); m.click(); setTimeout(() => MF.dups.joinAccount(x.a), 60); }, 'sm')) : null)));
     const inv = A.filter(x => x.group === 'inv'), acc = A.filter(x => x.group !== 'inv'), sum = L => U.r2(U.sum(L, x => x.mine));
     body.append(...[h('h4', null, `Está nas contas: ${U.brl(sum(acc))}`), accs(acc), inv.length ? h('h4', null, `Parado na conta de investimento: ${U.brl(sum(inv))}`) : null, inv.length ? accs(inv) : null, inv.length ? h('p', { class: 'muted' }, 'É dinheiro em conta na corretora, ainda não aplicado. Ações, fundos e títulos não entram.') : null, inv.length ? h('h4', null, `Total disponível: ${U.brl(f.bank)}`) : null,
-      h('h4', null, `Vence até ${U.fmtDate(f.until)}: ${U.brl(f.dueSum + f.daily)}`), h('ul', { class: 'inc-list no' }, f.due.map(x => li(x.label, x.v, U.fmtDate(x.date))), f.daily ? li('Gastos do dia a dia', f.daily, 'pelo seu orçamento') : null, !f.due.length && !f.daily ? h('li', null, 'Nada previsto.') : null),
+      h('h4', null, `Vence até ${U.fmtDate(f.until)}: ${U.brl(f.dueSum + f.daily)}`), h('ul', { class: 'inc-list no' }, f.due.map(x => li(x.label, x.v, U.fmtDate(x.date))), f.daily ? li('Gastos avulsos', f.daily, 'pelo seu orçamento') : null, !f.due.length && !f.daily ? h('li', null, 'Nada previsto.') : null),
       h('h4', null, `Livre agora: ${U.brl(f.free)}`), h('p', { class: 'muted' }, 'O que você já recebeu não é somado aqui: ou ainda está no saldo do banco, ou já foi gasto.' + (f.wait > 0 ? ` Ainda são esperados ${U.brl(f.wait)} nesse período; só contam quando caírem na conta.` : ''))].filter(Boolean));
     return UI.modal('Como chegamos ao livre agora', body, [{ label: 'Fechar', value: true, cls: 'primary' }]);
   }
@@ -271,7 +271,7 @@ MF.money = (() => {
   function fateCard(s, ym) {
     const f = fate(s, ym); if (!f.total || !f.spent) return null; const past = ym < U.ymNow(), name = U.ymLong(ym).split(' ')[0].toLowerCase(), N = { ...GROUPS, renda: 'Rendas', investimento: 'Resgates e vendas de investimento', terceiro: 'Acertos e devoluções', pix: 'Pix e transferências para outras pessoas', outros: 'Outras contas e compras' }, items = (m, inv) => Object.entries(m).map(([k, v]) => ({ k, n: k === 'investimento' && inv ? 'Investido' : N[k], v }));
     const say = f.left >= 0 ? `Do que entrou em ${name}, ${U.brl(f.spent)} já saíram. ${past ? 'Sobraram' : 'Restam'} ${U.brl(f.left)}.` : `Em ${name} saíram ${U.brl(-f.left)} a mais do que entrou. A diferença veio do dinheiro que já estava nas contas.`;
-    return UI.card(`Para onde foi o dinheiro de ${name}`, [h('p', null, h('b', null, say)), h('p', { class: 'muted' }, past ? 'Este mês já fechou. Ele serve para a sua história e para as médias, mas não soma no "Livre agora".' : 'O que você tem hoje é o saldo do banco. Veja em "Livre agora", no Painel.'), h('div', { class: 'hbs' }, [bars('Entrou nas contas', items(f.in), () => { }), bars('Saiu das contas', items(f.out, true), () => { })].filter(Boolean))], { icon: 'chart', anchor: 'destino' });
+    return UI.card(`Destino do dinheiro de ${name}`, [h('p', null, h('b', null, say)), h('p', { class: 'muted' }, past ? 'Este mês já fechou. Ele serve para a sua história e para as médias, mas não soma no "Livre agora".' : 'O que você tem hoje é o saldo do banco. Veja em "Livre agora", no Painel.'), h('div', { class: 'hbs' }, [bars('Entrou nas contas', items(f.in), () => { }), bars('Saiu das contas', items(f.out, true), () => { })].filter(Boolean))], { icon: 'chart', anchor: 'destino' });
   }
 
   /* ------------------ carteira: Bitcoin e Ethereum ------------------ */

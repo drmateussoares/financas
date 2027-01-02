@@ -1,4 +1,4 @@
-// v1.21: adicionar banco pelo app (assistente), contas da empresa (PJ), Saúde dos dados e aparelho só leitura.
+// v1.21: adicionar banco pelo app (assistente), contas da empresa (PJ), Qualidade dos dados e aparelho só leitura.
 // Servidor SIMULADO, dados 100% fictícios.
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright'); require('./_abertos')(chromium);
 const path = require('path');
@@ -40,7 +40,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('migração: contas e cartões da base ficam como pessoais', await p.evaluate(() => MF.session.state.schemaVersion === 2 && MF.session.state.accounts.every(a => a.holder === 'pf')));
 
   // ---------- Bancos conectados + assistente ----------
-  await p.evaluate(() => MF.app.go('config')); await p.click('button:has-text("Bancos conectados")'); await p.waitForSelector('.modal >> text=Bancos conectados à Lobeira');
+  await p.evaluate(() => MF.app.go('config')); await p.click('button:has-text("Bancos conectados")'); await p.waitForSelector('.modal >> text=Bancos conectados ao Lobeira');
   ok('lista as conexões com a situação de cada uma', await p.locator('.modal tbody tr', { hasText: 'Banco Pessoa' }).count() === 1 && await p.locator('.modal tbody tr', { hasText: 'atualizado' }).count() === 1);
   ok('conexão feita no servidor não tem botão de remover', await p.locator('.modal tbody tr', { hasText: 'Banco Pessoa' }).locator('button:has-text("Remover")').count() === 0);
   await modalBtn('Adicionar banco'); await p.waitForSelector('.modal >> text=Cole o ID aqui');
@@ -59,7 +59,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await sel.selectOption('new');
   await p.locator('.modal label.fld', { hasText: 'CDB EXEMPLO' }).locator('select').selectOption('ignore');
   await modalBtn('Está certo');
-  await p.waitForSelector('text=grupo(s) para conferir'); await modalBtn('Conferir');
+  await p.waitForSelector('text=/grupos? para conferir/'); await modalBtn('Conferir');
   await p.waitForSelector('.modal >> text=De qual conta é este extrato?');
   ok('lançamentos da conta do banco já vêm ligados à conta certa (a da empresa)', /\(empresa\)/.test(await p.locator('.modal label.fld:has-text("De qual conta") select option:checked').textContent()));
   await modalBtn('Importar'); await p.waitForTimeout(600);
@@ -83,12 +83,12 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   // remover conexão adicionada pelo app
   await p.evaluate(() => MF.app.go('config')); await p.click('button:has-text("Bancos conectados")'); await p.waitForSelector('.modal tbody tr:has-text("Empresa Exemplo")');
   await p.locator('.modal tbody tr', { hasText: 'Empresa Exemplo' }).locator('button:has-text("Remover")').click();
-  await p.waitForSelector('.modal >> text=/Remover a conexão/'); await modalBtn('Remover'); await p.waitForSelector('.modal >> text=Bancos conectados à Lobeira');
+  await p.waitForSelector('.modal >> text=/Remover a conexão/'); await modalBtn('Remover'); await p.waitForSelector('.modal >> text=Bancos conectados ao Lobeira');
   ok('remover: chama o servidor e a lista atualiza', srv.dels.join() === IPJ && await p.locator('.modal tbody tr', { hasText: 'Empresa Exemplo' }).count() === 0);
   ok('uma janela por vez (a lista antiga fechou)', await p.locator('.overlay').count() === 1, String(await p.locator('.overlay').count()));
   await modalBtn('Fechar');
 
-  // ---------- Saúde dos dados ----------
+  // ---------- Qualidade dos dados ----------
   await p.evaluate(() => MF.app.mutate('cenário saúde', st => {
     st.investments.push({ id: 'sem-pm', name: 'Ação Exemplo', ticker: 'EXMP3', cls: 'rv_br', qty: 10, price: 10, value: 100 });
     st.investments.push({ id: 'qtd-ruim', name: 'Fundo Exemplo', ticker: 'FUND11', cls: 'rv_br', qty: 10, price: 10, value: 150, avgPrice: 9 });
@@ -116,7 +116,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   ok('edição bloqueada, com explicação', await p.evaluate(() => MF.session.state.profile.name) === before && await p.locator('text=/só para leitura\\. Passe para o servidor/').count() >= 1);
   await p.evaluate(() => MF.app.mutate('tema', st => { st.settings.theme = 'claro'; }, { volatile: true }));
   ok('ajustes técnicos (tema, conexão) continuam liberados', await p.evaluate(() => MF.session.state.settings.theme === 'claro'));
-  ok('Saúde dos dados mostra o aparelho desatualizado (sem "Está certo assim")', await p.evaluate(() => { const f = MF.checks.run().find(x => x.id === 'device'); return !!f && f.noOk === true; }));
+  ok('Qualidade dos dados mostra o aparelho desatualizado (sem "Está certo assim")', await p.evaluate(() => { const f = MF.checks.run().find(x => x.id === 'device'); return !!f && f.noOk === true; }));
   ok('sem erros no console', errs.length === 0, errs.join(' | '));
   await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes da v1.21 passaram'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

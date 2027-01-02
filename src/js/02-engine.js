@@ -309,6 +309,8 @@ MF.engine = (() => {
   /** taxes = impostos sobre o faturamento: há o que pagar, mas não entram na soma (a receita já é contada sem eles). */
   /** Quantas vezes o mês do reajuste (1 a 12) passou entre dois meses. */
   const anniv = (from, ym, m) => { if (ym <= from) return 0; const c = y => Number(y.slice(0, 4)) - (Number(y.slice(5)) < m ? 1 : 0); return Math.max(0, c(ym) - c(from)); };
+  /** Quanto falta de uma despesa em partes que foi paga só em parte. 0 = nada falta. */
+  function restOf(s, e, ym, base) { const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`]; return pl && pl.v > 0 && !pl.full && base - pl.v > 0.01 && Math.abs(pl.v - (base - (Number(e.partnerShare) || 0))) > 0.02 ? U.r2(base - pl.v) : 0; }
   function expensesFor(s, ym, startYM) {
     let gross = 0, partner = 0; const items = [], taxes = [];
     for (const e of s.expenses) {
@@ -317,9 +319,9 @@ MF.engine = (() => {
       const f = Math.pow(1 + pctv(growthPct(s, e.growth)), e.adjM ? anniv(fr, ym, e.adjM) : yearSteps(fr, ym, null));
       const va = e.variable ? variableAmount(e, ym) : null;
       const pl = (s.payLinks || {})[`exp:${e.id}:${ym}`], base = (U.isNum(once[ym]) ? once[ym] : rt.v * f) + parts.v, own = base - (Number(e.partnerShare) || 0) * f; // pago com valor um pouco diferente: vale o que saiu do banco
-      const g = va ? va.value : pl && pl.v > 0 && (Math.abs(pl.v - base) <= base * 0.3 || parts.list.length) && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
+      const rest = !va && parts.list.length ? restOf(s, e, ym, base) : 0, g = va ? va.value : rest ? base : pl && pl.v > 0 && (Math.abs(pl.v - base) <= base * 0.3 || parts.list.length) && !(own < base && Math.abs(pl.v - own) < 0.02) ? pl.v : base, p = (Number(e.partnerShare) || 0) * (va ? 1 : f);
       if (e.revTax) { taxes.push({ e, gross: g, partner: 0, net: g, ...(va ? { real: va.real, basis: va.basis } : {}) }); continue; }
-      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(parts.list.length ? { fixed: U.r2(base - parts.v), parts } : {}), ...(va ? { real: va.real, basis: va.basis } : {}) });
+      gross += g; partner += p; items.push({ e, gross: g, partner: p, net: g - p, ...(parts.list.length ? { fixed: U.r2(base - parts.v), parts, rest } : {}), ...(va ? { real: va.real, basis: va.basis } : {}) });
     }
     return { gross, partner, net: gross - partner, items, taxes };
   }
@@ -532,7 +534,7 @@ MF.engine = (() => {
     for (const ym of months) {
       const last = U.dateOf(ym, 31);
       const EX = expensesFor(s, ym, startYM);
-      for (const x of EX.items) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !dueOf(x.e, ym), scope: x.e.scope });
+      for (const x of EX.items) if (x.rest > 0 && s.paidMarks[`exp:${x.e.id}:${ym}`]) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}:resto`, `${x.e.name} (o que falta)`, -x.rest, 'despesa', { nodate: !dueOf(x.e, ym), scope: x.e.scope }); else add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -x.gross, 'despesa', { nodate: !dueOf(x.e, ym), scope: x.e.scope });
       // imposto do faturamento que já caiu na conta (cheio): o dinheiro ainda vai sair. O que falta receber já entra líquido.
       if (taxCash) for (const x of EX.taxes) { const ms = taxMonthsOf(x.e, ym), k = U.sum(ms, m => m < startYM ? 1 : m === startYM ? gotShare : 0) / ms.length, v = U.r2(x.gross * k); if (v > 0) add(dueOf(x.e, ym) || last, `exp:${x.e.id}:${ym}`, x.e.name, -v, 'imposto', { nodate: !dueOf(x.e, ym), scope: x.e.scope }); }
       const partner = EX.partner;
@@ -603,7 +605,7 @@ MF.engine = (() => {
   /** Gastos variáveis reais: despesas lançadas (cartão à vista/Pix/débito), por mês, dos últimos meses completos. Parcelas e despesas fixas não entram. */
   /** Primeiro mês de uso, quando a pessoa o escolheu. null = ainda não escolheu. */
   const startYM = s => /^\d{4}-\d{2}$/.test((s.meta || {}).startYM || '') ? s.meta.startYM : null;
-  /** Gasto do dia a dia × valores altos. Um valor é alto quando foge muito do habitual; a pessoa pode mudar (t.spend = 'dia' | 'unico'). */
+  /** Gasto avulso × valores altos. Um valor é alto quando foge muito do habitual; a pessoa pode mudar (t.spend = 'dia' | 'unico'). */
   function splitSpend(tx) { const A = tx.map(t => t.amount).sort((a, b) => a - b), mid = A.length ? A[Math.floor(A.length / 2)] : 0, cut = Math.max(1500, mid * 20), big = t => t.spend === 'unico' || (t.spend !== 'dia' && t.amount >= cut); return { day: tx.filter(t => !big(t)), big: tx.filter(big), cut }; }
   function variableActuals(s, months = 3) {
     const cur = U.ymNow(); const out = [], off = offAccountIds(s), sh = accShare(s), bills = paidTx(s);

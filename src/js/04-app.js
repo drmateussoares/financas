@@ -10,10 +10,10 @@ MF.app = (() => {
 
   // [rota, nome, ícone, grupo]: agrupado pelo que a pessoa quer fazer
   const NAV = [
-    ['painel', 'Painel', 'home', 'Dia a dia'], ['despesas', 'Despesas', 'expense', 'Dia a dia'], ['rendas', 'Rendas', 'income', 'Dia a dia'], ['cartoes', 'Cartões', 'card', 'Dia a dia'], ['liquidez', 'Liquidez diária', 'calendar', 'Dia a dia'], ['compartilhadas', 'Casal', 'users', 'Dia a dia'],
-    ['investimentos', 'Investimentos', 'trend', 'O que tenho e devo'], ['cripto', 'Criptomoedas', 'bitcoin', 'O que tenho e devo'], ['dividas', 'Dívidas', 'bank', 'O que tenho e devo'], ['patrimonio', 'Patrimônio', 'building', 'O que tenho e devo'],
-    ['liberdade', 'Liberdade financeira', 'trend', 'Meu futuro'], ['metas', 'Metas', 'target', 'Meu futuro'], ['mes', 'Mês a mês', 'grid', 'Meu futuro'], ['projecoes', 'Projeções', 'chart', 'Meu futuro'], ['simulador', 'Simulador de decisões', 'target', 'Meu futuro'],
-    ['conferencia', 'Conferência', 'check', 'Organizar'], ['relatorios', 'Relatórios', 'file', 'Organizar'], ['config', 'Configurações', 'settings', 'Organizar'], ['ajuda', 'Ajuda e suporte', 'help', 'Organizar'],
+    ['painel', 'Painel', 'home', 'Dia a dia'], ['despesas', 'Despesas', 'expense', 'Dia a dia'], ['rendas', 'Rendas', 'income', 'Dia a dia'], ['cartoes', 'Cartões', 'card', 'Dia a dia'], ['liquidez', 'Fluxo de caixa', 'calendar', 'Dia a dia'], ['compartilhadas', 'Casal', 'users', 'Dia a dia'],
+    ['investimentos', 'Investimentos', 'trend', 'Patrimônio e dívidas'], ['cripto', 'Criptomoedas', 'bitcoin', 'Patrimônio e dívidas'], ['dividas', 'Dívidas', 'bank', 'Patrimônio e dívidas'], ['patrimonio', 'Patrimônio', 'building', 'Patrimônio e dívidas'],
+    ['liberdade', 'Independência financeira', 'trend', 'Planejamento'], ['metas', 'Metas', 'target', 'Planejamento'], ['mes', 'Mês a mês', 'grid', 'Planejamento'], ['projecoes', 'Projeções', 'chart', 'Planejamento'], ['simulador', 'Simulador de decisões', 'target', 'Planejamento'],
+    ['conferencia', 'Conferência', 'check', 'Administração'], ['relatorios', 'Relatórios', 'file', 'Administração'], ['config', 'Configurações', 'settings', 'Administração'], ['ajuda', 'Ajuda e suporte', 'help', 'Administração'],
   ];
   /** Itens do menu com o nome de cada grupo antes do primeiro. */
   const grouped = make => NAV.flatMap((n, i) => [i === 0 || NAV[i - 1][3] !== n[3] ? h('div', { class: 'nav-g' }, n[3]) : null, make(n, i)]).filter(Boolean);
@@ -162,7 +162,7 @@ MF.app = (() => {
   /* -------------------------- TELAS DE ACESSO ------------------------ */
   function authShell(...content) {
     const r = UI.clear(root()); r.className = 'auth';
-    r.appendChild(h('div', { class: 'auth-card' }, h('div', { class: 'brand big' }, h('div', { class: 'logo' }, MF.brand.mark(56)), h('div', null, h('b', null, MF.brand.wordmark(30)), h('small', null, 'Plante hoje. Viva livre.'))), ...content));
+    r.appendChild(h('div', { class: 'auth-card' }, h('div', { class: 'brand big' }, h('div', { class: 'logo' }, MF.brand.mark(56)), h('div', null, h('b', null, MF.brand.wordmark(30)), h('span', { class: 'brand-sub' }, 'Finanças'), h('small', null, 'Plante hoje. Viva livre.'))), ...content));
   }
   async function showLogin(msg) {
     applyTheme();
@@ -205,7 +205,7 @@ MF.app = (() => {
     const ack = h('input', { type: 'checkbox' });
     const err = h('div', { class: 'auth-err', role: 'alert' });
     const step1 = h('form', { class: 'auth-form' },
-      h('button', { type: 'button', class: 'btn block acc-login', on: { click: accountLogin } }, icon('lock', 18), h('span', null, 'Já uso a Lobeira: entrar com minha conta')),
+      h('button', { type: 'button', class: 'btn block acc-login', on: { click: accountLogin } }, icon('lock', 18), h('span', null, 'Já uso o Lobeira: entrar com minha conta')),
       h('small', { class: 'muted center d-block' }, 'Usuário, senha e o código do Authenticator — seus dados chegam atualizados.'),
       h('div', { class: 'or-sep', role: 'separator' }, h('span', null, 'ou crie um cofre novo')),
       h('h2', null, 'Bem-vindo! Vamos criar seu cofre'),
@@ -311,7 +311,7 @@ MF.app = (() => {
     S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
-    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'side-act' }, btn('Juntar documento', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, grouped(navBtn)),
+    const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('div', null, h('b', null, MF.brand.wordmark(23)), h('span', { class: 'brand-sub' }, 'Finanças'))), h('div', { class: 'side-act' }, btn('Importar documento', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, grouped(navBtn)),
       h('div', { class: 'side-foot' }, h('small', null, `v${MF.APP_VERSION} · esquema ${MF.schema.VERSION}`)));
     const top = h('header', { class: 'top' },
       h('button', { class: 'icon-btn only-m', type: 'button', 'aria-label': 'Menu', on: { click: openDrawer } }, icon('menu')),
@@ -408,7 +408,7 @@ MF.app = (() => {
   function openDrawer() {
     if (document.querySelector('.overlay.dr')) return; const prev = document.activeElement, onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); if (prev && prev.focus) prev.focus({ preventScroll: true }); } }, close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
     const item = (on, ic, label, act) => h('button', { type: 'button', class: 'nav-i' + (on ? ' on' : ''), ...(on ? { 'aria-current': 'page' } : {}), on: { click: () => { close(); act(); } } }, icon(ic, 20), h('span', null, label));
-    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('b', null, MF.brand.wordmark(23))), h('div', { class: 'dr-act' }, btn('Juntar documento ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), grouped(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
+    const d = h('nav', { class: 'drawer', 'aria-label': 'Menu' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('div', null, h('b', null, MF.brand.wordmark(23)), h('span', { class: 'brand-sub' }, 'Finanças'))), h('div', { class: 'dr-act' }, btn('Importar documento ou print', () => { close(); MF.statements.open(); }, 'primary', 'upload')), grouped(([k, label, ic]) => item(k === route, ic, label, () => go(k))), item(false, 'refresh', 'Atualizar app', async () => { if (await checkUpdate(true)) applyUpdate(); }),
       h('small', { class: 'muted', style: { padding: '8px 12px' } }, `Versão ${MF.APP_VERSION}`));
     const ov = h('div', { class: 'overlay dr', on: { click: e => { if (e.target === ov) close(); } } }, d); document.body.appendChild(ov); document.addEventListener('keydown', onKey, true); const cur = d.querySelector('.on'); if (cur) { d.scrollTop = Math.max(0, cur.offsetTop - d.clientHeight / 2); cur.focus({ preventScroll: true }); }
   }
@@ -466,7 +466,7 @@ MF.app = (() => {
     if (!st()) return;
     const k = await UI.choose('Novo lançamento', [
       ['despesa', 'Despesa / gasto', 'expense'], ['medicina', MF.w('Receita médica'), 'income'], ['cartao', 'Compra no cartão', 'card'],
-      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Juntar documento ou print', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
+      ['casal', 'Despesa compartilhada', 'users'], ['extra', 'Receita extra', 'plus'], ['transfer', 'Acerto / transferência', 'refresh'], ['extratos', 'Importar documento ou print', 'bank'], ['importar', 'Importar arquivo (fatura, notas, extrato)', 'upload']]);
     if (k === 'extratos') return MF.statements.open();
     if (k === 'importar') return MF.importer.open();
     if (k && MF.forms[k]) MF.forms[k]();
@@ -580,7 +580,7 @@ MF.app = (() => {
   /* ------------------------------ BOOT ------------------------------- */
   async function boot() {
     // Anti-clickjacking: GitHub Pages não permite o cabeçalho frame-ancestors/X-Frame-Options; recusa rodar dentro de outro site.
-    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, a Lobeira não pode ser aberta dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
+    try { if (window.top !== window.self) { document.body.textContent = 'Por segurança, o Lobeira não pode ser aberta dentro de outro site. Abra o endereço diretamente.'; return; } } catch (e) { document.body.textContent = 'Bloqueado por segurança.'; return; }
     applyTheme();
     if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     if (!globalThis.crypto || !crypto.subtle) { authShell(UI.note('Este navegador não oferece criptografia (Web Crypto). Abra o app por https:// (ex.: Netlify/GitHub Pages) ou em um navegador atualizado.', 'warn')); return; }

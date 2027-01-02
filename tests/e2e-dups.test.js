@@ -90,8 +90,8 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   const q = found.find(f => f[1] === 'q1' && f[2] === 'q2');
   ok('dois pagamentos que o BANCO lista separados (ex.: duas cotas): aparece, mas desmarcado', q && q[3] === false, JSON.stringify(q));
   ok('não confunde compras diferentes de mesmo valor (farmácia ≠ mercado)', !found.some(f => f[2] === 't3' || f[1] === 't3'));
-  await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('text=Saúde dos dados');
-  ok('Saúde dos dados mostra os repetidos com a contagem', await p.locator('.chk-item', { hasText: '4 possível(is) item(ns) repetido(s)' }).count() === 1, await p.locator('.card.saude').textContent());
+  await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('text=Qualidade dos dados');
+  ok('Qualidade dos dados mostra os repetidos com a contagem', await p.locator('.chk-item', { hasText: '4 possíveis itens repetidos' }).count() === 1, await p.locator('.card.saude').textContent());
   await p.locator('.chk-item', { hasText: 'repetido' }).locator('button:has-text("Conferir repetidos")').click(); await p.waitForSelector('text=Possíveis repetidos (4)');
   const checks = await p.locator('.dup-row input').evaluateAll(xs => xs.map(x => x.checked));
   ok('alta confiança já vem marcada; o "confira" vem desmarcado', checks.filter(Boolean).length === 2 && checks.length === 4, JSON.stringify(checks));
@@ -106,13 +106,13 @@ const data = { fetchedAt: new Date().toISOString(), from: addD(-90), items: [
   ok('Desfazer volta tudo', await p.evaluate(() => MF.session.state.investments.some(x => x.id === 'cp1') && MF.session.state.transactions.some(t => t.id === 't2')));
   // faturas antigas do banco que ficaram "abertas" (versões até 1.18)
   await p.evaluate(d => MF.app.mutate('faturas antigas', st => { st.cardInvoices.push({ id: 'fa1', cardId: 'c1', ym: d.slice(0, 7), amount: 999, status: 'aberta', dueDate: d, prov: 'banco' }); }), addD(-70));
-  await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('.chk-item:has-text("fatura(s) antiga(s)")');
-  await p.locator('.chk-item', { hasText: 'fatura(s) antiga(s)' }).locator('button:has-text("Marcar como pagas")').click(); await modalBtn('Marcar como pagas'); await p.waitForTimeout(400);
+  await p.evaluate(() => MF.app.go('dashboard')); await p.evaluate(() => MF.app.go('conferencia')); await p.waitForSelector('.chk-item:has-text("antiga")');
+  await p.locator('.chk-item', { hasText: 'antiga' }).locator('button:has-text("Marcar como pagas")').click(); await modalBtn('Marcar como pagas'); await p.waitForTimeout(400);
   ok('fatura antiga do banco: um clique marca como paga', await p.evaluate(() => MF.session.state.cardInvoices.find(v => v.id === 'fa1').status === 'paga'));
   ok('nenhuma fatura antiga do banco continua "aberta"', await p.evaluate(() => !MF.session.state.cardInvoices.some(v => v.prov === 'banco' && v.status === 'aberta' && v.dueDate < MF.util.addDays(MF.util.today(), -40))));
   // vínculos antigos: dois cartões do banco apontando para o MESMO cartão do app (caso real das versões antigas)
   await p.evaluate(() => MF.app.mutate('vínculos antigos', st => { st.bank.links['cc-l'] = 'card:ca'; st.bank.links['cc-a'] = 'card:ca'; }, { volatile: true }));
-  ok('Saúde dos dados aponta o destino repetido (sem "Está certo assim")', await p.evaluate(() => { const f = MF.checks.run().find(x => x.id === 'links-dup'); return !!f && f.noOk && /Itaú Azul Infinite/.test(f.text); }));
+  ok('Qualidade dos dados aponta o destino repetido (sem "Está certo assim")', await p.evaluate(() => { const f = MF.checks.run().find(x => x.id === 'links-dup'); return !!f && f.noOk && /Itaú Azul Infinite/.test(f.text); }));
   const invBefore = await p.evaluate(() => MF.session.state.cardInvoices.length);
   await p.evaluate(() => MF.bank.applySnapshot(MF.bank.lastData()));
   ok('enquanto houver destino repetido, a busca não mistura faturas dos dois cartões', await p.evaluate(n => MF.session.state.cardInvoices.length === n, invBefore));

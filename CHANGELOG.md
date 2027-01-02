@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.56.0 — a publicar
+- **Nome: Lobeira Finanças.** No menu, na entrada, na aba do navegador e na instalação. O ícone continua com "Lobeira" para não ser cortado.
+- **Minhas contas em grupos que abrem e fecham:** contas fixas, contas variáveis, impostos e encargos, contas sazonais, futuras e encerradas, cada um com a quantidade e o total. O aparelho lembra o que ficou aberto.
+- **Conta paga só em parte:** quando a conta tem salário, extra e passagem e o pagamento não cobre tudo, o total do mês continua inteiro, a linha mostra "Pago" e "Faltam", e o que falta entra no fluxo de caixa. "Foi só isso" encerra o mês com o valor do banco.
+- **Linguagem objetiva no app inteiro**, com termos que têm tradução direta (lista em GLOSSARIO.md): Fluxo de caixa, Patrimônio e dívidas, Planejamento, Administração, Independência financeira, Gastos avulsos, Fontes pagadoras, Qualidade dos dados e outros. "Importar" traz um arquivo; "Juntar" une itens repetidos.
+- Plural certo nas mensagens ("3 itens novos", e não "3 item(ns) novo(s)").
+
 ## v1.55.1 — 01/01/2027
 - O menu do celular mostra o símbolo e o nome Lobeira no topo. Quem adicionar o app à tela de início agora recebe o nome "Lobeira" (antes, "Finanças").
 - Perto de feriado e fim de semana, "Paguei" explica que o banco costuma lançar o pagamento só no próximo dia útil, com a data.

@@ -122,11 +122,11 @@ MF.statements = (() => {
   async function open() {
     const sel = UI.input('select', String(every()), v => MF.app.mutate('Lembrete de extratos', x => { x.settings.stmtEvery = Number(v); }, { noRender: true }), { options: [['7', 'toda semana'], ['15', 'a cada 15 dias'], ['30', 'todo mês']] });
     const auto = [...linked()].map(id => S().accounts.find(a => a.id === id)).filter(Boolean).map(a => a.name);
-    const ok = await UI.modal('Juntar documento ou print', h('div', { class: 'rev-body' },
+    const ok = await UI.modal('Importar documento ou print', h('div', { class: 'rev-body' },
       h('p', null, 'Escolha tudo de uma vez, de qualquer banco. O app reconhece cada arquivo, encontra o lugar certo e mostra o que vai mudar antes de gravar.'),
       h('ul', { class: 'plain' }, h('li', null, h('b', null, 'Contas: '), 'extrato ou tela do saldo.'), h('li', null, h('b', null, 'Investimentos e cripto: '), 'tela do ativo ou da carteira, com preço médio, quantidade e valor aplicado.'), h('li', null, h('b', null, 'Empréstimos, financiamentos e consórcios: '), 'parcela, quantas faltam e valor para quitar.'), h('li', null, h('b', null, 'Também: '), 'faturas, boletos, guias de imposto, contracheque e notas.')),
-      auto.length ? UI.note(`Já chegam sozinhas pelo banco conectado: ${auto.join(', ')}. Não precisa juntar o extrato delas.`, 'ok') : null,
-      UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de juntar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
+      auto.length ? UI.note(`Já chegam sozinhas pelo banco conectado: ${auto.join(', ')}. Não precisa importar o extrato delas.`, 'ok') : null,
+      UI.note(ACCEPT_NOTE, 'info'), h('label', { class: 'fld' }, h('span', null, 'Me lembrar de importar os extratos'), sel)), [{ label: 'Cancelar', value: false }, { label: 'Escolher os arquivos', value: true, cls: 'primary' }]);
     if (!ok) return; const fs = await UI.pickFiles(''); if (fs && fs.length) return run(fs);
   }
   /** Extrato ou prints de uma conta que a pessoa já escolheu. */

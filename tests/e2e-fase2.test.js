@@ -30,11 +30,11 @@ const pick = async (p, label, file) => { const [fc] = await Promise.all([p.waitF
   await p.click('button[title^="Ocultar/mostrar"]'); ok('mostrar valores de novo', !(await p.evaluate(() => document.documentElement.classList.contains('hide-values'))));
   // Liberdade financeira
   await p.click('.side .nav-i[data-r="liberdade"]'); await p.waitForSelector('text=Ano a ano');
-  ok('Liberdade financeira: abre com KPIs, ano a ano e simulações', (await p.locator('.kpi').count()) >= 9 && await p.locator('text=Se eu investir o que for liberado').isVisible());
+  ok('Liberdade financeira: abre com KPIs, ano a ano e simulações', (await p.locator('.kpi').count()) >= 9 && await p.locator('text=Investir as parcelas liberadas').isVisible());
   const fr = await p.evaluate(() => { const s = MF.session.state, ser = MF.freedom.series(s); const last = ser.months[ser.months.length - 1]; return { base: ser.base, lastTotal: last.total, lastYM: last.ym, mono: ser.months.every(m => m.freed >= 0) }; });
   ok('compromissos caem até o horizonte e liberado ≥ 0', fr.lastTotal <= fr.base && fr.mono && fr.lastYM >= '2035-12', JSON.stringify(fr));
   // Liquidez
-  await p.click('.side .nav-i[data-r="liquidez"]'); await p.waitForSelector('text=Posso gastar a mais');
+  await p.click('.side .nav-i[data-r="liquidez"]'); await p.waitForSelector('text=Limite para gastos extras');
   await p.click('.tab:has-text("365 dias")'); await p.waitForSelector('text=Resumo mensal'); ok('liquidez 365 dias com resumo mensal', true);
   await p.click('.tab:has-text("Semanal")'); await p.waitForSelector('text=Resumo semanal'); ok('resumo semanal', true);
   // Importar fatura XLSX

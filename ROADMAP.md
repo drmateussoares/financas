@@ -3,6 +3,8 @@
 Legenda: 🗓 Planejado · 🔧 Em desenvolvimento · ✅ Implementado · 🧪 Testado · ⏳ Aguardando aprovação · 🚀 Publicado
 
 ## Fase 1 — Segurança e privacidade
+- 🧪 Lobeira Finanças, grupos de contas e linguagem objetiva (v1.56.0)
+- 💡 Tradução: tirar os textos do código para arquivos por idioma, seguindo GLOSSARIO.md
 - 🚀 Minhas contas em lista, origem dos gastos, histórico de faturas e saldo que se resolve sozinho (v1.55.0)
 - 🚀 Reajuste com histórico, bônus, comissão e empregada doméstica em partes (v1.54.0)
 - 🚀 Meses passados no Painel e no Mês a mês; perguntas com conta, texto e pistas do banco (v1.53.1)

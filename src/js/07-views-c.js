@@ -29,7 +29,7 @@
         kpi('Rendimento esperado da carteira', U.isNum(er.pct) ? U.numMax(er.pct, 2) + '% a.a.' : '—', { tone: 'blue', sub: er.needRV ? 'informe abaixo o rendimento esperado da renda variável' : 'bruto · renda fixa ≈ CDI, renda variável = sua premissa' })),
       h('div', { class: 'btns' }, btn('Atualizar agora (Banco Central)', async () => { mmsg.textContent = 'Buscando…'; try { const r = await MF.market.updateMacro({ manual: true }); mmsg.textContent = r.ok ? `${r.ok} indicadores atualizados.` : 'O Banco Central não respondeu. Tente mais tarde ou digite os valores.'; } catch (e) { mmsg.textContent = 'Sem conexão: ' + e.message; } }, 'sm', 'refresh'), mmsg),
       note(`Atualizados automaticamente toda semana${mac.at ? ' (último: ' + new Date(mac.at).toLocaleDateString('pt-BR') + ')' : ''}. Inflação passada e CDI atual não garantem o futuro — são o ponto de partida mais razoável. Fonte: Banco Central (SGS).`)], { icon: 'chart' }));
-    root.appendChild(card('Premissas (editáveis — nada aqui é garantido)', h('div', { class: 'form-inline' },
+    root.appendChild(card('Premissas', h('div', { class: 'form-inline' },
       afld('inflationPct', 'Inflação anual (%)', 'inflationAuto', 'automático: IPCA dos últimos 12 meses'),
       afld('investReturnPct', 'Rentabilidade investimentos (% a.a., bruta)', 'investReturnAuto', U.isNum(A.investReturnPct) ? 'automático: média ponderada da sua carteira' : 'não definida → 0% (informe a renda variável)'),
       fld('rvReturnPct', 'Rendimento esperado da renda variável (% a.a.)', 'pct', 'ações, FIIs, BDRs — padrão 8% (mínimo esperado); ajuste de 0 a 100%'),
@@ -180,7 +180,7 @@
     const s = S(); const miss = E.missing(s);
     if (s.meta.seedLoaded && !s.meta.reviewedAt) root.appendChild(h('div', { class: 'banner info' }, icon('info', 18), h('span', null, 'Base inicial carregada. Revise os valores abaixo (eles podem ser editados nas respectivas abas) e confirme.'), btn('Revisei e confirmo', () => M('Conferência da base inicial confirmada', st => { st.meta.reviewedAt = new Date().toISOString(); }), 'sm primary', 'check')));
     else if (s.meta.reviewedAt) root.appendChild(note(`Revisão confirmada em ${new Date(s.meta.reviewedAt).toLocaleString('pt-BR')}.`));
-    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Junte extratos, prints, faturas, boletos, notas ou contracheques. O app acha o lugar certo e mostra tudo antes de gravar.'), btn('Juntar documento ou print', () => MF.statements.open(), 'sm primary', 'upload'), btn('Importar arquivo', () => MF.importer.open(), 'sm')));
+    root.appendChild(h('div', { class: 'banner info' }, icon('edit', 18), h('span', null, 'Importe extratos, prints, faturas, boletos, notas ou contracheques. O app acha o lugar certo e mostra tudo antes de gravar.'), btn('Importar documento ou print', () => MF.statements.open(), 'sm primary', 'upload'), btn('Importar arquivo', () => MF.importer.open(), 'sm')));
     root.appendChild(MF.checks.card(s));
     if ((s.imports || []).length) root.appendChild(card('Importações feitas', table({ rows: [...s.imports].reverse(), search: false, compact: true, columns: [{ key: 'at', label: 'Quando', fmt: r => new Date(r.at).toLocaleString('pt-BR') }, { key: 'kind', label: 'Tipo' }, { key: 'file', label: 'Arquivo' }, { key: 'summary', label: 'Resumo' }], actions: r => btn('Desfazer', () => MF.importer.undo(r.id), 'sm ghost', 'undo') }), { icon: 'upload' }));
     const R = []; const add = (grp, item, val, pv, obs = '') => R.push({ grp, item, val, prov: pv, obs });
@@ -268,7 +268,7 @@
       h('label', { class: 'fld' }, h('span', null, 'Dia do acerto do casal'), UI.input('day', s.assumptions.partnerSettlementDay, v => M('Dia do acerto', x => { x.assumptions.partnerSettlementDay = v; }))),
       h('label', { class: 'fld' }, h('span', null, 'Moeda'), h('input', { class: 'inp', value: 'BRL (R$)', disabled: true })),
       h('small', { class: 'muted' }, 'Suas empresas: escreva a razão social como aparece no Pix, mesmo que não tenha nada do seu nome. Mais de uma, separe com ponto e vírgula. Serve para o app reconhecer os lucros que ela passa para você.')), { icon: 'settings' }));
-    root.appendChild(card('Usar no iPhone ou iPad como app', h('ol', { class: 'steps' }, ['Abra drmateussoares.github.io/financas no Safari.', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone da Lobeira. Se a entrada com Authenticator estiver ativa, toque em "Entrar com minha conta" e use usuário, senha e o código: seus dados chegam atualizados.', 'Atenção: apagar o ícone da Tela de Início apaga os dados guardados naquele aparelho. Com a conta ativa, basta entrar de novo; sem ela, faça um backup antes.'].map(t => h('li', null, t))), { icon: 'info' }));
+    root.appendChild(card('Usar no iPhone ou iPad como app', h('ol', { class: 'steps' }, ['Abra drmateussoares.github.io/financas no Safari.', 'Toque em Compartilhar (quadrado com seta) → "Adicionar à Tela de Início" → Adicionar.', 'Abra pelo ícone do Lobeira. Se a entrada com Authenticator estiver ativa, toque em "Entrar com minha conta" e use usuário, senha e o código: seus dados chegam atualizados.', 'Atenção: apagar o ícone da Tela de Início apaga os dados guardados naquele aparelho. Com a conta ativa, basta entrar de novo; sem ela, faça um backup antes.'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(card('Atalhos de teclado (computador)', h('ul', { class: 'plain' }, ['Alt/Option + 1–9 e 0: abas na ordem do menu', 'N: novo lançamento', 'B: bloquear', '/: buscar na tabela', 'Ctrl/⌘ + Z: desfazer', '?: ajuda'].map(t => h('li', null, t))), { icon: 'info' }));
     root.appendChild(h('p', { class: 'muted center' }, `${MF.APP_NAME} v${MF.APP_VERSION} · esquema de dados ${MF.schema.VERSION} · criado em ${U.fmtDate(s.meta.createdAt)}`));
   };
@@ -385,7 +385,7 @@
         MF.bank.ownOn() ? null : btn('Conectar Meu Pluggy', () => MF.bank.connectWizard(), b.lastSyncAt ? '' : 'primary', 'plus'), b.lastSyncAt ? btn('Contas e cartões', () => MF.bank.link(), 'ghost', 'bank') : null) : null,
       paired ? h('details', { class: 'bk-more' }, h('summary', null, 'Mais opções'), h('div', { class: 'btns' }, btn('Bancos conectados', () => MF.bank.manage(), 'ghost', 'bank'), b.lastSyncAt ? [btn('Conferir lançamentos novos', () => MF.bank.review(), 'ghost', 'check'), btn('Ver dados recebidos', diag, 'ghost', 'eye')] : null),
         h('label', { class: 'chk' }, UI.input('bool', b.autoImport !== false, v => M(v ? 'Bancos: organizar sozinho' : 'Bancos: conferir um por um', st => { st.bank.autoImport = !!v; })), h('span', null, 'Organizar os lançamentos sozinho e perguntar só as dúvidas'))) : null,
-      h('div', { class: 'btns' }, btn('Juntar documento ou print', () => MF.statements.open(), paired ? '' : 'primary', 'upload'), h('small', { class: 'muted' }, 'Extrato, saldo, investimento, empréstimo ou consórcio. O app acha o lugar certo.')),
+      h('div', { class: 'btns' }, btn('Importar documento ou print', () => MF.statements.open(), paired ? '' : 'primary', 'upload'), h('small', { class: 'muted' }, 'Extrato, saldo, investimento, empréstimo ou consórcio. O app acha o lugar certo.')),
       MF.pj.list(s),
       h('div', { class: 'btns' }, btn(s.accounts.some(a => a.holder === 'pj') ? 'Adicionar outra conta da empresa (PJ)' : 'Conta da empresa (PJ)', () => MF.pj.wizard(), 'ghost', 'building'), h('small', { class: 'muted' }, 'Contas de CNPJ (ex.: Mercado Pago, PagBank) entram por extrato — o assistente mostra o caminho.')),
       b.enabled ? h('label', { class: 'chk' }, UI.input('bool', b.auto !== false, v => M(v ? 'Bancos: busca diária automática' : 'Bancos: só busca manual', st => { st.bank.auto = !!v; }, { volatile: true })), h('span', null, 'Buscar sozinho uma vez por dia ao abrir o app')) : null,
@@ -395,14 +395,14 @@
         'O Meu Pluggy atualiza os dados dos bancos uma vez por dia. Para forçar, reconecte o banco no Meu Pluggy (passport.pluggy.ai).',
         'Para conectar outro banco (ou a conta da empresa): "Bancos conectados" → "Adicionar banco". O assistente mostra o caminho no Meu Pluggy; você só cola aqui o ID da conexão — nunca senha.',
         'Contas da empresa (CNPJ): o Meu Pluggy só traz contas do seu CPF. Use "Conta da empresa (PJ)": o app cria a conta, mostra onde baixar o extrato no banco (Mercado Pago, PagBank ou outro) e importa a planilha/OFX ligada a ela.',
-        'Conectar Meu Pluggy: você cria a sua conta gratuita no Meu Pluggy e cola aqui o Client ID e o Client Secret dela. As duas chaves ficam só no seu cofre criptografado; a cada busca o servidor as usa e descarta, sem gravar. Nunca cole a senha do banco em lugar nenhum da Lobeira.'])], { icon: 'bank' });
+        'Conectar Meu Pluggy: você cria a sua conta gratuita no Meu Pluggy e cola aqui o Client ID e o Client Secret dela. As duas chaves ficam só no seu cofre criptografado; a cada busca o servidor as usa e descarta, sem gravar. Nunca cole a senha do banco em lugar nenhum do Lobeira.'])], { icon: 'bank' });
   }
-  /** Aparelho que já tem a Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
+  /** Aparelho que já tem o Lobeira (ex.: Mac ainda no GitHub): entra pela conta (usuário + senha + Authenticator),
    *  recebe o acesso próprio e passa a sincronizar pelo servidor — sem código de terminal e sem apagar o app. */
   async function pairByAccount() {
     try {
       const user = lastUser() || (await UI.form('Seu usuário', [{ key: 'u', label: 'Usuário (o mesmo do login)', required: true }]) || {}).u; if (!user) return;
-      const pw = await UI.askPassword('Senha da conta', `Usuário "${user}" — a mesma senha da Lobeira. A senha não sai deste aparelho.`); if (!pw) return;
+      const pw = await UI.askPassword('Senha da conta', `Usuário "${user}" — a mesma senha do Lobeira. A senha não sai deste aparelho.`); if (!pw) return;
       const code = await askCode('Código do Authenticator', 'Abra o app Authenticator no celular e digite os 6 dígitos da linha Lobeira.'); if (!code) return;
       const base = (S().settings.server || {}).url || MF.schema.defaults().settings.server.url;
       UI.toast('Conferindo (alguns segundos)…');

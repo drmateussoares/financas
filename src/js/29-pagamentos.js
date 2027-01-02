@@ -19,7 +19,7 @@ MF.pay = (() => {
   function items(s, ym) {
     const out = [], today = U.today(), nx = U.addM(ym, 1), add = (type, x, v, day, o = {}) => { const key = `${type}:${x.id}:${ym}`, l = link(s, key), at = s.paidMarks[key], due = type === 'exp' ? E.dueOf(x, ym) : day ? U.dateOf(ym, day) : null, done = !!at || !!o.done;
       out.push({ key, type, id: x.id, ym, name: x.name, v: U.r2(v), due, x, l, at: typeof at === 'string' ? at : null, done, state: done ? 'paga' : due && due < today ? 'vencida' : 'aberta', ...o }); };
-    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable, ...(i.parts ? { parts: i.parts, fixed: i.fixed } : {}) });
+    const EX = E.expensesFor(s, ym); for (const i of [...EX.items, ...EX.taxes]) add('exp', i.e, i.gross, i.e.dueDay, { alt: i.partner > 0 ? U.r2(i.net) : null, variable: !!i.e.variable, ...(i.parts ? { parts: i.parts, fixed: i.fixed, rest: i.rest } : {}) });
     const mine = new Map(E.myDebts(s).map(d => [d.id, d]));
     for (const d of s.debts) { if (d.payroll || d.thirdParty || d.active === false || !(d.payment > 0)) continue; const k = `debt:${d.id}:${ym}`, on = E.debtActive(d, ym), next = d.nextDue && U.ymOf(d.nextDue) === nx; if (!on && !s.paidMarks[k] && !next) continue; const m = mine.get(d.id) || d;
       add('debt', d, m.payment, d.dueDay || (d.nextDue && Number(d.nextDue.slice(8, 10))), { alt: m.payment !== d.payment ? d.payment : null, done: !on && next }); }
@@ -131,5 +131,7 @@ MF.pay = (() => {
       h('p', { class: 'muted' }, 'Toque em "Paguei" e o app procura o pagamento nos seus extratos. O que não deixa dúvida ele liga sozinho. Para mudar o valor ou o vencimento do mês, toque no valor.'),
       h('ul', { class: 'pay-i' }, L.map(it => h('li', { class: it.state, 'data-pay': it.key }, h('div', null, h('b', null, it.name), h('small', null, how(s, it))), it.type === 'exp' ? h('button', { type: 'button', class: 'num pay-v', 'aria-label': `Ajustar o valor de ${it.name}`, on: { click: () => MF.bills.adjust(it.key) } }, it.v > 0 || it.l ? U.brl(it.l && it.l.v > 0 ? it.l.v : it.v) : 'Informar valor') : h('b', { class: 'num' }, U.brl(it.l && it.l.v > 0 ? it.l.v : it.v)), button(s, it))))], { icon: 'check', anchor: 'pagamentos' });
   }
-  return { items, candidates, sure, apply, undo, auto, pay, choose, column, card, find };
+  /** "Foi só isso": o que saiu do banco é o total do mês. */
+  const settle = key => M('Pagamento do mês completo', st => { const l = link(st, key); if (l) l.full = true; });
+  return { settle, items, candidates, sure, apply, undo, auto, pay, choose, column, card, find };
 })();

@@ -9,8 +9,8 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.55.1';
-/** Endereço do "Fale com a gente" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
+MF.APP_VERSION = '1.56.0';
+/** Endereço do "Contato" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
 /* ----------------------------- UTIL -------------------------------- */

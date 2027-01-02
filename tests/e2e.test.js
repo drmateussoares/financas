@@ -36,14 +36,14 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   for (const t of ['Medicina', 'Extras', 'Funpresp', 'Impostos (autônomo/PJ)', 'Holerite']) { await page.click(`.tab:has-text("${t}")`); await page.waitForTimeout(150); ok('rendas/' + t, await page.locator('main .note-warn:has-text("Erro ao montar")').count() === 0); await page.screenshot({ path: `${OUT}/r-${t.split(' ')[0]}.png`, fullPage: true }); }
   const liq = await page.locator('main .kpi').first().innerText().catch(() => '');
   await page.click('.side .nav-i[data-r="despesas"]');
-  for (const t of ['Lançamentos', 'Orçamento', 'Calendário de vencimentos', 'Categorias', 'Fixas e recorrentes']) { await page.click(`.tab:has-text("${t}")`); await page.waitForTimeout(150); ok('despesas/' + t, await page.locator('main .note-warn:has-text("Erro ao montar")').count() === 0); await page.screenshot({ path: `${OUT}/x-${t.split(' ')[0]}.png`, fullPage: true }); }
+  for (const t of ['Lançamentos', 'Orçamento', 'Calendário de vencimentos', 'Categorias', 'Contas']) { await page.click(`.tab:has-text("${t}")`); await page.waitForTimeout(150); ok('despesas/' + t, await page.locator('main .note-warn:has-text("Erro ao montar")').count() === 0); await page.screenshot({ path: `${OUT}/x-${t.split(' ')[0]}.png`, fullPage: true }); }
   // painel: números chave
   await page.click('.side .nav-i[data-r="painel"]'); await page.waitForTimeout(200);
   const kp = await page.$$eval('main .kpi', k => k.map(x => x.innerText.replace(/\n/g, ' | ')));
   console.log('   KPIs painel:', kp.slice(0, 7).join('  ‖  '));
   ok('saldo em contas no painel (R$ 15.000,00)', kp.some(x => x.includes('15.000,00')));
   // editar energia elétrica 575 -> 612,34
-  await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Fixas e recorrentes")');
+  await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Contas")');
   const rowIdx = async pg => pg.$$eval('main table tbody tr', trs => trs.findIndex(tr => { const i = tr.querySelector('td textarea, td input'); return i && i.value === 'Energia elétrica'; }));
   const ri = await rowIdx(page); ok('linha Energia elétrica encontrada', ri >= 0);
   const amt = page.locator('main table tbody tr').nth(ri).locator('td[data-k=amount] input');
@@ -95,7 +95,7 @@ let fails = 0; const ok = (n, c, extra = '') => { if (!c) fails++; console.log((
   await page.waitForTimeout(5600);
   await li.nth(0).fill(USER); await li.nth(1).fill(PASS); await page.click('.auth-form button:has-text("Entrar")');
   await page.waitForSelector('#page-title', { timeout: 20000 });
-  await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Fixas e recorrentes")');
+  await page.click('.side .nav-i[data-r="despesas"]'); await page.click('.tab:has-text("Contas")');
   const val = await page.locator('main table tbody tr').nth(await rowIdx(page)).locator('td[data-k=amount] input').inputValue();
   ok('persistiu após recarregar', val === '612,34', val);
   // trocar senha

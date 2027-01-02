@@ -90,7 +90,7 @@
     m.debts.items.forEach(x => { const left = E.debtRemainingFrom(x.d, pm.ym); outRows.push({ g: 'Dívidas', n: x.d.name, v: x.amount, sub: `faltam ${left} parcela(s), incluindo esta · última em ${U.ymLabel(E.debtEndYM(x.d))}${x.d.endEstimated ? ' (estimada)' : ''}` }); });
     m.cons.items.forEach(x => outRows.push({ g: 'Consórcios', n: x.c.name, v: x.amount, sub: `faltam ${U.diffM(pm.ym, E.consEndYM(x.c)) + 1} parcelas · até ${U.ymLabel(E.consEndYM(x.c))}` }));
     m.cards.by.filter(c => c.amount).forEach(c => outRows.push({ g: 'Cartões', n: c.card.name, v: c.amount, sub: c.source === 'fatura' ? 'fatura registrada' : c.items.map(it => `${it.desc}${it.recurring ? '' : ' ' + E.itemNumberAt(it, pm.ym) + '/' + it.total}`).join(' · ') }));
-    if (m.variable) outRows.push({ g: 'Variáveis', n: 'Gastos do dia a dia (orçamento)', v: m.variable, sub: 'compras novas no cartão/Pix' });
+    if (m.variable) outRows.push({ g: 'Variáveis', n: 'Gastos avulsos (orçamento)', v: m.variable, sub: 'compras novas no cartão/Pix' });
     const payroll = s.debts.filter(x => x.payroll && E.debtActive(x, pm.ym));
     root.appendChild(h('div', { class: 'grid2' },
       card('Entradas', table({ rows: inRows, search: false, compact: true, rowClass: r => r.total ? 'total' : '', columns: [{ key: 'n', label: 'Item', fmt: r => h('span', null, r.n, r.sub ? h('small', { class: 'muted' }, ' · ' + r.sub) : null) }, { key: 'v', label: 'Valor', type: 'money' }] }), { icon: 'income' }),
@@ -102,7 +102,7 @@
     root.appendChild(card('Quanto sobra por mês e quanto acumula', [
       UI.barChart({ labels: months.map(x => x.ym), xFmt: U.ymLabel, series: [{ name: 'Sobra do mês', color: '#2563eb', values: months.map(x => x.result) }] }),
       UI.lineChart({ labels: months.map(x => x.ym), markers: ms, series: [{ name: 'Investimentos acumulados', color: '#16a34a', values: months.map(x => x.invest) }, { name: 'Dívidas restantes', color: '#dc2626', values: months.map(x => x.liab) }, { name: 'Patrimônio líquido', color: '#b08d57', values: months.map(x => x.net), dash: '5 4' }] }),
-      formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Liquidez.`,
+      formula(null, [`Começa em ${U.ymLabel(P.startYM)} com o saldo previsto para o fim deste mês (${U.brl(L.endOfMonth)}) e os investimentos atuais. O mês corrente fica em Painel e Fluxo de caixa.`,
         MF.w`Salário: rubricas reajustadas ${A.salaryGrowthPct ?? 0}% a cada janeiro; consignados somem da folha no mês seguinte à última parcela. Medicina: cenário ${SCN.find(x => x[0] === ui.mesScenario)[1].toLowerCase()} crescendo ${A.medGrowthPct ?? 0}% ao ano (meses com lançamentos usam os lançamentos).`,
         `Sobra positiva: mantém ${U.brl(A.emergencyTarget || 0)} de reserva em caixa e investe o resto. Sobra negativa: usa o caixa e depois resgata investimentos.`,
         'Despesas fixas reajustam pela inflação/premissas a cada janeiro; parcelas de dívidas são fixas e somem na data final. Simulação, não garantia.'])], { icon: 'chart' }));

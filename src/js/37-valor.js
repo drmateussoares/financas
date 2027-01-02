@@ -79,7 +79,7 @@ MF.valor = (() => {
     const body = h('div', { class: 'vl' }, h('p', null, `"${e.name}" passa a ser mostrada em partes a partir de ${U.ymLong(cur)}. Os meses anteriores ficam como estavam. Deixe vazio o que não existir.`),
       F('Nome da despesa', inp('name', 'Nome da despesa', 'text')), F('Salário combinado por mês', inp('v', 'Salário combinado por mês')), F(`Desse total, quanto é pago por ${MF.viewHelpers.partner()}`, inp('share', 'Parte da outra pessoa')), F('Extra igual todo mês', inp('x', 'Extra igual todo mês')), F('Nome do extra', inp('xn', 'Nome do extra', 'text')),
       F('Passagem: valor por dia', inp('d', 'Passagem: valor por dia'), `Ida e volta. Se só souber o do mês, divida por ${days()}.`), F('Dias de trabalho', UI.input('select', '5', v => { o.week = Number(v); upd(); }, { options: [['5', 'Segunda a sexta'], ['6', 'Segunda a sábado']], label: 'Dias de trabalho' })),
-      h('h3', null, 'Guia do eSocial (INSS e FGTS)'), g ? h('p', { class: 'muted' }, `Já existe "${g.name}"${lastG > 0 ? `, hoje em ${U.brl(lastG)}` : ''}. Ela continua separada e recebe o valor de cada guia que você juntar.`) : h('div', null, h('label', { class: 'fld chk' }, UI.input('bool', true, v => { o.es = v; upd(); }), h('span', null, 'Criar uma conta só para a guia')), F('Valor da última guia mensal', inp('g', 'Valor da última guia mensal'), 'Opcional. Não use a guia do 13º. Ao juntar o PDF, o valor certo entra sozinho.')), foot);
+      h('h3', null, 'Guia do eSocial (INSS e FGTS)'), g ? h('p', { class: 'muted' }, `Já existe "${g.name}"${lastG > 0 ? `, hoje em ${U.brl(lastG)}` : ''}. Ela continua separada e recebe o valor de cada guia que você importar.`) : h('div', null, h('label', { class: 'fld chk' }, UI.input('bool', true, v => { o.es = v; upd(); }), h('span', null, 'Criar uma conta só para a guia')), F('Valor da última guia mensal', inp('g', 'Valor da última guia mensal'), 'Opcional. Não use a guia do 13º. Ao importar o PDF, o valor certo entra sozinho.')), foot);
     const ok = await UI.modal('Separar em partes', body, [{ label: 'Cancelar', value: false }, { label: 'Separar', cls: 'primary', value: true, validate: () => { if (!(o.v > 0)) { UI.toast('Informe o salário combinado.', 'info'); return false; } if ((o.share || 0) > o.v + (o.x || 0) + (o.d || 0) * days()) { UI.toast('A parte da outra pessoa passou do total.', 'info'); return false; } return true; } }]);
     if (!ok) return false;
     M(`Separada em partes: ${e.name}`, st => {
@@ -90,7 +90,7 @@ MF.valor = (() => {
       const gg = g && st.expenses.find(y => y.id === g.id); if (gg) { gg.actuals = { ...moved, ...(gg.actuals || {}) }; if (Object.keys(gg.actuals).length) gg.variable = true; }
       if (!g && (o.es || Object.keys(moved).length)) st.expenses.push({ id: U.uid(), name: 'Guia do eSocial (INSS e FGTS)', amount: U.r2(o.g || 0), category: x.category, scope: 'pessoal', partnerShare: 0, growth: 'nenhum', variable: true, actuals: moved, dueDay: 20, months: [], active: true, startYM: cur, prov: 'inf' });
     });
-    UI.toast('Separada. Quando você juntar a guia do eSocial, o valor entra na conta dela.', 'ok', 7000); return true;
+    UI.toast('Separada. Quando você importar a guia do eSocial, o valor entra na conta dela.', 'ok', 7000); return true;
   }
   function hint(s) {
     const e = s.expenses.find(x => x.active !== false && !x.endYM && !x.single && !(x.vars || []).length && isHome(x)); if (!e) return null;

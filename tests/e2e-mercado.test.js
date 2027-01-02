@@ -55,7 +55,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   await p.evaluate(() => { MF.uiState.repYM = '2025-04'; MF.app.go('relatorios'); }); await p.waitForSelector('text=Resumo anual 2025');
   ok('relatório de mês passado sem dados: não inventa valores', await p.locator('text=Nenhum dado registrado neste mês').count() === 1 && await p.locator('text=Previsto').count() === 0);
   // dívidas: sem "null" na tela e com plano mês a mês
-  await p.evaluate(() => MF.app.go('dividas')); await p.waitForSelector('text=Qual dívida pagar primeiro?');
+  await p.evaluate(() => MF.app.go('dividas')); await p.waitForSelector('text=Prioridade de quitação');
   ok('tela de dívidas sem a palavra "null"', !(await p.locator('#main').innerText()).includes('null'));
   ok('plano mês a mês do valor extra aparece', await p.locator('text=Plano mês a mês').count() === 1);
   // taxa da maquininha (Rendas)

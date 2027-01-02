@@ -1,5 +1,5 @@
 /* ==========================================================================
- * AJUDA E SUPORTE — guia de uso para quem nunca usou o app + "Fale com a gente".
+ * AJUDA E SUPORTE — guia de uso para quem nunca usou o app + "Contato".
  * O guia é texto fixo (nenhum dado da pessoa); o contato monta um e-mail que a
  * própria pessoa envia, com versão do app e aparelho — nunca dados financeiros.
  * ========================================================================== */
@@ -9,14 +9,14 @@ MF.help = (() => {
 
   /* page: tela que o tópico explica (botão "Abrir esta tela" e ajuda da tela atual). */
   const TOPICS = [
-    { id: 'comecar', title: 'Primeiros passos: como a Lobeira funciona', page: 'painel', steps: [
+    { id: 'comecar', title: 'Primeiros passos: como o Lobeira funciona', page: 'painel', steps: [
       'Seus dados ficam num cofre criptografado. Só a sua senha mestra abre o cofre: nem nós conseguimos ler o que está nele.',
       'O app nunca inventa valores. O que não foi informado fica vazio, e cada número mostra de onde veio (digitado, documento, banco).',
       'Comece pelo Painel: ele resume o mês (entradas, saídas, quanto sobra) e o seu patrimônio. Toque num quadro para abrir a tela correspondente.',
       'Para ir a qualquer tela, use o menu ☰ no canto de cima (no celular) ou a lista à esquerda (no computador).',
       'Errou alguma coisa? O botão de desfazer (seta curva, no alto da tela) volta a última alteração.'] },
     { id: 'aparelhos', title: 'Usar no iPhone, iPad e computador (com o código do Authenticator)', page: 'config', steps: [
-      'No iPhone ou iPad: abra o endereço do app no Safari, toque em Compartilhar (quadrado com seta para cima) → "Adicionar à Tela de Início" → "Adicionar". Depois, abra sempre pelo ícone da Lobeira.',
+      'No iPhone ou iPad: abra o endereço do app no Safari, toque em Compartilhar (quadrado com seta para cima) → "Adicionar à Tela de Início" → "Adicionar". Depois, abra sempre pelo ícone do Lobeira.',
       'No computador: abra o mesmo endereço no navegador (Chrome, Edge ou Safari) e, se quiser, salve nos favoritos.',
       'Para ter os mesmos dados em todos os aparelhos, ative a sincronização pelo servidor em Configurações → "Servidor próprio" e crie seu usuário.',
       'Em cada aparelho novo, toque em "Entrar com minha conta" e digite usuário, senha e o código de 6 números do app Authenticator do celular.',
@@ -27,7 +27,7 @@ MF.help = (() => {
       'Para bloquear na hora: toque nas suas iniciais (canto de cima) → "Bloquear agora". No computador, aperte a tecla B.',
       'O olho no alto da tela esconde e mostra os valores (útil em público).',
       'Configurações → "Aparelhos com acesso": veja quem pode sincronizar, remova um aparelho perdido e, se quiser, peça o código do Authenticator também para abrir o app.',
-      'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum da Lobeira. O app não pede isso.'] },
+      'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum do Lobeira. O app não pede isso.'] },
     { id: 'lancar', title: 'Lançar um gasto, uma receita ou um acerto', page: 'despesas', steps: [
       'No computador, clique em "+ Lançar" (alto da tela). No celular, toque no + da barra de baixo.',
       'Escolha o tipo: Despesa/gasto, Receita médica, Compra no cartão (com parcelas), Despesa compartilhada, Receita extra, Acerto/transferência ou Importar arquivo.',
@@ -46,10 +46,10 @@ MF.help = (() => {
       'Um caso isolado? Em Rendas → Entradas, na coluna "Divisão", escolha "Dividir só este…".',
       'Rendas → Acertos mostra quanto você deve repassar a cada um e quanto está guardado para um gasto em comum. Quando pagar, toque em "Repassei".',
       'Dívida ou consórcio dividido: em Dívidas, preencha "Minha parte %". Só a sua parte entra nas saídas e no patrimônio.'] },
-    { id: 'despesas', title: 'Despesas fixas e gastos do dia a dia', page: 'despesas', steps: [
+    { id: 'despesas', title: 'Despesas fixas e gastos avulsos', page: 'despesas', steps: [
       'Despesas → "Fixas": contas que se repetem (aluguel, energia, contador). Marque "Varia" nas que mudam de valor e informe o valor real de cada mês.',
       'Despesas → "Lançamentos": escolha Gastos, Entradas, Entre contas ou Tudo. Toque no título de uma coluna para ordenar, ou numa barra do gráfico para ver só aquele grupo.',
-      'Quem te paga sempre: Configurações → "Quem me paga". Diga uma vez o que é e se já vem livre de imposto.',
+      'Quem te paga sempre: Configurações → "Fontes pagadoras". Diga uma vez o que é e se já vem livre de imposto.',
       'Escolha a categoria certa: é ela que alimenta o orçamento e os relatórios. Dá para criar categorias novas ao lançar.',
       'Uma conta paga por boleto pode ser lida por foto ou PDF (Lançar → Importar arquivo).'] },
     { id: 'casal', title: 'Casal: dividir contas e registrar acertos', page: 'compartilhadas', steps: [
@@ -63,14 +63,14 @@ MF.help = (() => {
       'Sempre aparece uma tela de conferência antes de gravar. Nada é gravado sem você tocar em "Importar".',
       'Em extratos, o app confere saldo inicial + entradas − saídas = saldo final e avisa se faltou algo.',
       'Importou errado? Menu ☰ → Conferência → "Importações feitas" → "Desfazer" na linha da importação.'] },
-    { id: 'extratos', title: 'Juntar extratos: atualizar tudo de uma vez', page: 'liquidez', steps: [
+    { id: 'extratos', title: 'Importar extratos: atualizar tudo de uma vez', page: 'liquidez', steps: [
       'Baixe no app ou no site de cada banco o extrato do período. Prefira OFX (às vezes aparece como "Money") ou planilha CSV/Excel; PDF também serve.',
-      'Na Lobeira: Lançar → "Juntar extratos do banco" (ou Liquidez diária → Contas → "Juntar extratos") e escolha todos os arquivos de uma vez, de qualquer banco, pessoais e da empresa.',
+      'No Lobeira: Lançar → "Importar extratos do banco" (ou Fluxo de caixa → Contas → "Importar extratos") e escolha todos os arquivos de uma vez, de qualquer banco, pessoais e da empresa.',
       'O app descobre de que conta é cada um. Se não souber, você escolhe a conta ou cria uma nova.',
       'Transferências entre as suas contas, pagamento de fatura, aplicações e salário já cadastrado são reconhecidos e não contam duas vezes. Na conta da empresa, recebimentos vão para Rendas → Medicina.',
       'Dinheiro que a sua empresa passou para você: em "O que é", escolha "Lucros da minha empresa". É isento e não soma de novo, porque a renda já conta nas consultas em Medicina. Paciente que pagou direto na conta pessoal: escolha "Recebimento de paciente".',
       'Pix recusado ou devolvido: o app reconhece e anula com a saída de mesmo valor. Nenhuma opção serve? Escolha "Outro: escrever o que é…".',
-      'Conta conjunta ou que é de outra pessoa: em Rendas → Entradas → "De quem é cada conta", escolha a opção certa. Conta de outra pessoa não soma em nada.',
+      'Conta conjunta ou que é de outra pessoa: em Rendas → Entradas → "Titularidade das contas", escolha a opção certa. Conta de outra pessoa não soma em nada.',
       'Para conferir o total de "Entradas do mês", toque nele no Painel: abre a lista item por item.',
       'Classificou errado e já importou? Despesas → Lançamentos → coluna "O que é".',
       'Responda só as dúvidas: os iguais vêm agrupados, e o app lembra da resposta nos próximos extratos.',
@@ -88,25 +88,25 @@ MF.help = (() => {
       'Se faltar um período entre dois extratos, o app avisa quais dias.'] },
     { id: 'cofrinhos', title: 'Cofrinhos, caixinhas e reservas do banco', page: 'liquidez', steps: [
       'O saldo do extrato não inclui o dinheiro que está em cofrinho. Por isso ele é informado à parte.',
-      'Liquidez diária → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',
+      'Fluxo de caixa → Contas → "Cofrinhos", na linha da conta (ou Configurações → Bancos, se for da empresa). Digite o total guardado hoje.',
       'Quando um extrato novo mostrar dinheiro guardado ou retirado, o app ajusta o total. O rendimento não vem no extrato: atualize o valor de vez em quando.',
       'Guardar e retirar não contam como gasto nem renda.'] },
     { id: 'de-quem', title: 'Conta conjunta ou de outra pessoa apareceu no meu app', page: 'liquidez', steps: [
       'Alguns bancos entregam todas as contas em que o seu CPF aparece, inclusive a conjunta que só a outra pessoa usa.',
       'Na conferência dos lançamentos, toque em "Não reconhece estes lançamentos?" e compare o final da conta e os pagamentos com o aplicativo do banco.',
       'Só a outra pessoa usa? Escolha essa opção: nada da conta soma na sua renda, nos seus gastos nem no seu patrimônio, e ela para de pedir conferência.',
-      'Usada pelos dois? Escolha "Conjunta" e ajuste a sua parte (%) em Liquidez → Contas.',
-      'Mudou de ideia? Liquidez → Contas → "De quem é".'] },
+      'Usada pelos dois? Escolha "Conjunta" e ajuste a sua parte (%) em Fluxo de caixa → Contas.',
+      'Mudou de ideia? Fluxo de caixa → Contas → "De quem é".'] },
     { id: 'bancos', title: 'Conectar bancos (Open Finance pelo Meu Pluggy)', page: 'config', steps: [
       'No navegador, entre em passport.pluggy.ai e crie sua conta gratuita do Meu Pluggy.',
       'Na aba "Carteira", toque em "+ Adicionar conexão" e conecte seus bancos (a autorização é feita no app do próprio banco).',
       'Na aba "Passaporte" → "Gerenciar credenciais" → "Acesso via API": copie o Client ID e gere o Client Secret. Marque os bancos em "Conexões na API".',
-      'Na Lobeira: Configurações → "Bancos — Open Finance (piloto)" → "Conectar Meu Pluggy". Cole as duas chaves e os códigos dos bancos e toque em conferir.',
+      'No Lobeira: Configurações → "Bancos — Open Finance (piloto)" → "Conectar Meu Pluggy". Cole as duas chaves e os códigos dos bancos e toque em conferir.',
       'Depois, diga a qual conta ou cartão do app cada conta do banco corresponde ("vínculos"). As chaves ficam só no seu cofre criptografado.',
       'Para atualizar quando quiser, toque no ícone de banco no topo da tela. Ele aparece depois que há um banco conectado.',
       'O Meu Pluggy conecta só contas do seu CPF. Contas de empresa entram por extrato (veja "Conta da empresa").'] },
     { id: 'pj', title: 'Conta da empresa (PJ)', page: 'liquidez', steps: [
-      'Liquidez diária → Contas → "Conta da empresa (PJ)": escolha o banco, informe o saldo e toque em "Criar a conta".',
+      'Fluxo de caixa → Contas → "Conta da empresa (PJ)": escolha o banco, informe o saldo e toque em "Criar a conta".',
       'Todo mês, toque em "Importar extrato" na linha da conta e siga o passo a passo do banco. Prefira o extrato em planilha (.csv).',
       'Os recebimentos de pacientes são conferidos com Rendas → Medicina: o que já está lá não soma de novo; o que falta entra lá.',
       'Em Configurações → Perfil → "Suas empresas", escreva a razão social como aparece no Pix, mesmo que seja bem diferente do seu nome. O app passa a reconhecer os lucros que ela transfere para você.',
@@ -123,12 +123,12 @@ MF.help = (() => {
       'Cadastre cada investimento com quantidade e preço médio. Ações, FIIs e criptomoedas têm cotação automática; Tesouro e CDBs, você atualiza com o valor do extrato da corretora.',
       'Patrimônio soma contas, investimentos e bens, menos dívidas.',
       'Se dois investimentos parecerem repetidos, a Conferência sugere juntar. Confira antes: títulos com vencimentos diferentes são investimentos diferentes.'] },
-    { id: 'planejar', title: 'Planejar: Mês a mês, Projeções, Liberdade financeira e Simulador', page: 'mes', steps: [
+    { id: 'planejar', title: 'Planejar: Mês a mês, Projeções, Independência financeira e Simulador', page: 'mes', steps: [
       'Mês a mês: o que entra e sai em cada mês, com o que já é real e o que é previsão.',
-      'Projeções e Liberdade financeira: quanto o patrimônio pode crescer e quando a renda dos investimentos cobre seus gastos. Tudo depende das Premissas, que você pode mudar.',
+      'Projeções e Independência financeira: quanto o patrimônio pode crescer e quando a renda dos investimentos cobre seus gastos. Tudo depende das Premissas, que você pode mudar.',
       'Simulador de decisões: teste uma compra, um empréstimo ou uma quitação antes de decidir.'] },
-    { id: 'conferir', title: 'Conferir os dados: Saúde dos dados e repetidos', page: 'conferencia', steps: [
-      'Conferência → "Saúde dos dados" lista o que falta ou parece errado (ex.: taxa de juros não informada, conta sem extrato no mês).',
+    { id: 'conferir', title: 'Conferir os dados: Qualidade dos dados e repetidos', page: 'conferencia', steps: [
+      'Conferência → "Qualidade dos dados" lista o que falta ou parece errado (ex.: taxa de juros não informada, conta sem extrato no mês).',
       'Toque em cada ponto para ir direto ao lugar de corrigir, ou em "Está certo assim" quando estiver certo.',
       'Repetidos: o app sugere lançamentos que parecem duplicados. Só junte o que for mesmo a mesma coisa.'] },
     { id: 'backup', title: 'Backup, versões anteriores e desfazer', page: 'config', steps: [
@@ -141,7 +141,7 @@ MF.help = (() => {
       'Os valores sumiram (aparecem ••••): toque no olho no alto da tela.',
       'Importei um arquivo errado: Conferência → "Importações feitas" → "Desfazer".',
       'Um banco parou de atualizar: a autorização no Open Finance vence. Reconecte o banco no Meu Pluggy e toque em "Buscar agora" em Configurações → Bancos.',
-      'Não achou a resposta? Use o "Fale com a gente" no fim desta página.'] },
+      'Não achou a resposta? Use o "Contato" no fim desta página.'] },
     { id: 'atalhos', title: 'Atalhos de teclado (computador)', page: null, steps: [
       'Alt/Option + 1 a 9 e 0: vai para as telas, na ordem do menu.', 'N: novo lançamento.', 'B: bloquear agora.', '/: buscar na tabela da tela.', 'Ctrl/⌘ + Z: desfazer.', '?: abre esta ajuda.'] },
   ];
@@ -167,7 +167,7 @@ MF.help = (() => {
       return compose(st.kind, st.text, st.info, fromPage);
     };
     const email = MF.SUPPORT_EMAIL;
-    return card('Fale com a gente', h('div', { class: 'rev-body' },
+    return card('Contato', h('div', { class: 'rev-body' },
       h('p', null, 'Não achou a resposta acima, encontrou um erro ou tem uma ideia? Escreva para nós.'),
       h('label', { class: 'fld' }, h('span', null, 'Assunto'), UI.input('select', st.kind, v => { st.kind = v; }, { options: [['Dúvida', 'Dúvida'], ['Problema', 'Algo não funciona'], ['Sugestão', 'Sugestão'], ['Outro', 'Outro']], label: 'Assunto' })),
       h('label', { class: 'fld' }, h('span', null, 'Mensagem'), area),
@@ -197,7 +197,7 @@ MF.help = (() => {
     const search = h('input', { type: 'search', class: 'inp', placeholder: 'Buscar na ajuda (ex.: banco, senha, imposto, divisão, fatura)', 'aria-label': 'Buscar na ajuda' });
     search.addEventListener('input', () => { q = search.value; draw(); });
     draw();
-    root.appendChild(card('Como usar a Lobeira', h('div', { class: 'rev-body' }, h('p', null, 'Guia rápido de cada parte do app, em passos simples. Toque num assunto para abrir.'), h('label', { class: 'search help-search' }, icon('search', 16), search), list), { icon: 'help' }));
+    root.appendChild(card('Como usar o Lobeira', h('div', { class: 'rev-body' }, h('p', null, 'Guia rápido de cada parte do app, em passos simples. Toque num assunto para abrir.'), h('label', { class: 'search help-search' }, icon('search', 16), search), list), { icon: 'help' }));
     root.appendChild(contactCard(from));
     if (focus) requestAnimationFrame(() => { const el = document.getElementById('ajuda-' + focus); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); });
   }

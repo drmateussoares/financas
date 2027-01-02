@@ -55,9 +55,9 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('CSV com vírgula e número americano (1,234.56)', variants.a && variants.a.length === 2 && variants.a[0].amount === -1234.56 && variants.a[1].amount === 2000, JSON.stringify(variants.a));
   ok('planilha com colunas Crédito/Débito e data serial do Excel', variants.b2 && variants.b2.length === 2 && variants.b2[0].amount === 250 && /^\d{4}-\d{2}-\d{2}$/.test(variants.b2[0].date) && variants.b2[1].amount === -12.9, JSON.stringify(variants.b2));
   ok('planilha sem data/valor: não inventa lançamentos', variants.c === null);
-  // Saúde dos dados: lembrar de importar
+  // Qualidade dos dados: lembrar de importar
   const pid = await p.evaluate(() => { const id = MF.util.uid(); MF.app.mutate('pj 2', st => { st.accounts.push({ id, name: 'PagBank PJ', kind: 'conta', holder: 'pj', pjBank: 'pagbank', balance: 0 }); }); return id; });
-  ok('Saúde dos dados lembra de importar o extrato da conta PJ sem lançamentos no mês', await p.evaluate(() => MF.checks.run().some(f => /PagBank PJ: sem extrato/.test(f.title))) && await p.evaluate(() => !MF.checks.run().some(f => /Mercado Pago PJ: sem extrato/.test(f.title))));
+  ok('Qualidade dos dados lembra de importar o extrato da conta PJ sem lançamentos no mês', await p.evaluate(() => MF.checks.run().some(f => /PagBank PJ: sem extrato/.test(f.title))) && await p.evaluate(() => !MF.checks.run().some(f => /Mercado Pago PJ: sem extrato/.test(f.title))));
   await p.evaluate(() => MF.app.go('patrimonio')); await p.waitForSelector('.card:has-text("Caixa da empresa")');
   ok('Patrimônio → Empresa (PJ): botão de importar extrato de cada conta', await p.locator('button:has-text("Importar extrato: PagBank PJ")').count() === 1);
   ok('sem erros no console', errs.length === 0, errs.join(' | '));

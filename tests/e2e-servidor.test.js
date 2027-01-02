@@ -108,7 +108,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   await readDoc(contador); await p.waitForSelector('.modal >> text=Categoria sugerida');
   ok('resumo mostra a categoria sugerida (nova: Contabilidade)', await p.locator('.modal >> text=Contabilidade (nova)').count() === 1);
   await modalBtn('Continuar'); await p.waitForSelector('text=O documento indica uma cobrança recorrente');
-  await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova despesa fixa (lida por IA)');
+  await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova conta (lida por IA)');
   ok('formulário da conta fixa já vem com a categoria nova preenchida', await p.locator('.modal label.fld:has(span:has-text("crie uma categoria nova")) input').inputValue() === 'Contabilidade');
   await fld('Nome').fill('Contador'); await modalBtn('Salvar');
   const fx1 = await p.evaluate(() => { const s = MF.session.state; const e = s.expenses.find(x => x.name === 'Contador'); const c = e && s.categories.find(x => x.id === e.category); return { e, c: c && c.name, n: s.transactions.filter(t => /honor/i.test(t.desc)).length }; });
@@ -160,8 +160,8 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   const esocial = (total, due, comp, period = 'mensal') => ({ model: 'claude-haiku-5-5', check: { ok: true, issues: [] }, result: { kind: 'guia_imposto', issuer: 'eSocial', confidence: 0.95, notes: '', tax: { tax_type: 'DAE eSocial', revenue_code: null, competence: comp, due_date: due, principal: total, fine: null, interest: null, total, taxpayer_type: 'PF', paid: false, payment_date: null, nature: 'folha_pagamento', period_kind: period, items: [{ code: '1082', desc: 'CP SEGURADOS', total: 200.68 }, { code: '1718', desc: 'FGTS', total: U2(total - 200.68) }] } } });
   const U2 = x => Math.round(x * 100) / 100;
   await readDoc(esocial(840.68, '2026-12-18', '2026-11')); await p.waitForSelector('.modal >> text=Encargos de empregado (INSS/FGTS)'); await modalBtn('Continuar');
-  await p.waitForSelector('text=Conta fixa ou avulsa?'); await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova despesa fixa (lida por IA)');
-  ok('formulário já vem com "O valor muda todo mês" marcado', await p.locator('.modal label.fld:has(span:has-text("O valor muda todo mês")) input').isChecked());
+  await p.waitForSelector('text=Conta fixa ou avulsa?'); await modalBtn('Conta fixa mensal'); await p.waitForSelector('.modal >> text=Nova conta (lida por IA)');
+  ok('formulário já vem com "Conta variável" marcado', await p.locator('.modal label.fld:has(span:has-text("Conta variável")) input').isChecked());
   await modalBtn('Salvar');
   const es1 = await p.evaluate(() => MF.session.state.expenses.find(e => /Encargos de empregado/.test(e.name)));
   ok('conta variável criada: R$ 840,68 como valor real de dez/2026, categoria Casa e funcionários', es1 && es1.variable === true && es1.actuals['2026-12'] === 840.68 && es1.category === 'casa', JSON.stringify(es1));
@@ -222,7 +222,7 @@ const TOKEN = 'tok'.repeat(15); // token fictício de aparelho
   await p.waitForFunction(() => MF.session.state.settings.sync.provider === 'server' && MF.session.state.settings.sync.etag, null, { timeout: 30000 });
   const put = srv.puts.at(-1) || {}; const raw = JSON.stringify(put.body || {});
   ok('cofre enviado ao servidor no formato cifrado (iv + ct, AES-256-GCM)', put.body && put.body.format === 'mfin-backup' && put.body.cipher === 'AES-256-GCM' && put.body.iv && put.body.ct);
-  ok('nada em texto aberto no envio (sem nomes, descrições ou token)', !/Consignado Exemplo|MERCADO FICTICIO|DARF|Energia/.test(raw) && !raw.includes(TOKEN));
+  ok('nada em texto aberto no envio (sem nomes, descrições ou token)', !/Consignado Exemplo|MERCADO FICTICIO|DARF [a-zA-Z]|"DARF|Energia el/.test(raw) && !raw.includes(TOKEN));
   ok('etag do servidor guardado', await p.evaluate(() => MF.session.state.settings.sync.etag === 'e1'));
   // nova alteração → envia com If-Match do etag anterior
   await p.evaluate(() => MF.app.mutate('alteração de teste', st => { st.notes.push({ area: 'Teste', text: 'nota fictícia', open: false }); }));

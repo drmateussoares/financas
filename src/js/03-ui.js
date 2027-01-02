@@ -18,8 +18,11 @@ MF.ui = (() => {
     }
     append(el, kids); return el;
   }
+  /** "3 item(ns) novo(s)" → "3 itens novos"; "1 item(ns) novo(s)" → "1 item novo". O número que vale é o último antes da palavra. */
+  const PL = /(^|[\s(,.:;])(\d+)(?=\s+[a-zà-ú])|([A-Za-zÀ-ú]*)\((s|es|is|ns|ões|m)\)/gi;
+  function plural(t) { if (!/[a-zà-ú]\((s|es|is|ns|ões|m)\)/i.test(t)) return t; let n = 2; return t.replace(PL, (all, b, num, w, end) => { if (num !== undefined) { n = Number(num); return all; } if (!w) return all; if (n === 1) return w; return end === 'ões' ? w.replace(/ão$/, 'ões') : end === 'ns' ? w.replace(/m$/, 'ns') : end === 'is' ? w.replace(/(ível|ável|al|el|l)$/, x => ({ 'ível': 'íveis', 'ável': 'áveis', al: 'ais', el: 'éis', l: 'is' })[x]) : end === 'es' && /ês$/.test(w) ? w.replace(/ês$/, 'eses') : w + end; }); }
   function append(el, kids) {
-    for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; el.appendChild(c instanceof Node ? c : document.createTextNode(String(c))); }
+    for (const c of kids.flat(Infinity)) { if (c === null || c === undefined || c === false) continue; el.appendChild(c instanceof Node ? c : document.createTextNode(plural(String(c)))); }
     return el;
   }
   /** Paleta dos gráficos: tons minerais, legíveis no diurno e no noturno (as cores gravadas nos dados não mudam). */

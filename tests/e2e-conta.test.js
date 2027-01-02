@@ -35,7 +35,7 @@ const PASS = 'Senha-Teste-Longa-2030!', USER = 'teste';
   // ---------- aparelho A: cria o cofre, pareia, ativa a conta ----------
   const A = await device('A'), pa = A.p;
   await pa.goto(APP); await pa.waitForSelector('text=Vamos criar seu cofre');
-  ok('primeira tela oferece "Entrar com minha conta"', await pa.locator('button:has-text("Já uso a Lobeira: entrar com minha conta")').count() === 1);
+  ok('primeira tela oferece "Entrar com minha conta"', await pa.locator('button:has-text("Já uso o Lobeira: entrar com minha conta")').count() === 1);
   let i = pa.locator('.auth-form input'); await i.nth(0).fill(USER); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await pa.click('button:has-text("Continuar")');
   const [fc] = await Promise.all([pa.waitForEvent('filechooser'), pa.click('text=Carregar a base inicial')]); await fc.setFiles(FX('sintetico.json'));
   await pa.waitForSelector('#page-title:has-text("Conferência")', { timeout: 30000 });
@@ -66,7 +66,7 @@ const PASS = 'Senha-Teste-Longa-2030!', USER = 'teste';
   shift += 60000; // passa 1 minuto (cada código vale uma vez)
   const B = await device('B'), pb = B.p;
   await pb.goto(APP); await pb.waitForSelector('text=Vamos criar seu cofre');
-  await pb.click('button:has-text("Já uso a Lobeira: entrar com minha conta")'); await pb.waitForSelector('h2:has-text("Entrar com minha conta")');
+  await pb.click('button:has-text("Já uso o Lobeira: entrar com minha conta")'); await pb.waitForSelector('h2:has-text("Entrar com minha conta")');
   const f = pb.locator('.auth-form'); const fill = async (u, pw, c) => { await f.locator('input[autocomplete=username]').fill(u); await f.locator('input[type=password]').fill(pw); await f.locator('.code-inp').fill(c); await f.locator('button[type=submit]').click(); };
   await fill(USER, 'Senha-Errada-1234', totp(secret, Math.floor(now() / 30000)));
   await pb.waitForSelector('.auth-err:has-text("incorretos")'); ok('senha errada: recusa', true);
@@ -86,7 +86,7 @@ const PASS = 'Senha-Teste-Longa-2030!', USER = 'teste';
   await pb.evaluate(() => MF.app.mutate('nome B', s => { s.profile.name = 'Nome Mudado no B'; })); await pb.evaluate(() => MF.app.syncNow(true)); await pb.waitForTimeout(1500);
   await pa.evaluate(() => MF.app.syncNow(true)); await pa.waitForTimeout(2500);
   ok('mudança feita no aparelho novo chega ao notebook', await pa.evaluate(() => MF.session.state.profile.name) === 'Nome Mudado no B');
-  // ---------- aparelho C: já tem a Lobeira, ainda pelo GitHub, dados velhos (como um Mac esquecido) ----------
+  // ---------- aparelho C: já tem o Lobeira, ainda pelo GitHub, dados velhos (como um Mac esquecido) ----------
   const C = await device('C'), pc = C.p;
   await pc.goto(APP); await pc.waitForSelector('text=Vamos criar seu cofre');
   i = pc.locator('.auth-form input'); await i.nth(0).fill(USER); await i.nth(1).fill(PASS); await i.nth(2).fill(PASS); await i.nth(3).check(); await pc.click('button:has-text("Continuar")');

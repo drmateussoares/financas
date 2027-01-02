@@ -53,7 +53,7 @@ MF.bank = (() => {
       h('ol', { class: 'wiz' },
         step('Abra o Meu Pluggy', h('p', null, 'Toque em "Abrir minha Carteira" e entre (ou crie sua conta grátis com o seu e-mail).'), h('a', { class: 'btn sm', href: PASSPORT, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
         step('Conecte seus bancos', h('p', null, 'Na aba "Carteira", toque em "+ Adicionar conexão", escolha o banco e autorize no aplicativo do banco. Repita para cada banco (até 5 grátis).'), h('small', { class: 'muted d-block' }, 'Só contas do seu CPF: contas de empresa (CNPJ) aparecem como "titular diferente" — para a PJ, importe o extrato OFX.')),
-        step('Abra o acesso para a Lobeira', h('p', null, 'Toque na aba "Passaporte", role até o fim e toque em "Gerenciar credenciais" (Acesso via API). Em "Conexões na API", marque todos os bancos.')),
+        step('Abra o acesso para o Lobeira', h('p', null, 'Toque na aba "Passaporte", role até o fim e toque em "Gerenciar credenciais" (Acesso via API). Em "Conexões na API", marque todos os bancos.')),
         step('Copie e cole aqui', h('label', { class: 'fld' }, h('span', null, 'Client ID (aparece no topo de "Acesso via API")'), row(idIn, pasteBtn(idIn))),
           h('label', { class: 'fld' }, h('span', null, 'Client Secret (toque em "Gerar novo secret" e copie — só aparece uma vez)'), row(secIn, pasteBtn(secIn))),
           h('label', { class: 'fld' }, h('span', null, 'Bancos: em cada um, toque em "Copiar" ao lado do itemId e aqui em "Colar"'), row(itIn, addPaste), got))),
@@ -76,7 +76,7 @@ MF.bank = (() => {
     if (await UI.confirmBox(`✓ Meu Pluggy conectado: ${names}. Buscar os dados agora e escolher onde cada conta entra no app?`, { ok: 'Buscar agora' })) await syncNow(true);
   }
   async function disconnectOwn() {
-    if (!(await UI.confirmBox('Desconectar o Meu Pluggy desta Lobeira? As chaves e a lista de conexões saem do seu cofre; os dados já trazidos continuam. (Para revogar de vez, gere um novo secret no Meu Pluggy.)', { ok: 'Desconectar', danger: true }))) return;
+    if (!(await UI.confirmBox('Desconectar o Meu Pluggy deste Lobeira? As chaves e a lista de conexões saem do seu cofre; os dados já trazidos continuam. (Para revogar de vez, gere um novo secret no Meu Pluggy.)', { ok: 'Desconectar', danger: true }))) return;
     MF.app.mutate('Bancos: Meu Pluggy desconectado', st => { if (st.bank) delete st.bank.own; });
     UI.toast('Meu Pluggy desconectado.', 'ok');
   }
@@ -271,7 +271,7 @@ MF.bank = (() => {
         const v = L[a.id] || ''; const when = (a.updatedAt || d.fetchedAt || '').slice(0, 10) || today();
         if (v.startsWith('account:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesma conta do app para 2+ contas do banco: não sobrescreve um saldo com o outro
         if (v.startsWith('account:') && U.isNum(a.balance)) { const x = st.accounts.find(z => z.id === v.slice(8)); if (x) { const av = a.bank && U.isNum(a.bank.autoInvested) ? a.bank.autoInvested : null; if (av !== null) x.autoInv = av; sameAuto(x, a.balance); x.balance = U.r2(a.balance + (x.autoMode === 'soma' && av ? av : 0)); x.balanceDate = when; x.prov = 'banco'; sum.accounts++; } }
-        if (v.startsWith('card:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesmo cartão do app para 2+ cartões do banco: não mistura faturas (a Saúde dos dados avisa)
+        if (v.startsWith('card:') && Object.values(L).filter(x => x === v).length > 1) continue; // mesmo cartão do app para 2+ cartões do banco: não mistura faturas (a Qualidade dos dados avisa)
         if (v.startsWith('card:')) { const cardId = v.slice(5);
           for (const b of a.bills || []) { if (!b.dueDate || !U.isNum(b.total) || (b.closeDate && b.closeDate > today()) || b.dueDate < U.addDays(today(), -40)) continue; /* só a fatura fechada mais recente: o histórico já pago não é reescrito */ const ym = b.dueDate.slice(0, 7);
             const inv = st.cardInvoices.find(z => z.cardId === cardId && z.ym === ym);
@@ -395,7 +395,7 @@ MF.bank = (() => {
     try { list = ownOn() ? ((await withOwn({ action: 'list' })).items || []).map(i => ({ ...i, source: 'app' })) : ((await MF.server.req('/v1/bank/items', { timeoutMs: 60000 })).items || []); } catch (e) { t.remove(); return UI.alertBox('Não foi possível consultar as conexões', e.message); }
     t.remove();
     const body = h('div', null,
-      h('p', null, list.length ? 'Bancos conectados à Lobeira (os dados vêm uma vez por dia):' : 'Nenhum banco conectado ainda.'),
+      h('p', null, list.length ? 'Bancos conectados ao Lobeira (os dados vêm uma vez por dia):' : 'Nenhum banco conectado ainda.'),
       list.length ? UI.table({ rows: list.map(i => ({ ...i, st: statusText(i), kind: i.business ? 'Empresa (PJ)' : 'Pessoa física', exp: i.consentExpiresAt ? U.fmtDate(i.consentExpiresAt.slice(0, 10)) : '—' })), search: false, compact: true,
         columns: [{ key: 'institution', label: 'Banco' }, { key: 'kind', label: 'Titular' }, { key: 'st', label: 'Situação' }, { key: 'exp', label: 'Autorização até' }],
         actions: r => r.source === 'app' ? UI.btn('Remover', e => { const x = e && e.currentTarget && e.currentTarget.closest('.overlay'); const c = x && x.querySelector('header button'); if (c) c.click(); remove(r); }, 'sm ghost danger', 'trash') : h('small', { class: 'muted' }, 'cadastrado no servidor') }) : null,
@@ -404,7 +404,7 @@ MF.bank = (() => {
     if (r === 'add') return addWizard();
   }
   async function remove(r) {
-    if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" da Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
+    if (!(await UI.confirmBox(`Remover a conexão "${r.institution}" do Lobeira? Os dados já trazidos continuam no app; só param de vir novos. (A autorização no banco continua no Meu Pluggy — revogue por lá se quiser.)`, { ok: 'Remover', danger: true }))) return manage();
     if (ownOn()) { MF.app.mutate('Bancos: conexão removida', st => { st.bank.own.items = (st.bank.own.items || []).filter(i => i.id !== r.id); }); UI.toast('Conexão removida.', 'ok'); }
     else try { await MF.server.req('/v1/bank/items/' + encodeURIComponent(r.id), { method: 'DELETE' }); UI.toast('Conexão removida.', 'ok'); } catch (e) { UI.alertBox('Não foi possível remover', e.message); }
     return manage();
@@ -420,7 +420,7 @@ MF.bank = (() => {
       h('ol', { class: 'wiz' },
         step(1, 'Abra o Meu Pluggy', h('p', null, 'Toque em "Abrir minha Carteira" e entre com a sua conta.'), h('a', { class: 'btn sm', href: PASSPORT, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o Meu Pluggy ↗')),
         step(2, 'Conecte o banco lá', h('p', null, 'Na aba "Carteira", toque em "+ Adicionar conexão", escolha o banco e autorize no aplicativo do banco (Open Finance oficial).')),
-        step(3, 'Libere a conexão para a Lobeira', h('p', null, 'Aba "Passaporte" → role até o fim → "Gerenciar credenciais". Em "Conexões na API", marque o banco novo (conexões novas não entram sozinhas) e toque em "Copiar" ao lado do itemId dele.')),
+        step(3, 'Libere a conexão para o Lobeira', h('p', null, 'Aba "Passaporte" → role até o fim → "Gerenciar credenciais". Em "Conexões na API", marque o banco novo (conexões novas não entram sozinhas) e toque em "Copiar" ao lado do itemId dele.')),
         step(4, 'Cole o ID aqui', h('label', { class: 'fld' }, h('span', null, 'ID da conexão (itemId)'), h('div', { class: 'paste-row' }, idIn, pasteBtn(idIn)), hint), h('label', { class: 'fld' }, h('span', null, 'Nome para mostrar (opcional)'), nameIn))),
       h('p', { class: 'muted' }, 'O ID não é senha: ele só identifica a conexão. A Lobeira nunca vê a senha do banco.'));
     const ok = await UI.modal('Adicionar banco', body, [{ label: 'Cancelar', value: false }, { label: 'Conferir e adicionar', value: true, cls: 'primary' }], { wide: true });

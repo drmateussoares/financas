@@ -169,7 +169,7 @@ MF.pj = (() => {
     }
     return n;
   }
-  /** Contas da empresa sem extrato nos últimos 35 dias (para a Saúde dos dados). */
+  /** Contas da empresa sem extrato nos últimos 35 dias (para a Qualidade dos dados). */
   const stale = (s = S()) => s.accounts.filter(a => a.holder === 'pj' && !a.potOf && !a.stmtUntil && !s.transactions.some(t => t.accountId === a.id && U.daysBetween(t.date, U.today()) <= 35) && !sameName(s).some(g => g.drop.a.id === a.id));
   return { isPotTx, bankName, siblings, sameName, joinCopies, balSource, joinSame, potDest, partsOf, potFor, setPot, askPot, movePots, status, list, showTx, wizard, splitNames, importGuide, stale, which };
 })();

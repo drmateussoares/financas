@@ -156,7 +156,7 @@ MF.dups = (() => {
     if (r === 'diff') { notDup(g); return 0; }
     return r === 'fix' ? fix([g]) : 0;
   }
-  /** Junta à mão duas contas que são a mesma (botão em Liquidez → Contas). */
+  /** Junta à mão duas contas que são a mesma (botão em Fluxo de caixa → Contas). */
   async function joinAccount(a) {
     const s = S(), L = s.accounts.filter(x => x.id !== a.id && (x.holder === 'pj') === (a.holder === 'pj')); if (!L.length) return UI.alertBox('Não há outra conta para juntar', 'Só dá para juntar contas do mesmo titular: pessoal com pessoal, empresa com empresa.');
     let to = ''; const box = h('div', null, h('p', null, `"${a.name}" (${U.brl(a.balance)}) é a mesma conta que:`),

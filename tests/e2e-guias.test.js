@@ -36,6 +36,6 @@ let fails = 0; const ok = (n, c, x = '') => { if (!c) fails++; console.log((c ? 
   ok('código de barras nunca é guardado', !(await st(() => JSON.stringify(MF.session.state))).includes('1234567890123'));
   // ---------- tabela ----------
   await st(() => MF.app.mutate('x', s => MF.bills.setTax(s, 'alu', ''))); ok('voltar atrás no tipo não estraga a conta', await st(() => { const e = MF.session.state.expenses.find(x => x.id === 'alu'); return e.amount === 1000 && !e.revTax; }));
-  await p.click('button:has-text("Nova despesa fixa")'); await p.waitForSelector('.modal'); ok('cadastro manual também tem a opção de imposto', /imposto sobre o faturamento/i.test(await p.locator('.modal').innerText())); await modalBtn('Cancelar');
+  await p.click('button:has-text("Nova conta")'); await p.waitForSelector('.modal'); ok('cadastro manual também tem a opção de imposto', /imposto sobre o faturamento/i.test(await p.locator('.modal').innerText())); await modalBtn('Cancelar');
   ok('sem erros na tela', !errs.length, errs.join(' | ').slice(0, 300)); await b.close(); console.log(fails ? `\n${fails} FALHA(S)` : '\nGuias na tela OK'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('✘ exceção', e.message.slice(0, 600)); process.exit(1); });

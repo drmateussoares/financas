@@ -21,7 +21,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
       s.imports = [{ id: 'A', at: new Date().toISOString(), kind: 'Extrato', file: 'a.pdf', summary: '' }, { id: 'B', at: new Date().toISOString(), kind: 'Extrato', file: 'b.csv', summary: '' }];
       s.medEntries = s.transactions.filter(x => x.medEntryId).map(x => ({ id: x.medEntryId, date: x.date, gross: x.amount, status: 'recebido', type: x.id === '7' ? 'tecnologia' : 'consulta', feePct: 0, source: x.desc, importId: x.importId })); }); return { d, y }; });
   // lista das contas da empresa
-  await p.evaluate(() => MF.app.go('config')); await p.waitForTimeout(300); const pj = await p.locator('.pj-list').innerText(); ok('Bancos mostra a conta da empresa, quantos lançamentos e o período', /Mercado Pago PJ — 4 lançamento\(s\), de \d/.test(pj) && /última importação/.test(pj), pj.slice(0, 160)); await p.locator('.pj-list').scrollIntoViewIfNeeded(); await shot('pj-lista');
+  await p.evaluate(() => MF.app.go('config')); await p.waitForTimeout(300); const pj = await p.locator('.pj-list').innerText(); ok('Bancos mostra a conta da empresa, quantos lançamentos e o período', /Mercado Pago PJ — 4 lançamentos, de \d/.test(pj) && /última importação/.test(pj), pj.slice(0, 160)); await p.locator('.pj-list').scrollIntoViewIfNeeded(); await shot('pj-lista');
   ok('iPhone: sem rolagem lateral', await st(() => document.documentElement.scrollWidth <= innerWidth + 1));
   // mesmo extrato
   const g = await st(() => { const g = MF.same.find(); return [g.length, g[0].pairs.length, g[0].med.length, g[0].total].join(); }); ok('acha o extrato repetido e deixa de fora o que é novo', g === '1,3,3,2700', g);

@@ -56,7 +56,7 @@ const bankData = () => ({ fetchedAt: new Date().toISOString(), from: addD(-90), 
   await pick('Cartão Platinum', 'card:c1'); await pick('Conta Corrente', 'account:a1');
   await modalBtn('Está certo');
   // resumo antes de conferir: grupos e o que já estava no app
-  await p.waitForSelector('text=grupo(s) para conferir');
+  await p.waitForSelector('text=/grupos? para conferir/');
   ok('resumo: mostra quantos grupos há e quantos já estavam no app', await p.locator('.modal', { hasText: 'já estavam no app' }).count() === 1);
   await modalBtn('Conferir');
   // lançamentos novos: conta (2, sem o pendente) e cartão (fatura fechada e aberta)

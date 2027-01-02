@@ -109,7 +109,7 @@ MF.sim = (() => {
       note('Amortizar antes reduz os juros proporcionalmente (direito do consumidor).')], { icon: 'target' }));
     root.appendChild(card((c.source === 'novo' ? '4' : '3') + '. Premissas desta simulação', [h('div', { class: 'form-inline' },
       fld('Rendimento esperado dos investimentos (% ao ano)', UI.input('pct', c.ret, v => { c.ret = v; rerender(); }), U.isNum(A.investReturnPct) ? `nas Projeções: ${A.investReturnPct}%` : 'nas Projeções: não definido (0%)'),
-      fld('Gastos do dia a dia (R$/mês)', UI.input('money', c.varBudget, v => { c.varBudget = v; rerender(); }), `nas Projeções: ${U.brl(A.variableBudget)}`)),
+      fld('Gastos avulsos (R$/mês)', UI.input('money', c.varBudget, v => { c.varBudget = v; rerender(); }), `nas Projeções: ${U.brl(A.variableBudget)}`)),
       note('Mude só aqui para testar ("e se eu gastar mais?", "e se a bolsa render menos?"). Não altera suas Projeções.')], { icon: 'info' }));
     // ---------- cálculo ----------
     const quit = rows.filter(r => r.act !== 'nao').map(r => ({ id: r.id, value: r.value, mode: r.act, amount: r.amount, how: r.how }));

@@ -35,7 +35,7 @@ mask.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, 'icon-maskable-512
 for fav in ('favicon-32.png', 'favicon-64.png'):
     shutil.copyfile(os.path.join(BR, fav), os.path.join(OUT, fav))
 
-manifest = {"name": "Lobeira", "short_name": "Lobeira", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone",
+manifest = {"name": "Lobeira Finanças", "short_name": "Lobeira", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone",
             "orientation": "any", "background_color": "#0e1a2b", "theme_color": "#0e1a2b", "description": "Organização financeira pessoal, criptografada. Plante hoje. Viva livre.",
             "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
                       {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}

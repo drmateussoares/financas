@@ -44,7 +44,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('avisa o que parece errado: devolução, transferência e consulta em dobro', /recusado/.test(F.v1) && /Banco A/.test(F.w1) && /outro recebimento/.test(F.m2) && !F.m1, JSON.stringify(F));
   const first = await p.locator('[data-anchor="inc-banco"] tbody tr').first().getAttribute('data-row'); ok('os suspeitos vêm primeiro', ['v1', 'w1'].includes(first), first);
   await p.locator('tr[data-row="w1"] td[data-k=kind] select').selectOption('transferencia'); await p.waitForTimeout(300); ok('mudar "O que é" ali mesmo atualiza o total', (await k()).inn === 577);
-  ok('Saúde dos dados aponta devolução antiga contada como receita', await p.evaluate(() => MF.checks.run().some(f => f.id === 'backs'))); await p.evaluate(() => MF.importer.fixBacks());
+  ok('Qualidade dos dados aponta devolução antiga contada como receita', await p.evaluate(() => MF.checks.run().some(f => f.id === 'backs'))); await p.evaluate(() => MF.importer.fixBacks());
   ok('"Corrigir" tira da receita e do gasto', await p.evaluate(() => { const g = i => MF.session.state.transactions.find(t => t.id === i).kind; return g('v1') === 'estorno' && g('v0') === 'estorno'; }) && (await k()).inn === 500);
   // média do dia a dia: sem parcelas nem contas fixas
   const avg = await p.evaluate(() => { const s = MF.util.clone(MF.session.state), ym = MF.util.addM(MF.util.ymNow(), -1), t = (amount, category) => ({ id: amount, date: ym + '-10', dir: 'saida', kind: 'despesa', category, amount, desc: 'x', scope: 'pessoal', method: 'transferencia', accountId: 'pf' });

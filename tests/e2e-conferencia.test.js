@@ -28,9 +28,9 @@ const PASS = 'Senha-Teste-Longa-2030!';
   const back = async () => { await p.click('.hit-bar button:has-text("Voltar à Conferência")'); await p.waitForSelector('.card.saude'); await p.waitForTimeout(250); };
   await p.waitForFunction(() => !document.querySelector('#toasts > *'), null, { timeout: 20000 });
   await p.locator('.agora li[data-ag=check] button:text-is("Ver")').first().click(); await p.waitForTimeout(300);
-  ok('Painel → abre já no quadro Saúde dos dados', await p.evaluate(() => { const r = document.querySelector('[data-anchor="saude"]').getBoundingClientRect(); return r.top > -5 && r.top < 300; }));
+  ok('Painel → abre já no quadro Qualidade dos dados', await p.evaluate(() => { const r = document.querySelector('[data-anchor="saude"]').getBoundingClientRect(); return r.top > -5 && r.top < 300; }));
   // fatura: tocar no quadrado (no texto, não no botão)
-  await tap(point('fatura(s) antiga(s)').locator('p')); await p.waitForTimeout(350);
+  await tap(point('antiga').locator('p')); await p.waitForTimeout(350);
   ok('fatura antiga: tocar no quadrado abre Cartões na linha da fatura', await title() === 'Cartões' && await p.locator('tr.hit[data-row="fat-velha"]').count() === 1);
   ok('o campo Situação está destacado e visível na tela', await inView('.hit-c[data-k="status"]'));
   ok('tocar no quadrado não altera nada', await p.evaluate(() => MF.session.state.cardInvoices.find(v => v.id === 'fat-velha').status) === 'aberta');
@@ -38,7 +38,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
   if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/conf2.png' });
   await back(); ok('"Voltar à Conferência" volta ao mesmo ponto', await title() === 'Conferência' && await inView('[data-chk="invoices"] .chk-t'));
   if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/conf1.png' });
-  await point('fatura(s) antiga(s)').locator('button:has-text("Marcar como pagas")').click(); await p.waitForSelector('.modal'); ok('os botões de dentro continuam funcionando', await title() === 'Conferência');
+  await point('antiga').locator('button:has-text("Marcar como pagas")').click(); await p.waitForSelector('.modal'); ok('os botões de dentro continuam funcionando', await title() === 'Conferência');
   await p.locator('.modal footer button').first().click(); await p.waitForTimeout(300);
   // investimento sem data
   await point('nenhum banco').locator('button:has-text("Tesouro Exemplo 2035")').click(); await p.waitForTimeout(350);
@@ -48,16 +48,16 @@ const PASS = 'Senha-Teste-Longa-2030!';
   ok('depois de editar, o destaque e a barra continuam', await p.locator('tr.hit').count() === 1 && await p.locator('.hit-bar').count() === 1);
   await back(); ok('o item corrigido sai da lista', await point('nenhum banco').locator('button:has-text("Tesouro Exemplo 2035")').count() === 0);
   await point('nenhum banco').locator('button:has-text("Conta Exemplo X")').click(); await p.waitForTimeout(350);
-  ok('conta: abre Liquidez no saldo da conta certa', await title() === 'Liquidez diária' && await inView('tr[data-row="cta-x"] .hit-c[data-k="balance"], tr[data-row="cta-x"] + tr.more .hit-c[data-k="balance"]'));
+  ok('conta: abre Liquidez no saldo da conta certa', await title() === 'Fluxo de caixa' && await inView('tr[data-row="cta-x"] .hit-c[data-k="balance"], tr[data-row="cta-x"] + tr.more .hit-c[data-k="balance"]'));
   await p.locator('.hit-c input').fill('80,00'); await p.locator('.hit-c input').press('Tab'); await p.waitForTimeout(400);
   ok('saldo corrigido grava a data', await p.evaluate(() => { const x = MF.session.state.accounts.find(v => v.id === 'cta-x'); return x.balance === 80 && x.balanceDate === MF.util.today(); }));
   await back();
   await point('sem preço médio').locator('button:has-text("EXMP3")').click(); await p.waitForTimeout(350);
   ok('sem preço médio: abre no campo Preço médio', await inView('tr[data-row="sem-pm"] .hit-c[data-k="avgPrice"], tr[data-row="sem-pm"] + tr.more .hit-c[data-k="avgPrice"]')); await back();
   // repetidos
-  await point('repetido(s)').locator('.chk-go button:has-text("PADARIA EXEMPLO")').click(); await p.waitForTimeout(350);
+  await point('repetido').locator('.chk-go button:has-text("PADARIA EXEMPLO")').click(); await p.waitForTimeout(350);
   ok('repetidos: abre os Lançamentos no mês certo, com os dois destacados', await title() === 'Despesas' && await p.locator('tr.hit').count() === 2); await back();
-  await tap(point('repetido(s)').locator('p')); await p.waitForSelector('.modal >> text=/Possíveis repetidos/'); ok('repetidos: tocar no quadrado abre a comparação lado a lado', true);
+  await tap(point('repetido').locator('p')); await p.waitForSelector('.modal >> text=/Possíveis repetidos/'); ok('repetidos: tocar no quadrado abre a comparação lado a lado', true);
   await p.locator('.modal footer button:has-text("Agora não")').click(); await p.waitForTimeout(300);
   // um a um
   await p.evaluate(() => { const U = MF.util; MF.app.mutate('mais pares', st => { const d = U.addDays(U.today(), -20);
@@ -102,7 +102,7 @@ const PASS = 'Senha-Teste-Longa-2030!';
     M(s => MF.dups.merge(s, 'accounts', 'n', 'v')); { const s = MF.session.state; out.junta = [s.accounts.map(a => a.id + ':' + (a.potOf || a.autoMode)).join(), s.meta.checksOk['pot:n'], s.meta.checksOk['autobal:n']].join('|'); }
     M(s => { s.accounts = [{ id: 'n', name: 'Mercado Pago PJ', holder: 'pj', kind: 'conta', balance: 5 }, { id: 'p', name: 'Cofrinhos · Mercado Pago', holder: 'pj', potOf: 'sumiu', balance: 900 }, { id: 'e', name: 'Banco Exemplo', holder: 'pf', balance: 40, autoInv: 40 }, { id: 'd', name: 'Outro Banco', holder: 'pf', balance: 40, autoInv: 15 }]; }); MF.money.tidy(); { const A = MF.session.state.accounts; out.conserta = [A[1].potOf, A[2].autoMode, has('autobal:e'), has('autobal:d'), A.map(a => a.balance).join('+')].join(); }
     const a = { meta: { checksOk: { x: '1' } }, accounts: [{ id: 'e' }], audit: [] }; MF.checks.mergeAnswers(a, { meta: { checksOk: { x: '2', y: '3' } }, accounts: [{ id: 'e', autoMode: 'inclui' }], audit: [] }); out.dois = JSON.stringify([a.meta.checksOk, a.accounts[0].autoMode]);
-    const c = { meta: { checksOk: {} }, accounts: [], audit: [{ ts: '9', desc: 'Saúde dos dados: voltar a perguntar tudo' }] }; MF.checks.mergeAnswers(c, { meta: { checksOk: { y: '3' } }, accounts: [], audit: [] }); out.zerou = JSON.stringify(c.meta.checksOk); return out; });
+    const c = { meta: { checksOk: {} }, accounts: [], audit: [{ ts: '9', desc: 'Qualidade dos dados: voltar a perguntar tudo' }] }; MF.checks.mergeAnswers(c, { meta: { checksOk: { y: '3' } }, accounts: [], audit: [] }); out.zerou = JSON.stringify(c.meta.checksOk); return out; });
   ok('fatura de R$ 0,00 não é apontada', R.zero === 2, String(R.zero)); ok('um item a menos não reabre a pergunta; um item novo aparece sozinho', R.menos === false && R.novo === 1, JSON.stringify([R.menos, R.novo])); ok('resposta antiga, dada para o grupo, continua valendo', R.antiga === false);
   ok('variação pequena não pergunta de novo; grande, sim', R.perto === false && R.longe === true, JSON.stringify([R.perto, R.longe])); ok('juntar contas mantém cofrinhos e respostas', R.junta === 'n:inclui,p:n|v1|v1', R.junta); ok('conserta cofrinho sem conta e conclui aplicação igual ao saldo, sem mudar valores', R.conserta === 'n,inclui,false,true,5+900+40+40', R.conserta);
   ok('respostas de dois aparelhos são reunidas, sem trocar a daqui', R.dois === '[{"x":"1","y":"3"},"inclui"]', R.dois); ok('quem pediu para perguntar de novo não recebe as antigas de volta', R.zerou === '{}', R.zerou);
