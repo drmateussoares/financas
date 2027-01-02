@@ -676,3 +676,4 @@ html.still,html.still body{overflow:hidden}.drawer,.modal-b{overscroll-behavior:
 .ct-ini{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .drawer .brand{flex:none;padding:2px 8px 18px}
 .brand-sub{display:block;font:500 12.5px/1.2 var(--font,inherit);letter-spacing:.02em;color:var(--muted);margin-top:7px}.side .brand-sub{color:var(--side-muted)}
+.pv-l{list-style:none;margin:12px 0;padding:0}.pv-l li{padding:12px 0;border-top:1px solid var(--line)}.pv-l p{margin:3px 0}.pv-l small{color:var(--muted)}

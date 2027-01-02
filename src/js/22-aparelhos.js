@@ -88,5 +88,5 @@ MF.devices = (() => {
   }
   /** Tira o acesso deste aparelho também no servidor (melhor esforço). */
   async function forgetThis() { try { const r = await MF.server.req('/v1/devices', { timeoutMs: 8000 }); const me = r.devices.find(d => d.current); if (me) await MF.server.req('/v1/devices/remove', { method: 'POST', body: { id: me.id }, timeoutMs: 8000 }); return true; } catch (e) { return false; } }
-  return { card, gate, codeDue, forgetThis, guess, setEvery };
+  return { ask, card, gate, codeDue, forgetThis, guess, setEvery };
 })();

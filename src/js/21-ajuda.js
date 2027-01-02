@@ -27,6 +27,7 @@ MF.help = (() => {
       'Para bloquear na hora: toque nas suas iniciais (canto de cima) → "Bloquear agora". No computador, aperte a tecla B.',
       'O olho no alto da tela esconde e mostra os valores (útil em público).',
       'Configurações → "Aparelhos com acesso": veja quem pode sincronizar, remova um aparelho perdido e, se quiser, peça o código do Authenticator também para abrir o app.',
+      'Configurações → "Privacidade e seus dados": veja onde fica cada dado, confira os acessos recentes e, se quiser, exclua a conta.',
       'Nunca digite a senha do banco, CVV ou número completo de cartão em lugar nenhum do Lobeira. O app não pede isso.'] },
     { id: 'lancar', title: 'Lançar um gasto, uma receita ou um acerto', page: 'despesas', steps: [
       'No computador, clique em "+ Lançar" (alto da tela). No celular, toque no + da barra de baixo.',

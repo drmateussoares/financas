@@ -58,6 +58,9 @@ Os valores do `LEIA-ME.md` continuam nos commits antigos. Opção: recriar a `ma
 | Privacidade | Só cifrado | Só cifrado (E2E mantido) |
 Recomendação: manter o Gist e adicionar histórico local de versões; migrar só se houver necessidade de mais aparelhos/pessoas.
 
+## Incidentes e conformidade
+Ver PLANO_DE_INCIDENTES.md e CONFORMIDADE.md. O servidor registra acessos (tipo, hora e nome do aparelho, sem IP) por 180 dias e exclui tudo com `POST /v1/erase`.
+
 ## Como reportar
 Problemas de segurança: abra issue **sem** dados reais.
 

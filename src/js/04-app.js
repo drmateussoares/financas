@@ -308,7 +308,7 @@ MF.app = (() => {
   }
   function enter() {
     applyTheme(); applyHide(); startIdle(); touch();
-    S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { });
+    S.rememberedUntil().then(x => { rememberExp = x; }).catch(() => { }); setTimeout(() => MF.privacidade.watch(), 2500);
     const r = UI.clear(root()); r.className = 'shell';
     const navBtn = ([k, label, ic], i) => h('button', { type: 'button', class: 'nav-i' + (k === route ? ' on' : ''), dataset: { r: k }, title: i < 10 ? `${label} (tecla ${(i + 1) % 10})` : label, on: { click: () => go(k) } }, icon(ic, 20), h('span', null, label));
     const side = h('nav', { class: 'side', 'aria-label': 'Navegação' }, h('div', { class: 'brand' }, h('div', { class: 'logo' }, MF.brand.mark(40)), h('div', null, h('b', null, MF.brand.wordmark(23)), h('span', { class: 'brand-sub' }, 'Finanças'))), h('div', { class: 'side-act' }, btn('Importar documento', () => MF.statements.open(), 'sm', 'upload')), h('div', { class: 'nav-list' }, grouped(navBtn)),

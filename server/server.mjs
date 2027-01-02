@@ -8,6 +8,8 @@
 //   • GET/PUT /v1/vault  — guarda o cofre JÁ CRIPTOGRAFADO no aparelho (o servidor não tem a senha)
 //   • /v1/account (status), /v1/account/setup, /v1/account/confirm, /v1/account/disable — conta com Authenticator
 //   • POST /v1/login     — aparelho novo entra com usuário + chave de acesso (derivada da senha) + código do Authenticator
+//   • GET /v1/events    — acessos recentes (entradas, erros, aparelhos); sem IP e sem conteúdo, guardados por 180 dias
+//   • POST /v1/erase     — exclui tudo o que o servidor guarda da pessoa (pede o código, se a conta estiver ativa)
 //   • GET /health
 //
 // Configuração por variáveis de ambiente (arquivo /etc/mfin/env, permissão 600):
@@ -49,6 +51,16 @@ export function createApp(cfg = {}) {
   let writes = Promise.resolve(), seq = 0;
   const writeJSON = (n, v) => { const data = JSON.stringify(v); const job = writes.then(async () => { await fs.mkdir(C.dataDir, { recursive: true, mode: 0o700 }); const t = file(n) + '.' + process.pid + '.' + (++seq) + '.tmp'; await fs.writeFile(t, data, { mode: 0o600 }); await fs.rename(t, file(n)); }); writes = job.catch(() => {}); return job; };
 
+  /* ---------------- acessos recentes ---------------- */
+  // Só o tipo, a hora e o aparelho. Erros seguidos viram uma linha com a contagem: um ataque não apaga o histórico.
+  const KEEP_DAYS = 180, KEEP = 300, now = cfg.now || (() => Date.now()); let evLock = Promise.resolve();
+  const note = (k, dev) => { const job = evLock.then(async () => {
+    const t = now(), at = new Date(t).toISOString(), db = await readJSON('access.json', { events: [] }), L = (db.events || []).filter(e => t - Date.parse(e.last || e.at) < KEEP_DAYS * 864e5), last = L.find(e => e.k === k);
+    if (/-fail$/.test(k) && last && t - Date.parse(last.last || last.at) < 3600e3) { last.n = (last.n || 1) + 1; last.last = at; } else L.unshift({ at, k, n: 1, ...(dev ? { id: dev.id, name: dev.name } : {}) });
+    await writeJSON('access.json', { events: L.slice(0, KEEP) });
+  }); evLock = job.catch(() => {}); return evLock; };
+  async function events() { await evLock; const t = now(), db = await readJSON('access.json', { events: [] }); return { days: KEEP_DAYS, events: (db.events || []).filter(e => t - Date.parse(e.last || e.at) < KEEP_DAYS * 864e5) }; }
+
   /* ---------------- aparelhos (pareamento por código de instalação) ---------------- */
   // ler-alterar-gravar em fila: sem isso, um "último acesso" gravado ao mesmo tempo poderia ressuscitar um aparelho removido
   let devLock = Promise.resolve();
@@ -65,8 +77,8 @@ export function createApp(cfg = {}) {
     if (!db.setupHash) return [403, { error: 'Pareamento desativado. Gere um novo código no servidor (mfin-codigo).' }];
     if ((db.setupTries || 0) >= 10) return [429, { error: 'Muitas tentativas. Gere um novo código no servidor (mfin-codigo).' }];
     const code = String(body.code || '').replace(/\s|-/g, '').toUpperCase();
-    if (!code || sha(code) !== db.setupHash) { db.setupTries = (db.setupTries || 0) + 1; await writeJSON('devices.json', db); return [401, { error: 'Código inválido.' }]; }
-    const { token, dev } = newDevice(db, body.name); db.setupTries = 0;
+    if (!code || sha(code) !== db.setupHash) { note('pair-fail'); db.setupTries = (db.setupTries || 0) + 1; await writeJSON('devices.json', db); return [401, { error: 'Código inválido.' }]; }
+    const { token, dev } = newDevice(db, body.name); db.setupTries = 0; note('pair', dev);
     if (db.devices.length >= (db.maxDevices || 5)) delete db.setupHash; // fecha o pareamento ao atingir o limite
     await writeJSON('devices.json', db);
     return [200, { token, device: { id: dev.id, name: dev.name } }];
@@ -80,10 +92,17 @@ export function createApp(cfg = {}) {
   const account = createAccount({
     store: { read: () => readJSON('account.json', null), write: v => writeJSON('account.json', v) },
     issueDevice: name => withDevices(db => { const { token, dev } = newDevice(db, name); return { save: true, out: { token, device: { id: dev.id, name: dev.name } } }; }),
-    now: cfg.now,
+    now: cfg.now, note,
   });
+  /** Exclusão definitiva: cofre, versões, conta, conexões de banco, acessos e aparelhos. Espera as filas para nada ser regravado depois. */
+  async function erase() {
+    await withDevices(async () => { await evLock; await writes; for (const n of ['vault.json', 'vault-history.json', 'account.json', 'bank-items.json', 'access.json', 'devices.json']) await fs.rm(file(n), { force: true }); return { out: true }; });
+    const rest = (await fs.readdir(C.dataDir).catch(() => [])).filter(n => /^(vault|vault-history|account|bank-items|access|devices)\.json/.test(n)); for (const n of rest) await fs.rm(file(n), { force: true });
+  }
 
   /* ---------------- limite de uso por aparelho ---------------- */
+  // atrás do Caddy, o endereço da conexão é sempre o do próprio servidor: vale o último X-Forwarded-For, que é o Caddy quem escreve
+  const ipOf = req => { const r = String(req.socket.remoteAddress || ''), x = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim(); return x && /^(::1|(::ffff:)?127\.)/.test(r) ? x.slice(0, 64) : r; };
   const hits = new Map();
   const limited = (key, perHour) => { const now = Date.now(), arr = (hits.get(key) || []).filter(t => now - t < 3600e3); if (arr.length >= perHour) return true; arr.push(now); hits.set(key, arr); return false; };
 
@@ -152,8 +171,8 @@ export function createApp(cfg = {}) {
       if (req.headers.origin && req.headers.origin !== C.origin) { code = 403; return send(res, 403, { error: 'Origem não permitida.' }); }
       if (req.method === 'OPTIONS') { code = 204; res.writeHead(204); return res.end(); }
       if (url.pathname === '/health') { code = 200; return send(res, 200, { ok: true, ai: !!C.apiKey, bank: bank.configured(), bankWith: true, login: true, version: VERSION }); }
-      if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + (req.socket.remoteAddress || ''), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
-      if (url.pathname === '/v1/login' && req.method === 'POST') { if (limited('login:' + (req.socket.remoteAddress || ''), C.loginPerHour)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); } const [c, o] = await account.login(await readBody(req)); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/pair' && req.method === 'POST') { if (limited('pair:' + ipOf(req), 20)) { code = 429; return send(res, 429, { error: 'Muitas tentativas.' }); } const [c, o] = await pair(await readBody(req)); code = c; return send(res, c, o); }
+      if (url.pathname === '/v1/login' && req.method === 'POST') { if (limited('login:' + ipOf(req), C.loginPerHour)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); } const [c, o] = await account.login(await readBody(req)); code = c; return send(res, c, o); }
       const dev = await auth(req); if (!dev) { code = 401; return send(res, 401, { error: 'Aparelho não pareado.' }); }
       if (url.pathname === '/v1/account' && req.method === 'GET') { code = 200; return send(res, 200, await account.status()); }
       if (url.pathname.startsWith('/v1/account/') && req.method === 'POST') {
@@ -161,6 +180,13 @@ export function createApp(cfg = {}) {
         if (url.pathname === '/v1/account/verify') { const [c, o] = await account.verify(await readBody(req)); code = c; return send(res, c, o); }
         const fn = { '/v1/account/setup': account.setup, '/v1/account/confirm': account.confirm, '/v1/account/disable': account.disable }[url.pathname];
         if (fn) { const [c, o] = await fn(await readBody(req)); code = c; return send(res, c, o); }
+      }
+      if (url.pathname === '/v1/events' && req.method === 'GET') { code = 200; return send(res, 200, await events()); }
+      if (url.pathname === '/v1/erase' && req.method === 'POST') {
+        if (limited('erase:' + dev.id, 10)) { code = 429; return send(res, 429, { error: 'Muitas tentativas. Tente mais tarde.' }); }
+        const b = await readBody(req) || {}; if (b.confirm !== 'EXCLUIR') { code = 400; return send(res, 400, { error: 'Falta a confirmação.' }); }
+        if ((await account.status()).enabled) { const [c, o] = await account.verify(b); if (c !== 200) { code = c; return send(res, c, o); } }
+        await erase(); code = 200; return send(res, 200, { ok: true });
       }
       // aparelhos com acesso: listar, dar nome ao próprio, remover (outro aparelho exige o código do Authenticator, se a conta estiver ativa)
       if (url.pathname === '/v1/devices' && req.method === 'GET') { code = 200; return send(res, 200, { devices: await withDevices(db => ({ out: db.devices.map(d => ({ id: d.id, name: d.name, createdAt: d.createdAt || null, lastSeen: d.lastSeen || null, current: d.id === dev.id })) })) }); }
@@ -173,7 +199,7 @@ export function createApp(cfg = {}) {
         }
         const id = String(b.id || '');
         if (id !== dev.id && (await account.status()).enabled) { const [c, o] = await account.verify(b); if (c !== 200) { code = c; return send(res, c, o); } }
-        const gone = await withDevices(db => { const n = db.devices.length; db.devices = db.devices.filter(d => d.id !== id); return { save: db.devices.length !== n, out: db.devices.length !== n }; });
+        const gone = await withDevices(db => { const n = db.devices.length, d0 = db.devices.find(d => d.id === id); db.devices = db.devices.filter(d => d.id !== id); if (d0) note('device-removed', d0); return { save: db.devices.length !== n, out: db.devices.length !== n }; });
         code = gone ? 200 : 404; return send(res, code, gone ? { ok: true } : { error: 'Aparelho não encontrado.' });
       }
       if (url.pathname === '/v1/extract' && req.method === 'POST') { if (limited('x:' + dev.id, C.extractPerHour)) { code = 429; return send(res, 429, { error: 'Limite de leituras por hora atingido.' }); } const [c, o] = await extract(await readBody(req)); code = c; return send(res, c, o); }
@@ -240,7 +266,7 @@ export function createApp(cfg = {}) {
     } catch (e) { code = e.status || 500; return send(res, code, { error: code === 413 ? 'Arquivo grande demais (máx. ~8 MB).' : code === 400 ? 'Requisição inválida.' : 'Erro interno.' }); }
     finally { C.log(req.method, url.pathname, code, Date.now() - t0 + 'ms'); } // sem conteúdo, sem IP completo
   }
-  handler.flush = () => devLock.then(() => writes); // espera as gravações pendentes (usado nos testes)
+  handler.flush = () => devLock.then(() => evLock).then(() => writes); // espera as gravações pendentes (usado nos testes)
   return handler;
 }
 

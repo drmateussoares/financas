@@ -1,0 +1,22 @@
+// Acessos recentes, limite por endereço atrás do Caddy e exclusão definitiva. Dados fictícios.
+import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import fs from 'node:fs/promises'; import crypto from 'node:crypto';
+import { createApp } from './server.mjs'; import { totp } from './account.mjs';
+let n = 0, fails = 0; const ok = (name, c, x = '') => { n++; if (!c) fails++; console.log((c ? '✔ ' : '✘ ') + name + (c ? '' : ' — ' + x)); };
+const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mfin-ev-')), A = 'A'.repeat(43), K = 'k'.repeat(43), W = 'w'.repeat(43); let clock = Date.now();
+await fs.writeFile(path.join(dir, 'devices.json'), JSON.stringify({ devices: [{ id: 'a', name: 'iPhone', tokenHash: crypto.createHash('sha256').update(A).digest('hex') }] }));
+const app = createApp({ dataDir: dir, apiKey: '', log: () => {}, now: () => clock, loginPerHour: 8 }), srv = http.createServer(app); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
+const req = async (m, p, body, { t = A, ip } = {}) => { const r = await fetch(base + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}), ...(ip ? { 'x-forwarded-for': ip } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, j: await r.json() }; };
+let r = await req('POST', '/v1/account/setup', { user: 'teste', authKey: K }); const sec = r.j.secret, code = () => totp(sec, Math.floor(clock / 30000)); await req('POST', '/v1/account/confirm', { code: code() }); clock += 60e3;
+for (let i = 0; i < 7; i++) await req('POST', '/v1/login', { user: 'estranho', authKey: W, code: '000000' }, { t: null, ip: '203.0.113.9' });
+r = await req('POST', '/v1/login', { user: 'teste', authKey: K, code: code(), name: 'Mac' }, { t: null, ip: '198.51.100.7' }); ok('um estranho errando o usuário não tranca a conta do dono', r.s === 200, JSON.stringify(r)); const T2 = r.j.token;
+for (let i = 0; i < 2; i++) r = await req('POST', '/v1/login', { user: 'estranho', authKey: W, code: '000000' }, { t: null, ip: '203.0.113.9' }); ok('quem insiste é barrado pelo endereço', r.s === 429);
+r = await req('POST', '/v1/login', { user: 'x', authKey: W, code: '0' }, { t: null, ip: '192.0.2.50, 203.0.113.9' }); ok('não dá para fugir do limite inventando outro endereço', r.s === 429);
+r = await req('GET', '/v1/events'); const E = r.j.events; ok('registra conta ativada, erros somados numa linha e aparelho novo com nome', E.some(e => e.k === 'account-on') && E.filter(e => e.k === 'login-fail').length === 1 && E.find(e => e.k === 'login-fail').n === 8 && E.some(e => e.k === 'login' && e.name === 'Mac'), JSON.stringify(E));
+ok('sem IP, usuário ou código no registro', !/203\.0|198\.51|estranho|teste|000000/.test(JSON.stringify(r.j)) && !/203\.0|estranho/.test(await fs.readFile(path.join(dir, 'access.json'), 'utf8')));
+ok('registro só para aparelho autorizado', (await req('GET', '/v1/events', null, { t: 'Z'.repeat(43) })).s === 401);
+clock += 200 * 864e5; ok('depois de 180 dias, o registro some', (await req('GET', '/v1/events')).j.events.length === 0);
+await req('PUT', '/v1/vault', { format: 'mfin-backup', iv: 'a', ct: 'b' }); await req('PUT', '/v1/vault', { format: 'mfin-backup', iv: 'a', ct: 'c' });
+ok('excluir exige a confirmação', (await req('POST', '/v1/erase', { code: code() })).s === 400); ok('excluir exige o código', (await req('POST', '/v1/erase', { confirm: 'EXCLUIR', code: '000000' })).s === 422 && (await req('GET', '/v1/vault')).s === 200);
+clock += 60e3; r = await req('POST', '/v1/erase', { confirm: 'EXCLUIR', code: code() }); await app.flush(); ok('com o código certo, não sobra nenhum arquivo da pessoa', r.s === 200 && (await fs.readdir(dir)).length === 0, JSON.stringify([r, await fs.readdir(dir)]));
+ok('todos os aparelhos perdem o acesso', (await req('GET', '/v1/vault')).s === 401 && (await req('GET', '/v1/vault', null, { t: T2 })).s === 401);
+srv.close(); console.log(fails ? `\n${fails} FALHA(S)` : `\nTodos os ${n} testes de acessos passaram`); process.exit(fails ? 1 : 0);

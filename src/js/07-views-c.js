@@ -216,7 +216,7 @@
       h('label', { class: 'fld' }, h('span', null, 'Bloquear após inatividade'), UI.input('select', String(st.autoLockMin), v => setS('autoLockMin', 'bloqueio automático')(Number(v)), { options: [['5', '5 min'], ['15', '15 min'], ['30', '30 min'], ['60', '1 hora'], ['120', '2 horas'], ['0', 'Nunca']] }), h('small', null, 'Não vale enquanto "Manter conectado" estiver ativo.')),
       h('label', { class: 'fld' }, h('span', null, 'Bloquear depois de sair do app'), UI.input('select', String(st.lockOnHideMin), v => setS('lockOnHideMin', 'bloqueio ao sair')(Number(v)), { options: [['0.05', 'Imediatamente'], ['1', '1 min'], ['5', '5 min'], ['15', '15 min'], ['30', '30 min'], ['60', '1 hora'], ['0', 'Nunca']] }))),
       note('"Manter conectado" guarda neste aparelho a chave do cofre de um jeito que não pode ser copiada nem lida (chave não exportável do navegador). A senha não é guardada. Quem pegar o aparelho desbloqueado abre o app sem senha durante esse período — use o bloqueio de tela do iPhone.', 'warn'),
-    h('div', { class: 'btns' }, btn('Bloquear agora', () => MF.app.lockNow('Bloqueado.'), '', 'lock'), btn('Trocar senha', changePass, '', 'edit'), btn('Apagar todos os dados deste aparelho', wipeAll, 'danger ghost', 'trash')),
+    h('div', { class: 'btns' }, btn('Bloquear agora', () => MF.app.lockNow('Bloqueado.'), '', 'lock'), btn('Trocar senha', changePass, '', 'edit'), btn('Apagar os dados só deste aparelho', wipeAll, 'danger ghost', 'trash')),
     h('p', { class: 'muted' }, `Cofre: ${vi.cipher || 'AES-256-GCM'} · chave ${vi.kdf || 'PBKDF2-SHA256'} com ${U.numMax(vi.iter || MF.crypto.ITER, 0)} iterações e salt aleatório · IV novo a cada gravação · armazenamento: ${MF.idb.usingLocalStorage ? 'localStorage' : 'IndexedDB'}.`),
     formula('Limitações reais desta abordagem (leia)', [
       'Protege bem contra: alguém que copie os arquivos do navegador/aparelho, backup roubado, Gist lido pelo GitHub — sem a senha, só há texto cifrado.',
@@ -235,6 +235,7 @@
     root.appendChild(serverCard(s));
     root.appendChild(accountCard(s));
     { const c = MF.devices.card(s); if (c) root.appendChild(c); }
+    root.appendChild(MF.privacidade.card(s));
     root.appendChild(bankCard(s));
     const sy = st.sync;
     root.appendChild(card('Sincronização entre iPhone e computador (opcional)', [

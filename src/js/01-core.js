@@ -9,7 +9,7 @@
 const MF = (typeof globalThis !== 'undefined' ? globalThis : window).MF || {};
 (typeof globalThis !== 'undefined' ? globalThis : window).MF = MF;
 MF.APP_NAME = 'Lobeira';
-MF.APP_VERSION = '1.56.0';
+MF.APP_VERSION = '1.57.0';
 /** Endereço do "Contato" (Ajuda e suporte). Vazio = só o botão de copiar a mensagem. */
 MF.SUPPORT_EMAIL = '';
 
@@ -455,6 +455,8 @@ MF.sync = (() => {
   const API = 'https://api.github.com/gists';
   const hdr = t => ({ 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
   const viaServer = sy => sy && sy.provider === 'server';
+  /** Exclui a cópia criptografada no GitHub. */
+  async function removeRemote(sy) { const r = await fetch(`${API}/${encodeURIComponent(sy.gistId)}`, { method: 'DELETE', headers: hdr(sy.token) }); if (!r.ok && r.status !== 404) throw new Error('GitHub respondeu ' + r.status); }
   async function fetchGist(sy) {
     if (!sy.gistId) return null;
     const r = await fetch(`${API}/${encodeURIComponent(sy.gistId)}`, { headers: hdr(sy.token), cache: 'no-store' });
@@ -538,7 +540,7 @@ MF.sync = (() => {
     if (myServer) remoteState.settings.server = { ...(remoteState.settings.server || {}), ...myServer, codeAt: myServer.codeAt || null }; // o código conferido em outro aparelho não vale aqui
     await S.replaceState(remoteState);
   }
-  return { analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };
+  return { removeRemote, analyze, push, openRemote, adopt, fetchRemote, essence, onlyVolatile, FILE };
 })();
 
 if (typeof module !== 'undefined') module.exports = MF;

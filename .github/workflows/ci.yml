@@ -38,6 +38,7 @@ jobs:
           node server/pluggy-cmd.test.mjs
           node server/bank-items.test.mjs
           node server/bank-with.test.mjs
+          node server/events.test.mjs
           node server/devices.test.mjs
       - name: Testes de navegador
         run: |
@@ -96,3 +97,4 @@ jobs:
           node tests/valor.test.js
           node tests/e2e-valor.test.js
           node tests/e2e-contas-lista.test.js
+          node tests/e2e-privacidade.test.js

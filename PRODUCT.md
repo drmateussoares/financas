@@ -51,6 +51,8 @@ Este documento lista o que separa o "Meu Financeiro" de hoje (um app pessoal, de
 - **Dados de mercado:** exibir cotações a clientes pagantes exige licença do provedor ou da bolsa. O plano gratuito da brapi é para uso pessoal.
 - **Open Finance:** só por meio de instituição ou agregador autorizado.
 
+Lista completa do que falta para vender, ponto a ponto: CONFORMIDADE.md.
+
 ## 5. Ordem sugerida
 
 1. **Generalizar** (sem custo): textos e regras do dono viram configuração; i18n; renda profissional genérica; importadores OFX/CSV genéricos.

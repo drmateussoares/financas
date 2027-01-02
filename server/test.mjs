@@ -42,7 +42,7 @@ ok('extração: conferência final OK (soma = total)', x.j.check.ok === true, JS
 ok('extração: CPF que escapou é removido', !JSON.stringify(x.j.result).includes(FAKE_CPF) && x.j.result.notes.includes('[removido]'));
 ok('chave da IA vai só para a Anthropic', calls.every(c => c.key === 'sk-teste' && c.url === 'https://api.anthropic.com/v1/messages' && c.hasDoc));
 await app.flush(); const files = await fs.readdir(dir);
-ok('o arquivo enviado NÃO é gravado no servidor', files.every(f => ['devices.json'].includes(f)), files.join(','));
+ok('o arquivo enviado NÃO é gravado no servidor', files.every(f => ['devices.json', 'access.json'].includes(f)), files.join(','));
 ok('log não contém conteúdo do documento', logs.every(l => !l.includes('MERCADO') && !l.includes('PDF')), logs.join(' | '));
 replies = [{ status: 500 }, { status: 500 }];
 ok('IA fora do ar → mensagem clara', (await req('/v1/extract', { method: 'POST', token: T, body: { mime: 'application/pdf', data: pdf } })).j.error.includes('não conseguiu'));

@@ -45,7 +45,7 @@ const validKey = k => typeof k === 'string' && /^[A-Za-z0-9_-]{40,64}$/.test(k);
  * store: { read(): Promise<obj|null>, write(obj): Promise }  — account.json
  * issueDevice(name): Promise<{ token, device }>             — cria token de aparelho (mesmo mecanismo do pareamento)
  */
-export function createAccount({ store, issueDevice, issuer = 'Lobeira', now = () => Date.now() }) {
+export function createAccount({ store, issueDevice, issuer = 'Lobeira', now = () => Date.now(), note = () => {} }) {
   async function status() {
     const a = await store.read();
     return { enabled: !!(a && a.enabled), since: (a && a.enabledAt) || null, pending: !!(a && a.pending) };
@@ -74,31 +74,32 @@ export function createAccount({ store, issueDevice, issuer = 'Lobeira', now = ()
     const step = checkTotp(a.pending.secret, body.code, -1, now());
     if (step === null) return [401, { error: 'Código incorreto. Confira o relógio do celular e tente o código atual.' }];
     const p = a.pending; const next = { userHash: p.userHash, salt: p.salt, authHash: p.authHash, secret: p.secret, enabled: true, enabledAt: new Date(now()).toISOString(), lastStep: step, fails: 0, lockUntil: 0 };
-    await store.write(next);
+    await store.write(next); note(a.enabled ? 'account-redo' : 'account-on');
     return [200, { ok: true }];
   }
   async function disable(body) {
     const a = await store.read();
     if (!a || !a.enabled) return [400, { error: 'A conta não está ativa.' }];
     if (checkTotp(a.secret, body.code, a.lastStep ?? -1, now()) === null) return [401, { error: 'Código incorreto.' }];
-    await store.write({}); return [200, { ok: true }];
+    await store.write({}); note('account-off'); return [200, { ok: true }];
   }
   /** Login de um aparelho novo: usuário + chave de acesso + código. Bloqueio progressivo após erros. */
   async function login(body) {
     const a = await store.read();
-    const fail = async (msg = 'Usuário, senha ou código incorretos.') => {
-      if (a && a.enabled) { a.fails = (a.fails || 0) + 1; if (a.fails >= 5) a.lockUntil = now() + Math.min(15 * 60e3 * 2 ** (a.fails - 5), 24 * 3600e3); await store.write(a); }
+    // só conta para o bloqueio quem acerta o usuário: um estranho não consegue trancar a conta de fora (o limite por endereço vale para todos)
+    const fail = async (known, msg = 'Usuário, senha ou código incorretos.') => {
+      note('login-fail'); if (a && a.enabled && known) { a.fails = (a.fails || 0) + 1; if (a.fails >= 5) a.lockUntil = now() + Math.min(15 * 60e3 * 2 ** (a.fails - 5), 24 * 3600e3); await store.write(a); }
       return [401, { error: msg }];
     };
     if (!a || !a.enabled) return [401, { error: 'Usuário, senha ou código incorretos.' }];
     if ((a.lockUntil || 0) > now()) return [429, { error: `Muitas tentativas. Tente de novo em ${Math.ceil((a.lockUntil - now()) / 60e3)} min.` }];
-    if (!validKey(body.authKey)) return fail();
     const okUser = eq(userHash(body.user), a.userHash);
+    if (!validKey(body.authKey)) return fail(okUser);
     const okKey = eq(scrypt(body.authKey, a.salt), a.authHash);
     const step = checkTotp(a.secret, body.code, a.lastStep ?? -1, now());
-    if (!okUser || !okKey || step === null) return fail();
+    if (!okUser || !okKey || step === null) return fail(okUser);
     a.lastStep = step; a.fails = 0; a.lockUntil = 0; await store.write(a);
-    const r = await issueDevice(String(body.name || 'aparelho').slice(0, 60));
+    const r = await issueDevice(String(body.name || 'aparelho').slice(0, 60)); note('login', r.device);
     return [200, r];
   }
   /** Só o código, vindo de um aparelho já autorizado (pedir o código ao abrir o app; remover outro aparelho). Mesmo bloqueio progressivo, em contador próprio. */
@@ -107,7 +108,7 @@ export function createAccount({ store, issueDevice, issuer = 'Lobeira', now = ()
     if (!a || !a.enabled) return [400, { error: 'A entrada com Authenticator não está ativa.' }];
     if ((a.codeLockUntil || 0) > now()) return [429, { error: `Muitas tentativas. Tente de novo em ${Math.ceil((a.codeLockUntil - now()) / 60e3)} min.` }];
     const step = checkTotp(a.secret, body.code, a.lastStep ?? -1, now());
-    if (step === null) { a.codeFails = (a.codeFails || 0) + 1; if (a.codeFails >= 5) a.codeLockUntil = now() + Math.min(5 * 60e3 * 2 ** (a.codeFails - 5), 24 * 3600e3); await store.write(a); return [422, { error: 'Código incorreto ou já usado. Espere o próximo código do Authenticator.' }]; }
+    if (step === null) { note('code-fail'); a.codeFails = (a.codeFails || 0) + 1; if (a.codeFails >= 5) a.codeLockUntil = now() + Math.min(5 * 60e3 * 2 ** (a.codeFails - 5), 24 * 3600e3); await store.write(a); return [422, { error: 'Código incorreto ou já usado. Espere o próximo código do Authenticator.' }]; }
     a.lastStep = step; a.codeFails = 0; a.codeLockUntil = 0; await store.write(a); return [200, { ok: true }];
   }
   return { status, setup, confirm, disable, login, verify };

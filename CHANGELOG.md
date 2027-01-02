@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.57.0 (servidor 0.14.0) — a publicar
+- **Privacidade e seus dados** (Configurações): onde fica cada dado, quem recebe, por quanto tempo, e como levar, retirar autorização ou excluir.
+- **Acessos recentes:** entradas, erros, aparelhos novos e mudanças na conta, por 180 dias, sem endereço de internet. O Painel avisa quando há 5 ou mais erros ou um aparelho novo.
+- **Excluir conta e dados:** apaga servidor, cópia no GitHub e aparelho, com senha e código do Authenticator.
+- **Correção de segurança no servidor:** o limite de tentativas passou a valer para cada endereço (atrás do proxy, todos dividiam o mesmo), e quem não sabe o usuário não consegue mais trancar a conta de fora.
+- Documentos: CONFORMIDADE.md (40 pontos, com o que falta para vender) e PLANO_DE_INCIDENTES.md.
+
 ## v1.56.0 — 02/01/2027
 - **Nome: Lobeira Finanças.** No menu, na entrada, na aba do navegador e na instalação. O ícone continua com "Lobeira" para não ser cortado.
 - **Minhas contas em grupos que abrem e fecham:** contas fixas, contas variáveis, impostos e encargos, contas sazonais, futuras e encerradas, cada um com a quantidade e o total. O aparelho lembra o que ficou aberto.

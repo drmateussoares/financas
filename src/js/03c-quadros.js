@@ -13,7 +13,7 @@ MF.folds = (() => {
   const FLAT = new Set(['simulador', 'ajuda']);
   const ABOUT = [[/^seguranca/, 'Senha, bloqueio automático e manter conectado'], [/^meu trabalho/, 'Sua área, suas palavras e tipos de recebimento'], [/^fontes pagadoras/, 'Uma regra por pessoa ou empresa: o que é e se já vem sem imposto'], [/^divisoes/, 'Sócios, comissões e o que não é seu'], [/^backup/, 'Guardar uma cópia e restaurar'], [/^sincronizacao/, 'Manter os aparelhos com os mesmos dados'], [/^versoes anteriores/, 'Voltar os dados a um momento anterior'], [/^versao do app/, 'Ver e instalar atualização'],
     [/^aparencia/, 'Diurno, noturno e quadros da tela'], [/^perfil/, 'Seu nome, suas empresas e parceiro(a)'], [/^usar no iphone/, 'Pôr o ícone na tela de início'], [/^atalhos/, 'Teclas para usar no computador'], [/^servidor proprio/, 'Leitura de documentos por IA e sincronização'],
-    [/^conta e acesso/, 'Usuário, senha e código de 6 dígitos'], [/^bancos/, 'Conectar, buscar e vincular suas contas'], [/^aparelhos/, 'Ver, renomear e remover aparelhos']];
+    [/^conta e acesso/, 'Usuário, senha e código de 6 dígitos'], [/^bancos/, 'Conectar, buscar e vincular suas contas'], [/^aparelhos/, 'Ver, renomear e remover aparelhos'], [/^privacidade/, 'Onde ficam os dados, acessos recentes e exclusão']];
   let mem = {}, here = ''; try { localStorage.removeItem(KEY); } catch (e) { } // versões antigas gravavam o que ficou aberto
   /** Entrou numa tela: começa com tudo fechado. */
   const fresh = () => { mem = {}; here = ''; };
